@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<!-- cleantake starter composition · MIT. The house pieces (page, blocks, to-dos, callout, code chip, cursor,
+     subtitles, end card) on the look's tokens, and onetake's render contract: __meta, __ready, __seek(t).
+     Setup, next to this file:  motion.js (from $ONETAKE/lib) · look.js (look.py apply $SKILL/looks/notion-*.json)
+     The DEMO beats below only prove the wiring. Delete them and write the chosen concept's beats. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cleantake · composition</title>
+<style>
+:root{ /* fallbacks only; look.js overwrites every token */
+  --ground:#fff; --deep:#f7f7f5; --card:#fff; --line:#e9e9e7; --mute:#787774; --ink:#37352f; --accent:#2383e2; --accent2:#d44c47;
+  --display:Inter,system-ui,sans-serif; --text:Inter,system-ui,sans-serif; --mono:ui-monospace,Menlo,monospace;
+  --display-weight:600; --display-tracking:-.03em; --text-weight:450; --text-tracking:-.011em;
+  --shadow:0 1px 2px rgba(15,15,15,.06),0 4px 12px rgba(15,15,15,.04);
+}
+html,body{margin:0;overflow:hidden;background:var(--ground)}
+body{font-family:var(--text);font-weight:var(--text-weight);letter-spacing:var(--text-tracking);color:var(--ink);
+     -webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
+#stage{position:absolute;left:0;top:0;overflow:hidden;background:var(--ground)}
+.abs{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform,opacity}
+
+/* a Notion page: one column, generous margins */
+.page{position:absolute;width:880px}
+.title{font-family:var(--display);font-weight:var(--display-weight);letter-spacing:var(--display-tracking);font-size:69px;line-height:1.1;margin:0}
+.title span{display:inline-block;will-change:transform,opacity}
+.lead{font-size:28px;line-height:1.5;color:var(--mute);margin:18px 0 0}
+
+/* blocks */
+.block{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.todo{display:flex;align-items:center;gap:16px;height:52px;font-size:28px}
+.todo .bx{width:24px;height:24px;border:1.5px solid var(--mute);border-radius:4px;box-sizing:border-box;position:relative;flex:none}
+.todo.on .bx{background:var(--accent);border-color:var(--accent)}
+.todo.on .bx::after{content:"";position:absolute;left:7px;top:2px;width:6px;height:12px;border:solid var(--ground);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.todo.on .t{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--line)}
+.callout{display:flex;gap:16px;padding:22px 26px;background:var(--deep);border-radius:6px;font-size:26px;line-height:1.45}
+.code{font-family:var(--mono);font-size:.86em;padding:.12em .4em;border-radius:5px;background:var(--deep);color:var(--accent2)}
+.hair{height:1px;background:var(--line)}
+
+/* the hand */
+#cursor{position:absolute;left:0;top:0;width:28px;height:36px;transform-origin:2px 2px;z-index:9}
+
+/* subtitles: bottom centre, ink on a soft card, never over the subject */
+#sub{position:absolute;left:0;right:0;text-align:center;z-index:8}
+#sub span{display:inline-block;padding:10px 20px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:30px;line-height:1.3}
+
+/* end card: name, one plain line, where to get it */
+#end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:2}
+#end>*{opacity:0}
+#end .name{font-family:var(--display);font-weight:var(--display-weight);letter-spacing:var(--display-tracking);font-size:86px}
+#end .line{font-size:30px;color:var(--mute)}
+#end .get{font-family:var(--mono);font-size:24px;padding:12px 20px;border:1px solid transparent} /* its box is #list, morphed (a carry, not a fade) */
+
+#hud{position:absolute;right:16px;top:12px;font:14px var(--mono);color:var(--mute);display:none;z-index:10}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="page abs" id="doc">
+    <h1 class="title" id="title"></h1>
+    <p class="lead" id="lead"></p>
+  </div>
+  <div class="block abs" id="list" style="width:880px;padding:18px 32px;box-sizing:border-box;overflow:hidden"></div>
+  <div id="end"><div class="name" id="endName"></div><div class="line" id="endLine"></div><div class="get" id="endGet"></div></div>
+  <div id="sub"><span></span></div>
+  <svg id="cursor" viewBox="0 0 28 36"><path d="M2 2 L2 27 L8.4 21.2 L12.6 31 L16.8 29.2 L12.7 19.6 L21 19.6 Z"
+       fill="var(--ink)" stroke="var(--ground)" stroke-width="2" stroke-linejoin="round"/></svg>
+  <div id="hud"></div>
+</div>
+<script src="look.js" onerror="window.LOOK=null"></script>
+<script src="motion.js"></script>
+<script>
+// -- frame -- 16:9 1920×1080, or 9:16 1080×1920 (render with --width 1080 --height 1920) ----------------------
+const W = 1920, H = 1080, FPS = 30;
+const M = W > H ? 160 : 96;                                         // page margin (style.md → Layout)
+
+// -- words: every on-screen string, mirrored in copy.json for check_copy.py ---------------------------------
+const COPY = {
+  title: 'Videos from your repo',
+  lead: 'Pick a theme and a type. It reads the project and builds the film.',
+  todos: ['Light or dark', 'Explainer, teaser, walkthrough or short', 'Voice or none'],
+  endName: 'cleantake', endLine: 'Clean videos about your project', endGet: 'git clone github.com/you/cleantake',
+};
+const SUBS = [];                                                    // paste vo/<voice>/subs.json here: [[t0, t1, text], …]
+
+// -- timeline (seconds). DEMO BEATS — replace with the concept's own; vary shot lengths ≥ 4× -----------------
+const T = { TITLE: 0.25, LEAD: 0.95, LIST: 1.55, TICKS: [2.55, 3.05, 3.75], HOLD: 4.0, OUT: 5.3, END: 5.75 };
+const DUR = 7.5;
+window.__meta = { dur: DUR, fps: FPS, w: W, h: H };
+
+// calm springs: zeta ≥ .72 keeps overshoot under 4 % (style.md → Motion). Pass these to every OM spring move.
+const CALM = { zeta: 0.76, omega: 15 };
+const { clamp, lerp, ssstep } = OM;
+
+// -- DOM ----------------------------------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const stage = $('stage'); stage.style.width = W + 'px'; stage.style.height = H + 'px';
+const words = COPY.title.split(' ').map((w, i, a) => { const s = document.createElement('span'); s.textContent = w + (i < a.length - 1 ? ' ' : ''); $('title').appendChild(s); return s; });
+$('lead').textContent = COPY.lead;
+const todos = COPY.todos.map(txt => { const d = document.createElement('div'); d.className = 'todo'; d.innerHTML = '<div class="bx"></div><div class="t"></div>'; d.querySelector('.t').textContent = txt; $('list').appendChild(d); return d; });
+$('endName').textContent = COPY.endName; $('endLine').textContent = COPY.endLine; $('endGet').textContent = COPY.endGet;
+const DOC = { x: M, y: H * 0.2 }, LIST = { x: M, y: H * 0.2 + 260 };
+$('sub').style.bottom = (W > H ? 64 : 300) + 'px';
+
+const place = (el, x, y, s = 1, op = 1) => { el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)})`; el.style.opacity = op.toFixed(3); };
+let HAND = [], LIST_R, GET_R;                                       // cursor knots {t, x, y}; rects for the carry — built after layout
+const clicks = T.TICKS;
+
+// -- seek: everything is a pure function of t ---------------------------------------------------------------
+function seek(t) {
+  const out = ssstep(T.OUT, T.OUT + 0.45, t);                       // the page settles away as the end card arrives
+  place($('doc'), DOC.x, DOC.y - out * 24, 1, 1 - out);
+  words.forEach((el, i) => { const w = OM.wordRise(t, T.TITLE + i * 0.11, CALM); el.style.opacity = w.op; el.style.transform = `translateY(${w.y.toFixed(2)}px)`; });
+  { const w = OM.wordRise(t, T.LEAD, { ...CALM, dist: 14 }); const el = $('lead'); el.style.opacity = w.op; el.style.transform = `translateY(${w.y.toFixed(2)}px)`; }
+  // the list card doesn't leave: it becomes the install chip on the end card (onetake's carry rule)
+  { const el = $('list'), p = OM.popIn(t, T.LIST, { ...CALM, rise: 28 });
+    if (t < T.OUT) { el.style.width = LIST_R.w + 'px'; el.style.height = LIST_R.h + 'px'; place(el, LIST.x, LIST.y + p.dy, p.s, p.op); }
+    else { const m = OM.morphRect(t, T.OUT, T.OUT + 0.8, LIST_R, GET_R, { spring: CALM });
+           el.style.width = m.w + 'px'; el.style.height = m.h + 'px'; el.style.borderRadius = m.r + 'px'; place(el, m.x, m.y); } }
+  { const fade = 1 - ssstep(T.OUT, T.OUT + 0.25, t); todos.forEach((el, i) => { el.classList.toggle('on', t >= T.TICKS[i]); el.style.opacity = fade; }); }
+  [$('endName'), $('endLine')].forEach((el, i) => { const e = OM.wordRise(t, T.END + i * 0.12, { ...CALM, dist: 18 }); el.style.opacity = e.op; el.style.transform = `translateY(${e.y.toFixed(2)}px)`; });
+  $('endGet').style.opacity = ssstep(T.OUT + 0.55, T.OUT + 0.85, t);
+  { const vis = t > HAND[0].t && t < T.OUT + 0.2; const c = OM.cursor(t, HAND, clicks);
+    $('cursor').style.opacity = vis ? 1 : 0; $('cursor').style.transform = `translate(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px) scale(${c.s})`; }
+  { const s = SUBS.find(([a, b]) => t >= a && t < b); const el = $('sub'); el.style.opacity = s ? 1 : 0; if (s) el.firstChild.textContent = s[2]; }
+  $('hud').textContent = 't=' + t.toFixed(3);
+  return Promise.resolve();
+}
+
+// the hand reaches each checkbox at its tick, from a point off the list; built from the real layout
+function layout() {
+  const l = $('list'); LIST_R = { x: LIST.x, y: LIST.y, w: l.offsetWidth, h: l.offsetHeight, r: 10 };
+  const g = $('endGet').getBoundingClientRect(); GET_R = { x: g.left, y: g.top, w: g.width, h: g.height, r: 8 };
+  const bx = todos.map(el => { const r = el.querySelector('.bx'); return { x: LIST.x + 32 + r.offsetLeft + 12, y: LIST.y + 18 + el.offsetTop + 26 }; });
+  HAND = [{ t: 1.9, x: W * 0.62, y: H * 0.86 }, ...bx.map((p, i) => ({ t: T.TICKS[i], x: p.x - 2, y: p.y - 2 })), { t: T.OUT, x: W * 0.6, y: H * 0.8 }];
+}
+
+window.__seek = async t => { await seek(t); return true; };
+window.__ready = (window.LOOK ? LOOK.ready : document.fonts.ready).then(() => { layout(); return seek(0); });
+const q = new URLSearchParams(location.search);
+if (q.has('t')) __ready.then(() => seek(parseFloat(q.get('t'))));
+if (q.has('hud')) $('hud').style.display = 'block';
+if (q.has('play')) __ready.then(() => { const t0 = performance.now(); (function loop() { seek(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); })(); });
+</script>
+</body>
+</html>
