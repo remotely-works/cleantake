@@ -22,7 +22,7 @@ body{font-family:var(--text);font-weight:var(--text-weight);letter-spacing:var(-
 
 /* a Notion page: one column, generous margins */
 .page{position:absolute;width:880px}
-.title{font-family:var(--display);font-weight:var(--display-weight);letter-spacing:var(--display-tracking);font-size:69px;line-height:1.1;margin:0}
+.title{text-wrap:balance;font-family:var(--display);font-weight:var(--display-weight);letter-spacing:var(--display-tracking);font-size:69px;line-height:1.1;margin:0}
 .title span{display:inline-block;will-change:transform,opacity}
 .lead{font-size:28px;line-height:1.5;color:var(--mute);margin:18px 0 0}
 
@@ -51,16 +51,26 @@ body{font-family:var(--text);font-weight:var(--text-weight);letter-spacing:var(-
 #end .line{font-size:30px;color:var(--mute)}
 #end .get{font-family:var(--mono);font-size:24px;padding:12px 20px;border:1px solid transparent} /* its box is #list, morphed (a carry, not a fade) */
 
+/* 9:16 — phone-sized type (style.md, video-types.md → Social short) */
+.tall .title{font-size:88px}
+.tall .lead{font-size:36px}
+.tall .todo{font-size:36px;height:68px;gap:20px}
+.tall .todo .bx{width:30px;height:30px}
+.tall .todo.on .bx::after{left:9px;top:3px;width:8px;height:15px;border-width:0 3px 3px 0}
+.tall #end .name{font-size:104px}
+.tall #end .line{font-size:36px}
+.tall #end .get{font-size:30px}
+
 #hud{position:absolute;right:16px;top:12px;font:14px var(--mono);color:var(--mute);display:none;z-index:10}
 </style>
 </head>
 <body>
 <div id="stage">
-  <div class="page abs" id="doc">
+  <div class="page abs" id="doc" style="width:min(880px,calc(100% - 2*var(--m)))">
     <h1 class="title" id="title"></h1>
     <p class="lead" id="lead"></p>
   </div>
-  <div class="block abs" id="list" style="width:880px;padding:18px 32px;box-sizing:border-box;overflow:hidden"></div>
+  <div class="block abs" id="list" style="width:min(880px,calc(100% - 2*var(--m)));padding:18px 32px;box-sizing:border-box;overflow:hidden"></div>
   <div id="end"><div class="name" id="endName"></div><div class="line" id="endLine"></div><div class="get" id="endGet"></div></div>
   <div id="sub"><span></span></div>
   <svg id="cursor" viewBox="0 0 28 36"><path d="M2 2 L2 27 L8.4 21.2 L12.6 31 L16.8 29.2 L12.7 19.6 L21 19.6 Z"
@@ -94,12 +104,13 @@ const { clamp, lerp, ssstep } = OM;
 
 // -- DOM ----------------------------------------------------------------------------------------------------
 const $ = id => document.getElementById(id);
-const stage = $('stage'); stage.style.width = W + 'px'; stage.style.height = H + 'px';
+const stage = $('stage'); stage.style.width = W + 'px'; stage.style.height = H + 'px'; stage.style.setProperty('--m', M + 'px');
 const words = COPY.title.split(' ').map((w, i, a) => { const s = document.createElement('span'); s.textContent = w + (i < a.length - 1 ? ' ' : ''); $('title').appendChild(s); return s; });
 $('lead').textContent = COPY.lead;
 const todos = COPY.todos.map(txt => { const d = document.createElement('div'); d.className = 'todo'; d.innerHTML = '<div class="bx"></div><div class="t"></div>'; d.querySelector('.t').textContent = txt; $('list').appendChild(d); return d; });
 $('endName').textContent = COPY.endName; $('endLine').textContent = COPY.endLine; $('endGet').textContent = COPY.endGet;
-const DOC = { x: M, y: H * 0.2 }, LIST = { x: M, y: H * 0.2 + 260 };
+if (H > W) document.body.classList.add('tall');
+const DOC = { x: M, y: H > W ? H * 0.27 : H * 0.2 }, LIST = { x: M, y: 0 };      // LIST.y follows the page's real height (layout)
 $('sub').style.bottom = (W > H ? 64 : 300) + 'px';
 
 const place = (el, x, y, s = 1, op = 1) => { el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${s.toFixed(4)})`; el.style.opacity = op.toFixed(3); };
@@ -129,9 +140,10 @@ function seek(t) {
 
 // the hand reaches each checkbox at its tick, from a point off the list; built from the real layout
 function layout() {
+  LIST.y = DOC.y + $('doc').offsetHeight + (H > W ? 96 : 72);
   const l = $('list'); LIST_R = { x: LIST.x, y: LIST.y, w: l.offsetWidth, h: l.offsetHeight, r: 10 };
   const g = $('endGet').getBoundingClientRect(); GET_R = { x: g.left, y: g.top, w: g.width, h: g.height, r: 8 };
-  const bx = todos.map(el => { const r = el.querySelector('.bx'); return { x: LIST.x + 32 + r.offsetLeft + 12, y: LIST.y + 18 + el.offsetTop + 26 }; });
+  const bx = todos.map(el => { const r = el.querySelector('.bx'); return { x: LIST.x + 32 + r.offsetLeft + r.offsetWidth / 2, y: LIST.y + 18 + el.offsetTop + el.offsetHeight / 2 }; });
   HAND = [{ t: 1.9, x: W * 0.62, y: H * 0.86 }, ...bx.map((p, i) => ({ t: T.TICKS[i], x: p.x - 2, y: p.y - 2 })), { t: T.OUT, x: W * 0.6, y: H * 0.8 }];
 }
 
