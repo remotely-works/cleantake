@@ -19,8 +19,11 @@ it doesn't show up in `git status`.
 
 ## Install
 
+The repo is private to the Remotely org, so you need access to `remotely-works/cleantake` and a signed-in
+`gh` (or git credentials) first.
+
 ```bash
-git clone https://github.com/Jesusmanuelrg/cleantake.git ~/.claude/skills/cleantake
+git clone https://github.com/remotely-works/cleantake.git ~/.claude/skills/cleantake
 ```
 
 Then, inside any project in Claude Code:
