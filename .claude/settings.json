@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 60,
+            "statusMessage": "Validating the cleantake plugin before commit…",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/pre-commit-check.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

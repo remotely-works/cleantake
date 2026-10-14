@@ -1,0 +1,17 @@
+{
+  "name": "cleantake",
+  "owner": {
+    "name": "Remotely",
+    "url": "https://remotely.works"
+  },
+  "description": "Video creation for any repository, versioned and updated as one plugin.",
+  "plugins": [
+    {
+      "name": "cleantake",
+      "source": "./",
+      "description": "Make a creative video about the current project. Four alternatives to choose from, or one focused take. Rendered with Hyperframes.",
+      "homepage": "https://github.com/remotely-works/cleantake",
+      "license": "MIT"
+    }
+  ]
+}
