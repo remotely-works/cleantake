@@ -1,17 +1,18 @@
 # Video types
 
 The type sets the defaults: length, frame, voice, how the story is shaped. The user can override any of them at
-the brief checkpoint. Concepts (onetake §2) are still three different central ideas; the type only shapes the arc.
+the brief checkpoint. Each creative request produces four different central ideas; the type only shapes the arc.
 
-| type | length | frame | voice default | subtitles | hit burst | onetake reading |
-|---|---|---|---|---|---|---|
-| **Explainer** | 45–75 s | 16:9 · 1920×1080 | yes | yes | none | `product-demo.md`, `rhythm.md` |
-| **Launch teaser** | 15–25 s | 16:9 · 1920×1080 | no — music + sound | no | one, optional | `rhythm.md`, `composition.md`, a case |
-| **Feature walkthrough** | 30–60 s | 16:9 · 1920×1080 | yes | yes | none | `product-demo.md` (the replica) |
-| **Social short** | 15–30 s | 9:16 · 1080×1920 | optional | burned-in, always | one, optional | `rhythm.md`, `product-demo.md` legibility |
+| type | length | frame | voice default | subtitles | hit burst |
+|---|---|---|---|---|---|
+| **Explainer** | 45–75 s | 16:9 · 1920×1080 | yes | yes | none |
+| **Before and after** | 20–45 s | 16:9 · 1920×1080 | optional | yes | one, on the reveal |
+| **Launch teaser** | 15–25 s | 16:9 · 1920×1080 | no — approved music + sound | no | one, optional |
+| **Feature walkthrough** | 30–60 s | 16:9 · 1920×1080 | yes | yes | none |
+| **Social short** | 15–30 s | 9:16 · 1080×1920 | optional | burned-in, always | one, optional |
 
-Render sizes: 16:9 is onetake's default. 9:16 is `render.py --width 1080 --height 1920` (draft) and the same with
-`--final` (it doubles to 2160×3840). Author the comp at that CSS size from the start; never crop a 16:9 film.
+Set Hyperframes' root data-width/data-height to 1920/1080 or 1080/1920. Delivery can supersample with
+landscape-4k or portrait-4k. Author the canvas for the intended frame from the start; never crop a 16:9 film.
 
 ## Explainer — "here is how it works"
 
@@ -29,6 +30,48 @@ Arc (times for ~60 s):
 
 The three things come from the brief (the skill proposes them from the README and code; the user confirms).
 
+## Before and after — "here is what changed"
+
+Goal: the change itself is the argument. The viewer sees the old state and the new state and needs no claim
+about which is better. This is the strongest type when there is a real diff to show, and the weakest when the
+"before" has to be staged.
+
+Two modes. Pick by what actually changed, not by which looks nicer.
+
+**Visual**, for anything with a surface: the old screen and the new screen, the slow flow and the fast one, the
+cluttered layout and the clean one. Capture both states for real. A reconstructed "before" that never existed
+is a lie the viewer can usually feel.
+
+**Diff**, for work with no surface: the function that changed, the query that got an index, the config that
+fixed the outage. Show the actual lines. A backend change told only in prose is a slide deck with motion.
+
+Arc (times for ~30 s):
+1. **The before, held** (0–6 s) — the old state doing the thing badly. Long enough to register as a real
+   problem, not a strawman. One line of narration at most.
+2. **The turn** (6–10 s) — the change arrives. In visual mode a wipe, divider, or iris. In diff mode the diff
+   lands on the exact lines.
+3. **The after, in the same frame** (10–22 s) — the identical task in the new state. Same inputs, same camera,
+   same scale. Changing the framing between states hides the comparison instead of making it.
+4. **The number** (22–27 s) — what the change actually bought. One measurement, held still. Skip it rather
+   than invent it.
+5. **End card** (27–30 s) — what shipped and where.
+
+The engine ships blocks for both modes. Search before hand-authoring: `hyperframes catalog --query "..."`,
+then `hyperframes add <name>`.
+
+| Mode | Reach for |
+|---|---|
+| Visual | `before-after-wipe`, `comparison-split`, `iris-reveal`, `grade-split-reveal` |
+| Diff | `code-diff`, `code-morph`, `code-highlight`, `code-scroll` |
+| A command as the proof | `code-terminal-run`, `terminal-simulator` |
+
+`references/code-vocabulary.md` covers the `code-*` family in detail, including the rule that matters most:
+a film that is all code reads flat, so alternate code beats with a beat showing what the code *does*.
+
+Read the real change for evidence. Inspect the working tree and `git diff` including untracked files, and
+quote the actual lines. Four candidates here differ by what they compare and how they reveal it, not by
+swapping the wipe direction.
+
 ## Launch teaser — "this exists, and it's good"
 
 Goal: curiosity and a clear name in under 25 s. No explaining.
@@ -42,7 +85,7 @@ Goal: an existing user sees one feature (or a release's 2–4 features) in use.
 
 Arc: open on the familiar product UI (so they know where they are) → the cursor goes to the feature → it runs
 with real content → the camera closes in on the detail that matters → back out to show it in context → a short
-end card ("Available in v2.3", the command, the doc link). The UI is rebuilt from screenshots (onetake §4).
+end card ("Available in v2.3", the command, the doc link). Use real screenshots or a faithful reconstruction.
 
 ## Social short — "stop the scroll, say one thing"
 

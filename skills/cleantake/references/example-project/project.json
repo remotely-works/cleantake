@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "20261014T115703-de3f258a",
+  "name": "acme-sync-explainer",
+  "brief": "Explain to a new teammate how Acme syncs notes offline, in 60 seconds.",
+  "constraints": {
+    "language": "English",
+    "aspect_ratio": "16:9",
+    "target_duration_seconds": [
+      55,
+      65
+    ],
+    "publish": false
+  },
+  "brand": {
+    "name": "light",
+    "theme": "light"
+  },
+  "casting_policy": {
+    "speaker_count": {
+      "mode": "locked",
+      "value": 1
+    },
+    "direction": {
+      "mode": "auto",
+      "value": null
+    },
+    "voices": {
+      "mode": "auto",
+      "value": null
+    }
+  },
+  "output_mode": "variants",
+  "batches": [
+    "20261014T115712-8e3f62dd"
+  ],
+  "selection": {
+    "batch_id": "20261014T115712-8e3f62dd",
+    "candidate_id": "b",
+    "decision_id": "20261014T120355-4a1c9e02"
+  }
+}

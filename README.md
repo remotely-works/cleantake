@@ -6,120 +6,164 @@
 </p>
 
 <p align="center">
-  Clean, Notion-style videos about your project, made by Claude Code from the project itself.
-</p>
-
-<p align="center">
-  <img src="assets/examples/light.gif" alt="A light-theme cleantake film" width="720">
+  A video about your project, made from your project. Four alternatives, or one focused take.
 </p>
 
 ## What it does
 
-Open a project in Claude Code and run `/cleantake`. It reads the repo, asks four questions, and builds a
-short film that shows someone why they'd want to use it.
+Install it once, open any repository, and run `/cleantake`. It reads the real code and the working-tree diff,
+asks for whatever you did not already say, and gives you **four complete playable videos** to choose from.
+Pick one, rank them, combine parts, reject them all, or reroll. Say **feeling lucky** and it makes one. After
+you pick a film, every later edit is one focused revision unless you ask for variants again.
+
+You do not need to write HTML, know the renderer, or install a video toolchain by hand.
 
 | Question | Options |
 |---|---|
-| Theme | Light · Dark · Your product's colours |
-| Type | Explainer · Launch teaser · Feature walkthrough · Social short (9:16) |
-| Pace | Checkpoints (you approve each step) · Autopilot |
-| Voice | None · ElevenLabs v4 · Kokoro (free, local) · Your own recording |
+| Output | Four alternatives · Feeling lucky, one · Edits after you choose: one |
+| Theme | Light · Dark · Mixed · Your product's own colours |
+| Type | Explainer · Before and after · Launch teaser · Feature walkthrough · Social short (9:16) |
+| Pace | Checkpoints, you approve each stage · Autopilot |
+| Voice | None · ElevenLabs · Your own recording |
 
-The look stays the same every time: Inter, lots of white space, hairlines, one accent colour and soft motion.
-What changes from film to film is the idea.
-
-## Examples
-
-These are the starter composition, rendered by the real pipeline. Every film starts from this base.
-
-<table>
-  <tr>
-    <td width="68%"><img src="assets/examples/dark.gif" alt="Dark theme, 16:9"></td>
-    <td width="32%"><img src="assets/examples/vertical.gif" alt="Light theme, 9:16"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Dark · 16:9</sub></td>
-    <td align="center"><sub>Light · 9:16 social short</sub></td>
-  </tr>
-</table>
-
-Ways to start one:
+Anything you say up front skips that question.
 
 ```
 /cleantake
 /cleantake dark explainer
-/cleantake light teaser autopilot no voice
+/cleantake --brand notion before and after of this refactor
+/cleantake --brand remotely light teaser autopilot no voice
 /cleantake vertical short with elevenlabs, in Spanish
-make a 60 second video that explains this project to a new teammate
+/cleantake feeling lucky
+make a 60 second video explaining this project to a new teammate
+edit the one I picked, keep the rest of its direction
 ```
-
-Anything you say up front skips that question.
 
 ## How a film gets made
 
-| Step | You see | You can change |
+| Stage | You see | You can change |
 |---|---|---|
-| 1. Brief and concepts | what the film says, and three different ideas for the picture | the key points, which idea |
-| 2. Storyboard | the beats, the on-screen words, the script, voice samples | any line, the voice |
-| 3. Stills | one frame per beat | layout, emphasis, pacing |
-| 4. Draft | a 1080p video with sound | anything |
-| 5. Final | a 4K60 video | |
+| 1. Brief and concepts | the evidence it found, your locks, the ideas | points, approaches, constraints |
+| 2. Storyboards and casting | beats, words, scripts, voice samples | speaker count, direction, any voice |
+| 3. Stills and honest read | frames, payoff timing, reading time | layout, emphasis, pacing |
+| 4. Review | every finished video, side by side, no winner picked for you | select, rank, combine, reject, reroll |
+| 5. Final | a delivery-quality export of the one you chose | |
 
-In autopilot it goes straight to the draft, and still asks before the long 4K render.
+Music always needs your say-so, including in Autopilot. Nothing is ever committed, pushed, uploaded, or turned
+into a PR.
 
-Everything happens in `.cleantake/` inside your project. That folder is excluded locally, so it never shows up
-in `git status`, and nothing is ever committed.
+## Where the videos live
+
+Each video is a folder in **`.cleantake/<video-slug>/`** in your own repository. cleantake writes a
+`.gitignore` into it that keeps what you cannot regenerate and drops what you can.
+
+| Tracked | Ignored |
+|---|---|
+| the authored film, styles, metadata | renders in `out/` |
+| every sealed batch and every decision | derived 48 kHz WAVs |
+| provider narration, which costs money | fonts and GSAP, copied on init |
+| captured screens and proof media | `node_modules/`, one engine install serves all |
+
+A one-minute film with four alternatives lands around 2 MB tracked. Full layout and rationale:
+[`references/example-project/`](skills/cleantake/references/example-project/README.md).
 
 ## No hype
 
-Every on-screen word and every line of narration goes through a checker before anything is rendered:
+Every on-screen word and every narration line goes through a checker before a single frame renders.
 
 ```
 $ python3 scripts/check_copy.py copy.json
-FAIL  copy.json#0   hype 'introducing'   “Introducing Acme 🚀”
-FAIL  copy.json#0   emoji                “Introducing Acme 🚀”
-FAIL  copy.json#1   hype 'unlock'        “Unlock your workflow!”
-FAIL  copy.json#1   exclamation mark     “Unlock your workflow!”
+FAIL  copy.json#0   hype 'introducing'   "Introducing Acme 🚀"
+FAIL  copy.json#0   emoji                "Introducing Acme 🚀"
+FAIL  copy.json#1   hype 'unlock'        "Unlock your workflow!"
+FAIL  copy.json#1   exclamation mark     "Unlock your workflow!"
 copy: FAIL — 4 fail, 0 warn
 ```
 
-"Sync your notes in 2 seconds" passes. It covers English and Spanish.
+"Sync your notes in 2 seconds" passes. English and Spanish.
 
 ## Install
 
-The repo is private to the Remotely org, so you need access to `remotely-works/cleantake` and a signed-in
-`gh` (or git credentials).
+cleantake is a Claude Code plugin. In any repository:
 
-```bash
-git clone https://github.com/remotely-works/cleantake.git ~/.claude/skills/cleantake
+```
+/plugin install cleantake --marketplace remotely-works/cleantake
 ```
 
-Needs `python3`, `git`, `ffmpeg` and `node` (`brew install ffmpeg node`). The first run sets up the rest in
-`~/.cache/cleantake` (a few minutes, one time).
+On Claude Code before 2.1.275, add the marketplace first:
 
-For ElevenLabs, set your own key in your shell. The skill never asks for it and never stores it.
+```
+/plugin marketplace add remotely-works/cleantake
+/plugin install cleantake@cleantake
+```
+
+Then run setup once. Ask Claude to run it, or find the installed path with `/plugin` and run:
+
+```bash
+bash <plugin-root>/skills/cleantake/scripts/setup.sh   # prints HF and PY
+```
+
+Needs Python 3.12+, Node 22+, npm, FFmpeg and ffprobe (`brew install ffmpeg node python`). Setup installs the
+pinned engine beside the skill and a Python environment in `~/.cache/cleantake`. The repository is private to
+the Remotely org, so you need access and a signed-in `gh` or git credentials.
+
+For narration, put your own key in your shell or the project `.env`. cleantake never asks for it in chat,
+prints it, copies it, or executes `.env`.
 
 ```bash
 export ELEVENLABS_API_KEY=...
+python3 scripts/tts_elevenlabs.py voices --category educational
+python3 scripts/tts_elevenlabs.py voices --gender female --accent american --json
 ```
+
+The [voice catalog](skills/cleantake/references/elevenlabs-voices.json) is local and needs no key to browse. It covers
+conversational, narration, character, social, educational and advertisement styles, with male and female
+choices and marked-not-guessed accents. Legacy default voices expire on December 31, 2026 and only work for
+accounts created before March 2026; the catalog lists current replacements. Audition before generating a full
+script. The [voice guide](skills/cleantake/references/voice.md) covers multi-speaker casting.
+
+## Brands
+
+The default look is plain and borrows no one's identity. Three packs ship, and a pack replaces the palette,
+type, and assets without touching the workflow:
+
+| Pack | Look |
+|---|---|
+| [`hindsight`](skills/cleantake/assets/brands/hindsight/README.md) | hindsight: warm off-white, one inset card, JetBrains Mono, violet for agent work |
+| [`notion`](skills/cleantake/assets/brands/notion/README.md) | calm document: white page, hairline rules, one blue |
+| [`remotely`](skills/cleantake/assets/brands/remotely/README.md) | Remotely: Roobert SemiBold, neutral white or black |
+
+```bash
+$PY scripts/brand.py --brand notion --theme light --out .cleantake/my-film
+$PY scripts/brand.py --brand-dir /path/to/my-brand --theme dark --out .cleantake/my-film
+```
+
+To make a new one, copy either pack, rename it under `assets/brands/`, and replace its looks, CSS, and assets.
+A brand pack is a starting reference, not a skin applied to every frame.
 
 ## What's inside
 
-| Path | What |
-|---|---|
-| `SKILL.md` | the flow: questions, brief, checkpoints, render |
-| `references/style.md` | the house style: colours, type, layout, motion, words, sound |
-| `references/video-types.md` | length, frame and story shape for each type |
-| `references/voice.md` | the four voice options |
-| `looks/` | light and dark looks |
-| `templates/notion.html` | the starter composition |
-| `scripts/` | setup, ElevenLabs narration, the copy checker |
+```
+.claude-plugin/             plugin and marketplace manifests
+commands/cleantake.md       the /cleantake command
+skills/cleantake/
+  SKILL.md                  the workflow
+  scripts/                  setup, project CLI, copy checker, brand, narration
+  references/               style, production, video types, voice, anti-patterns
+  references/hyperframes/   the five engine skills cleantake actually uses
+  references/example-project/  the shape a video takes in your repo
+  assets/                   template, looks, fonts, brand packs
+```
+
+`references/anti-patterns.md` is worth reading even if you never edit the skill. Every row is a real
+production failure and the correction that worked, including several that passed every automated check.
 
 ## Credits
 
-The engine is [onetake](https://github.com/feitangyuan/onetake) by Patrick: the protocol, motion library,
-renderer, sound palette and the check that rejects slideshow-style cuts. cleantake fetches it at a pinned commit
-and doesn't include its code. onetake is licensed PolyForm Noncommercial 1.0.0, so films made with it are for
-noncommercial use.
+Rendered by [Hyperframes](https://github.com/heygen-com/hyperframes), Apache-2.0, whose documentation skills
+are vendored under `references/hyperframes/`. An earlier version of this workflow used
+[onetake](https://github.com/feitangyuan/onetake), which is no longer a dependency.
 
-cleantake's own files are MIT.
+cleantake's own files are MIT. Inter and Geist Mono are SIL OFL 1.1. Remotely's brand assets and Roobert are
+licensed separately for the team's internal use, not under MIT or OFL. GSAP carries its bundled distribution
+licence.

@@ -1,180 +1,196 @@
 ---
 name: cleantake
-description: "Make a clean, Notion-style motion video about the current project — an explainer, launch teaser, feature walkthrough or social short — that shows someone why they should use it. Asks four quick questions first (light or dark, type of video, step-by-step or autopilot, which voice: none, ElevenLabs v4, local Kokoro or your own recording), then builds the film from the real product with the onetake engine: three concepts to pick from, a storyboard, stills, a draft, a 4K final. Always sans-serif, calm, lots of white space, no hype. Never commits or touches the project's git history. Use for: make a video for this project / repo / app / skill / tool, promo or demo video, explainer video, launch video, a video to convince someone to use it, a short for social, 'hazme un vídeo de este proyecto'."
-license: MIT (cleantake's own files). The onetake engine it fetches is PolyForm Noncommercial 1.0.0.
+description: "Make a creative video about the current project. Reads the real repository for evidence, offers alternatives to choose from, and renders with Hyperframes. Use for a promo, demo, explainer, launch teaser, feature walkthrough, social short, release note, or 'hazme un vídeo de este proyecto'. Never commits or opens a PR."
+license: MIT for cleantake's own files. Hyperframes is Apache-2.0. Brand and font licences are separate.
 ---
 
 # cleantake
 
-A video about the project the user is in, made to convince someone to use it. Calm, clear, Notion-like. The
-craft — concepts, carried beats, real UI, motion library, shutter-blur render, sound, the slideshow oracle —
-is **onetake** (github.com/feitangyuan/onetake, © Patrick, noncommercial). cleantake adds the intake, a fixed
-house style, the voice options, checkpoints and a strict no-commit workspace.
+Input: a repository and a request. Output: one or four playable films in `.cleantake/<video-slug>/`, with the
+decision that chose between them.
+
+cleantake owns creative direction, evidence, casting, and review. Hyperframes owns timing, seeking, nested
+playback, Studio editing, audio mixing, capture, and encoding. Read `references/hyperframes/README.md` before
+authoring composition HTML or using an unfamiliar engine command.
+
+`$SKILL` below is this skill's directory, `${CLAUDE_PLUGIN_ROOT}/skills/cleantake` when installed as a plugin.
+
+## 0 · Start from project state
+
+Apply the **first** matching row. Do not evaluate lower rows.
+
+| State | Action |
+|---|---|
+| No `.cleantake/` project for this request | Fresh creation. Run every step below. |
+| A project exists and `project.json` has a `selection` | An **edit of the chosen film**. Keep that parent and its locks. One focused revision. Go to § 5. |
+| A project exists, has batches, no selection | **Resume.** Re-present the latest batch from `out/reviews/`; do not re-render what already rendered. |
+| A project exists with no batches | The brief and concepts survived an interruption. Continue from § 4. |
+| The user asks only to render, check, or open Studio | Do that one operation. Skip intake, evidence, and concepts. |
+| The user asks a question about an existing film | Answer it. Change nothing. |
+
+Never delete or restart an existing project to get a cleaner run. Seal a new batch instead; the old one is the
+record of what a human already saw.
+
+## Output mode
+
+Stated once, because it governs every step:
+
+| Situation | Candidates |
+|---|---|
+| A new video | **four** materially different alternatives |
+| An explicit "feeling lucky" | **one** |
+| Any edit after a human has selected a film | **one** focused revision |
+| That edit, when the user asks for variants | four |
+
+One output is never an AI-picked winner from alternatives nobody saw. Keep the user's chosen parent and their
+locks; do not reopen a settled selection to fill a four-output template. Output mode is independent of
+workflow pace: Checkpoints reviews each stage, Autopilot decides unlocked choices and still stops for music
+and final approval.
 
 ## Always
 
-- **Never commit.** No `git add`, `commit`, `stash`, `checkout`, `reset`, branch or push in the user's project, and
-  no edits to its tracked files. All work lives in `<project>/.cleantake/`, which is excluded locally (step 0) so
-  it never shows up in `git status`.
-- **The style is fixed**: `references/style.md`. Read it before the first concept and re-read its *cringe test*
-  before every checkpoint. It overrides anything in onetake about looks.
-- **Never ask for an API key in chat or write one to a file.** ElevenLabs reads `ELEVENLABS_API_KEY` from the
-  environment; if it's missing, say how to set it and offer the other voices.
-- **Talk like the style**: short, plain, in the user's language. Show, don't narrate the process.
-- The user's videos are noncommercial; don't raise licensing.
+- **Never commit, push, branch, or open a PR**, and never touch the subject's application code or unrelated
+  working-tree changes.
+- **Never print, copy, commit, or execute `.env`.** Load one credential into a child process. Keep secrets,
+  customer data, and account dumps out of project source and metadata.
+- **Ask before choosing background music**, including in Autopilot. A user-named track or an explicit request
+  for the default is approval. Otherwise ask.
+- Keep every presented alternative, every sealed batch, and every decision. Those are small. Renders are not
+  retained; they rebuild from a sealed batch.
+- A brand pack and a theme are **references, not mandatory full-film skins**. White, black, mixed treatments,
+  real product UI, and footage are all valid. Only an explicit user lock makes a creative choice mandatory.
+  Never treat a reference PDF's page decoration as official brand identity.
+- Make plain claims the real system supports. Recorded selections are data capture, not RLHF or a trained model.
 
-## 0 · Setup (silent unless something is missing)
-
-```bash
-SKILL=<this skill's directory>
-bash $SKILL/scripts/setup.sh            # add --kokoro if the user picks Kokoro
-```
-
-Its last three lines give `ONETAKE=…`, `PY=…`, `KPY=…`; use them for every command below. onetake's docs write
-`python3 scripts/x.py` — run that as `$PY $ONETAKE/scripts/x.py`. First run installs packages and Chromium (a few
-minutes); say so in one line before starting it.
-
-Workspace, in the project root:
+## 1 · Setup
 
 ```bash
-mkdir -p .cleantake
-[ -d .git ] && (grep -qxF '.cleantake/' .git/info/exclude 2>/dev/null || echo '.cleantake/' >> .git/info/exclude)
+SKILL="${CLAUDE_PLUGIN_ROOT}/skills/cleantake"   # or this skill's directory
+bash "$SKILL/scripts/setup.sh"                   # prints HF and PY
 ```
 
-Then read `$ONETAKE/SKILL.md` once in full — it is the protocol below, in more depth. Read onetake's
-`references/` files when a step points to them, not all up front.
+Node 22+, Python 3.12+, FFmpeg and ffprobe. The engine and GSAP are pinned by `package-lock.json`; never
+fetch an unpinned engine. One install serves every video project.
 
-## 1 · Intake — four questions, one round
+## 2 · Intake
 
-Parse the invocation first: anything already said ("dark", "teaser", "autopilot", "no voice", "elevenlabs",
-"in Spanish", "vertical") answers its question, so don't ask it again. Ask the rest in **one** AskUserQuestion call:
+Parse what the user already supplied; never ask twice. Ask anything missing in **one round**: theme, type,
+pace, and voice. See `references/video-types.md` and `references/voice.md`. State language, length, and frame
+in the brief.
 
-1. **Theme** — *Light* (white page, near-black type) · *Dark* (graphite page, soft white type) · *Product colours*
-   (the Notion page with the product's own accent colour).
-2. **Type** — *Explainer* (45–75 s, voice, how it works) · *Launch teaser* (15–25 s, music, no voice) ·
-   *Feature walkthrough* (30–60 s, one feature in the real UI) · *Social short* (15–30 s, vertical 9:16).
-   Details and arcs: `references/video-types.md`.
-3. **Pace** — *Checkpoints (Recommended)*: stop for a yes at brief + concepts, storyboard, stills, draft and before
-   the 4K final · *Autopilot*: decide everything, stop only if blocked, show the finished draft.
-4. **Voice** — *None* (music and sound) · *ElevenLabs v4* (best, needs your key) · *Kokoro* (free, runs locally) ·
-   *My own voice* (you record the lines). Mark the type's default as Recommended. Details: `references/voice.md`.
+Casting has three independent axes: speaker count, voice direction, and specific voices. Each is automatic or
+user-locked, in any combination. Lock two speakers and let the voices vary, or lock one host voice and cast
+the rest. Ask only when a request leaves a real conflict. Record the policy and every resolved cast, and tag
+automatic choices as AI, not human taste.
 
-Language: use the language the user is writing in; state it in the brief so they can change it.
+Audition from the shared library before generating anything: `$PY "$SKILL/scripts/tts_elevenlabs.py" auditions`
+lists every voice already playable on this machine, needs no API key, and costs nothing. Only an uncached
+voice is worth a paid call. See `references/voice.md`.
 
-## 2 · Understand the subject
+## 3 · Evidence
 
-Before any concept, know the product as a user would. Read the README, docs, landing page or `package.json` /
-`pyproject.toml` / `SKILL.md`, the main entry points, any screenshots, CHANGELOG for a walkthrough. If it has a UI,
-run it or open its site and take screenshots into `.cleantake/shots/` (onetake §4 rebuilds the UI from them). If
-it's a CLI or library, the "UI" is the terminal and the editor: capture real commands and real output.
+Read the README, the domain docs, and the real entry points. For a video about a change, inspect both the
+working tree and `git diff`, including untracked files; a staged-only or committed-only diff is incomplete.
+Run the product when it helps and capture real commands and screens into the project. Never read `.env` as
+evidence.
 
-Write `.cleantake/brief.md`, ≤ 15 lines:
-
-- **One line**: what it is, in words a stranger understands.
-- **For**: who would use it, and the moment they need it.
-- **Before**: the concrete pain without it (something you can *show*).
-- **Three key things**: each a cause → effect seen in the real product, with where it lives (file, command, screen).
-- **Proof**: one real number or real output.
-- **Ask**: the install command / URL / next step for the end card.
-- **Film**: type · theme · voice · language · length · frame (16:9 or 9:16).
-
-Product-colours theme: `$PY $ONETAKE/scripts/look.py from-shot .cleantake/shots/*.png --faces $SKILL/looks/notion-<light|dark>.json --out .cleantake/look-product.json`,
-then keep only its `accent`/`accent2` on top of the Notion look (style.md → Colour) and `look.py check` it.
-
-## 3 · Concepts — checkpoint 1
-
-onetake §2, with one change: **the look is not a variable**. Write three concepts that differ in their central
-idea (one element that transforms, one camera move through scale, a before/after, a chain of causes, a document
-that builds itself…), each shaped by the type's arc. For each: the hook frame, what carries every boundary, how
-the three key things appear. Never the onetake template's story by default. Drop any concept that fails the
-cringe test.
-
-**Checkpoint 1** (Checkpoints mode): show the brief (compact) and the three concepts, recommend one, ask which.
-Autopilot: pick the strongest, note why in one line, continue.
-
-## 4 · Storyboard and words — checkpoint 2
-
-onetake §3: the beat sheet in `.cleantake/<film>/beats.md` (`t · beat · what moves · what is still · what carries
-into the next`). Vary shot lengths ≥ 4×, at least one ≥ 1.2 s hold, carry every boundary.
-
-All words in two files: `copy.json` (every on-screen string) and, with a voice, `vo/lines.txt`. Then:
+Write a short brief: subject, audience, before-state, three concrete benefits with their evidence, one proof,
+the end-card ask, brand/theme/type/language/length/frame, locks, cast policy, music approval, font fallbacks.
 
 ```bash
-python3 $SKILL/scripts/check_copy.py .cleantake/<film>/copy.json .cleantake/<film>/vo/lines.txt   # --max-words 7 for 9:16
+PROJECT=.cleantake/<video-slug>
+$PY "$SKILL/scripts/video_project.py" init "$PROJECT" --brief "<brief>"
+# --brand <pack under assets/brands/> or --brand-dir <path>, --theme light|dark, --mode lucky,
+# --speaker-count 2 --voice-direction conversational --voices locked.json, --font-dir <licensed fonts>
 ```
 
-Fix until PASS. With a voice: audition now (`references/voice.md`) — 3–5 voices on the same two lines — then
-render the chosen one and run `words` / `plan`; beats are re-timed onto the words.
+Every video lives in `.cleantake/<video-slug>/`. `init` writes a `.gitignore` that keeps source, decisions,
+and paid audio while dropping renders and derived files. Layout and rationale:
+`references/example-project/README.md`. The starter is wiring only, never a finished concept.
 
-**Checkpoint 2**: the beat sheet as a short table, the narration script, the audition files to play. Ask for a yes
-or changes.
+## 4 · Concepts
 
-## 5 · Build and stills — checkpoint 3
+Four materially different approaches within the locks: payoff-first demonstration, before/after, problem to
+proof, a question resolved. Different colours, fonts, or voices alone are not four concepts. Record each one's
+hook, payoff, evidence, carried boundaries, and resolved cast in `metadata/concepts.json`.
 
-onetake §4–5. In `.cleantake/<film>/`: copy `$SKILL/templates/notion.html` as `comp.html`, plus
-`$ONETAKE/lib/motion.js` (and `lib/ui_kit.js` for a rebuilt UI). The starter has the house pieces on the look's
-tokens (page, blocks, to-dos, callout, code chip, cursor, subtitles, end card), the `CALM` springs and onetake's
-render contract. Its demo beats only prove the wiring — delete them and write the concept's own. Read
-`$ONETAKE/templates/comp.html` for patterns the starter lacks (footage frames, sims, staccato), but keep its
-colours and faces out. Apply the look:
+Then apply an **honest read** to each: shorten setup, bring the message-bearing payoff early, and spread
+purposeful motion across the scene instead of one entrance followed by an empty hold. Check reading times and
+narration sync. Record what you actually changed in that candidate's `honest_read`. It is a visible creative
+note, not stored reasoning.
+
+Copy-check the real screen text and spoken lines before anything renders:
 
 ```bash
-$PY $ONETAKE/scripts/look.py apply $SKILL/looks/notion-<light|dark>.json .cleantake/<film>/comp.html --text-from .cleantake/<film>/copy.json
+$PY "$SKILL/scripts/check_copy.py" "$PROJECT/metadata/copy.json" "$PROJECT/audio/a/lines.txt"
 ```
 
-(or `.cleantake/look-product.json`). Use only the look's tokens and faces — style.md lists the moves to prefer and
-the ones to avoid. For 9:16, author at 1080×1920 and pass `--width 1080 --height 1920` to every render/stills call.
+Extract **every** visible string, not only headlines. Use `--allow` to preserve real identifiers and quoted
+code rather than rewriting facts to satisfy a tone default.
+
+## 5 · Author, check, render
+
+**Read `references/anti-patterns.md` first.** Every row there is a real failure that passed a native check.
+
+Author the candidates the mode requires, with seekable timelines and local assets. Nested openings, closings,
+and shared scenes go under `compositions/`. Match host, inner composition, and timeline IDs. Search the
+Hyperframes catalog for a move before hand-authoring it. Ship fonts, licences, GSAP, speech, and approved
+music with the project. HTML timing is authoritative; `project.json` never holds a competing timeline.
 
 ```bash
-$PY $ONETAKE/scripts/probe.py .cleantake/<film>/comp.html
-$PY $ONETAKE/scripts/stills.py .cleantake/<film>/comp.html --times <one per beat> --out .cleantake/<film>/stills.png
+BATCH=$($PY "$SKILL/scripts/video_project.py" seal "$PROJECT" \
+  --request "<the actual request>" --concepts "$PROJECT/metadata/concepts.json")
+$PY "$SKILL/scripts/video_project.py" render "$PROJECT" --batch "$BATCH" --quality draft --fps 30
 ```
 
-Look at the stills yourself first (Read the PNG) against style.md and the cringe test; fix before showing.
+`seal` freezes the source into a content-addressed store and `render` runs the engine's real `check` on every
+candidate before rendering from that frozen manifest. Fix failures in the working sources and seal a new
+batch; never edit a sealed one.
 
-**Checkpoint 3**: the contact sheet. Changes here are cheap; say so.
+Watch every draft and its scene midpoints. Judge motion, brand, type, reading time, sound, captions, and
+factual accuracy. Native checks do not prove taste, narration balance, or that the words on screen are right.
+Present every finished candidate in `out/reviews/<batch-id>.html` with a plain description of each and **no
+recommended winner**.
 
-## 6 · Sound, draft, verify — checkpoint 4
-
-onetake §7 (quiet palette per style.md → Sound; royalty-free music only) and §6 draft render, then §8 verify:
+## 6 · Decide, revise, deliver
 
 ```bash
-$PY $ONETAKE/scripts/render.py .cleantake/<film>/comp.html --out .cleantake/<film>/out/draft.mp4 --sfx .cleantake/<film>/mix.wav
-$PY $ONETAKE/scripts/verify_promo.py .cleantake/<film>/out/draft.mp4 --comp .cleantake/<film>/comp.html --shots <times>
+$PY "$SKILL/scripts/video_project.py" decide "$PROJECT" --stage draft --kind select \
+  --batch "$BATCH" --candidate b --actor-kind human --reviewer "<id>" --reason "<what they actually said>"
+$PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate b --port <free-port>
 ```
 
-Fix failing legs (a narrated film's audio leg failing is structural — onetake explains). Burn subtitles in for
-explainer, walkthrough and social short.
+Record the real response, never an invented reason; write "not supplied" when none was given. A four-output
+review offers select, rank, combine parts, reject all, or reroll; a one-output review offers approve, revise,
+reject, or request variants. Only actual human responses are human preferences.
 
-**Checkpoint 4**: open the draft for the user (`open .cleantake/<film>/out/draft.mp4`), with the verify summary in
-two lines. Ask for a yes or notes; iterate from the step the note belongs to.
+Studio opens a separate review copy, so edits there never mutate a sealed batch. Copy approved edits into the
+working candidates and seal a focused revision. Technical repairs and metadata changes need no variants.
 
-## 7 · Final — checkpoint 5
+For an opening-only change, copy the selected parent and change only its nested scene source, then
+`seal --scope scene --scene-id opening`. A retiming that shifts the rest of the film is a full revision.
 
-Estimate the 4K60 render time from the draft's `.render.json` and say it, then ask before starting (Autopilot
-asks here too — it's the one long, expensive step).
+Ask before the final encode. Only the selected candidate needs delivery quality:
 
 ```bash
-$PY $ONETAKE/scripts/render.py .cleantake/<film>/comp.html --final --out .cleantake/<film>/out/<name>.mp4 --sfx .cleantake/<film>/mix.wav
+$PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution landscape-4k
+# portrait-4k for 9:16; omit --resolution to keep the authored canvas
 ```
 
-Deliver: the path, length, size, and one line on what it shows. Offer to copy it somewhere outside the project
-(Desktop, Movies). Never move it into the tracked tree.
+Hand over the review page, the history, and the final. Deliver files; never publish, upload, or commit them.
 
-## If the user gives a reference clip
+## References
 
-Then onetake §1 is a hard rule: deconstruct it with `analyze_ref.py` before concepts, and match its rhythm numbers
-— but keep cleantake's look, not the reference's.
-
-## Files
-
-| path | what |
+| File | What |
 |---|---|
-| `references/style.md` | the house style: tokens, type, layout, motion, words, sound, the cringe test |
-| `references/video-types.md` | explainer · launch teaser · feature walkthrough · social short: length, frame, arc |
-| `references/voice.md` | none · ElevenLabs v4 · Kokoro · own recording → onetake's narration pipeline |
-| `looks/notion-light.json`, `looks/notion-dark.json` | the two looks, in onetake's look format (`look.py apply / check`) |
-| `templates/notion.html` | starter composition: house pieces on the look tokens, `CALM` springs, a carried end card |
-| `scripts/setup.sh` | finds or fetches onetake (pinned), builds the venv, checks tools; `--kokoro`, `--latest` |
-| `scripts/tts_elevenlabs.py` | ElevenLabs voices and narration in onetake's `vo/<voice>/t<i>.wav` layout |
-| `scripts/check_copy.py` | the no-cringe oracle for on-screen copy and narration (EN + ES) |
+| `references/anti-patterns.md` | **real failures and their corrections. Read before authoring and before presenting.** |
+| `references/example-project/README.md` | project layout, what is tracked and why |
+| `references/video-projects.md` | batch and decision contracts, every command |
+| `references/style.md` | palette, type, layout |
+| `references/code-vocabulary.md` | the `code-*` blocks for diffs, typing, highlights, terminals |
+| `references/production.md` | motion, words, sound, checks |
+| `references/video-types.md` | length, frame, and story shape per type |
+| `references/voice.md` + `elevenlabs-voices.json` | providers, casting, speaker maps |
+| `references/hyperframes/` | the five engine skills cleantake uses |
+| `assets/brands/` | `hindsight`, `notion`, `remotely`; copy one to make another |
+| `assets/template.html` | wiring starter, not a finished film |
