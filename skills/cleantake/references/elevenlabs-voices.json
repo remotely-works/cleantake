@@ -1,0 +1,539 @@
+{
+  "sources": [
+    "https://api.elevenlabs.io/v1/voices",
+    "https://elevenlabs.io/docs/api-reference/voices/voice-library/get-shared",
+    "https://help.elevenlabs.io/hc/en-us/articles/26942950589969-What-are-Default-voices",
+    "https://wavespeed.ai/docs/docs-api/elevenlabs/elevenlabs-voice-id"
+  ],
+  "notes": [
+    "Categories are cleantake recommendations, not exclusive ElevenLabs use-case labels.",
+    "access_scope is internal only: public_marketplace = public Voice Library origin; public_default = ElevenLabs premade voice, not a personal voice; private_account = unshared voice owned by the account; unknown = unverified origin. Availability and expiry are separate.",
+    "A public voice added to My Voices stays public_marketplace. Do not infer private ownership from account membership or professional/cloned voice category.",
+    "Voice Library IDs come from ElevenLabs' official replacement links. Add these voices to My Voices if needed; account and plan limits can apply.",
+    "Marketplace genders and accents were verified by exact voice ID through the authenticated ElevenLabs shared-voices API.",
+    "A null expires_on means no expiry date was announced at verification, not a promise of permanent availability. marketplace_notice_period_days is a removal notice period, not an expiry date.",
+    "Legacy voice genders and accents come from the public ElevenLabs voices API. Legacy voices require an account created before March 2026 and expire on December 31, 2026.",
+    "Prefer verified American English choices when available. Audition replacements before choosing; IDs do not prove access or model compatibility."
+  ],
+  "voices": [
+    {
+      "name": "Darian",
+      "voice_id": "gOupLcAkjEnguROwi4oS",
+      "access_scope": "public_marketplace",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "conversational",
+        "narration",
+        "advertisement"
+      ],
+      "description": "Warm, grounded baritone for stories and brand reads.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=gOupLcAkjEnguROwi4oS"
+    },
+    {
+      "name": "Talia",
+      "voice_id": "OZ0L6eISlOejga3XjDFt",
+      "access_scope": "public_marketplace",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "conversational",
+        "narration",
+        "educational"
+      ],
+      "description": "Warm, soft guide for calm narration and supportive messages.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=OZ0L6eISlOejga3XjDFt"
+    },
+    {
+      "name": "Elara",
+      "voice_id": "WQP7cQUF5aAS6Axh5yaa",
+      "access_scope": "public_marketplace",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "narration",
+        "educational",
+        "advertisement"
+      ],
+      "description": "Crisp professional narrator for clear product demos.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=WQP7cQUF5aAS6Axh5yaa"
+    },
+    {
+      "name": "Caleb",
+      "voice_id": "AaOhDHYJ1XLZk74lXhdE",
+      "access_scope": "public_marketplace",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "conversational",
+        "social_media",
+        "advertisement",
+        "entertainment"
+      ],
+      "description": "Down-to-earth trusted guide with a slight smile in the tone.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=AaOhDHYJ1XLZk74lXhdE"
+    },
+    {
+      "name": "Maisie",
+      "voice_id": "QtY3JBOUKEB5xzrRfOKc",
+      "access_scope": "public_marketplace",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "conversational",
+        "social_media",
+        "advertisement",
+        "entertainment"
+      ],
+      "description": "Friendly, casual neighbor; warm alto for relatable content.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=QtY3JBOUKEB5xzrRfOKc"
+    },
+    {
+      "name": "Kaelen",
+      "voice_id": "10NkTYmU7tSz3Kkl3Lex",
+      "access_scope": "public_marketplace",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "characters",
+        "entertainment"
+      ],
+      "description": "Rugged warrior with a gravelly bass-baritone for character scenes.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=10NkTYmU7tSz3Kkl3Lex"
+    },
+    {
+      "name": "Jade",
+      "voice_id": "g7LVvkPWALzPxOQbF6OE",
+      "access_scope": "public_marketplace",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "characters",
+        "social_media",
+        "entertainment"
+      ],
+      "description": "Upbeat, natural, playful voice for lively characters and social clips.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=g7LVvkPWALzPxOQbF6OE"
+    },
+    {
+      "name": "Lawrence",
+      "voice_id": "ktkP7Nsj67dw2zcplQYt",
+      "access_scope": "public_marketplace",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "educational",
+        "social_media",
+        "advertisement"
+      ],
+      "description": "Bright, articulate, informative voice for lessons and commercial reads.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=ktkP7Nsj67dw2zcplQYt"
+    },
+    {
+      "name": "Eddie",
+      "voice_id": "l7kNoIfnJKPg7779LI2t",
+      "access_scope": "public_marketplace",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "conversational",
+        "educational"
+      ],
+      "description": "Helpful, comforting tenor for patient tutorials.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=l7kNoIfnJKPg7779LI2t"
+    },
+    {
+      "name": "Sawyer",
+      "voice_id": "8dEUmyPMdDdK91vboYih",
+      "access_scope": "public_marketplace",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "narration",
+        "characters",
+        "advertisement",
+        "entertainment"
+      ],
+      "description": "Rich midnight storyteller for noir scenes and premium brand reads.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=8dEUmyPMdDdK91vboYih"
+    },
+    {
+      "name": "Eldrin",
+      "voice_id": "6WwXjDDEMyNmFG95zycZ",
+      "access_scope": "public_marketplace",
+      "gender": "male",
+      "accent": "british",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "narration",
+        "educational",
+        "characters"
+      ],
+      "description": "Crisp British baritone; gritty but controlled for explainers and characters.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=6WwXjDDEMyNmFG95zycZ"
+    },
+    {
+      "name": "Florence",
+      "voice_id": "22N9cF8z0o7y23njdyaY",
+      "access_scope": "public_marketplace",
+      "gender": "female",
+      "accent": "british",
+      "language": "en",
+      "source": "voice_library",
+      "expires_on": null,
+      "marketplace_notice_period_days": 4015,
+      "categories": [
+        "narration",
+        "characters",
+        "entertainment"
+      ],
+      "description": "Atmospheric, lyrical storyteller for immersive scenes.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=22N9cF8z0o7y23njdyaY"
+    },
+    {
+      "name": "Roger",
+      "voice_id": "CwhRBWXzGAHq8TQ4Fs17",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "conversational",
+        "narration"
+      ],
+      "description": "Laid-back, casual, resonant voice.",
+      "replacement": "Darian",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=CwhRBWXzGAHq8TQ4Fs17"
+    },
+    {
+      "name": "Jessica",
+      "voice_id": "cgSgspJ2msm6clMCkdW9",
+      "access_scope": "public_default",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "conversational",
+        "social_media",
+        "characters",
+        "entertainment"
+      ],
+      "description": "Playful, bright, warm voice for casual dialogue and lively clips.",
+      "replacement": "Jade",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=cgSgspJ2msm6clMCkdW9"
+    },
+    {
+      "name": "Brian",
+      "voice_id": "nPczCjzI2devNBz1zQrb",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "narration",
+        "advertisement",
+        "social_media"
+      ],
+      "description": "Deep, resonant, comforting voice for stories and ads.",
+      "replacement": "Sawyer",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=nPczCjzI2devNBz1zQrb"
+    },
+    {
+      "name": "Bella",
+      "voice_id": "hpp4J3VqNfWAUOO0d1Us",
+      "access_scope": "public_default",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "narration",
+        "educational",
+        "advertisement"
+      ],
+      "description": "Professional, bright, warm voice with crisp diction.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=hpp4J3VqNfWAUOO0d1Us"
+    },
+    {
+      "name": "Harry",
+      "voice_id": "SOYHLrjzK2X1ezoPC6cr",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "characters",
+        "entertainment"
+      ],
+      "description": "Rough, fierce warrior for animated character scenes.",
+      "replacement": "Kaelen",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=SOYHLrjzK2X1ezoPC6cr"
+    },
+    {
+      "name": "Laura",
+      "voice_id": "FGY2WhTYpPnrIDTdsKH5",
+      "access_scope": "public_default",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "social_media",
+        "characters",
+        "entertainment"
+      ],
+      "description": "Quirky, sassy, sunny voice for short clips and playful roles.",
+      "replacement": "Elara",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=FGY2WhTYpPnrIDTdsKH5"
+    },
+    {
+      "name": "Liam",
+      "voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "social_media",
+        "entertainment",
+        "advertisement"
+      ],
+      "description": "Energetic, confident creator for reels and shorts.",
+      "replacement": "Lawrence",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=TX3LPaxmHKxFdv7VOQHJ"
+    },
+    {
+      "name": "Eric",
+      "voice_id": "cjVigY5qzO86Huf0OWal",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "conversational",
+        "educational",
+        "advertisement"
+      ],
+      "description": "Smooth, trustworthy tenor for clear explanations.",
+      "replacement": "Eddie",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=cjVigY5qzO86Huf0OWal"
+    },
+    {
+      "name": "Matilda",
+      "voice_id": "XrExE9yKIg1WjnnlVkGX",
+      "access_scope": "public_default",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "educational",
+        "conversational",
+        "narration"
+      ],
+      "description": "Knowledgeable, professional alto for lessons and demos.",
+      "replacement": "Maisie",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=XrExE9yKIg1WjnnlVkGX"
+    },
+    {
+      "name": "Bill",
+      "voice_id": "pqHfZKP75CvOlQylNhV4",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "advertisement",
+        "narration",
+        "educational"
+      ],
+      "description": "Wise, mature, balanced voice for measured brand reads.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=pqHfZKP75CvOlQylNhV4"
+    },
+    {
+      "name": "Sarah",
+      "voice_id": "EXAVITQu4vr4xnSDxMaL",
+      "access_scope": "public_default",
+      "gender": "female",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "advertisement",
+        "entertainment",
+        "narration"
+      ],
+      "description": "Mature, reassuring, confident voice with a professional tone.",
+      "replacement": "Talia",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=EXAVITQu4vr4xnSDxMaL"
+    },
+    {
+      "name": "Chris",
+      "voice_id": "iP95p4xoKVk53GoZ742B",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "american",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "conversational",
+        "entertainment",
+        "social_media"
+      ],
+      "description": "Charming, casual, down-to-earth voice for natural dialogue.",
+      "replacement": "Caleb",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=iP95p4xoKVk53GoZ742B"
+    },
+    {
+      "name": "George",
+      "voice_id": "JBFqnCBsd6RMkjVDRZzb",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "british",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "narration",
+        "characters",
+        "entertainment"
+      ],
+      "description": "Warm, captivating British storyteller.",
+      "replacement": "Eldrin",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=JBFqnCBsd6RMkjVDRZzb"
+    },
+    {
+      "name": "Lily",
+      "voice_id": "pFZP5JQG7iQjIQuC4Bku",
+      "access_scope": "public_default",
+      "gender": "female",
+      "accent": "british",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "narration",
+        "characters",
+        "entertainment"
+      ],
+      "description": "Velvety British actress for warm narration and dramatic roles.",
+      "replacement": "Florence",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=pFZP5JQG7iQjIQuC4Bku"
+    },
+    {
+      "name": "Alice",
+      "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+      "access_scope": "public_default",
+      "gender": "female",
+      "accent": "british",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "educational",
+        "narration"
+      ],
+      "description": "Clear, engaging British educator for e-learning.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=Xb7hH8MSUJpSbSDYk0k2"
+    },
+    {
+      "name": "Daniel",
+      "voice_id": "onwK4e9ZLuTAKqWW03F9",
+      "access_scope": "public_default",
+      "gender": "male",
+      "accent": "british",
+      "language": "en",
+      "source": "legacy_default",
+      "expires_on": "2026-12-31",
+      "categories": [
+        "educational",
+        "narration",
+        "advertisement"
+      ],
+      "description": "Steady British broadcaster for formal explainers.",
+      "library_url": "https://elevenlabs.io/app/voice-library?search=onwK4e9ZLuTAKqWW03F9"
+    },
+    {
+      "name": "Jan Carbonell",
+      "voice_id": "GWh5CaTULhi0UDAl43n9",
+      "aliases": [
+        "Jan",
+        "AI developer"
+      ],
+      "access_scope": "private_account",
+      "gender": "unverified",
+      "accent": null,
+      "language": null,
+      "source": "user_provided",
+      "expires_on": null,
+      "categories": [
+        "conversational",
+        "narration",
+        "educational"
+      ],
+      "description": "Jan Carbonell's own voice. Default for a Jan or AI developer speaker. Requires the owning account's ElevenLabs key, which is shared separately; it resolves to voice_not_found for any other account."
+    }
+  ]
+}

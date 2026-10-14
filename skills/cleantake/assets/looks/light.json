@@ -1,0 +1,32 @@
+{
+  "name": "light",
+  "from": "cleantake",
+  "mood": "plain white page, true-neutral grey type, hairline rules, one restrained blue",
+  "color": {
+    "ground": "#ffffff",
+    "deep": "#f6f6f6",
+    "card": "#ffffff",
+    "line": "#e4e4e4",
+    "mute": "#767676",
+    "ink": "#1a1a1a",
+    "accent": "#1c6fd6",
+    "accent2": "#c2402c"
+  },
+  "type": {
+    "display": {
+      "face": "Inter",
+      "weight": 600,
+      "tracking": -0.03
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 450,
+      "tracking": -0.011
+    },
+    "mono": {
+      "face": "Geist Mono",
+      "weight": 400,
+      "tracking": 0
+    }
+  }
+}

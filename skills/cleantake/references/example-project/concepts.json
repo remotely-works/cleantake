@@ -1,0 +1,26 @@
+{
+  "a": {
+    "title": "The result first",
+    "approach": "Open on a note appearing on a second device with the wifi off, then explain what made that possible.",
+    "honest_read": "Payoff lands at 0.6s. Cut the original two-shot setup. Each later beat adds one piece of evidence.",
+    "casting": { "direction": "plain, unhurried", "speakers": { "host": "Caleb" } }
+  },
+  "b": {
+    "title": "Before and after",
+    "approach": "Run the old flow and the new flow side by side on the same task, with a visible timer on each.",
+    "honest_read": "The timer is the whole argument, so it is on screen from 0.0s. Trimmed the old flow to its slowest step.",
+    "casting": { "direction": "plain, unhurried", "speakers": { "host": "Caleb" } }
+  },
+  "c": {
+    "title": "Problem to proof",
+    "approach": "Start from the support ticket that prompted the work and end on the test that now covers it.",
+    "honest_read": "The ticket reads in 2.1s at this size. Held the proof frame longer than the setup frames.",
+    "casting": { "direction": "plain, unhurried", "speakers": { "host": "Maisie" } }
+  },
+  "d": {
+    "title": "A question answered",
+    "approach": "A new teammate asks why a sync conflict resolved the way it did; the answer walks the real data.",
+    "honest_read": "Question on screen by 0.4s. Motion spread across the explanation instead of one entrance.",
+    "casting": { "direction": "conversational", "speakers": { "newcomer": "Maisie", "guide": "Caleb" } }
+  }
+}

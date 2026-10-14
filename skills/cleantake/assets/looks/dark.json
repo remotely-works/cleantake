@@ -1,0 +1,32 @@
+{
+  "name": "dark",
+  "from": "cleantake",
+  "mood": "near-black page, soft grey type, quiet rules, the same blue lifted for contrast",
+  "color": {
+    "ground": "#141414",
+    "deep": "#1c1c1c",
+    "card": "#212121",
+    "line": "#303030",
+    "mute": "#9a9a9a",
+    "ink": "#ededed",
+    "accent": "#5fa4ec",
+    "accent2": "#e0695a"
+  },
+  "type": {
+    "display": {
+      "face": "Inter",
+      "weight": 600,
+      "tracking": -0.03
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 450,
+      "tracking": -0.011
+    },
+    "mono": {
+      "face": "Geist Mono",
+      "weight": 400,
+      "tracking": 0
+    }
+  }
+}

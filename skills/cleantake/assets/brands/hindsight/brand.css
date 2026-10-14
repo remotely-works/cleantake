@@ -1,0 +1,258 @@
+/* hindsight house style for video.
+ *
+ * Every value here is lifted from the product: app.css for tokens, HomeCover.svelte
+ * for the dusk sky, SkyFrame.svelte for the sign-in glow, ContributionGraph.svelte
+ * for the two heat scales. Sizes are scaled for 1920x1080; the app's five text sizes
+ * (12/13/14/16/22) become the video scale below.
+ *
+ * No @keyframes and no transitions live here on purpose: Hyperframes needs seekable
+ * timelines, so motion is authored with GSAP. The product's timings are in the README
+ * if you want to match them.
+ *
+ * Use one signature per film, not all of them. A frame that is a sky AND a heatmap AND
+ * a metric row is a kitchen sink, not a brand.
+ */
+
+:root {
+  /* The app's semantics. accent is links and focus; agent is what an agent wrote. */
+  --agent: var(--accent2);
+  --human: var(--mute);
+  --mixed: #d9730d;
+  --surface: var(--card);
+  --subtle: var(--deep);
+  --hairline: var(--line);
+
+  /* Radii, straight from the design system: controls, menus, the card. */
+  --r-control: 6px;
+  --r-menu: 8px;
+  --r-card: 12px;
+
+  /* The five sizes, doubled for 1080p, plus a display size for titles. */
+  --t-meta: 24px;
+  --t-ui: 26px;
+  --t-body: 28px;
+  --t-section: 32px;
+  --t-title: 44px;
+  --t-display: 86px;
+
+  /* HomeCover.svelte, light: a pale morning over white. */
+  --wash-sky: rgba(150, 190, 245, 0.6);
+  --wash-violet: rgba(188, 170, 252, 0.55);
+  --wash-warm: rgba(255, 190, 146, 0.7);
+  --wash-rose: rgba(248, 172, 202, 0.6);
+  --dot: rgba(55, 53, 47, 0.16);
+  --grain-opacity: 0.06;
+
+  /* SkyFrame.svelte, light: the frame sign-in and invitations use. */
+  --sky-top: #e4ecfa;
+  --glow-core: rgba(255, 176, 124, 0.85);
+  --glow-mid: rgba(246, 160, 196, 0.62);
+  --glow-rim: rgba(170, 158, 250, 0.42);
+
+  /* ContributionGraph.svelte: warm greys are human, violets are the agent. */
+  --gc-empty: rgba(55, 53, 47, 0.065);
+  --gc-h1: #ece7e0; --gc-h2: #dcd3c6; --gc-h3: #c0b29e; --gc-h4: #9a8a73;
+  --gc-a1: #e4defb; --gc-a2: #c3b6f5; --gc-a3: #9a85e8; --gc-a4: #6d53d4;
+
+  /* Wash centres. Randomised per person per day in the app; fixed here so a render
+     is deterministic. The warm light stays right, so a left-aligned title sits in
+     the calmest part of the frame. Move them per scene if you want. */
+  --warm-x: 77%; --rose-x: 92%; --violet-x: 52%; --sky-x: 14%;
+}
+
+/* Dark keeps to cool light and a touch of magenta: orange at low alpha over grey
+   turns brown. The sky never glows brighter than the text. */
+:root.brand-dark, [data-theme='dark'] {
+  --wash-sky: rgba(56, 116, 220, 0.42);
+  --wash-violet: rgba(120, 90, 240, 0.42);
+  --wash-warm: rgba(168, 84, 230, 0.3);
+  --wash-rose: rgba(200, 84, 200, 0.22);
+  --dot: rgba(255, 255, 255, 0.11);
+  --grain-opacity: 0.1;
+
+  --sky-top: #171e2e;
+  --glow-core: rgba(220, 96, 196, 0.5);
+  --glow-mid: rgba(128, 96, 244, 0.5);
+  --glow-rim: rgba(56, 110, 220, 0.32);
+
+  --gc-empty: rgba(255, 255, 255, 0.055);
+  --gc-h1: #3b3732; --gc-h2: #5c544a; --gc-h3: #82786a; --gc-h4: #ad9f89;
+  --gc-a1: #372f5e; --gc-a2: #54449e; --gc-a3: #7c67e0; --gc-a4: #ac9bff;
+}
+
+html, body, #stage { background: var(--ground); }
+body {
+  color: var(--ink);
+  font-family: var(--text);
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── The one card ─────────────────────────────────────────────────────────────
+   The app is an inset surface on the app background. One card only: sections
+   inside it are separated by space and type, never by nested cards. */
+.hs-inset {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  box-shadow: 0 4px 16px rgba(15, 15, 15, 0.08);
+  overflow: hidden;
+}
+:root.brand-dark .hs-inset, [data-theme='dark'] .hs-inset { box-shadow: none; }
+
+/* ── Signature 1 · the dusk sky ───────────────────────────────────────────────
+   The band at the top of home: four soft washes, a dot lattice that catches the
+   light where the sky is brightest, grain against banding. It has no edge; the
+   art melts into the surface, so the frame starts in colour.
+
+   <div class="hs-cover">
+     <div class="hs-cover-art"><div class="hs-sky-wash"></div><div class="hs-dots"></div>
+       <img class="hs-grain" src="../assets/brand/grain.svg" alt=""></div>
+     <div class="hs-cover-body">…</div>
+   </div> */
+.hs-cover { position: relative; isolation: isolate; }
+.hs-cover-art {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 20%, rgba(0,0,0,.6) 50%, rgba(0,0,0,.18) 75%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 20%, rgba(0,0,0,.6) 50%, rgba(0,0,0,.18) 75%, transparent 100%);
+}
+.hs-sky-wash {
+  position: absolute; inset: -64px;
+  background:
+    radial-gradient(30% 70% at var(--warm-x) 70%, var(--wash-warm), transparent 70%),
+    radial-gradient(24% 60% at var(--rose-x) 18%, var(--wash-rose), transparent 70%),
+    radial-gradient(32% 64% at var(--violet-x) 4%, var(--wash-violet), transparent 72%),
+    radial-gradient(38% 90% at var(--sky-x) 0%, var(--wash-sky), transparent 75%);
+  filter: blur(40px);
+}
+/* A lattice of dots, visible only around the warm light, so the sky reads as a
+   surface with a texture rather than a smudge. 16px in the app; 24px here because
+   a 1080p frame is seen from further away. */
+.hs-dots {
+  position: absolute; inset: 0;
+  background-image: radial-gradient(circle, var(--dot) 1.3px, transparent 1.9px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+  -webkit-mask-image: radial-gradient(40% 110% at var(--warm-x) 40%, #000, transparent 75%);
+  mask-image: radial-gradient(40% 110% at var(--warm-x) 40%, #000, transparent 75%);
+}
+.hs-grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--grain-opacity); mix-blend-mode: overlay; }
+
+/* ── Signature 2 · the sign-in sky ────────────────────────────────────────────
+   SkyFrame: one centred column over a glow rising from below the bottom edge.
+   This is the frame hindsight shows people arriving from outside, which makes it
+   the right frame for a title card and an end card. */
+.hs-skyframe {
+  position: relative;
+  background:
+    radial-gradient(100% 72% at 50% 104%, var(--glow-core), var(--glow-mid) 30%, var(--glow-rim) 54%, transparent 78%),
+    linear-gradient(to bottom, var(--sky-top), transparent 60%),
+    var(--ground);
+}
+
+/* ── The lockup ───────────────────────────────────────────────────────────────
+   The mark beside the wordmark, lowercase, never capitalised. There is no
+   wordmark SVG: it is the product name set in Inter SemiBold. */
+.hs-lockup { display: inline-flex; align-items: center; gap: 14px; }
+.hs-lockup img { width: 44px; height: 44px; border-radius: 12px; display: block; }
+.hs-lockup .name {
+  font-family: var(--display); font-weight: 600; font-size: var(--t-title);
+  letter-spacing: -0.026em; color: var(--ink); text-transform: lowercase;
+}
+
+/* ── The eyebrow ──────────────────────────────────────────────────────────────
+   A violet counter over a section: "3 OF 7 · COMPANIES". Uppercase, letterspaced,
+   small. It is the one place a film should shout, and it shouts quietly. */
+.hs-eyebrow {
+  font-family: var(--text); font-weight: 600; font-size: var(--t-meta);
+  letter-spacing: .16em; text-transform: uppercase; color: var(--agent);
+}
+.hs-label { font-size: var(--t-meta); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); font-weight: 500; }
+
+/* ── The activity row ─────────────────────────────────────────────────────────
+   hindsight's unit of content, and the most recognisable thing in the product:
+   who, the verb, the thing they said in their own words, where, with which
+   harness, and the time. The time reads first and the hash is de-emphasised.
+
+   <div class="hs-row"><img class="hs-avatar" …>
+     <span class="hs-actor">ada</span> <span class="hs-verb">committed</span>
+     <span class="hs-quote">“Bump the version to 1.4.0”</span>
+     <span class="hs-meta">checkout · <span class="hs-harness">Claude Code</span></span>
+     <span class="hs-time">07:58</span></div> */
+.hs-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 16px; row-gap: 4px;
+  align-items: baseline;
+  padding: 14px 18px; border-radius: var(--r-control);
+  font-size: var(--t-body); line-height: 1.35;
+}
+.hs-row + .hs-row { margin-top: 2px; }
+.hs-row.is-hover { background: var(--subtle); }
+.hs-row > .hs-avatar { grid-row: 1 / 3; align-self: center; }
+.hs-row > .hs-line { grid-column: 2; }
+.hs-row > .hs-meta { grid-column: 2; grid-row: 2; }
+.hs-row > .hs-time { grid-column: 3; grid-row: 1; }
+.hs-avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px var(--surface); }
+.hs-actor { font-weight: 600; color: var(--ink); }
+.hs-verb { color: var(--mute); }
+.hs-quote { color: var(--ink); }
+/* Meta is the quiet second line: where it happened and which harness. The harness
+   is secondary text, not violet. Violet is reserved for saying an agent wrote the
+   work itself; spending it on a label empties it of meaning. */
+.hs-meta { color: var(--mute); font-size: var(--t-meta); }
+.hs-time, .hs-hash { font-family: var(--mono); color: var(--mute); font-size: var(--t-meta); }
+.hs-hash { color: var(--ink); opacity: .45; }
+.hs-stack > .hs-avatar + .hs-avatar { margin-left: -12px; }
+
+/* Attribution. Violet is the agent, warm grey is the human, amber is both.
+   This is the product's whole argument, so never use violet as decoration. */
+.hs-agent { color: var(--agent); }
+.hs-human { color: var(--human); }
+.hs-mixed { color: var(--mixed); }
+.hs-agent-fill { background: color-mix(in srgb, var(--agent) 12%, transparent); border-radius: var(--r-control); }
+.hs-human-fill { background: color-mix(in srgb, var(--human) 12%, transparent); border-radius: var(--r-control); }
+
+/* ── The contribution graph ───────────────────────────────────────────────────
+   Two scales on one grid: warm greys for what a person wrote, violets for what an
+   agent wrote. Reading a week as mostly violet is the product in one glance.
+
+   <div class="hs-heat"><i class="l0"></i><i class="a2"></i><i class="h3"></i>…</div> */
+.hs-heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 5px; }
+.hs-heat i { width: 22px; height: 22px; border-radius: 4px; background: var(--gc-empty); display: block; }
+.hs-heat i.h1 { background: var(--gc-h1); } .hs-heat i.h2 { background: var(--gc-h2); }
+.hs-heat i.h3 { background: var(--gc-h3); } .hs-heat i.h4 { background: var(--gc-h4); }
+.hs-heat i.a1 { background: var(--gc-a1); } .hs-heat i.a2 { background: var(--gc-a2); }
+.hs-heat i.a3 { background: var(--gc-a3); } .hs-heat i.a4 { background: var(--gc-a4); }
+.hs-legend { display: inline-flex; align-items: center; gap: 8px; color: var(--mute); font-size: var(--t-meta); }
+.hs-legend i { width: 16px; height: 16px; border-radius: 3px; display: block; }
+
+/* ── Metrics ──────────────────────────────────────────────────────────────────
+   A big tabular number over a quiet label. An em dash when there is nothing,
+   never a zero dressed up as a result. */
+.hs-metric .n { font-family: var(--display); font-weight: 600; font-size: var(--t-display); letter-spacing: -0.03em; line-height: 1; color: var(--ink); }
+.hs-metric .k { color: var(--mute); font-size: var(--t-ui); margin-top: 8px; display: block; }
+
+/* ── The command chip ─────────────────────────────────────────────────────────
+   `$ hindsight init` as the product shows it: a mono line on the subtle surface
+   with a quiet prompt. The one piece of copy a viewer might retype. */
+.hs-chip {
+  display: inline-flex; align-items: center; gap: 12px;
+  background: var(--subtle); border: 1px solid var(--hairline); border-radius: var(--r-control);
+  padding: 12px 16px; font-family: var(--mono); font-size: var(--t-ui); color: var(--ink);
+}
+.hs-chip .p { color: var(--mute); }
+.hs-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--hairline); border-radius: 999px;
+  padding: 4px 14px; font-size: var(--t-meta); color: var(--mute);
+}
+
+/* ── Quiet furniture ──────────────────────────────────────────────────────── */
+.hs-title { font-family: var(--display); font-weight: 600; font-size: var(--t-title); letter-spacing: -0.026em; color: var(--ink); }
+.hs-greeting { font-family: var(--display); font-weight: 600; font-size: var(--t-display); letter-spacing: -0.03em; color: var(--ink); }
+.hs-lead { font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
+.hs-hair { height: 1px; background: var(--hairline); border: 0; margin: 28px 0; }
+.hs-code { font-family: var(--mono); background: var(--subtle); border-radius: var(--r-control); padding: 2px 8px; }
+.hs-dot { color: var(--mute); opacity: .6; padding: 0 6px; }

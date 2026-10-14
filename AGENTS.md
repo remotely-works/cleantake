@@ -1,0 +1,90 @@
+# Working on cleantake
+
+This repo is a Claude Code **plugin**, not an application.
+
+```
+.claude-plugin/plugin.json       the manifest: name, version, author, license
+.claude-plugin/marketplace.json  so `/plugin marketplace add remotely-works/cleantake` works
+commands/cleantake.md            the /cleantake slash command
+skills/cleantake/                the skill itself, self-contained
+  SKILL.md  scripts/  references/  assets/  package.json  node_modules/
+.claude/                         repo-native: a pre-commit gate for working ON cleantake
+```
+
+`.claude/` never ships. It gates commits to this repo, the same way Hyperframes gates its own.
+The plugin ships no hooks: cleantake's rules belong in SKILL.md and in the `.gitignore` that `init` writes,
+not in a guard that is live in every session the user has.
+
+## Setup
+
+`bash skills/cleantake/scripts/setup.sh` prints `HF` and `PY`. It installs the pinned `hyperframes` npm tree
+inside the skill and a Python venv in `~/.cache/cleantake`. Needs Node 22+, Python 3.12+, FFmpeg and ffprobe.
+Paths inside the skill resolve from `scripts/`, two levels below the skill root, so `node_modules`,
+`package.json`, and `assets/` all live in `skills/cleantake/`. Keep them together.
+
+## Two audiences, two rulebooks
+
+This file governs **maintaining cleantake**. `SKILL.md` § Always governs **cleantake making a video in
+someone else's repo**. The product rules are deliberately strict because the agent is a guest in a repo it
+does not own. They are not rules for working here, and copying them into this file makes the package
+unmaintainable. Keep them separate.
+
+## Rules for working here
+
+- **Committing is normal work.** This is our repo. Bump `version` in `.claude-plugin/plugin.json` for any
+  released change, and run `claude plugin validate . --strict` before you do.
+- **Never commit a secret.** `.env` stays untracked and out of the transcript. When a script needs a
+  credential, load that one value into the child process.
+- Changing a product rule means changing `SKILL.md`, not this file.
+
+## Vocabulary
+
+| Term        | Meaning                                                                    |
+| ----------- | -------------------------------------------------------------------------- |
+| Subject     | the product the film explains                                              |
+| Concept     | the visual idea connecting the beats                                       |
+| Candidate   | one complete playable alternative, `a`-`d`                                 |
+| Batch       | a frozen set of candidates for one request                                 |
+| Output mode | `variants` (four) or `lucky` (one)                                         |
+| Decision    | a recorded response, tagged human, ai, or test                             |
+| Selection   | the decision naming the parent of the next revision                        |
+| Cast        | speakers mapped to voices; count, direction, and voices lock independently |
+
+New creations default to `variants`. Explicit "feeling lucky" makes one. After a human selects a film, edits
+default to one focused revision unless variants are asked for. Only actual human responses are human
+preferences; automatic choices are recorded with `--actor-kind ai`.
+
+## Engine notes
+
+The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the five skills we use are in
+`references/hyperframes/`. Read the relevant one before authoring HTML or using an unfamiliar command.
+
+- Style a sub-composition root by **ID inside its `<template>`**. Root-class selectors are rejected, and host
+  stylesheet rules do not reach imported scene roots. Use explicit classes for themed panels, never
+  style-attribute substrings, which animation can reserialize.
+- Keep each scene's captions inside that scene.
+- Give timed speech clips one `data-audio-group="voiceover"` and carve the bed against that group, not a
+  hand-maintained clip list.
+- **Check and render the same rebased index.** Preflight can resolve `data-composition-src` from the project
+  root, so a direct `render --composition candidates/b.html` can pass a check the staged entry failed.
+- Keep `check --json` stdout and GPU diagnostic stderr in separate files. Merging them breaks JSON parsing.
+- FFmpeg loudness analysis writes its JSON object among stderr progress lines. Use `JSONDecoder.raw_decode`.
+- Detached browser jobs must get a stable `TMPDIR`/`TMP`/`TEMP`. Inheriting a tool call's temp dir makes
+  Puppeteer fail `mkdtemp` with `ENOENT` after the call ends.
+- `hyperframes compare` renders variants into one labeled sheet. Check it before hand-rolling a review page.
+- HTML timing is authoritative, including manual Studio edits. `project.json` holds the brief, batches, and
+  selection, never a competing scene timeline.
+
+## Creative rules learned the hard way
+
+- A brand pack is a **reference, not a mandatory full-film skin**. White, black, mixed treatments, real product
+  UI, and footage are all valid. Only an explicit user lock makes a creative choice mandatory.
+- Do not treat a reference PDF's page decoration as official brand identity.
+- Extract **all** visible HTML copy for the copy check, not just headlines and captions, and inspect rendered
+  frames before delivery. Native checks pass on films with wrong text.
+- Preserve quoted code and real identifiers through the copy check with `--allow`; do not rewrite factual
+  source excerpts to satisfy a tone default.
+- Author brand assets into the concept. Auto-inserting a logo before the title reads as a bare boundary.
+- Remotely's design system specifies Roobert SemiBold 600 for display and Inter Regular 400 for body.
+  Those two weights are all their site publishes. Heavier weights in old PDF layouts are not the brand;
+  do not describe SemiBold as a fallback for them, and never extract a subset from the PDF.
