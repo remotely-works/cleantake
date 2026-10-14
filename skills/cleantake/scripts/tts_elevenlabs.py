@@ -5,18 +5,31 @@ One line of lines.txt = one VO line → <out>/t<i>.wav (48 kHz mono, edge silenc
 <out>/<voice>.m4a to listen to. After this, onetake's `vo_tools.py words / plan / subs` run on <out> unchanged.
 
   export ELEVENLABS_API_KEY=...                                    # the user's own key; never written anywhere
-  $PY tts_elevenlabs.py voices                                     # the account's voices: name · id · labels
+  $PY tts_elevenlabs.py auditions                                  # the shared library: what you can play right now
+  $PY tts_elevenlabs.py auditions --voice Caleb                    # its path; generates only if absent
+  $PY tts_elevenlabs.py voices                                     # curated voices: name · id · styles
+  $PY tts_elevenlabs.py voices --account                           # the account's voices: name · id · labels
   $PY tts_elevenlabs.py tts vo/lines.txt --voice Rachel --out vo/rachel --sample     # audition: one joined m4a
   $PY tts_elevenlabs.py tts vo/lines.txt --voice Rachel --out vo/rachel              # every line
   $PY tts_elevenlabs.py tts vo/lines.txt --voice <id> --lines 2,4 --out vo/rachel    # redo some lines
 
+Auditions are cached in ~/.cache/cleantake/auditions (or $CLEANTAKE_CACHE), shared by every project on this
+machine. Check there before paying to re-audition a voice you have already heard.
+
 --model defaults to eleven_v4 (most expressive); eleven_v4_turbo is faster and cheaper, eleven_multilingual_v2
 the steady older option. v4 takes delivery cues as audio tags inside the line ([calm], [warm]) — use them sparingly.
 """
-import argparse, json, os, re, subprocess, sys, urllib.error, urllib.request
+import argparse, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
 
 API = "https://api.elevenlabs.io/v1"
 SR = 48000
+CATALOG = Path(__file__).resolve().parent.parent / "references" / "elevenlabs-voices.json"
+
+
+def catalog():
+    return json.loads(CATALOG.read_text(encoding="utf-8"))["voices"]
 
 
 def key():
@@ -46,10 +59,13 @@ def voices():
 def resolve_voice(v):
     if re.fullmatch(r"[A-Za-z0-9]{20}", v):
         return v, v
+    for x in catalog():
+        if v.lower() in [name.lower() for name in [x["name"], *x.get("aliases", [])]]:
+            return x["voice_id"], x["name"].lower()
     for x in voices():
         if x["name"].lower() == v.lower() or x["name"].lower().startswith(v.lower() + " "):
             return x["voice_id"], x["name"].split()[0].lower()
-    sys.exit(f"tts_elevenlabs: no voice named '{v}' — run `voices` to list them")
+    sys.exit(f"tts_elevenlabs: no voice named '{v}' — run `voices` or `voices --account` to list them")
 
 
 def read_lines(p):
@@ -73,21 +89,84 @@ def trim(x, thr=10 ** (-45 / 20), pad=0.03):
     return x[a:b]
 
 
+def voice_access_scope(v):
+    """Internal origin label; being in My Voices does not make a voice private."""
+    if v.get("category") == "premade":
+        return "public_default"
+    sharing = v.get("sharing") or {}
+    vid = sharing.get("original_voice_id") or v["voice_id"]
+    for x in catalog():
+        if x["voice_id"] == vid:
+            return x["access_scope"]
+    if v.get("is_owner") is True and (not sharing or sharing.get("status") == "disabled"):
+        return "private_account"
+    # Copied voices can report enabled_in_library=false even when their original is public.
+    data = json.loads(call("/shared-voices?" + urllib.parse.urlencode({"search": vid})))
+    if any(x["voice_id"] == vid for x in data["voices"]):
+        return "public_marketplace"
+    return "unknown"  # Do not guess private ownership for unverified or restricted shares.
+
+
 def cmd_voices(a):
-    for x in sorted(voices(), key=lambda x: x["name"]):
-        labels = ", ".join(f"{v}" for v in (x.get("labels") or {}).values() if v)
+    if a.account:
+        entries = voices()
+    else:
+        entries = [x for x in catalog() if (not a.category or a.category in x["categories"])
+                   and (not a.gender or a.gender == x["gender"])
+                   and (not a.accent or a.accent == x["accent"])]
+    if a.json:
+        if a.account:
+            entries = [dict(x, access_scope=voice_access_scope(x)) for x in entries]
+        print(json.dumps(entries, indent=2))
+        return
+    for x in entries:
+        labels = ", ".join(str(v) for v in (x.get("labels") or {}).values() if v) if a.account else \
+            " · ".join([x["gender"], x["accent"] or "accent unverified", ", ".join(x["categories"])])
+        if not a.account and x.get("expires_on"):
+            labels += f" · expires {x['expires_on']}"
         print(f"{x['name'][:28]:28}  {x['voice_id']}  {labels}")
+
+
+def cast(a, lines):
+    """Keep speaker assignments separate from spoken text and subtitle lines."""
+    if a.voice:
+        vid, name = resolve_voice(a.voice)
+        return [(vid, name)] * len(lines), name
+    try:
+        data = json.loads(Path(a.speakers).read_text(encoding="utf-8"))
+        speakers, assignments = data["speakers"], data["lines"]
+        if not isinstance(speakers, dict) or not speakers or \
+                not all(isinstance(k, str) and isinstance(v, str) and v for k, v in speakers.items()):
+            raise ValueError("speakers must map speaker names to voice names or IDs")
+        if not isinstance(assignments, list) or len(assignments) != len(lines):
+            raise ValueError("lines must have one speaker name per nonblank, noncomment script line")
+        for i, speaker in enumerate(assignments, 1):
+            if not isinstance(speaker, str) or speaker not in speakers:
+                raise ValueError(f"line {i}: unknown speaker {speaker!r}")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        sys.exit(f"tts_elevenlabs: invalid speaker map {a.speakers}: {e}")
+    resolved = {speaker: resolve_voice(speakers[speaker]) for speaker in dict.fromkeys(assignments)}
+    return [(resolved[s][0], s) for s in assignments], "cast"
 
 
 def cmd_tts(a):
     import numpy as np, soundfile as sf
-    vid, vname = resolve_voice(a.voice)
     lines = read_lines(a.lines)
-    pick = [int(i) for i in a.pick.split(",")] if a.pick else list(range(1, len(lines) + 1))
+    if not lines:
+        sys.exit("tts_elevenlabs: script has no spoken lines")
+    try:
+        pick = [int(i) for i in a.pick.split(",")] if a.pick else list(range(1, len(lines) + 1))
+        if any(i < 1 or i > len(lines) for i in pick):
+            raise ValueError(f"line numbers must be between 1 and {len(lines)}")
+    except ValueError as e:
+        sys.exit(f"tts_elevenlabs: invalid --lines: {e}")
+    assignments, vname = cast(a, lines)
+    key()  # Fail before making output folders when the key is missing.
     os.makedirs(a.out, exist_ok=True)
     settings = {k: v for k, v in dict(stability=a.stability, similarity_boost=a.similarity, speed=a.speed).items() if v is not None}
     parts, durs = [], []
     for i in pick:
+        vid, speaker = assignments[i - 1]
         body = {"text": lines[i - 1], "model_id": a.model}
         if settings:
             body["voice_settings"] = settings
@@ -98,7 +177,7 @@ def cmd_tts(a):
         if not a.sample:
             sf.write(os.path.join(a.out, f"t{i}.wav"), x, SR)
         parts += [x, np.zeros(int(0.45 * SR), np.float32)]
-        print(f"  t{i}  {durs[-1]:.2f}s  {lines[i - 1][:70]}", file=sys.stderr)
+        print(f"  t{i}  {speaker}  {durs[-1]:.2f}s  {lines[i - 1][:70]}", file=sys.stderr)
     wav = os.path.join(a.out, f"{vname}.wav")
     sf.write(wav, np.concatenate(parts), SR)
     subprocess.run(["ffmpeg", "-v", "quiet", "-y", "-i", wav, "-c:a", "aac", "-b:a", "160k", wav[:-4] + ".m4a"], check=True)
@@ -106,12 +185,86 @@ def cmd_tts(a):
     print(vname, a.model, "lines", pick, f"total {sum(durs):.1f}s →", wav[:-4] + ".m4a")
 
 
+def library():
+    """Auditions live beside the venv, shared by every project on this machine.
+
+    One audition per voice is enough forever: the same two lines, the same model. Regenerating
+    them per video project is a paid call that buys nothing, so look here before spending.
+    """
+    return Path(os.environ.get("CLEANTAKE_CACHE") or Path.home() / ".cache/cleantake") / "auditions"
+
+
+def cmd_auditions(a):
+    root = library()
+    index = root / "auditions.json"
+    known = {}
+    if index.is_file():
+        for entry in json.loads(index.read_text(encoding="utf-8")).get("voices", []):
+            known[entry["name"].lower()] = entry
+
+    if not a.voice:
+        if not known:
+            sys.exit(f"tts_elevenlabs: no audition library at {root}; make one with `auditions --voice <name>`")
+        rows = sorted(known.values(), key=lambda e: e["name"].lower())
+        for e in rows:
+            path = root / e.get("audio", "")
+            mark = " " if path.is_file() else "?"
+            print(f"{mark} {e['name']:<16} {e.get('gender') or '-':<10} {e.get('accent') or '-':<10} "
+                  f"{','.join(e.get('categories') or []) or '-':<42} {path if path.is_file() else 'audio missing'}")
+        print(f"\n{sum(1 for e in rows if (root / e.get('audio', '')).is_file())} of {len(rows)} playable · {root}",
+              file=sys.stderr)
+        return
+
+    entry = known.get(a.voice.lower()) or next(
+        (e for e in known.values() if a.voice.lower() in [n.lower() for n in [e["name"], *e.get("aliases", [])]]
+         or e.get("voice_id") == a.voice), None)
+    cached = (root / entry["audio"]) if entry and entry.get("audio") else None
+    if cached and cached.is_file() and not a.refresh:
+        print(cached)
+        return
+
+    # Not in the library: generate once, into the library, then report the path.
+    voice_id, name = resolve_voice(a.voice)
+    lines_file = root / "lines.txt"
+    if not lines_file.is_file():
+        sys.exit(f"tts_elevenlabs: no audition script at {lines_file}; add two short lines to it first")
+    out = root / name
+    out.mkdir(parents=True, exist_ok=True)
+    args = argparse.Namespace(lines=str(lines_file), voice=a.voice, speakers=None, out=str(out),
+                              model=a.model, pick=None, sample=True, lang=a.lang,
+                              stability=None, similarity=None, speed=None)
+    cmd_tts(args)
+    produced = out / f"{name}.m4a"
+    record = {"name": name if not entry else entry["name"], "voice_id": voice_id,
+              "audio": f"{name}/{name}.m4a", "model": a.model,
+              "generated_at": datetime.now(timezone.utc).isoformat()}
+    data = json.loads(index.read_text(encoding="utf-8")) if index.is_file() else {"voices": []}
+    data["voices"] = [e for e in data.get("voices", []) if e.get("voice_id") != voice_id] + [{**(entry or {}), **record}]
+    index.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(produced)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("voices").set_defaults(fn=cmd_voices)
+    au = sub.add_parser("auditions", help="the shared audition library; generates only what is missing")
+    au.add_argument("--voice", help="print this voice's audition path, generating it only if absent")
+    au.add_argument("--refresh", action="store_true", help="regenerate even when one is cached (costs credits)")
+    au.add_argument("--model", default="eleven_v4")
+    au.add_argument("--lang")
+    au.set_defaults(fn=cmd_auditions)
+    v = sub.add_parser("voices", help="curated choices; no API key needed")
+    v.add_argument("--account", action="store_true", help="list the account's voices instead (needs API key)")
+    v.add_argument("--json", action="store_true", help="print internal voice metadata as JSON")
+    v.add_argument("--category", choices=["conversational", "narration", "characters", "social_media", "educational", "advertisement", "entertainment"])
+    v.add_argument("--gender", choices=["male", "female"])
+    v.add_argument("--accent", choices=["american", "british"])
+    v.set_defaults(fn=cmd_voices)
     t = sub.add_parser("tts")
-    t.add_argument("lines"); t.add_argument("--voice", required=True, help="voice name or id")
+    t.add_argument("lines")
+    voice = t.add_mutually_exclusive_group(required=True)
+    voice.add_argument("--voice", help="catalog/account voice name or voice ID")
+    voice.add_argument("--speakers", help="JSON speaker map: speakers by name, one assignment per script line")
     t.add_argument("--out", required=True); t.add_argument("--model", default="eleven_v4")
     t.add_argument("--lines", dest="pick", help="only these line numbers, e.g. 2,4")
     t.add_argument("--sample", action="store_true", help="audition: write only the joined m4a")

@@ -1,0 +1,11 @@
+{
+  "name": "cleantake",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Four creative alternatives, rendered with Hyperframes",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "hyperframes": "0.8.153",
+    "gsap": "3.14.2"
+  }
+}

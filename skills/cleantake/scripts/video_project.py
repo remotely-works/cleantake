@@ -1,0 +1,619 @@
+#!/usr/bin/env python3
+"""Create one/four-candidate video projects and retain sources, renders, and decisions."""
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import html
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import uuid
+
+from brand import ROOT, prepare
+
+CANDIDATES = ('a', 'b', 'c', 'd')
+SOURCE_ROOTS = ('index.html', 'candidates', 'compositions', 'styles', 'assets', 'audio', 'captions',
+                'media', 'metadata', 'README.md', 'hyperframes.json')
+
+# Written into every project. Keeps what cost money or a human decision; drops what re-renders.
+# Renders come back from a sealed batch; WAVs come back from the provider MP3 in audio/*/raw/;
+# fonts and GSAP come back from the package. None of those belong in the subject's repo.
+PROJECT_GITIGNORE = """\
+# cleantake keeps source, decisions, and anything that cost money or a human choice.
+# Everything below is regenerated, so it stays out of your repository.
+out/
+node_modules/
+assets/fonts/
+assets/vendor/
+
+# Derived 48 kHz WAVs. The paid provider audio in audio/*/raw/ is tracked and
+# `ffmpeg` rebuilds these from it, so only the raw files need to survive.
+audio/**/*.wav
+!audio/**/raw/**
+"""
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def save(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + '.tmp')
+    tmp.write_text(json.dumps(value, indent=2, ensure_ascii=False) + '\n')
+    tmp.replace(path)
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for block in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def identity():
+    return datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:8]
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def engine():
+    executable = ROOT / 'node_modules/.bin/hyperframes'
+    if not executable.is_file():
+        raise ValueError('run bash scripts/setup.sh before using Hyperframes')
+    return str(executable)
+
+
+def run(command, *, cwd=None, log=None):
+    # Keep production source and preference records local. Do not report project data.
+    env = dict(os.environ, DO_NOT_TRACK='1')
+    if log:
+        with log.open('w') as output, log.with_suffix('.stderr.log').open('w') as errors:
+            result = subprocess.run(command, cwd=cwd, env=env, stdout=output, stderr=errors)
+        if result.returncode:
+            raise ValueError(f'{command[0]} {command[1]} failed ({result.returncode}); inspect {log} and {log.with_suffix('.stderr.log')} and fix before retry')
+    else:
+        subprocess.run(command, cwd=cwd, env=env, check=True)
+
+
+def state(project):
+    return load(project / 'project.json')
+
+
+def batch(project, batch_id):
+    folder = project / 'history/batches' / batch_id
+    record = load(folder / 'batch.json')
+    if manifest_digest(record['source_files']) != record['source_sha256']:
+        raise ValueError(f'batch {batch_id}: source manifest changed; restore the original batch.json')
+    return folder, record
+
+
+def read_object(project, record, relative):
+    value = record['source_files'].get(relative)
+    if not value:
+        raise ValueError(f'batch {record["id"]}: {relative} is not in this batch')
+    source = project / 'history/objects' / value[:2] / value
+    if not source.is_file():
+        raise ValueError(f'restore {relative}: object {value[:12]} is missing from history/objects')
+    return source.read_bytes()
+
+
+def media(path):
+    result = subprocess.run(['ffprobe', '-v', 'error', '-show_format', '-show_streams',
+                             '-of', 'json', str(path)], capture_output=True, text=True, check=True)
+    info = json.loads(result.stdout)
+    video = next((s for s in info['streams'] if s['codec_type'] == 'video'), None)
+    if not video or float(info['format']['duration']) <= 0:
+        raise ValueError(f'verify {path}: no playable video; fix and render again')
+    return {'duration': float(info['format']['duration']), 'width': video['width'],
+            'height': video['height'], 'fps': video['avg_frame_rate'],
+            'audio_streams': sum(s['codec_type'] == 'audio' for s in info['streams'])}
+
+
+def policy(value):
+    return {'mode': 'auto', 'value': None} if value == 'auto' else {'mode': 'locked', 'value': value}
+
+
+def init(a):
+    project = a.project.resolve()
+    if project.exists():
+        raise ValueError(f'init {project}: directory exists; use a new video slug')
+    count = policy(a.speaker_count)
+    if count['mode'] == 'locked':
+        count['value'] = int(count['value'])
+        if count['value'] < 1:
+            raise ValueError('speaker count must be auto or a positive integer; use voice=none for silence')
+    voices = load(a.voices) if a.voices else None
+    if voices is not None and (not isinstance(voices, dict) or not voices or
+                               not all(isinstance(v, str) and v for v in voices.values())):
+        raise ValueError('locked voices must be a nonempty object mapping roles to voice names or IDs')
+    casting = {'speaker_count': count, 'direction': policy(a.voice_direction),
+               'voices': {'mode': 'locked' if voices else 'auto', 'value': voices}}
+    constraints = load(a.constraints) if a.constraints else {}
+    if not isinstance(constraints, dict):
+        raise ValueError('constraints must be a JSON object of user-locked choices')
+    pack = a.brand_dir or (ROOT / 'assets/brands' / a.brand if a.brand else None)
+    if pack and not pack.is_dir():
+        raise ValueError(f'select brand {pack}: no such pack; see assets/brands/ or pass --brand-dir')
+    # Validate brand and font inputs before making the project visible.
+    with tempfile.TemporaryDirectory(prefix='cleantake-init-') as tmp:
+        staged = Path(tmp)
+        look = prepare(staged, pack=pack, theme=a.theme, font_dir=a.font_dir)
+        for name in ('candidates', 'compositions/shared', 'media/product', 'media/proof',
+                     'audio', 'captions', 'assets/vendor', 'out/previews', 'out/scenes', 'out/final'):
+            (staged / name).mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / 'node_modules/gsap/dist/gsap.min.js', staged / 'assets/vendor/gsap.min.js')
+        (staged / '.gitignore').write_text(PROJECT_GITIGNORE)
+        template = (ROOT / 'assets/template.html').read_text()
+        for candidate in (CANDIDATES if a.mode == 'variants' else ('a',)):
+            (staged / f'candidates/{candidate}.html').write_text(template.replace('__CANDIDATE__', candidate))
+        (staged / 'index.html').write_text(template.replace('__CANDIDATE__', 'main').replace('../', ''))
+        save(staged / 'metadata/casting.json', casting)
+        save(staged / 'metadata/attribution.json', {'music': None, 'approval': None})
+        save(staged / 'hyperframes.json', {'name': project.name})
+        save(staged / 'project.json', {'schema_version': 1, 'id': identity(), 'name': project.name,
+             'brief': a.brief, 'constraints': constraints, 'brand': {'name': look['name'], 'theme': a.theme},
+             'casting_policy': casting, 'output_mode': a.mode, 'batches': [], 'selection': None})
+        (staged / 'README.md').write_text(f'# {project.name}\n\n{a.brief}\n\n'
+            '## Music approval and attribution\n\nNo music selected. Ask before adding a track.\n'
+            'If the user explicitly requests the default: Stargazer by Alien_I_Trust, '
+            'https://freesound.org/people/Alien_I_Trust/sounds/785736/, currently verified as CC0 1.0. '
+            'Credit any edits. Record actual approval in metadata/attribution.json.\n\n'
+            '## Review history\n\n`history/` keeps every sealed batch and every recorded decision, including '
+            'rejected alternatives. Those are small and are tracked. Renders in `out/` and the derived WAVs '
+            'are regenerated from a sealed batch and the provider audio in `audio/*/raw/`, so `.gitignore` '
+            'keeps them out of the repository. Never delete a decision or an authored source.\n')
+        shutil.copytree(staged, project)
+    print(project)
+
+
+def validate_concepts(project, concepts, casting, *, mode='variants', parent=None):
+    expected = set(CANDIDATES) if mode == 'variants' else {parent['candidate_id'] if parent else 'a'}
+    if set(concepts) != expected:
+        raise ValueError(f'{mode} mode requires exactly {", ".join(sorted(expected))}; selected edits default to one candidate, or request --mode variants')
+    for candidate, concept in concepts.items():
+        for field in ('title', 'approach', 'honest_read'):
+            if not concept.get(field):
+                raise ValueError(f'{candidate}: missing {field}; describe its real creative difference and pacing review')
+        cast = concept.get('casting', {})
+        speakers = cast.get('speakers', {})
+        if casting['speaker_count']['mode'] == 'locked' and len(speakers) != casting['speaker_count']['value']:
+            raise ValueError(f'{candidate}: speaker count violates the user lock')
+        if casting['direction']['mode'] == 'locked' and cast.get('direction') != casting['direction']['value']:
+            raise ValueError(f'{candidate}: voice direction violates the user lock')
+        for role, voice in (casting['voices']['value'] or {}).items():
+            if speakers.get(role) != voice:
+                raise ValueError(f'{candidate}: voice for {role} violates the user lock')
+        if not (project / f'candidates/{candidate}.html').is_file():
+            raise ValueError(f'{candidate}: missing authored HTML')
+    if mode == 'variants' and len({c['approach'] for c in concepts.values()}) != 4:
+        raise ValueError('each candidate needs a different approach, not only a different colour or voice')
+
+
+def source_files(project):
+    files = []
+    for name in SOURCE_ROOTS:
+        base = project / name
+        if base.is_symlink():
+            raise ValueError(f'archive {name}: copy the real asset directory, not a symlink')
+        paths = [base] if base.is_file() else sorted(base.rglob('*')) if base.exists() else []
+        for path in paths:
+            relative = path.relative_to(project)
+            if any(p.startswith('.env') or p in ('node_modules', '.git', '.hyperframes') for p in relative.parts):
+                continue
+            if path.is_symlink():
+                raise ValueError(f'archive {relative}: symlinks are not portable; copy the real asset into the project')
+            if path.is_file():
+                files.append(path)
+    return files
+
+
+def scene_source(source, scene_id):
+    class Slots(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.tags = []
+
+        def handle_starttag(self, tag, attrs):
+            values = dict(attrs)
+            if values.get('data-composition-id') == scene_id and values.get('data-composition-src'):
+                self.tags.append((self.get_starttag_text(), values['data-composition-src']))
+    slots = Slots()
+    slots.feed(source)
+    if len(slots.tags) != 1:
+        raise ValueError(f'scene {scene_id}: need exactly one nested host with data-composition-src')
+    tag, path = slots.tags[0]
+    normalized = re.sub(r'(data-composition-src=)([\"\'])(.*?)\2', r'\1\2SCENE_SOURCE\2', tag)
+    return source.replace(tag, normalized, 1), path
+
+
+def validate_scene(project, parent, scene_id, candidates=CANDIDATES):
+    folder, record = batch(project, parent['batch_id'])
+    original = read_object(project, record, f'candidates/{parent["candidate_id"]}.html').decode()
+    baseline, _ = scene_source(original, scene_id)
+    prefix = f'compositions/alternatives/{scene_id}/'
+    for candidate in candidates:
+        source, relative = scene_source((project / f'candidates/{candidate}.html').read_text(), scene_id)
+        path = os.path.normpath(str(Path('candidates') / relative))
+        if source != baseline:
+            raise ValueError(f'{candidate}: changes outside {scene_id}; copy the selected parent entry and change only the scene source')
+        if not path.startswith(prefix) or not (project / path).is_file():
+            raise ValueError(f'{candidate}: put the replacement under {prefix} and reference its local HTML')
+    for path, expected in record['source_files'].items():
+        if path in {f'candidates/{c}.html' for c in candidates} or path.startswith(prefix) or path == 'metadata/concepts.json':
+            continue
+        current = project / path
+        if not current.is_file() or digest(current) != expected:
+            raise ValueError(f'scene {scene_id}: unrelated asset {path} changed; restore it or request a full-video revision')
+
+
+def seal(a):
+    project = a.project.resolve()
+    current = state(project)
+    concepts = load(a.concepts)
+    parent = current['selection']
+    mode = a.mode or ('lucky' if parent else current.get('output_mode', 'variants'))
+    validate_concepts(project, concepts, current['casting_policy'], mode=mode, parent=parent)
+    if a.scope == 'scene' and not a.scene_id:
+        raise ValueError('scene batch requires --scene-id and a selected parent revision')
+    if a.scope == 'scene' and not parent:
+        raise ValueError('scene batch requires a selected parent; record the actual human selection first')
+    if parent:
+        batch(project, parent['batch_id'])
+    if a.scope == 'scene':
+        validate_scene(project, parent, a.scene_id, concepts)
+    attribution = load(project / 'metadata/attribution.json')
+    if attribution.get('music'):
+        approval = attribution.get('approval') or {}
+        decision_id = approval.get('decision_id')
+        approval_path = project / 'history/decisions' / f'{decision_id}.json'
+        if not decision_id or not approval_path.is_file():
+            raise ValueError('music needs an actual human approval decision; ask and record it before sealing')
+        approved = load(approval_path)
+        track = attribution['music']
+        chosen = (approved.get('presented') or {}).get('track', {})
+        if (approved['actor']['kind'] != 'human' or approved['kind'] != 'approve' or
+                approved['context'] != 'music' or
+                any(chosen.get(k) != track.get(k) for k in ('title', 'creator', 'url', 'license'))):
+            raise ValueError('music approval does not match this track; record the actual human approval with --context music and --presented containing track')
+        if not all(track.get(key) for key in ('title', 'creator', 'url', 'license')):
+            raise ValueError('music attribution needs title, creator, url, and license')
+        marker = '\n## Selected music\n'
+        readme = (project / 'README.md').read_text().split(marker)[0]
+        (project / 'README.md').write_text(readme + marker + '\n' +
+            f'{track["title"]} by {track["creator"]}. {track["url"]}. {track["license"]}. '
+            f'Changes: {track.get("changes", "None recorded")}\n')
+    save(project / 'metadata/concepts.json', concepts)
+    batch_id = identity()
+    folder = project / 'history/batches' / batch_id
+    folder.mkdir(parents=True)
+    hashes = store_objects(project, source_files(project))
+    versions = {'hyperframes': load(ROOT / 'node_modules/hyperframes/package.json')['version'],
+                'gsap': load(ROOT / 'node_modules/gsap/package.json')['version'],
+                'node': subprocess.check_output(['node', '--version'], text=True).strip(),
+                'ffmpeg': subprocess.check_output(['ffmpeg', '-version'], text=True).splitlines()[0],
+                'dependency_lock_sha256': digest(ROOT / 'package-lock.json')}
+    record = {'schema_version': 1, 'id': batch_id, 'created_at': now(), 'request': a.request,
+              'scope': {'kind': a.scope, 'scene_id': a.scene_id}, 'parent': parent, 'output_mode': mode,
+              'constraints': current['constraints'], 'brand': current['brand'],
+              'casting_policy': current['casting_policy'], 'music': attribution,
+              'candidates': concepts, 'source_files': hashes,
+              'source_sha256': manifest_digest(hashes), 'tool_versions': versions}
+    save(folder / 'batch.json', record)
+    current['batches'].append(batch_id)
+    save(project / 'project.json', current)
+    print(batch_id)
+
+
+def as_index(source, entry):
+    # Rebase HTML asset attributes when staging an entry as index.html for check/Studio.
+    # Keep scripts and CSS in local files; arbitrary dynamic JS URLs cannot be rebased.
+    def replace(match):
+        key, quote, value = match.groups()
+        if not value or value.startswith(('/', '#', 'data:', 'http:', 'https:')):
+            return match.group(0)
+        target = os.path.normpath(str(Path(entry).parent / value))
+        return f'{key}={quote}{target}{quote}'
+    return re.sub(r'(\b(?:src|href|data-composition-src))=([\"\'])(.*?)\2', replace, source)
+
+
+def store_objects(project, files):
+    """Freeze every source file into a content-addressed store shared by all batches.
+
+    A batch is then a manifest of hashes, not a copy of the project. Narration and captured
+    media are identical across revisions, so they are stored once instead of once per batch.
+    """
+    objects = project / 'history/objects'
+    hashes = {}
+    for path in files:
+        value = digest(path)
+        hashes[str(path.relative_to(project))] = value
+        target = objects / value[:2] / value
+        if target.is_file():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        staged = target.with_name(target.name + '.tmp')
+        shutil.copyfile(path, staged)
+        staged.replace(target)
+    return hashes
+
+
+def manifest_digest(hashes):
+    return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+
+
+def unpack(project, record, target):
+    """Rebuild a sealed batch's exact source tree from its manifest and the object store."""
+    if manifest_digest(record['source_files']) != record['source_sha256']:
+        raise ValueError(f"batch {record['id']}: manifest does not match its recorded digest; the record was altered")
+    objects = project / 'history/objects'
+    for relative, value in record['source_files'].items():
+        source = objects / value[:2] / value
+        if not source.is_file():
+            raise ValueError(f'restore {relative}: object {value[:12]} is missing from history/objects')
+        destination = Path(target) / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+
+
+def render(a):
+    project = a.project.resolve()
+    folder, record = batch(project, a.batch)
+    receipt_file = folder / 'renders.json'
+    receipts = load(receipt_file) if receipt_file.exists() else {}
+    for candidate in record['candidates']:
+        if candidate in receipts:
+            if receipts[candidate]['quality'] != a.quality or receipts[candidate]['fps'] != a.fps:
+                raise ValueError('resume with the original quality and fps; do not replace already presented outputs')
+            path = project / receipts[candidate]['path']
+            if not path.is_file() or digest(path) != receipts[candidate]['sha256']:
+                raise ValueError(f'{candidate}: retained render changed; restore it, do not silently replace a presented alternative')
+            continue
+        output = project / 'out' / ('scenes' if record['scope']['kind'] == 'scene' else 'previews') / a.batch / f'{candidate}.mp4'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        if output.exists():
+            raise ValueError(f'{output}: render from a prior interrupted attempt exists; inspect it and move it aside before retry')
+        with tempfile.TemporaryDirectory(prefix='cleantake-render-') as tmp:
+            staged = Path(tmp)
+            unpack(project, record, staged)
+            entry = f'candidates/{candidate}.html'
+            (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
+            check_log = folder / f'{candidate}-check.json'
+            run([engine(), 'check', str(staged), '--json'], log=check_log)
+            check = load(check_log)
+            if not check.get('ok') or check.get('browserSkipped'):
+                raise ValueError(f'{candidate}: browser check did not pass; inspect {check_log}')
+            command = [engine(), 'render', str(staged),
+                       '--quality', a.quality, '--fps', str(a.fps), '--workers', '1',
+                       '--output', str(output), '--strict']
+            run(command, log=folder / f'{candidate}-render.log')
+        info = media(output)
+        receipts[candidate] = {'path': str(output.relative_to(project)), 'sha256': digest(output),
+                               'created_at': now(), 'quality': a.quality, 'fps': a.fps, 'media': info}
+        save(receipt_file, receipts)
+        print(f'{candidate}: {output} ({info["duration"]:.2f}s, {info["width"]}x{info["height"]})')
+    review(project, record, receipts)
+
+
+def review(project, record, receipts):
+    single = len(record['candidates']) == 1
+    title = 'One video to review' if single else 'Four creative alternatives'
+    actions = ('Approve, revise, reject, or request four variants.' if single else
+               'Select, rank, combine parts, reject all, or request a new batch.')
+    panels = []
+    for candidate in record['candidates']:
+        concept = record['candidates'][candidate]
+        path = '../' + receipts[candidate]['path'].removeprefix('out/')
+        panels.append(f'<section><h2>{candidate.upper()}: {html.escape(concept["title"])}</h2>'
+                      f'<p>{html.escape(concept["approach"])}</p>'
+                      f'<video controls preload="metadata" src="{html.escape(path, quote=True)}"></video></section>')
+    destination = project / f'out/reviews/{record["id"]}.html'
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text('<!doctype html><html lang="en"><meta charset="UTF-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title>'
+        '<style>body{margin:24px;font:16px system-ui;background:#fff;color:#222}main{display:grid;'
+        'grid-template-columns:repeat(' + ('1' if single else '2') + ',minmax(0,1fr));gap:32px}video{width:100%}h2{font-size:22px}'
+        'p{line-height:1.5}@media(max-width:720px){main{grid-template-columns:1fr}}</style><h1>' + title + '</h1><p>' + actions +
+        ' Record your response with video_project.py decide.</p>'
+        '<main>' + ''.join(panels) + '</main></html>')
+    print(f'review: {destination}')
+
+
+def decide(a):
+    project = a.project.resolve()
+    current = state(project)
+    if a.kind in ('select', 'rank', 'combine', 'reject_all', 'reroll') and not a.batch:
+        raise ValueError(f'{a.kind} requires --batch')
+    if a.kind == 'select' and not a.candidate:
+        raise ValueError('select requires --candidate')
+    ranking = a.ranking.split(',') if a.ranking else None
+    if a.kind == 'rank' and (not ranking or len(ranking) < 2 or len(set(ranking)) != len(ranking)
+                             or not set(ranking) <= set(CANDIDATES)):
+        raise ValueError('rank requires --ranking a,b,... with at least two distinct candidates')
+    parts = load(a.parts) if a.parts else None
+    if a.kind == 'combine' and not parts:
+        raise ValueError('combine requires --parts with scene -> {batch_id, candidate_id} records')
+    presented = load(a.presented) if a.presented else None
+    if not a.batch and not presented:
+        raise ValueError('earlier-stage decisions require --presented with the exact options and artifact hashes')
+    record, receipts = None, None
+    if a.batch:
+        folder, record = batch(project, a.batch)
+        if not (folder / 'renders.json').is_file():
+            raise ValueError('render every candidate in this batch before recording a decision')
+        receipts = load(folder / 'renders.json')
+        if set(receipts) != set(record['candidates']):
+            raise ValueError('present every playable candidate in this batch before recording a decision')
+        if a.candidate and a.candidate not in record['candidates']:
+            raise ValueError(f'{a.candidate}: candidate is not in the presented batch')
+        if ranking and not set(ranking) <= set(record['candidates']):
+            raise ValueError('ranking contains candidates that were not presented in this batch')
+        for candidate, receipt in receipts.items():
+            path = project / receipt['path']
+            if not path.is_file() or digest(path) != receipt['sha256']:
+                raise ValueError(f'{candidate}: presented video missing or changed; restore before recording preference')
+        presented = {'batch_id': a.batch, 'source_sha256': record['source_sha256'], 'renders': receipts}
+    if a.kind == 'combine' and (not isinstance(parts, dict) or not all(isinstance(p, dict) for p in parts.values())):
+        raise ValueError('parts must map scene names to batch_id and candidate_id objects')
+    if parts:
+        for scene, part in parts.items():
+            parent_folder, _ = batch(project, part['batch_id'])
+            alternatives = load(parent_folder / 'renders.json')
+            if part['candidate_id'] not in alternatives:
+                raise ValueError(f'combine {scene}: candidate was not rendered')
+            retained = alternatives[part['candidate_id']]
+            path = project / retained['path']
+            if not path.is_file() or digest(path) != retained['sha256']:
+                raise ValueError(f'combine {scene}: retained output changed; restore it before recording the combination')
+    decision = {'schema_version': 1, 'id': identity(), 'created_at': now(), 'stage': a.stage,
+                'actor': {'kind': a.actor_kind, 'id': a.reviewer}, 'kind': a.kind,
+                'context': a.context, 'presented': presented, 'batch_id': a.batch,
+                'candidate_id': a.candidate, 'ranking': ranking, 'parts': parts,
+                'reason': a.reason, 'request': record['request'] if record else current['brief'],
+                'constraints': record['constraints'] if record else current['constraints']}
+    event_file = project / 'history/decisions' / f'{decision["id"]}.json'
+    if not a.batch:
+        # An earlier-stage decision still pins exactly what the human saw, but through the
+        # shared object store rather than another full copy of the project.
+        hashes = store_objects(project, source_files(project))
+        decision['source_snapshot'] = {'files': hashes, 'sha256': manifest_digest(hashes)}
+    save(event_file, decision)
+    if a.kind == 'select':
+        current['selection'] = {'batch_id': a.batch, 'candidate_id': a.candidate, 'decision_id': decision['id']}
+        save(project / 'project.json', current)
+    print(decision['id'])
+
+
+def final(a):
+    project = a.project.resolve()
+    selected = state(project)['selection']
+    if not selected:
+        raise ValueError('final: no selection; record the human choice first')
+    folder, record = batch(project, selected['batch_id'])
+    candidate = selected['candidate_id']
+    delivery_id = identity()
+    output = project / f'out/final/{delivery_id}.mp4'
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='cleantake-final-') as tmp:
+        staged = Path(tmp)
+        unpack(project, record, staged)
+        entry = f'candidates/{candidate}.html'
+        (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
+        command = [engine(), 'render', str(staged),
+                   '--quality', 'delivery', '--fps', str(a.fps), '--workers', '1',
+                   '--output', str(output), '--strict']
+        if a.resolution:
+            command += ['--resolution', a.resolution]
+        run(command, log=output.with_suffix('.log'))
+    save(output.with_suffix('.json'), {'schema_version': 1, 'id': delivery_id, 'selection': selected,
+         'source_sha256': record['source_sha256'], 'sha256': digest(output), 'media': media(output),
+         'created_at': now(), 'tool_versions': record['tool_versions']})
+    print(output)
+
+
+def studio(a):
+    project = a.project.resolve()
+    folder, record = batch(project, a.batch)
+    if a.candidate not in record['candidates']:
+        raise ValueError(f'{a.candidate}: candidate is not in this batch')
+    # A review copy is separate from editable sources and the immutable source archive.
+    staged = project / f'out/studio/{a.batch}-{a.candidate}'
+    if not staged.exists():
+        unpack(project, record, staged)
+        entry = f'candidates/{a.candidate}.html'
+        (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
+    run([engine(), 'preview', str(staged), '--background', '--no-open', '--port', str(a.port)])
+    print('Studio edits in this review copy are not silently applied to a sealed batch. '
+          'Copy approved edits into working candidates and seal a new batch.')
+
+
+def preferences(a):
+    project = a.project.resolve()
+    rows = [load(p) for p in sorted((project / 'history/decisions').glob('*.json'))]
+    for row in rows:
+        if row['actor']['kind'] != 'human':
+            continue
+        if row['batch_id']:
+            _, record = batch(project, row['batch_id'])
+            row['batch'] = record
+        print(json.dumps(row, ensure_ascii=False))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    subs = ap.add_subparsers(dest='command', required=True)
+    p = subs.add_parser('init')
+    p.add_argument('project', type=Path)
+    p.add_argument('--brief', required=True)
+    p.add_argument('--brand', help='a pack name under assets/brands/; omit for the default look')
+    p.add_argument('--brand-dir', type=Path, help='a brand pack outside the package')
+    p.add_argument('--theme', choices=('light', 'dark'), default='light')
+    p.add_argument('--font-dir', type=Path)
+    p.add_argument('--constraints', type=Path)
+    p.add_argument('--speaker-count', default='auto')
+    p.add_argument('--voice-direction', default='auto')
+    p.add_argument('--voices', type=Path, help='locked role -> voice names/IDs')
+    p.add_argument('--mode', choices=('variants', 'lucky'), default='variants', help='four alternatives, or one feeling-lucky creation')
+    p.set_defaults(function=init)
+    p = subs.add_parser('seal')
+    p.add_argument('project', type=Path)
+    p.add_argument('--request', required=True)
+    p.add_argument('--concepts', type=Path, required=True)
+    p.add_argument('--scope', choices=('video', 'scene'), default='video')
+    p.add_argument('--scene-id')
+    p.add_argument('--mode', choices=('variants', 'lucky'), help='override output count; selected edits default to lucky')
+    p.set_defaults(function=seal)
+    p = subs.add_parser('render')
+    p.add_argument('project', type=Path)
+    p.add_argument('--batch', required=True)
+    p.add_argument('--quality', choices=('draft', 'looks'), default='draft')
+    p.add_argument('--fps', type=int, default=30)
+    p.set_defaults(function=render)
+    p = subs.add_parser('decide')
+    p.add_argument('project', type=Path)
+    p.add_argument('--stage', choices=('brief', 'concept', 'casting', 'storyboard', 'stills', 'draft', 'final'), required=True)
+    p.add_argument('--actor-kind', choices=('human', 'ai', 'test'), required=True)
+    p.add_argument('--reviewer', required=True, help='stable reviewer identifier; no credentials')
+    p.add_argument('--kind', choices=('approve', 'revise', 'select', 'rank', 'combine', 'reject_all', 'reroll'), required=True)
+    p.add_argument('--batch')
+    p.add_argument('--candidate', choices=CANDIDATES)
+    p.add_argument('--ranking')
+    p.add_argument('--parts', type=Path)
+    p.add_argument('--presented', type=Path, help='exact earlier-stage alternatives and source/artifact hashes')
+    p.add_argument('--reason', required=True)
+    p.add_argument('--context', default='')
+    p.set_defaults(function=decide)
+    p = subs.add_parser('final')
+    p.add_argument('project', type=Path)
+    p.add_argument('--fps', type=int, default=30)
+    p.add_argument('--resolution', choices=('landscape-4k', 'portrait-4k', 'square-4k'))
+    p.set_defaults(function=final)
+    p = subs.add_parser('studio')
+    p.add_argument('project', type=Path)
+    p.add_argument('--batch', required=True)
+    p.add_argument('--candidate', choices=CANDIDATES, required=True)
+    p.add_argument('--port', type=int, default=3002)
+    p.set_defaults(function=studio)
+    p = subs.add_parser('preferences')
+    p.add_argument('project', type=Path)
+    p.set_defaults(function=preferences)
+    p = subs.add_parser('status')
+    p.add_argument('project', type=Path)
+    p.set_defaults(function=lambda a: print(json.dumps(state(a.project.resolve()), indent=2)))
+    a = ap.parse_args()
+    try:
+        a.function(a)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
+        ap.error(f'{a.command} {a.project}: {e}')
+
+
+if __name__ == '__main__':
+    main()
