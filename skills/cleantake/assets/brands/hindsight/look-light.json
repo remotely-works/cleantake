@@ -1,13 +1,13 @@
 {
   "name": "hindsight-light",
-  "from": "hindsight docs/design-system.md",
-  "mood": "warm off-white page, one white inset card, hairlines, Notion-like calm; blue for links, violet for agent attribution",
+  "from": "hindsight apps/web/src/app.css",
+  "mood": "off-white page under a dusk sky, one white inset card, hairlines; blue for links, violet where an agent did the work",
   "color": {
-    "ground": "#f7f7f5",
-    "deep": "#f7f7f5",
+    "ground": "#fbfbfa",
+    "deep": "#f9f9f8",
     "card": "#ffffff",
     "line": "#e6e6e3",
-    "mute": "#787774",
+    "mute": "#73726e",
     "ink": "#37352f",
     "accent": "#2383e2",
     "accent2": "#6e56cf"
@@ -16,7 +16,7 @@
     "display": {
       "face": "Inter",
       "weight": 600,
-      "tracking": -0.02
+      "tracking": -0.026
     },
     "text": {
       "face": "Inter",

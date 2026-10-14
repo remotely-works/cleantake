@@ -1,7 +1,7 @@
 {
   "name": "hindsight-dark",
-  "from": "hindsight docs/design-system.md",
-  "mood": "soft charcoal page, lifted card, no pure black and no pure white; the same blue and violet, lifted",
+  "from": "hindsight apps/web/src/app.css",
+  "mood": "soft charcoal under the same sky after sunset; no pure black, no pure white, violet lifted to carry",
   "color": {
     "ground": "#1c1c1c",
     "deep": "#2a2a2a",
@@ -16,7 +16,7 @@
     "display": {
       "face": "Inter",
       "weight": 600,
-      "tracking": -0.02
+      "tracking": -0.026
     },
     "text": {
       "face": "Inter",
