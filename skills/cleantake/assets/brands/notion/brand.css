@@ -1,0 +1,42 @@
+/* Notion starter. A calm document: lots of air, hairline rules, one blue.
+   Optional, like every brand pack. Authored scenes may use other treatments. */
+:root {
+  --body: var(--ink);
+  --card-surface: var(--card);
+  --border-surface: var(--line);
+  --callout-surface: var(--deep);
+  --row-surface: var(--deep);
+  --page-gradient: var(--ground);
+  --accent-stripe: var(--accent);
+  --shadow: none;
+}
+:root.brand-dark {
+  --body: var(--ink);
+  --card-surface: var(--card);
+  --border-surface: var(--line);
+  --callout-surface: var(--deep);
+  --row-surface: var(--deep);
+  --page-gradient: var(--ground);
+}
+html, body, #stage { background: var(--page-gradient); }
+body { color: var(--body); font-feature-settings: normal; font-synthesis: none; }
+
+/* Document furniture. Space does the work, not weight or colour. */
+.title, #end .name { color: var(--ink); font-family: var(--display); font-weight: 600; }
+.lead { color: var(--body); line-height: 1.7; }
+.block { background: var(--card-surface); border: 1px solid var(--border-surface); border-radius: 3px; }
+.divider { height: 1px; background: var(--line); border: 0; margin: 28px 0; }
+
+/* Page blocks, the recognisable ones. Props only when they explain something. */
+.callout { background: var(--callout-surface); border-left: 3px solid var(--accent); border-radius: 3px;
+           padding: 16px 18px; }
+.callout.warn { border-left-color: var(--accent2); }
+.todo { padding: 4px 10px; border-radius: 3px; display: flex; gap: 10px; align-items: baseline; }
+.todo:nth-child(even) { background: var(--row-surface); }
+.todo .check { width: 16px; height: 16px; border: 1.5px solid var(--mute); border-radius: 3px; flex: none; }
+.todo.done .check { background: var(--accent); border-color: var(--accent); }
+.todo.done .label { color: var(--mute); text-decoration: line-through; }
+.row { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 3px; background: var(--deep);
+       color: var(--mute); font-size: .82em; }
+code, .mono { font-family: var(--mono); background: var(--deep); border-radius: 3px; padding: 1px 5px; }

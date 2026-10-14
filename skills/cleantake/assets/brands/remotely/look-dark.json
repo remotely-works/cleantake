@@ -1,0 +1,33 @@
+{
+  "name": "remotely-dark",
+  "from": "cleantake neutral dark starter with Remotely reference assets; not an official full-frame specification",
+  "mood": "black starting canvas, white text, optional reference accents; adapt per concept and scene",
+  "color": {
+    "ground": "#000000",
+    "deep": "#141414",
+    "card": "#202020",
+    "line": "#444444",
+    "mute": "#B5B5B5",
+    "ink": "#FFFFFF",
+    "accent": "#5047E2",
+    "accent2": "#B5B5B5"
+  },
+  "type": {
+    "display": {
+      "face": "Inter",
+      "preferred_face": "Roobert",
+      "weight": 600,
+      "tracking": 0
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 400,
+      "tracking": 0
+    },
+    "mono": {
+      "face": "Geist Mono",
+      "weight": 400,
+      "tracking": 0
+    }
+  }
+}

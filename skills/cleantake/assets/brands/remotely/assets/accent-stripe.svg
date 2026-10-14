@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="2" viewBox="0 0 240 2">
+  <defs><linearGradient id="accent"><stop stop-color="#5047E2"/><stop offset=".5" stop-color="#BE5EC8"/><stop offset="1" stop-color="#E14989"/></linearGradient></defs>
+  <rect width="240" height="2" rx="1" fill="url(#accent)"/>
+</svg>

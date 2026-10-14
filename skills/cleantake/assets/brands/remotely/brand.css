@@ -1,0 +1,40 @@
+/* Optional neutral starter. Authored scenes may use other treatments. */
+:root {
+  --body: var(--ink);
+  --lilac: var(--accent2);
+  --card-surface: var(--card);
+  --border-surface: var(--line);
+  --callout-surface: var(--card);
+  --row-surface: var(--deep);
+  /* Historical variable name; the default is solid, not a PDF gradient. */
+  --page-gradient: var(--ground);
+  --accent-stripe: var(--accent);
+  --shadow: none;
+}
+:root.brand-dark {
+  --body: var(--ink);
+  --card-surface: var(--card);
+  --border-surface: var(--line);
+  --callout-surface: var(--deep);
+  --row-surface: var(--deep);
+  --page-gradient: var(--ground);
+}
+html, body, #stage { background: var(--page-gradient); }
+body { color: var(--body); font-feature-settings: normal; font-synthesis: none; }
+.title, #end .name { color: var(--ink); }
+.lead { color: var(--body); line-height: 1.65; }
+.page::after { content: ""; display: block; width: 240px; height: 2px; border-radius: 1px; background: var(--accent-stripe); margin-top: 32px; }
+.block { background: var(--card-surface); border-color: var(--border-surface); border-radius: 6px; }
+.todo { padding: 4px 12px; border-radius: 6px; }
+.todo:nth-child(even) { background: var(--row-surface); }
+.callout { background: var(--callout-surface); border-left: 3px solid var(--accent); border-radius: 6px; font-family: var(--display); font-weight: 400; }
+.callout.pink { border-left-color: var(--accent2); }
+.callout.lilac { border-left-color: var(--lilac); }
+.card-title { font-family: var(--display); font-weight: 600; font-size: 28px; color: var(--ink); }
+.section-title { font-family: var(--display); font-weight: 600; font-size: 44px; color: var(--ink); }
+.eyebrow { font-family: var(--text); font-weight: 600; font-size: 20px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+.pill { display: inline-block; padding: 10px 22px; border-radius: 50px; background: #14151F; color: #FFF; font-family: var(--text); font-weight: 700; font-size: 24px; text-transform: uppercase; }
+.code { color: var(--accent); }
+#sub span { color: var(--ink); background: var(--card); border-color: var(--border-surface); }
+#brandLogo { position: absolute; left: var(--m); bottom: 64px; width: 200px; height: auto; }
+.tall #brandLogo { bottom: 96px; width: 240px; }

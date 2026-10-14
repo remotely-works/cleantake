@@ -1,0 +1,32 @@
+{
+  "name": "hindsight-light",
+  "from": "hindsight docs/design-system.md",
+  "mood": "warm off-white page, one white inset card, hairlines, Notion-like calm; blue for links, violet for agent attribution",
+  "color": {
+    "ground": "#f7f7f5",
+    "deep": "#f7f7f5",
+    "card": "#ffffff",
+    "line": "#e6e6e3",
+    "mute": "#787774",
+    "ink": "#37352f",
+    "accent": "#2383e2",
+    "accent2": "#6e56cf"
+  },
+  "type": {
+    "display": {
+      "face": "Inter",
+      "weight": 600,
+      "tracking": -0.02
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 400,
+      "tracking": -0.01
+    },
+    "mono": {
+      "face": "JetBrains Mono",
+      "weight": 400,
+      "tracking": 0
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- CSS 145deg vector, with CSS corner projection for this 16:9 rectangle. -->
+  <defs><linearGradient id="page" gradientUnits="userSpaceOnUse" x1="390.92" y1="-272.76" x2="1529.08" y2="1352.76">
+    <stop offset="0" stop-color="#EDE8FF"/><stop offset=".35" stop-color="#F3E6F9"/><stop offset=".65" stop-color="#FDE8F1"/><stop offset="1" stop-color="#FFF5FA"/>
+  </linearGradient></defs>
+  <rect width="1920" height="1080" fill="url(#page)"/>
+</svg>

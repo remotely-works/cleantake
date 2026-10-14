@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Creative alternative __CANDIDATE__</title>
+  <script src="../assets/vendor/gsap.min.js"></script>
+  <link rel="stylesheet" href="../styles/brand.css">
+  <style>
+    body { margin: 0; }
+    #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    .clip { position: absolute; inset: 0; display: grid; align-content: center; padding: 6%; }
+    h1 { margin: 0; font-family: var(--display); font-weight: var(--display-weight); font-size: min(8vw, 100px); line-height: 1.05; letter-spacing: var(--display-tracking); }
+    p { font-size: min(3vw, 36px); margin: 24px 0 0; max-width: 80%; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="__CANDIDATE__" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+    <section id="message" class="clip" data-start="0" data-duration="6" data-track-index="0">
+      <h1 id="headline">Author a real concept.</h1>
+      <p id="payoff">This starter proves wiring, not creative quality.</p>
+    </section>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#headline', { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out' }, 0);
+    tl.fromTo('#payoff', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out' }, 1.4);
+    window.__timelines['__CANDIDATE__'] = tl;
+  </script>
+</body>
+</html>

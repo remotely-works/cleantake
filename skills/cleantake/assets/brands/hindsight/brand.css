@@ -1,0 +1,38 @@
+/* hindsight starter, from the product's own design system.
+   Content first, chrome quiet: one inset card, hairlines instead of boxes, space instead of
+   nesting. Optional, like every brand pack; authored scenes may use other treatments. */
+:root {
+  --body: var(--ink);
+  --card-surface: var(--card);
+  --border-subtle: var(--line);
+  --bg-subtle: var(--deep);
+  --page-gradient: var(--ground);
+  --agent: var(--accent2);
+  --shadow: 0 4px 16px rgba(15, 15, 15, .08);
+}
+:root.brand-dark { --shadow: none; }
+html, body, #stage { background: var(--page-gradient); }
+body { color: var(--body); font-synthesis: none; font-variant-numeric: tabular-nums; }
+
+/* The one card: the inset main surface. Nothing nests inside it. */
+.inset { background: var(--card-surface); border: 1px solid var(--border-subtle); border-radius: 12px;
+         box-shadow: var(--shadow); }
+.title { font-family: var(--display); font-weight: 600; color: var(--ink); letter-spacing: -.02em; }
+.lead { color: var(--body); line-height: 1.6; }
+.meta { color: var(--mute); font-size: .82em; }
+.hair { height: 1px; background: var(--border-subtle); border: 0; }
+
+/* Commit and conversation furniture: a subtle header block, then rows. */
+.commit-header { background: var(--bg-subtle); border-radius: 8px; padding: 16px 18px; border: 0; }
+.row { padding: 8px 10px; border-radius: 6px; display: flex; gap: 10px; align-items: baseline; }
+.row:hover { background: var(--bg-subtle); }
+.hash, code, .mono { font-family: var(--mono); color: var(--mute); }
+code { background: var(--bg-subtle); border-radius: 6px; padding: 1px 5px; color: var(--ink); }
+
+/* Attribution is the product's signature: violet is the agent, grey is the human. */
+.agent { color: var(--agent); }
+.agent-fill { background: color-mix(in srgb, var(--agent) 12%, transparent); border-radius: 6px; }
+.human { color: var(--mute); }
+.avatar { border-radius: 50%; box-shadow: 0 0 0 2px var(--card-surface); }
+.btn { border-radius: 6px; font-family: var(--text); font-weight: 500; }
+.btn.primary { background: var(--accent); color: #fff; }

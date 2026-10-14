@@ -1,0 +1,33 @@
+{
+  "name": "remotely-light",
+  "from": "cleantake neutral starter with Remotely reference assets; not an official full-frame specification",
+  "mood": "white starting canvas, dark text, optional reference accents; adapt per concept and scene",
+  "color": {
+    "ground": "#FFFFFF",
+    "deep": "#F5F5F5",
+    "card": "#FAFAFA",
+    "line": "#D9D9D9",
+    "mute": "#666666",
+    "ink": "#14151F",
+    "accent": "#5047E2",
+    "accent2": "#737373"
+  },
+  "type": {
+    "display": {
+      "face": "Inter",
+      "preferred_face": "Roobert",
+      "weight": 600,
+      "tracking": 0
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 400,
+      "tracking": 0
+    },
+    "mono": {
+      "face": "Geist Mono",
+      "weight": 400,
+      "tracking": 0
+    }
+  }
+}

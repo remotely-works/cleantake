@@ -1,20 +1,32 @@
 {
-  "name": "notion-dark",
+  "name": "dark",
   "from": "cleantake",
-  "mood": "graphite page, soft off-white type, quiet hairlines, one blue — the same document with the lights down",
+  "mood": "near-black page, soft grey type, quiet rules, the same blue lifted for contrast",
   "color": {
-    "ground": "#191919",
-    "deep": "#202020",
-    "card": "#252525",
-    "line": "#2f2f2f",
-    "mute": "#9b9a97",
-    "ink": "#e6e6e4",
-    "accent": "#529cca",
-    "accent2": "#df5452"
+    "ground": "#141414",
+    "deep": "#1c1c1c",
+    "card": "#212121",
+    "line": "#303030",
+    "mute": "#9a9a9a",
+    "ink": "#ededed",
+    "accent": "#5fa4ec",
+    "accent2": "#e0695a"
   },
   "type": {
-    "display": { "face": "Inter", "weight": 600, "tracking": -0.03 },
-    "text":    { "face": "Inter", "weight": 450, "tracking": -0.011 },
-    "mono":    { "face": "Geist Mono", "weight": 400, "tracking": 0 }
+    "display": {
+      "face": "Inter",
+      "weight": 600,
+      "tracking": -0.03
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 450,
+      "tracking": -0.011
+    },
+    "mono": {
+      "face": "Geist Mono",
+      "weight": 400,
+      "tracking": 0
+    }
   }
 }
