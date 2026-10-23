@@ -178,7 +178,7 @@ $PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution lan
 
 `final` captures the selected frozen thumbnail after encoding, then uses it as the first frame of the packaged
 MP4 without adding time or moving audio. Deliver that MP4 **and matching JPG**, the review page, and history.
-Slack can choose another frame; verify an authorised upload before claiming its preview works. Deliver files; never publish, upload, or commit them.
+Deliver files; never publish, upload, or commit them.
 
 ## References
 

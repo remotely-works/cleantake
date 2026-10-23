@@ -135,17 +135,3 @@ then packages the delivery MP4 with that JPG as frame zero. It retains the origi
 Deliver `<delivery-id>.mp4`, `<delivery-id>.jpg`, and the JSON receipt, not the intermediate render. The receipt
 links the original render, packaged video, and thumbnail. Changes to working sources cannot leak into that final.
 After a film revision, watch the new render and repeat the thumbnail pass; do not reuse a stale receipt.
-
-## Slack and other hosts
-
-The review page uses the JPG as its HTML `poster`. Deliver the JPG for hosts with custom-thumbnail controls.
-A neighbouring JPG or embedded MP4 artwork does not force Slack to use it. Slack generates its own preview;
-verify with an actual authorised upload before claiming success. Never upload automatically.
-
-Packaged candidate and final MP4s replace exactly the first encoded frame with the thumbnail. They do not
-prepend a hold, add frames, change duration, or move audio. Packaging verifies frame count, video timing,
-compressed audio packets and their timestamps, and the first-frame image before accepting the output.
-The three-second title/index sequence and the bar in `progress.md` must already exist in the
-authored composition; first-frame packaging does not add them. Extending that opening beyond its budget is
-a film revision and needs approval. Existing presented files remain unchanged; use a new batch for a new
-candidate package. Slack can still choose a later frame, so the opening does not guarantee its preview choice.
