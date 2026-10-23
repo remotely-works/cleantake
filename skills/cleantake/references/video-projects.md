@@ -17,6 +17,7 @@ and preferences; Hyperframes owns the render runtime. HTML is the only authorita
   audio/<candidate>/{raw/*.mp3,*.wav,speakers.json}
   captions/  media/{product,proof}/  assets/{fonts,vendor}/
   metadata/{brand.json,casting.json,attribution.json,concepts.json,copy.json,casts/}
+  thumbnails/<candidate>/{index.html,assets/}  authored after watching the rendered film
   history/objects/<xx>/<sha256>    every source file, stored once, shared by all batches
   history/batches/<batch-id>/      manifest, checks, render receipts
   history/decisions/<decision-id>.json
@@ -33,8 +34,9 @@ media, and ignores renders, derived WAVs, fonts, and vendored GSAP. The reasonin
 
 ## Output mode
 
-- New projects default to `variants`: four complete, materially different candidates.
-- `init --mode lucky` creates one candidate, `a`, for an explicit feeling-lucky request.
+- New projects default to one candidate, `a`, using the existing `lucky` mode.
+- `init --mode variants` creates four candidates only for an explicit variants request.
+- `init --mode lucky` and "feeling lucky" remain compatible aliases for the single-video default.
 - After selection, `seal` defaults to `lucky`: one focused revision using the selected candidate ID.
 - `seal --mode variants` explicitly requests four candidates, even after selection.
 - `seal --mode lucky` can switch an unselected creation to one candidate `a`.
@@ -74,9 +76,11 @@ validator cannot prove that the visuals obey a brand, message, or camera-directi
 
 ## Candidate descriptions
 
-In Variants mode, `metadata/concepts.json` contains exactly `a`, `b`, `c`, and `d`. In lucky creation it contains
-only `a`; a selected edit contains only its selected candidate ID. Each has a title, an approach,
+By default, `metadata/concepts.json` contains only `a`; a selected edit contains only its selected candidate
+ID. Explicit variants contain exactly `a`, `b`, `c`, and `d`. Each has a title, an approach,
 short honest-read review, and cast when speech is used. This is a visible creative brief, not hidden reasoning.
+
+The following example is for explicitly requested variants; the default needs only one entry.
 
 ```json
 {
@@ -131,14 +135,18 @@ rejects source symlinks. Do not put credentials, arbitrary account responses, or
 files or metadata; exclusion rules are not secret detection.
 
 Each candidate has a browser check and a playable MP4 with hashes, fps, dimensions, duration, and audio-stream
-count. Rendering checks and encodes the same rebased temporary index, not the live working tree. A rerun skips
+count. After rendering, the agent completes the required creative thumbnail pass in `thumbnails.md`, using
+`video_project.py thumbnail`. This freezes post-render thumbnail sources separately, exports a matching JPG,
+and packages `<candidate>.share.mp4` with that image as the first frame. The review uses packaged videos
+and completes only when every candidate has a thumbnail. Original renders remain unchanged; selection pins
+both originals and presented packages. Rendering checks and encodes the same rebased temporary index, not the live working tree. A rerun skips
 unchanged, completed renders and resumes the missing ones only with the original fps and quality. It refuses
 to overwrite an existing unrecorded output: inspect and move it aside yourself first. Frozen batches are
 append-only through this CLI; manual filesystem edits can still corrupt them. Restore corrupt objects or
 outputs instead of silently replacing what a reviewer saw.
 
 A new creative revision is a new batch with the current selection as parent. Do not mutate or reseal the old
-ID. Every candidate in the batch must render before a draft decision is recorded. The CLI rejects selections
+ID. Every candidate in the batch must have a rendered film and thumbnail before a draft decision is recorded. The CLI rejects selections
 and rankings for candidates that were not presented. A one-output batch still needs actual human approval.
 
 ## Decisions
@@ -234,8 +242,13 @@ $PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution lan
 Studio runs from `out/studio/<batch-id>-<candidate>/`, separate from immutable archives. It uses HTML timing.
 Copy approved edits back into working candidates and seal another creative batch; no tool overwrites edits
 from a metadata timeline. Stop the owned preview with `"$HF" preview <printed-review-directory> --stop`.
-Final renders only the recorded selection, in delivery quality, to a new timestamped path. Omit resolution
-to use the authored canvas; use portrait-4k for a portrait composition. Do not encode a long final without approval.
+Final renders only the recorded selection, in delivery quality, to a new timestamped path. It then captures
+the selected frozen thumbnail source at delivery size and writes a matching JPG beside the MP4. The delivery
+MP4 replaces exactly its first frame with that image, without changing duration or audio timing. The original
+encode stays in `<delivery-id>.render.mp4`; deliver the packaged `<delivery-id>.mp4`. The receipt records
+original and packaged hashes, the first-frame treatment, and thumbnail provenance. Omit resolution to use the authored canvas; use
+portrait-4k for a portrait composition. Do not encode a long final without approval. Existing batches without
+thumbnails must finish the post-render pass before review, selection, or final delivery.
 
 Keep sources, every presented MP4, decisions, casts, licences, and dependency locks. They are not ignored
 by default in this repo. This does not configure a backup service or Git LFS. Choose durable storage separately

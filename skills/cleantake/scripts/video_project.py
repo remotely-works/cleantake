@@ -6,6 +6,7 @@ import hashlib
 import html
 from html.parser import HTMLParser
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -15,6 +16,7 @@ import tempfile
 import uuid
 
 from brand import ROOT, prepare
+from thumbnail import capture, package_first_frame, verify_image
 
 CANDIDATES = ('a', 'b', 'c', 'd')
 SOURCE_ROOTS = ('index.html', 'candidates', 'compositions', 'styles', 'assets', 'audio', 'captions',
@@ -175,10 +177,10 @@ def init(a):
     print(project)
 
 
-def validate_concepts(project, concepts, casting, *, mode='variants', parent=None):
+def validate_concepts(project, concepts, casting, *, mode='lucky', parent=None):
     expected = set(CANDIDATES) if mode == 'variants' else {parent['candidate_id'] if parent else 'a'}
     if set(concepts) != expected:
-        raise ValueError(f'{mode} mode requires exactly {", ".join(sorted(expected))}; selected edits default to one candidate, or request --mode variants')
+        raise ValueError(f'{mode} mode requires exactly {", ".join(sorted(expected))}; one candidate is the default; request --mode variants for four')
     for candidate, concept in concepts.items():
         for field in ('title', 'approach', 'honest_read'):
             if not concept.get(field):
@@ -198,9 +200,9 @@ def validate_concepts(project, concepts, casting, *, mode='variants', parent=Non
         raise ValueError('each candidate needs a different approach, not only a different colour or voice')
 
 
-def source_files(project):
+def source_files(project, roots=SOURCE_ROOTS):
     files = []
-    for name in SOURCE_ROOTS:
+    for name in roots:
         base = project / name
         if base.is_symlink():
             raise ValueError(f'archive {name}: copy the real asset directory, not a symlink')
@@ -260,7 +262,7 @@ def seal(a):
     current = state(project)
     concepts = load(a.concepts)
     parent = current['selection']
-    mode = a.mode or ('lucky' if parent else current.get('output_mode', 'variants'))
+    mode = a.mode or ('lucky' if parent else current.get('output_mode', 'lucky'))
     validate_concepts(project, concepts, current['casting_policy'], mode=mode, parent=parent)
     if a.scope == 'scene' and not a.scene_id:
         raise ValueError('scene batch requires --scene-id and a selected parent revision')
@@ -400,10 +402,107 @@ def render(a):
                                'created_at': now(), 'quality': a.quality, 'fps': a.fps, 'media': info}
         save(receipt_file, receipts)
         print(f'{candidate}: {output} ({info["duration"]:.2f}s, {info["width"]}x{info["height"]})')
+    finish_review(project, record, receipts)
+
+
+def thumbnail_sources(project, candidate):
+    root = project / 'thumbnails' / candidate
+    if not (root / 'index.html').is_file():
+        raise ValueError(f'compose {root}/index.html after watching the rendered film; see references/thumbnails.md')
+    return store_objects(project, source_files(project, roots=(f'thumbnails/{candidate}',)))
+
+
+def verified_thumbnails(project, record, receipts, *, required=True):
+    path = project / 'history/batches' / record['id'] / 'thumbnails.json'
+    thumbnails = load(path) if path.exists() else {}
+    for candidate, video in receipts.items():
+        item = thumbnails.get(candidate)
+        if not item:
+            if required:
+                raise ValueError(f'{candidate}: thumbnail missing; complete the post-render thumbnail pass first')
+            continue
+        if item['video_sha256'] != video['sha256'] or manifest_digest(item['source_files']) != item['source_sha256']:
+            raise ValueError(f'{candidate}: thumbnail provenance changed; restore its original receipt')
+        image = project / item['path']
+        if not image.is_file() or digest(image) != item['sha256']:
+            raise ValueError(f'{candidate}: thumbnail missing or changed; restore it, do not replace a presented image')
+        for value in item['source_files'].values():
+            source = project / 'history/objects' / value[:2] / value
+            if not source.is_file() or digest(source) != value:
+                raise ValueError(f'{candidate}: thumbnail source {value[:12]} missing or changed; restore it')
+        verify_image(image, (video['media']['width'], video['media']['height']))
+        playback = item.get('playback')
+        if playback:
+            path = project / playback['path']
+            if not path.is_file() or digest(path) != playback['sha256']:
+                raise ValueError(f'{candidate}: packaged video missing or changed; restore the presented output')
+    return thumbnails
+
+
+def capture_thumbnail(project, record, item, output, info):
+    files = {p: h for p, h in record['source_files'].items() if not p.startswith('thumbnails/')}
+    files.update(item['source_files'])
+    snapshot = dict(record, source_files=files, source_sha256=manifest_digest(files))
+    with tempfile.TemporaryDirectory(prefix='cleantake-thumbnail-') as tmp:
+        staged = Path(tmp)
+        unpack(project, snapshot, staged)
+        entry = item['entry']
+        (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
+        capture(engine(), staged, output, (info['width'], info['height']), run)
+
+
+def thumbnail(a):
+    project = a.project.resolve()
+    folder, record = batch(project, a.batch)
+    receipts = load(folder / 'renders.json')
+    if a.candidate not in record['candidates'] or a.candidate not in receipts:
+        raise ValueError('render this batch candidate before composing its thumbnail')
+    video = receipts[a.candidate]
+    movie = project / video['path']
+    if not movie.is_file() or digest(movie) != video['sha256']:
+        raise ValueError('thumbnail: rendered film missing or changed; restore it first')
+    if not a.reason.strip() or any(not math.isfinite(t) or t < 0 or t >= video['media']['duration'] for t in a.at):
+        raise ValueError('thumbnail needs a payoff reason and evidence timestamps within the rendered film')
+    thumbnails = verified_thumbnails(project, record, receipts, required=False)
+    if a.candidate not in thumbnails:
+        create_thumbnail(a, project, record, video, thumbnails)
+    finish_review(project, record, receipts)
+
+
+def create_thumbnail(a, project, record, video, thumbnails):
+    movie = project / video['path']
+    output = movie.with_name(movie.stem + '.share.jpg')
+    if output.exists():
+        raise ValueError(f'{output}: unrecorded thumbnail exists; inspect and move it aside before retry')
+    files = thumbnail_sources(project, a.candidate)
+    item = {'entry': f'thumbnails/{a.candidate}/index.html', 'source_files': files,
+            'source_sha256': manifest_digest(files), 'video_sha256': video['sha256'],
+            'reason': a.reason, 'evidence_at': a.at, 'actor_kind': 'ai', 'created_at': now()}
+    capture_thumbnail(project, record, item, output, video['media'])
+    playback = output.with_suffix('.mp4')
+    package_first_frame(movie, output, playback, run)
+    item.update(path=str(output.relative_to(project)), sha256=digest(output),
+                playback={'path': str(playback.relative_to(project)), 'sha256': digest(playback),
+                          'first_frame': 'thumbnail'})
+    thumbnails[a.candidate] = item
+    save(project / 'history/batches' / record['id'] / 'thumbnails.json', thumbnails)
+    print(f'video: {playback}')
+    print(f'thumbnail: {output}')
+
+
+def finish_review(project, record, receipts):
+    thumbnails = verified_thumbnails(project, record, receipts, required=False)
+    pending = set(record['candidates']) - set(thumbnails)
+    if pending:
+        print(f'Thumbnail pass required for {", ".join(sorted(pending))}: watch the completed films, '
+              'compose thumbnails/<candidate>/index.html, then run video_project.py thumbnail. '
+              'Review and selection wait for every thumbnail. See references/thumbnails.md.')
+        return
     review(project, record, receipts)
 
 
 def review(project, record, receipts):
+    thumbnails = verified_thumbnails(project, record, receipts)
     single = len(record['candidates']) == 1
     title = 'One video to review' if single else 'Four creative alternatives'
     actions = ('Approve, revise, reject, or request four variants.' if single else
@@ -411,10 +510,14 @@ def review(project, record, receipts):
     panels = []
     for candidate in record['candidates']:
         concept = record['candidates'][candidate]
-        path = '../' + receipts[candidate]['path'].removeprefix('out/')
+        playback = thumbnails[candidate].get('playback', receipts[candidate])
+        path = '../' + playback['path'].removeprefix('out/')
+        poster = '../' + thumbnails[candidate]['path'].removeprefix('out/')
         panels.append(f'<section><h2>{candidate.upper()}: {html.escape(concept["title"])}</h2>'
                       f'<p>{html.escape(concept["approach"])}</p>'
-                      f'<video controls preload="metadata" src="{html.escape(path, quote=True)}"></video></section>')
+                      f'<video controls preload="metadata" poster="{html.escape(poster, quote=True)}" '
+                      f'src="{html.escape(path, quote=True)}"></video>'
+                      f'<p><a href="{html.escape(poster, quote=True)}" download>Download thumbnail</a></p></section>')
     destination = project / f'out/reviews/{record["id"]}.html'
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text('<!doctype html><html lang="en"><meta charset="UTF-8">'
@@ -460,7 +563,9 @@ def decide(a):
             path = project / receipt['path']
             if not path.is_file() or digest(path) != receipt['sha256']:
                 raise ValueError(f'{candidate}: presented video missing or changed; restore before recording preference')
-        presented = {'batch_id': a.batch, 'source_sha256': record['source_sha256'], 'renders': receipts}
+        thumbnails = verified_thumbnails(project, record, receipts)
+        presented = {'batch_id': a.batch, 'source_sha256': record['source_sha256'],
+                     'renders': receipts, 'thumbnails': thumbnails}
     if a.kind == 'combine' and (not isinstance(parts, dict) or not all(isinstance(p, dict) for p in parts.values())):
         raise ValueError('parts must map scene names to batch_id and candidate_id objects')
     if parts:
@@ -499,8 +604,16 @@ def final(a):
         raise ValueError('final: no selection; record the human choice first')
     folder, record = batch(project, selected['batch_id'])
     candidate = selected['candidate_id']
+    receipts = load(folder / 'renders.json')
+    thumbnails = verified_thumbnails(project, record, receipts)
+    item = thumbnails[candidate]
+    decision = load(project / 'history/decisions' / f'{selected["decision_id"]}.json')
+    approved = decision['presented'].get('thumbnails', {}).get(candidate)
+    if item != approved:
+        raise ValueError('final: thumbnail differs from the selection; review both outputs and record select again')
     delivery_id = identity()
     output = project / f'out/final/{delivery_id}.mp4'
+    rendered = output.with_name(output.stem + '.render.mp4')
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='cleantake-final-') as tmp:
         staged = Path(tmp)
@@ -509,14 +622,25 @@ def final(a):
         (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
         command = [engine(), 'render', str(staged),
                    '--quality', 'delivery', '--fps', str(a.fps), '--workers', '1',
-                   '--output', str(output), '--strict']
+                   '--output', str(rendered), '--strict']
         if a.resolution:
             command += ['--resolution', a.resolution]
         run(command, log=output.with_suffix('.log'))
+    info = media(rendered)
+    image = output.with_suffix('.jpg')
+    capture_thumbnail(project, record, item, image, info)
+    package_first_frame(rendered, image, output, run)
+    delivered_thumbnail = dict(item, path=str(image.relative_to(project)), sha256=digest(image),
+                               video_sha256=digest(output), created_at=now(),
+                               playback={'path': str(output.relative_to(project)), 'sha256': digest(output),
+                                         'first_frame': 'thumbnail'})
     save(output.with_suffix('.json'), {'schema_version': 1, 'id': delivery_id, 'selection': selected,
-         'source_sha256': record['source_sha256'], 'sha256': digest(output), 'media': media(output),
+         'source_sha256': record['source_sha256'], 'sha256': digest(output), 'media': info,
+         'thumbnail': delivered_thumbnail, 'first_frame': 'thumbnail',
+         'render': {'path': str(rendered.relative_to(project)), 'sha256': digest(rendered)},
          'created_at': now(), 'tool_versions': record['tool_versions']})
     print(output)
+    print(image)
 
 
 def studio(a):
@@ -561,7 +685,7 @@ def main():
     p.add_argument('--speaker-count', default='auto')
     p.add_argument('--voice-direction', default='auto')
     p.add_argument('--voices', type=Path, help='locked role -> voice names/IDs')
-    p.add_argument('--mode', choices=('variants', 'lucky'), default='variants', help='four alternatives, or one feeling-lucky creation')
+    p.add_argument('--mode', choices=('variants', 'lucky'), default='lucky', help='one video by default; four variants only on explicit request')
     p.set_defaults(function=init)
     p = subs.add_parser('seal')
     p.add_argument('project', type=Path)
@@ -569,7 +693,7 @@ def main():
     p.add_argument('--concepts', type=Path, required=True)
     p.add_argument('--scope', choices=('video', 'scene'), default='video')
     p.add_argument('--scene-id')
-    p.add_argument('--mode', choices=('variants', 'lucky'), help='override output count; selected edits default to lucky')
+    p.add_argument('--mode', choices=('variants', 'lucky'), help='override output count; request variants explicitly for four candidates')
     p.set_defaults(function=seal)
     p = subs.add_parser('render')
     p.add_argument('project', type=Path)
@@ -577,6 +701,13 @@ def main():
     p.add_argument('--quality', choices=('draft', 'looks'), default='draft')
     p.add_argument('--fps', type=int, default=30)
     p.set_defaults(function=render)
+    p = subs.add_parser('thumbnail', help='compose a thumbnail after rendering, then complete the review page')
+    p.add_argument('project', type=Path)
+    p.add_argument('--batch', required=True)
+    p.add_argument('--candidate', choices=CANDIDATES, required=True)
+    p.add_argument('--reason', required=True, help='the completed film payoff this image teases')
+    p.add_argument('--at', type=float, nargs='+', required=True, help='evidence timestamps in the rendered film')
+    p.set_defaults(function=thumbnail)
     p = subs.add_parser('decide')
     p.add_argument('project', type=Path)
     p.add_argument('--stage', choices=('brief', 'concept', 'casting', 'storyboard', 'stills', 'draft', 'final'), required=True)

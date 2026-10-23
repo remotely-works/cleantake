@@ -50,8 +50,8 @@ unmaintainable. Keep them separate.
 | Selection   | the decision naming the parent of the next revision                        |
 | Cast        | speakers mapped to voices; count, direction, and voices lock independently |
 
-New creations default to `variants`. Explicit "feeling lucky" makes one. After a human selects a film, edits
-default to one focused revision unless variants are asked for. Only actual human responses are human
+New creations default to one video (`lucky`). Use `variants` only when alternatives are explicitly requested.
+After a human selects a film, edits default to one focused revision unless variants are asked for. Only actual human responses are human
 preferences; automatic choices are recorded with `--actor-kind ai`.
 
 ## Engine notes
@@ -74,6 +74,19 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the five skills
 - `hyperframes compare` renders variants into one labeled sheet. Check it before hand-rolling a review page.
 - HTML timing is authoritative, including manual Studio edits. `project.json` holds the brief, batches, and
   selection, never a competing scene timeline.
+- Thumbnails are a required post-render creative pass, not first-frame extraction. Sources freeze separately
+  from the film batch so they do not affect scene-only edits. Review posters, selection gates, and final JPG
+  delivery are described in `skills/cleantake/references/thumbnails.md`. Covers default to a large title,
+  relevant supporting visuals, and no people or flashy backgrounds unless explicitly requested.
+  Thumbnail-only brand routing follows explicit choices, then Hindsight, then a verified `remotely-works`
+  subject repository, then generic. Notion is explicit-only. Profiles and asset preparation are in
+  `skills/cleantake/references/thumbnail-brands.md`; do not retheme the film to brand its thumbnail.
+- Packaged candidate and final videos use the finished thumbnail as exactly their first frame. Original
+  renders stay unchanged. Packaging verifies video timing, frame count, audio packets/timestamps, and image
+  similarity before accepting an output. It does not prepend a hold or create a second scene timeline.
+- Verify thumbnail changes with an isolated one-second project: `init --mode lucky`, `seal`, `render`,
+  `thumbnail`, `decide --actor-kind test`, then `final`. Use a static `data-no-timeline` thumbnail composition
+  at the film's aspect ratio. Confirm the review's poster loads and the final receipt links both file hashes.
 
 ## Creative rules learned the hard way
 

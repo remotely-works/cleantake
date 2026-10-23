@@ -1,13 +1,13 @@
 ---
 name: cleantake
-description: "Make a creative video about the current project. Reads the real repository for evidence, offers alternatives to choose from, and renders with Hyperframes. Use for a promo, demo, explainer, launch teaser, feature walkthrough, social short, release note, or 'hazme un vídeo de este proyecto'. Never commits or opens a PR."
+description: "Make a creative video about the current project. Reads the real repository for evidence, makes one focused video by default with variations on request, and renders with Hyperframes. Use for a promo, demo, explainer, launch teaser, feature walkthrough, social short, release note, or 'hazme un vídeo de este proyecto'. Never commits or opens a PR."
 license: MIT for cleantake's own files. Hyperframes is Apache-2.0. Brand and font licences are separate.
 ---
 
 # cleantake
 
-Input: a repository and a request. Output: one or four playable films in `.cleantake/<video-slug>/`, with the
-decision that chose between them.
+Input: a repository and a request. Output: one or four playable films with matching thumbnails in
+`.cleantake/<video-slug>/`, with the decision that chose between them.
 
 cleantake owns creative direction, evidence, casting, and review. Hyperframes owns timing, seeking, nested
 playback, Studio editing, audio mixing, capture, and encoding. Read `references/hyperframes/README.md` before
@@ -23,7 +23,7 @@ Apply the **first** matching row. Do not evaluate lower rows.
 |---|---|
 | No `.cleantake/` project for this request | Fresh creation. Run every step below. |
 | A project exists and `project.json` has a `selection` | An **edit of the chosen film**. Keep that parent and its locks. One focused revision. Go to § 5. |
-| A project exists, has batches, no selection | **Resume.** Re-present the latest batch from `out/reviews/`; do not re-render what already rendered. |
+| A project exists, has batches, no selection | **Resume.** Re-present the latest complete review. If thumbnails are pending, finish § 5 without re-encoding completed films. |
 | A project exists with no batches | The brief and concepts survived an interruption. Continue from § 4. |
 | The user asks only to render, check, or open Studio | Do that one operation. Skip intake, evidence, and concepts. |
 | The user asks a question about an existing film | Answer it. Change nothing. |
@@ -33,19 +33,15 @@ record of what a human already saw.
 
 ## Output mode
 
-Stated once, because it governs every step:
-
 | Situation | Candidates |
 |---|---|
-| A new video | **four** materially different alternatives |
-| An explicit "feeling lucky" | **one** |
+| A new video | **one** focused video |
+| An explicit request for variants or alternatives | **four** materially different alternatives |
 | Any edit after a human has selected a film | **one** focused revision |
-| That edit, when the user asks for variants | four |
+| "feeling lucky" | **one**, the same as the default |
 
-One output is never an AI-picked winner from alternatives nobody saw. Keep the user's chosen parent and their
-locks; do not reopen a settled selection to fill a four-output template. Output mode is independent of
-workflow pace: Checkpoints reviews each stage, Autopilot decides unlocked choices and still stops for music
-and final approval.
+Develop one direction, not four hidden drafts with an AI-picked winner. Keep selected parents and locks.
+Checkpoints reviews each stage; Autopilot decides unlocked choices but stops for music and final approval.
 
 ## Always
 
@@ -74,9 +70,9 @@ fetch an unpinned engine. One install serves every video project.
 
 ## 2 · Intake
 
-Parse what the user already supplied; never ask twice. Ask anything missing in **one round**: theme, type,
-pace, and voice. See `references/video-types.md` and `references/voice.md`. State language, length, and frame
-in the brief.
+Parse supplied choices; never ask twice. Ask missing theme, type, pace, voice, and **video length** in one round.
+Length gets its own question: **30s · 1min · 2min · 3min**, plus free text. Combine related style choices if needed.
+See `references/video-types.md` and `references/voice.md`. Record language, total length, and frame in the brief.
 
 Casting has three independent axes: speaker count, voice direction, and specific voices. Each is automatic or
 user-locked, in any combination. Lock two speakers and let the voices vary, or lock one host voice and cast
@@ -110,9 +106,9 @@ and paid audio while dropping renders and derived files. Layout and rationale:
 
 ## 4 · Concepts
 
-Four materially different approaches within the locks: payoff-first demonstration, before/after, problem to
-proof, a question resolved. Different colours, fonts, or voices alone are not four concepts. Record each one's
-hook, payoff, evidence, carried boundaries, and resolved cast in `metadata/concepts.json`.
+Develop one clear concept within the locks. Only when variants are explicitly requested, develop four
+materially different approaches—not colour, font, or voice swaps. Record each requested concept's hook,
+payoff, evidence, carried boundaries, and resolved cast in `metadata/concepts.json`.
 
 Then apply an **honest read** to each: shorten setup, bring the message-bearing payoff early, and spread
 purposeful motion across the scene instead of one entrance followed by an empty hold. Check reading times and
@@ -132,10 +128,10 @@ code rather than rewriting facts to satisfy a tone default.
 
 **Read `references/anti-patterns.md` first.** Every row there is a real failure that passed a native check.
 
-Author the candidates the mode requires, with seekable timelines and local assets. Nested openings, closings,
-and shared scenes go under `compositions/`. Match host, inner composition, and timeline IDs. Search the
-Hyperframes catalog for a move before hand-authoring it. Ship fonts, licences, GSAP, speech, and approved
-music with the project. HTML timing is authoritative; `project.json` never holds a competing timeline.
+Author requested candidates with seekable timelines and local assets. Put shared scenes under `compositions/`;
+match host, inner composition, and timeline IDs. Search the Hyperframes catalog before hand-authoring motion.
+Follow `references/opening-and-progress.md`: a 3s title/index and a subtle, number-free bar at the absolute bottom.
+Ship fonts, licences, GSAP, speech, and approved music. HTML timing stays authoritative; no competing JSON timeline.
 
 ```bash
 BATCH=$($PY "$SKILL/scripts/video_project.py" seal "$PROJECT" \
@@ -149,8 +145,12 @@ batch; never edit a sealed one.
 
 Watch every draft and its scene midpoints. Judge motion, brand, type, reading time, sound, captions, and
 factual accuracy. Native checks do not prove taste, narration balance, or that the words on screen are right.
-Present every finished candidate in `out/reviews/<batch-id>.html` with a plain description of each and **no
-recommended winner**.
+Complete the required **post-render thumbnail pass** in `references/thumbnails.md` after watching each
+finished film. Resolve its thumbnail brand via `references/thumbnail-brands.md`; use a large title and relevant visuals.
+No people or flashy backgrounds unless explicitly requested. Record evidence times and a reason, then run
+`video_project.py thumbnail`. Do not ask the user to do it. Inspect the JPG at full size and 320 pixels wide.
+`render` preserves MP4s while thumbnails are pending. The last thumbnail completes the review page with
+posters and image downloads. Present every candidate and thumbnail with **no recommended winner**.
 
 ## 6 · Decide, revise, deliver
 
@@ -177,7 +177,10 @@ $PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution lan
 # portrait-4k for 9:16; omit --resolution to keep the authored canvas
 ```
 
-Hand over the review page, the history, and the final. Deliver files; never publish, upload, or commit them.
+`final` captures the selected frozen thumbnail after encoding, then uses it as the first frame of the packaged
+MP4 without adding time or moving audio. Deliver that MP4 **and matching JPG**, the review page, and history.
+Slack can choose another frame; verify an authorised upload before claiming its preview works.
+Deliver files; never publish, upload, or commit them.
 
 ## References
 
@@ -186,9 +189,10 @@ Hand over the review page, the history, and the final. Deliver files; never publ
 | `references/anti-patterns.md` | **real failures and their corrections. Read before authoring and before presenting.** |
 | `references/example-project/README.md` | project layout, what is tracked and why |
 | `references/video-projects.md` | batch and decision contracts, every command |
+| `references/thumbnails.md` | required post-render pass; [brand routing](references/thumbnail-brands.md), sources, posters, delivery |
 | `references/style.md` | palette, type, layout |
 | `references/code-vocabulary.md` | the `code-*` blocks for diffs, typing, highlights, terminals |
-| `references/production.md` | motion, words, sound, checks |
+| `references/production.md` | motion, words, sound; [opening and progress](references/opening-and-progress.md) |
 | `references/video-types.md` | length, frame, and story shape per type |
 | `references/voice.md` + `elevenlabs-voices.json` | providers, casting, speaker maps |
 | `references/hyperframes/` | the five engine skills cleantake uses |

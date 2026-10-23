@@ -9,7 +9,7 @@
     {
       "name": "cleantake",
       "source": "./",
-      "description": "Make a creative video about the current project. Four alternatives to choose from, or one focused take. Rendered with Hyperframes.",
+      "description": "Make a creative video about the current project. One focused video, with variations only on request. Rendered with Hyperframes.",
       "homepage": "https://github.com/remotely-works/cleantake",
       "license": "MIT"
     }

@@ -9,6 +9,7 @@
   /* Historical variable name; the default is solid, not a PDF gradient. */
   --page-gradient: var(--ground);
   --accent-stripe: var(--accent);
+  --progress-color: var(--accent);
   --shadow: none;
 }
 :root.brand-dark {
