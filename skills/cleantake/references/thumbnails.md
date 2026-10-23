@@ -24,7 +24,7 @@ generic fallback. Notion is an explicit reference choice, not the generic defaul
 
 Every thumbnail needs a large, visible title. One strong payoff beats a collage of every feature. Design it
 after reviewing the film, then finalise the matching three-second title/index opening with the same title,
-visual assets, and brand direction. See `opening-and-progress.md`. If that changes the working composition,
+visual assets, and brand direction. See `opening.md`. If that changes the working composition,
 seal a new batch and render it before presentation. Budget the opening inside the requested total length.
 The first-frame packager remains a fallback; it does not create or hold the opening for three seconds.
 
@@ -145,7 +145,7 @@ verify with an actual authorised upload before claiming success. Never upload au
 Packaged candidate and final MP4s replace exactly the first encoded frame with the thumbnail. They do not
 prepend a hold, add frames, change duration, or move audio. Packaging verifies frame count, video timing,
 compressed audio packets and their timestamps, and the first-frame image before accepting the output.
-The three-second title/index sequence and thin, number-free bottom time-left bar must already exist in the
+The three-second title/index sequence and the bar in `progress.md` must already exist in the
 authored composition; first-frame packaging does not add them. Extending that opening beyond its budget is
 a film revision and needs approval. Existing presented files remain unchanged; use a new batch for a new
 candidate package. Slack can still choose a later frame, so the opening does not guarantee its preview choice.

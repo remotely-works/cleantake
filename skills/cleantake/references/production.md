@@ -9,7 +9,7 @@ The suggestions below describe a useful calm starting style. Adapt them when ano
 
 ## Opening and time-left bar
 
-Follow `opening-and-progress.md`. Reserve `0–3s` for the title and a quick two- or three-item index.
+Follow `opening.md` for the title/index and `progress.md` for the bar. Reserve `0–3s` for the title and a quick index.
 Keep a thin visual time-left bar pinned to the absolute bottom edge, with no numbers, labels, clock, or
 footer panel. It shrinks continuously from full to empty over the authored duration. Remotely uses its
 purple accent; other brands use a quiet, suitable colour. Keep it in the seekable composition, not a

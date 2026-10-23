@@ -112,8 +112,7 @@ payoff, evidence, carried boundaries, and resolved cast in `metadata/concepts.js
 
 Then apply an **honest read** to each: shorten setup, bring the message-bearing payoff early, and spread
 purposeful motion across the scene instead of one entrance followed by an empty hold. Check reading times and
-narration sync. Record what you actually changed in that candidate's `honest_read`. It is a visible creative
-note, not stored reasoning.
+narration sync. Record what you actually changed in that candidate's `honest_read`. It is a visible creative note, not stored reasoning.
 
 Copy-check the real screen text and spoken lines before anything renders:
 
@@ -130,7 +129,7 @@ code rather than rewriting facts to satisfy a tone default.
 
 Author requested candidates with seekable timelines and local assets. Put shared scenes under `compositions/`;
 match host, inner composition, and timeline IDs. Search the Hyperframes catalog before hand-authoring motion.
-Follow `references/opening-and-progress.md`: a 3s title/index and a subtle, number-free bar at the absolute bottom.
+Follow `references/opening.md` for the 3s title/index and `references/progress.md` for the subtle bottom bar.
 Ship fonts, licences, GSAP, speech, and approved music. HTML timing stays authoritative; no competing JSON timeline.
 
 ```bash
@@ -179,8 +178,7 @@ $PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution lan
 
 `final` captures the selected frozen thumbnail after encoding, then uses it as the first frame of the packaged
 MP4 without adding time or moving audio. Deliver that MP4 **and matching JPG**, the review page, and history.
-Slack can choose another frame; verify an authorised upload before claiming its preview works.
-Deliver files; never publish, upload, or commit them.
+Slack can choose another frame; verify an authorised upload before claiming its preview works. Deliver files; never publish, upload, or commit them.
 
 ## References
 
@@ -192,7 +190,9 @@ Deliver files; never publish, upload, or commit them.
 | `references/thumbnails.md` | required post-render pass; [brand routing](references/thumbnail-brands.md), sources, posters, delivery |
 | `references/style.md` | palette, type, layout |
 | `references/code-vocabulary.md` | the `code-*` blocks for diffs, typing, highlights, terminals |
-| `references/production.md` | motion, words, sound; [opening and progress](references/opening-and-progress.md) |
+| `references/production.md` | motion, words, sound, checks |
+| `references/opening.md` | three-second title and quick index |
+| `references/progress.md` | subtle, number-free bottom time-left bar |
 | `references/video-types.md` | length, frame, and story shape per type |
 | `references/voice.md` + `elevenlabs-voices.json` | providers, casting, speaker maps |
 | `references/hyperframes/` | the five engine skills cleantake uses |
