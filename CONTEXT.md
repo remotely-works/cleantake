@@ -1,0 +1,36 @@
+# Cleantake
+
+Cleantake makes evidence-based films about a subject and keeps the alternatives and decisions that shape them.
+
+## Language
+
+**Subject**: The product a film explains.
+
+**Candidate**: One complete playable alternative within a batch.
+
+**Batch**: A frozen set of candidates for one request.
+
+**Selection**: The recorded decision naming the parent of the next revision.
+
+**Thumbnail**: A still composed from a completed candidate's strongest payoff, proof, or reveal to invite playback.
+_Avoid_: Opening scene, first frame
+
+**Thumbnail brand**: The visual reference that gives a thumbnail its type, palette, spacing, and recognisable cues independently of the film's overall treatment.
+
+**Opening**: The first three seconds of a film, showing its title and a quick index of its actual content.
+
+**Time-left bar**: A thin, number-free indicator of remaining video time pinned to the absolute bottom edge.
+
+## Relationships
+
+- Each **Batch** contains one **Candidate** by default; four **Candidates** require an explicit variants request.
+- Each rendered **Candidate** needs one **Thumbnail** before presentation and selection.
+- A **Thumbnail** belongs to a specific rendered **Candidate** and has its own frozen sources.
+- A **Thumbnail** is composed after the film and replaces the first encoded frame in its packaged video.
+- First-frame packaging preserves the original render, frame count, duration, and audio timing.
+- Final delivery includes the selected film and its matching **Thumbnail**.
+- The **Opening** shares the **Thumbnail**'s title, visual assets, and brand direction.
+- The **Opening** and **Time-left bar** use the film's authored timeline, not a post-render hold.
+- The **Time-left bar** spans the full film and shrinks smoothly from full to empty without a visible readout.
+- An explicit **Thumbnail brand** wins; automatic matching prefers Hindsight over the Remotely organization and otherwise uses generic.
+- Notion is an explicit **Thumbnail brand** choice, not a generic fallback.

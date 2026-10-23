@@ -6,23 +6,24 @@
 </p>
 
 <p align="center">
-  A video about your project, made from your project. Four alternatives, or one focused take.
+  A video about your project, made from your project. One focused video. Variations on request.
 </p>
 
 ## What it does
 
 Install it once, open any repository, and run `/cleantake`. It reads the real code and the working-tree diff,
-asks for whatever you did not already say, and gives you **four complete playable videos** to choose from.
-Pick one, rank them, combine parts, reject them all, or reroll. Say **feeling lucky** and it makes one. After
-you pick a film, every later edit is one focused revision unless you ask for variants again.
+asks for whatever you did not already say, and makes **one focused video** with a matching thumbnail.
+Ask explicitly for **variants** or **alternatives** to get four materially different videos to compare.
+Revisions stay focused on your chosen film unless you ask for variants again.
 
 You do not need to write HTML, know the renderer, or install a video toolchain by hand.
 
 | Question | Options |
 |---|---|
-| Output | Four alternatives · Feeling lucky, one · Edits after you choose: one |
+| Output | One video by default · Four alternatives only when explicitly requested |
 | Theme | Light · Dark · Mixed · Your product's own colours |
 | Type | Explainer · Before and after · Launch teaser · Feature walkthrough · Social short (9:16) |
+| Length | 30s · 1min · 2min · 3min · Type a custom duration |
 | Pace | Checkpoints, you approve each stage · Autopilot |
 | Voice | None · ElevenLabs · Your own recording |
 
@@ -34,19 +35,22 @@ Anything you say up front skips that question.
 /cleantake --brand notion before and after of this refactor
 /cleantake --brand remotely light teaser autopilot no voice
 /cleantake vertical short with elevenlabs, in Spanish
-/cleantake feeling lucky
+/cleantake variants
 make a 60 second video explaining this project to a new teammate
 edit the one I picked, keep the rest of its direction
 ```
 
 ## How a film gets made
 
+The first three seconds show the title and a quick index. A subtle, number-free time-left bar sits flush
+with the video's bottom edge; Remotely uses purple. Both follow the authored timeline.
+
 | Stage | You see | You can change |
 |---|---|---|
 | 1. Brief and concepts | the evidence it found, your locks, the ideas | points, approaches, constraints |
 | 2. Storyboards and casting | beats, words, scripts, voice samples | speaker count, direction, any voice |
 | 3. Stills and honest read | frames, payoff timing, reading time | layout, emphasis, pacing |
-| 4. Review | every finished video, side by side, no winner picked for you | select, rank, combine, reject, reroll |
+| 4. Review | your video and thumbnail; requested alternatives side by side | approve, revise, or choose between requested alternatives |
 | 5. Final | a delivery-quality export of the one you chose | |
 
 Music always needs your say-so, including in Autopilot. Nothing is ever committed, pushed, uploaded, or turned

@@ -7,6 +7,14 @@ A brand pack replaces that palette and type: read `../assets/brands/<name>/READM
 
 The suggestions below describe a useful calm starting style. Adapt them when another treatment serves the story. Brand selection does not change the subject, casting options, review workflow, workspace, or render engine.
 
+## Opening and time-left bar
+
+Follow `opening.md` for the title/index and `progress.md` for the bar. Reserve `0–3s` for the title and a quick index.
+Keep a thin visual time-left bar pinned to the absolute bottom edge, with no numbers, labels, clock, or
+footer panel. It shrinks continuously from full to empty over the authored duration. Remotely uses its
+purple accent; other brands use a quiet, suitable colour. Keep it in the seekable composition, not a
+post-render overlay. Existing presented videos stay unchanged unless a revision is requested.
+
 ## Motion
 
 - Search Hyperframes' catalog for the intended move before writing motion. Word reveals, type-on, cause-and-effect UI changes, and a camera that leads and settles are useful options, not the only permitted moves.
@@ -33,7 +41,7 @@ The suggestions below describe a useful calm starting style. Adapt them when ano
 
 ## Honest read
 
-Before presentation, remove unnecessary setup and show the message-bearing payoff early. Spread purposeful motion over the useful scene duration. Check reading time and narration sync. Keep an observable review for all four concepts, not hidden model reasoning. Native checks do not replace creative review or listening.
+Before presentation, remove unnecessary setup and show the message-bearing payoff early. Spread purposeful motion over the useful scene duration. Check reading time and narration sync. Keep an observable review for each requested concept, not hidden model reasoning. Native checks do not replace creative review or listening.
 
 ## Before each checkpoint
 

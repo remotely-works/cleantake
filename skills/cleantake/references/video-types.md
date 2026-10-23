@@ -1,9 +1,31 @@
 # Video types
 
-The type sets the defaults: length, frame, voice, how the story is shaped. The user can override any of them at
-the brief checkpoint. Each creative request produces four different central ideas; the type only shapes the arc.
+The type suggests pacing, frame, voice, and story shape. The user chooses the total video length separately;
+that choice overrides the suggested ranges below. One central idea is the default; variants need an explicit request.
 
-| type | length | frame | voice default | subtitles | hit burst |
+## Intake: video length
+
+When the user has not supplied a duration, ask **"How long should the video be?"** in the initial intake round.
+Offer exactly four options, with the tool's built-in free-text entry for another duration:
+
+| Option | Total duration |
+|---|---|
+| 30s | 30 seconds |
+| 1min | 60 seconds |
+| 2min | 120 seconds |
+| 3min | 180 seconds |
+
+Keep length as a separate question. If the tool allows only four questions at once, combine related theme,
+type, and pace choices so length, narration, and music each keep their own question. Do not omit length.
+Do not add a fifth manual option when the tool already provides the custom-answer row.
+
+Skip this question when the user already stated or chose a duration, including a custom duration or range.
+Record it in the brief and constraints. It covers the whole film, including the three-second title/index
+opening and closing. Fit the arc and narration to it; do not silently replace it with the type's usual length.
+
+## Type suggestions
+
+| type | suggested length | frame | voice default | subtitles | hit burst |
 |---|---|---|---|---|---|
 | **Explainer** | 45–75 s | 16:9 · 1920×1080 | yes | yes | none |
 | **Before and after** | 20–45 s | 16:9 · 1920×1080 | optional | yes | one, on the reveal |
@@ -69,8 +91,8 @@ then `hyperframes add <name>`.
 a film that is all code reads flat, so alternate code beats with a beat showing what the code *does*.
 
 Read the real change for evidence. Inspect the working tree and `git diff` including untracked files, and
-quote the actual lines. Four candidates here differ by what they compare and how they reveal it, not by
-swapping the wipe direction.
+quote the actual lines. When variants are requested, candidates differ by what they compare and how they
+reveal it, not by swapping the wipe direction.
 
 ## Launch teaser — "this exists, and it's good"
 
