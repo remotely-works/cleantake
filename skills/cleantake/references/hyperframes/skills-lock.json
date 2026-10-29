@@ -1,36 +1,24 @@
 {
   "version": 1,
-  "note": "Upstream skills vendored into references/hyperframes/. Only the ones cleantake actually uses.",
+  "note": "Upstream skills vendored into references/hyperframes/ from hyperframes v0.8.216. Only the ones cleantake actually uses.",
   "skills": {
-    "hyperframes-core": {
+    "hyperframes": {
       "source": "heygen-com/hyperframes",
       "sourceType": "github",
-      "skillPath": "skills/hyperframes-core/SKILL.md",
-      "computedHash": "f50ee4785cb80fc4b6061ebd5576facf99fe01ee766544261ed917c60c805b21"
-    },
-    "hyperframes-animation": {
-      "source": "heygen-com/hyperframes",
-      "sourceType": "github",
-      "skillPath": "skills/hyperframes-animation/SKILL.md",
-      "computedHash": "7ae0b448a9bf71f5e3ebeea99369d573fed03d5939bec517649295fc9fcafe22"
-    },
-    "hyperframes-audio": {
-      "source": "heygen-com/hyperframes",
-      "sourceType": "github",
-      "skillPath": "skills/hyperframes-audio/SKILL.md",
-      "computedHash": "fed70bda20b7480227413f6876682d8ba4935aa069b5491642d55141d9508b24"
+      "skillPath": "skills/hyperframes/SKILL.md",
+      "computedHash": "126f3b0588ba564c4d5767d12357eebda38c006a375015eb4a563c23337ce6f9"
     },
     "hyperframes-cli": {
       "source": "heygen-com/hyperframes",
       "sourceType": "github",
       "skillPath": "skills/hyperframes-cli/SKILL.md",
-      "computedHash": "668f3d1a9e56afdb0946a9e811c1bd6bf86022d21df40ba15718f033b97dafab"
+      "computedHash": "bbeec05623e23a5a0270df7fccd5dff285e27763d11ab6de601ed2b9e6c1322f"
     },
-    "hyperframes-studio": {
+    "media-use": {
       "source": "heygen-com/hyperframes",
       "sourceType": "github",
-      "skillPath": "skills/hyperframes-studio/SKILL.md",
-      "computedHash": "3ac6b0019626b0cfa0d067c52ae3e46b5d98722784b1ef103ac301a1815dfd7a"
+      "skillPath": "skills/media-use/SKILL.md",
+      "computedHash": "93861272ac23325e7520a7d9815302e069d108eb8bb260c050d2bdaa4eac6b1f"
     }
   }
 }

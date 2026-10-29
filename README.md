@@ -154,7 +154,7 @@ skills/cleantake/
   SKILL.md                  the workflow
   scripts/                  setup, project CLI, copy checker, brand, narration
   references/               style, production, video types, voice, anti-patterns
-  references/hyperframes/   the five engine skills cleantake actually uses
+  references/hyperframes/   the three engine skills cleantake actually uses
   references/example-project/  the shape a video takes in your repo
   assets/                   template, looks, fonts, brand packs
 ```

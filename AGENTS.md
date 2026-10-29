@@ -56,7 +56,7 @@ preferences; automatic choices are recorded with `--actor-kind ai`.
 
 ## Engine notes
 
-The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the five skills we use are in
+The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skills we use are in
 `references/hyperframes/`. Read the relevant one before authoring HTML or using an unfamiliar command.
 
 - Style a sub-composition root by **ID inside its `<template>`**. Root-class selectors are rejected, and host

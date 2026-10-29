@@ -2,19 +2,19 @@
 
 These are upstream documentation skills from [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes),
 copied in so the package is self-contained. cleantake does not maintain them. `skills-lock.json` records the
-source path and content hash of each one.
+source path, upstream release, and content hash of each one.
 
-Only the five cleantake actually uses are here. The upstream repo ships about twenty.
+Only the three cleantake actually uses are here. The upstream repo ships seven. Links to the others
+(`/hyperframes-registry`, `/remotion-to-hyperframes`) point outside this package.
 
 | Skill | Read it for |
 |---|---|
-| `hyperframes-core` | composition shape, `data-start`/`data-duration`, tracks, sub-compositions, determinism |
-| `hyperframes-animation` | GSAP timelines registered on `window.__timelines`, easing, transitions |
-| `hyperframes-audio` | `data-audio-group`, `data-fx-carve`, `data-automation`, ducking speech against a bed |
-| `hyperframes-cli` | `check`, `render`, `preview`, `compare`, lint and validate |
-| `hyperframes-studio` | the preview server and project layout conventions |
+| `hyperframes` | composition shape, `data-start`/`data-duration`, tracks, sub-compositions, GSAP timelines on `window.__timelines`, motion, sound, determinism |
+| `hyperframes-cli` | `check`, `render`, `preview`, `snapshot`, `compare`, lint and validate |
+| `media-use` | `references/mixing.md` for `data-audio-group`, ducking and the voiceover carve; `audio/references/tts.md` for Kokoro and other voices |
 
 Read the relevant one before authoring composition HTML or using an unfamiliar command. The renderer itself is
 the pinned `hyperframes` npm package, installed by `scripts/setup.sh`; these files are docs, not code.
 
-To refresh, copy the directory from a current upstream checkout and update the hash in `skills-lock.json`.
+To refresh, copy the directories from the upstream release tag that matches the pinned `hyperframes` version,
+then recompute the hashes in `skills-lock.json`.

@@ -195,6 +195,6 @@ Deliver files; never publish, upload, or commit them.
 | `references/progress.md` | subtle, number-free bottom time-left bar |
 | `references/video-types.md` | length, frame, and story shape per type |
 | `references/voice.md` + `elevenlabs-voices.json` | providers, casting, speaker maps |
-| `references/hyperframes/` | the five engine skills cleantake uses |
+| `references/hyperframes/` | the three engine skills cleantake uses |
 | `assets/brands/` | `hindsight`, `notion`, `remotely`; copy one to make another |
 | `assets/template.html` | wiring starter, not a finished film |
