@@ -12,7 +12,7 @@ const digest = async path => createHash("sha256").update(await readFile(path)).d
 const projectCommand = (args, options = {}) => run(python, [join(skill, "scripts/video_project.py"), ...args], options);
 
 async function checkProse(files) {
-  try { await run(python, [join(skill, "scripts/check_copy.py"), ...files]); }
+  try { await run(python, [join(skill, "scripts/check_copy.py"), ...files, "--allow", "YAML"]); }
   catch (error) {
     const failures = (error.stdout ?? "").split("\n").filter(line => line.startsWith("FAIL")).map(line => line.split("“")[0].trim());
     throw new Error(failures.join("; ") || "The prose copy check failed. Inspect the authored copy metadata.");

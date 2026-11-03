@@ -56,7 +56,8 @@ Do not run `npm start` on the same port while the managed service is running.
 
 1. GitHub signs `pull_request.opened`. The Worker checks the raw-body HMAC and repository allowlist.
    Eligible private, same-repository PRs enter SQLite before GitHub receives a successful response.
-2. A repository/PR/head/profile identity deduplicates delivery. One queued app comment is scheduled.
+2. A repository/PR/head/profile identity deduplicates delivery. One 👀 app comment describes the work
+   and shows the video and planning settings as fenced YAML, sourced from `profile.mjs`.
    Jobs remain queued while the Mac is offline or ChatGPT is disconnected.
 3. The Mac checks every ten seconds and leases one job. Its local lock also prevents simultaneous
    analysis or production commands. It verifies Jan's GitHub identity and the expected head again.
@@ -68,7 +69,8 @@ Do not run `npm start` on the same port while the managed service is running.
 5. The Mac uploads the packaged MP4 and thumbnail to private Supabase Storage and signs both for
    604,800 seconds. Object paths contain the source head and file hash; raw originals stay local.
 6. The Worker validates the receipt and storage paths, rechecks the PR head, and updates its own
-   `cleantake-pr[bot]` comment with a watch link. The page streams the signed video and matching poster.
+   `cleantake-pr[bot]` comment in place: 👍 replaces the progress message and YAML with a watch link.
+   The page streams the signed video and matching poster. No status check or merge gate is created.
 
 The watch link requires no GitHub login: **anyone holding it can view until expiry**. The random
 viewing capability and both storage links expire; unsigned storage requests fail. Expiry does not
