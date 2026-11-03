@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128" role="img" aria-labelledby="title">
-  <title id="title">Cleantake C: Camera</title>
+  <title id="title">Cleantake Play</title>
   <path fill="#2088e7" d="M0 0h128v128H0z"/>
-  <path fill="#fff" fill-rule="evenodd" d="M32 38h48v8h8l16-12v60L88 82h-8v8H32v-8h-8V46h8Zm10 12v26h26V50Z"/>
+  <path fill="#fff" d="M43 32c-4-2.4-8 .3-8 5v54c0 4.7 4 7.4 8 5l47-27c4-2.3 4-7.7 0-10Z"/>
 </svg>
