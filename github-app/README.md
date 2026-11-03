@@ -8,6 +8,7 @@ The app updates its bot comment with a private, seven-day viewing link when the 
 The Mac reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
+See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
 
 Other allowed repositories outside `VIDEO_REPOSITORIES` retain the legacy `hello world from cleantake`
 greeting. [Operations](operations.md) covers the queue, private storage, Mac service, and recovery.
