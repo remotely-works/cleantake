@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+export const sourcePlaceholder = "Source changes are described in this PR.";
 const html = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const css = `
 #ROOT {position:absolute;inset:0;background:#fff;color:#1f2328;font-family:var(--text);overflow:hidden}
@@ -21,7 +22,7 @@ function scene(context, item, index) {
 <div id="${id}" data-composition-id="${id}" data-width="1920" data-height="1080" data-duration="11.4">
 <div class="header"><span>${html(context.repository)} · PR #${context.number}</span><img src="assets/cleantake.svg" alt=""></div>
 <h1 id="${id}-title">${html(item.headline)}</h1><p id="${id}-message" class="message">${html(item.message)}</p>
-<div id="${id}-source" class="source"><div class="rule"></div><div class="path">${html(item.evidencePath)}</div><code id="${id}-code">${html(item.codeQuote || "Source changes are described in this PR.")}</code></div>
+<div id="${id}-source" class="source"><div class="rule"></div><div class="path">${html(item.evidencePath)}</div><code id="${id}-code">${html(item.codeQuote || sourcePlaceholder)}</code></div>
 <p id="${id}-caption" class="caption">${html(item.narration)}</p>
 </div><script>
 const tl=gsap.timeline({paused:true});

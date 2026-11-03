@@ -61,6 +61,9 @@ Do not run `npm start` on the same port while the managed service is running.
    analysis or production commands. It verifies Jan's GitHub identity and the expected head again.
 4. Tool-disabled Codex plans five evidence-backed scenes. Exact source quotes, trusted escaped HTML,
    Jan narration, and the existing Cleantake project commands produce and verify actual media.
+   The model selects verbatim quotes from file-specific options. Authored prose passes its tone check
+   before paid narration; rendered source code and file identifiers must match pinned patch literals,
+   rather than being rewritten to satisfy prose punctuation rules.
 5. The Mac uploads the packaged MP4 and thumbnail to private Supabase Storage and signs both for
    604,800 seconds. Object paths contain the source head and file hash; raw originals stay local.
 6. The Worker validates the receipt and storage paths, rechecks the PR head, and updates its own
