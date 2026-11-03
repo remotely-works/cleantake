@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "check": "node --check src/worker.js && wrangler deploy --dry-run"
+    "check": "node --check src/worker.js && node --check scripts/analyze-pr.mjs && wrangler deploy --dry-run",
+    "analyze-pr": "node scripts/analyze-pr.mjs"
   },
   "devDependencies": {
     "wrangler": "4.156.2"

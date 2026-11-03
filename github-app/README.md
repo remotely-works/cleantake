@@ -47,6 +47,28 @@ The app uses **Play**: [1024px PNG](../assets/app-icons/play.png) and
 [SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 
+## Jan's local ChatGPT runner
+
+`operator.json` binds this pilot to Jan Carbonell (`jcllobet`) and `remotely-works/cleantake`.
+From `github-app/`, run `npm run analyze-pr -- remotely-works/cleantake 4` for a **manual PR analysis**.
+This consumes ChatGPT/Codex usage through the Mac's existing `codex login`, not an OpenAI API key.
+Confirm that login is your intended ChatGPT account; the GitHub operator check does not prove that
+both providers represent the same person. The runner checks `gh api user` against Jan's configured ID.
+
+The pilot accepts only private, same-repository PRs, at most 60 files and 24 KB of eligible patch context.
+It omits known credential filenames, lock files, binaries, and unavailable patches. Codex receives only
+that context, with command execution, plugins, hooks, child agents, and web search disabled. User config
+and project instructions are excluded. API-key environment variables are not passed to Codex.
+
+One local lock serializes runner jobs. Private analysis receipts go under
+`~/.cache/cleantake/operator-runner/`; Codex manages its own authentication and refreshes.
+After an interrupted run, inspect `active.lock/pid` there and confirm the process has stopped before
+removing a stale lock. Auth failures require `codex login`; usage limits stop the job without API fallback.
+
+This first slice does **not** watch webhooks, queue offline jobs, generate videos, call ElevenLabs,
+or publish results. It changes no live Worker behavior. ElevenLabs credentials are not loaded yet.
+See [Codex's private CI authentication guide](https://learn.chatgpt.com/codex/auth/ci-cd-auth).
+
 ## Setup and deployment
 
 Use Node.js 22 or later. Run commands from `github-app/`:
