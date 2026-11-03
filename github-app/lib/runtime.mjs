@@ -39,7 +39,7 @@ export async function run(binary, args, options = {}) {
     child.on("close", code => {
       children.delete(child);
       clearTimeout(timeout);
-      if (code !== 0 && !options.allowFailure) reject(new Error(`${basename(binary)} ${args[0]} failed (${code ?? "timeout"}): ${stderr.slice(-1400)}`));
+      if (code !== 0 && !options.allowFailure) reject(Object.assign(new Error(`${basename(binary)} ${args[0]} failed (${code ?? "timeout"}): ${stderr.slice(-1400)}`), { stdout, stderr }));
       else resolve({ code, stdout, stderr });
     });
     child.stdin.on("error", () => {});

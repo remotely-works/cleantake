@@ -27,11 +27,15 @@ _Avoid_: Opening scene, first frame
 
 **PR video job**: A request for one draft film and thumbnail about a particular pull request head.
 
+**Manual trigger**: A human writer's PR conversation comment mentioning `@cleantake` to request a film of the current head.
+
 ## Relationships
 
 - The **Cleantake GitHub App** queues a **PR video job** when an eligible pull request opens.
+- Each **Manual trigger** creates at most one **PR video job**, even if its webhook is delivered again.
 - Each **PR video job** names one pull request head and one production profile.
-- The **Operator runner** produces one **Candidate** in a **Batch** and one **Thumbnail** for a **PR video job**.
+- Each **Manual trigger** has one bot response that changes from working to a video link or failure.
+- The **Operator runner** produces or reuses one **Candidate** in a **Batch** and one **Thumbnail** for a **PR video job**.
 - The **Cleantake GitHub App** publishes a time-limited viewing link to the produced **Candidate** and **Thumbnail**.
 - Each **Batch** contains one **Candidate** by default; four **Candidates** require an explicit variants request.
 - Each rendered **Candidate** needs one **Thumbnail** before presentation and selection.

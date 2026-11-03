@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { jobStore } from "./jobs.mjs";
 import { github, installationToken, publishJob } from "./github.mjs";
+import { publicFailure } from "../failure.mjs";
 
 const escaped = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 export const videoEnabled = (repository, env) => (env.VIDEO_REPOSITORIES ?? "").split(",").map(value => value.trim().toLowerCase()).includes(repository.toLowerCase());
@@ -10,8 +11,25 @@ const equal = (a, b) => { const x = Buffer.from(a ?? ""); const y = Buffer.from(
 export async function enqueueVideo(input, env, retry = false) {
   if (!videoEnabled(input.repository, env)) throw new Error("This repository is not enabled for video production.");
   if (!Number.isSafeInteger(input.number) || input.number < 1 || !/^[a-f0-9]{40}$/.test(input.headSha) || !Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.installationId)) throw new Error("Invalid PR video context.");
-  const id = createHash("sha256").update(`${input.repository}:${input.number}:${input.headSha}:jan-60-light-v1`).digest("hex");
+  if (input.trigger && (!Number.isSafeInteger(input.trigger.id) || input.trigger.id < 1)) throw new Error("Invalid manual trigger identity.");
+  const revision = input.trigger ? `comment-${input.trigger.id}` : input.headSha;
+  const id = createHash("sha256").update(`${input.repository}:${input.number}:${revision}:jan-60-light-v1`).digest("hex");
   return jobStore(env, "/enqueue", { ...input, id, retry });
+}
+
+export async function notifyJob(job, env) {
+  let comment;
+  try { comment = await publishJob(job, env); }
+  catch (error) {
+    if (job.status !== "queued" || !error.message.includes("The PR head changed")) throw error;
+    const failed = await jobStore(env, `/job/${job.id}/failed`, { notificationId: job.notificationId, error: publicFailure(error), failureStage: "Validating the queued revision" });
+    if (!failed.ok) return failed;
+    return notifyJob(await failed.json(), env);
+  }
+  return jobStore(env, `/job/${job.id}/published`, {
+    leaseId: job.leaseId, notificationId: job.notificationId,
+    publication: job.error ? "failed" : job.status, commentUrl: comment.html_url,
+  });
 }
 
 async function page(request, env, id) {
@@ -30,7 +48,7 @@ async function page(request, env, id) {
   } });
 }
 
-export async function videoAPI(request, env) {
+export async function videoAPI(request, env, ctx) {
   const url = new URL(request.url);
   if (!env.VIDEO_JOBS) return new Response("Video jobs are not configured", { status: 503 });
   const watch = url.pathname.match(/^\/watch\/([a-f0-9]{64})$/);
@@ -39,7 +57,11 @@ export async function videoAPI(request, env) {
   if (!equal(request.headers.get("Authorization"), `Bearer ${env.RUNNER_TOKEN}`)) return new Response("Unauthorized", { status: 401 });
   try {
     if (url.pathname === "/api/jobs" && request.method === "GET") return jobStore(env, "/list");
-    if (url.pathname === "/api/jobs/lease" && request.method === "POST") return jobStore(env, "/lease", {});
+    if (url.pathname === "/api/jobs/lease" && request.method === "POST") {
+      const pending = await (await jobStore(env, "/unannounced")).json();
+      if (pending) ctx.waitUntil(notifyJob(pending, env).catch(error => console.error("Cleantake notification retry failed:", publicFailure(error))));
+      return jobStore(env, "/lease", {});
+    }
     const text = request.method === "POST" ? await request.text() : "{}";
     if (text.length > 20000) return new Response("Request too large", { status: 413 });
     const input = JSON.parse(text);
@@ -48,13 +70,25 @@ export async function videoAPI(request, env) {
       const token = await installationToken(input, env, AbortSignal.timeout(10000));
       const pr = await github(`/repos/${input.repository}/pulls/${input.number}`, token, AbortSignal.timeout(10000));
       if (!pr.base.repo.private || pr.head.repo?.full_name !== input.repository || pr.head.sha !== input.headSha || pr.base.repo.id !== input.repositoryId) throw new Error("The private PR context changed or is not eligible.");
-      return enqueueVideo(input, env, true);
+      const queued = await enqueueVideo(input, env, true);
+      if (!queued.ok) return queued;
+      const created = queued.headers.get("x-cleantake-created") === "1";
+      const job = await queued.json();
+      if (created) await notifyJob(job, env);
+      return Response.json(job);
     }
     const match = url.pathname.match(/^\/api\/jobs\/([a-f0-9]{64})\/(progress|complete|failed)$/);
     if (!match || request.method !== "POST") return new Response("Not found", { status: 404 });
     const id = match[1];
     const operation = match[2];
-    if (operation !== "complete") return jobStore(env, `/job/${id}/${operation}`, input);
+    if (operation === "progress") return jobStore(env, `/job/${id}/progress`, input);
+    if (operation === "failed") {
+      const stored = await jobStore(env, `/job/${id}/failed`, { ...input, error: publicFailure(input.error), failureStage: input.failureStage });
+      if (!stored.ok) return stored;
+      const failed = await stored.json();
+      if (failed.published) return Response.json(failed);
+      return await notifyJob(failed, env);
+    }
     const previous = await jobStore(env, `/job/${id}`);
     if (!previous.ok) return previous;
     const job = await previous.json();
@@ -71,11 +105,10 @@ export async function videoAPI(request, env) {
     if (!stored.ok) return stored;
     const ready = await stored.json();
     try {
-      const comment = await publishJob(ready, env);
-      return jobStore(env, `/job/${id}/published`, { leaseId: input.leaseId, commentUrl: comment.html_url });
+      return await notifyJob(ready, env);
     } catch (error) {
-      await jobStore(env, `/job/${id}/failed`, { leaseId: input.leaseId, error: error.message });
-      return Response.json({ error: error.message, watchUrl }, { status: 502 });
+      await jobStore(env, `/job/${id}/failed`, { leaseId: input.leaseId, error: publicFailure(error), failureStage: "Publishing the video" });
+      return Response.json({ error: publicFailure(error), watchUrl }, { status: 502 });
     }
-  } catch (error) { return Response.json({ error: error.message }, { status: 400 }); }
+  } catch (error) { return Response.json({ error: publicFailure(error) }, { status: 400 }); }
 }
