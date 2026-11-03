@@ -41,7 +41,9 @@ export function videoComment(job) {
 }
 
 async function graphql(query, variables, token, signal) {
-  const result = await github("/graphql", token, signal, { query, variables });
+  let result;
+  try { result = await github("/graphql", token, signal, { query, variables }); }
+  catch (error) { throw new Error(`GitHub PR reaction ${query.startsWith("query") ? "read" : "update"} failed: ${error.message}`); }
   if (result.errors?.length) throw new Error(`GitHub PR reaction failed: ${result.errors.map(error => error.message).join("; ")}`);
   return result.data;
 }
@@ -59,7 +61,7 @@ async function setVideoReaction(job, pr, token, signal) {
 }
 
 export async function publishJob(job, env) {
-  const signal = AbortSignal.timeout(10000);
+  const signal = AbortSignal.timeout(25000);
   const token = await installationToken(job, env, signal);
   const pr = await github(`/repos/${job.repository}/pulls/${job.number}`, token, signal);
   if (pr.head.sha !== job.headSha) throw new Error("The PR head changed before publication. Do not present this draft as the latest change.");
