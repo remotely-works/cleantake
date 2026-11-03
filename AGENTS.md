@@ -31,12 +31,15 @@ From `github-app/`, use `npm ci`, `npm run dev`, `npm run check`, and `npm run d
 `npm run check` checks syntax and builds without deployment. The Worker uses GitHub App credentials,
 not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
 The repository allowlist defaults to `remotely-works/cleantake`; never widen it or installation access
-without approval. This is an event-driven app, not a GitHub Actions workflow or video renderer.
+without approval. The Worker queues and publishes jobs; the Mac renders. No GitHub Action is involved.
 `npm run analyze-pr -- remotely-works/cleantake <pr-number>` runs the separate Jan-only, analysis-only
 local pilot through saved Codex ChatGPT authentication. It does not generate or publish a video;
 see `github-app/README.md` for scope, limits, receipt paths, and lock recovery.
-`npm start` in `github-app/` serves the Jan-only local control page at `http://127.0.0.1:8790`.
-Its ChatGPT button delegates sign-in to `codex login`; the web page never receives OAuth tokens.
+Jan's Mac runs the control page and queue poller as user LaunchAgent `works.remotely.cleantake` at
+`http://127.0.0.1:8790`. `node scripts/connect-runner.mjs` from `github-app/` deploys and connects it;
+setup, private storage, logs, and stop commands are in [`github-app/operations.md`](github-app/operations.md).
+For foreground development, stop the service before `npm start`. Its ChatGPT button delegates to
+`codex login`; the page never receives OAuth tokens.
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real one-minute draft and thumbnail
 under `.cleantake/` using the core project CLI. It retains paid narration and freezes sources normally.
 

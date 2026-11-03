@@ -10,6 +10,9 @@ export const cache = join(homedir(), ".cache/cleantake/operator-runner");
 export const python = join(homedir(), ".cache/cleantake/venv/bin/python");
 export const operator = JSON.parse(await readFile(new URL("../operator.json", import.meta.url), "utf8"));
 export const profile = { duration: 60, theme: "light", voice: "GWh5CaTULhi0UDAl43n9", language: "en", music: false };
+export const activity = { login: false, production: false };
+const children = new Set();
+export function stopChildren() { for (const child of children) { try { process.kill(-child.pid, "SIGTERM"); } catch {} } }
 
 export async function environment() {
   const names = ["PATH", "HOME", "USER", "LOGNAME", "CODEX_HOME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"];
@@ -23,6 +26,7 @@ export async function run(binary, args, options = {}) {
   const env = options.env ?? await environment();
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, { cwd: options.cwd ?? root, env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
+    children.add(child);
     let stdout = "";
     let stderr = "";
     const timeout = setTimeout(() => {
@@ -30,8 +34,9 @@ export async function run(binary, args, options = {}) {
     }, options.timeout ?? 30000);
     child.stdout.on("data", chunk => { stdout += chunk; });
     child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-16000); });
-    child.on("error", error => { clearTimeout(timeout); reject(new Error(`${basename(binary)} could not start: ${error.code}`)); });
+    child.on("error", error => { children.delete(child); clearTimeout(timeout); reject(new Error(`${basename(binary)} could not start: ${error.code}`)); });
     child.on("close", code => {
+      children.delete(child);
       clearTimeout(timeout);
       if (code !== 0 && !options.allowFailure) reject(new Error(`${basename(binary)} ${args[0]} failed (${code ?? "timeout"}): ${stderr.slice(-1400)}`));
       else resolve({ code, stdout, stderr });

@@ -1,0 +1,75 @@
+import { activity, chatgptStatus, connection, operator, serial } from "./runtime.mjs";
+import { collectPR } from "./pr-context.mjs";
+import { produceVideo } from "./video.mjs";
+import { uploadVideo } from "./storage.mjs";
+
+async function cloud(path, body) {
+  const config = await connection();
+  if (!config?.runnerToken) throw new Error("The local runner connection has not been configured.");
+  const response = await fetch(`${config.workerUrl}${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { Authorization: `Bearer ${config.runnerToken}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30000), redirect: "error",
+  });
+  const text = await response.text();
+  let result;
+  try { result = JSON.parse(text); } catch { result = { error: text.slice(0, 500) }; }
+  if (!response.ok) throw new Error(result.error ?? `The webhook service returned HTTP ${response.status}.`);
+  return result;
+}
+
+export async function listJobs() {
+  if (!(await connection())) return [];
+  return (await cloud("/api/jobs")).map(({ id, repository, number, title, status, progress, error, watchUrl, published, commentUrl }) => ({ id, repository, number, title, status, progress, error, watchUrl, published, commentUrl }));
+}
+
+export async function submitPR(repository, number) {
+  const context = await collectPR(repository, Number(number));
+  return cloud("/api/jobs", {
+    repository, number: context.number, title: context.title, repositoryId: context.repositoryId,
+    installationId: operator.installationId, headSha: context.headSha, baseSha: context.baseSha,
+  });
+}
+
+export function startRunner() {
+  const state = { running: false, connected: false, error: null, jobId: null };
+  let stopped = false;
+  let checking = false;
+  const tick = async () => {
+    if (stopped || checking || state.running || activity.login) return;
+    checking = true;
+    let job;
+    try {
+      if (!(await connection())) { state.error = "Run the private storage and runner setup."; return; }
+      if (!(await chatgptStatus()).connected) { state.error = "Connect ChatGPT to start queued production jobs."; return; }
+      if (activity.login) return;
+      activity.production = true;
+      job = await cloud("/api/jobs/lease", {});
+      state.connected = true;
+      state.error = null;
+      if (!job) return;
+      state.running = true;
+      state.jobId = job.id;
+      await serial(async () => {
+        const progress = message => cloud(`/api/jobs/${job.id}/progress`, { leaseId: job.leaseId, progress: message });
+        const receipt = await produceVideo(job.repository, job.number, job.headSha, progress);
+        await progress("Uploading the private video and thumbnail");
+        const result = await uploadVideo(receipt);
+        await cloud(`/api/jobs/${job.id}/complete`, { leaseId: job.leaseId, result });
+      });
+    } catch (error) {
+      state.error = error.message;
+      if (!job) state.connected = false;
+      if (job) await cloud(`/api/jobs/${job.id}/failed`, { leaseId: job.leaseId, error: error.message }).catch(() => {});
+      console.error("Cleantake runner:", error.message);
+    } finally {
+      checking = false;
+      state.running = false;
+      state.jobId = null;
+      activity.production = false;
+    }
+  };
+  const timer = setInterval(tick, 10000);
+  tick();
+  return { status: () => ({ ...state, busy: activity.production }), stop: () => { stopped = true; clearInterval(timer); } };
+}

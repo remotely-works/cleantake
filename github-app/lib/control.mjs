@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chatgptStatus, connection, environment, operator, profile, requireOperator, root } from "./runtime.mjs";
+import { activity, chatgptStatus, connection, environment, operator, profile, requireOperator, root } from "./runtime.mjs";
 
 export async function startControl({ port = 8790, jobs = async () => [], submit, runnerStatus = () => ({ running: false }) } = {}) {
   const origin = `http://127.0.0.1:${port}`;
@@ -21,7 +21,7 @@ export async function startControl({ port = 8790, jobs = async () => [], submit,
       if (request.method === "POST") {
         const supplied = Buffer.from(request.headers["x-cleantake-session"] ?? "");
         const expected = Buffer.from(csrf);
-        if (request.headers.origin !== origin || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return json({ error: "Invalid local control session." }, 403);
+        if (request.headers.origin !== origin || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return json({ error: "Reload this local control page and try again." }, 403);
         await requireOperator();
       }
       if (url.pathname === "/" && request.method === "GET") {
@@ -45,7 +45,8 @@ export async function startControl({ port = 8790, jobs = async () => [], submit,
       }
       if (url.pathname === "/api/jobs" && request.method === "GET") return json(await jobs());
       if (url.pathname === "/api/login" && request.method === "POST") {
-        if (runnerStatus().running) return json({ error: "Wait for the production job to finish before reconnecting ChatGPT." }, 409);
+        if (runnerStatus().running || activity.production) return json({ error: "Wait for the production job to finish before reconnecting ChatGPT." }, 409);
+        activity.login = true;
         if (loginChild) {
           const previous = loginChild;
           loginChild = null;
@@ -61,10 +62,11 @@ export async function startControl({ port = 8790, jobs = async () => [], submit,
         };
         child.stdout.on("data", observe);
         child.stderr.on("data", observe);
-        child.on("error", () => { if (loginChild !== child) return; loginChild = null; login = { phase: "error", url: null, error: "Codex could not start. Check its installation." }; });
+        child.on("error", () => { if (loginChild !== child) return; loginChild = null; activity.login = false; login = { phase: "error", url: null, error: "Codex could not start. Check its installation." }; });
         child.on("close", async code => {
           if (loginChild !== child) return;
           loginChild = null;
+          activity.login = false;
           const auth = await chatgptStatus().catch(() => ({ connected: false }));
           login = { phase: code === 0 && auth.connected ? "connected" : "error", url: null, error: code === 0 && auth.connected ? null : "Sign-in did not complete. Try again in the browser." };
         });

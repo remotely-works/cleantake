@@ -1,6 +1,7 @@
 const session = document.querySelector('meta[name="cleantake-session"]').content;
 const element = id => document.getElementById(id);
 let busy = false;
+let jobsSnapshot = "";
 
 async function api(path, body) {
   const response = await fetch(path, body === undefined ? {} : {
@@ -12,12 +13,15 @@ async function api(path, body) {
 }
 
 function displayJobs(jobs) {
+  const snapshot = JSON.stringify(jobs);
+  if (snapshot === jobsSnapshot) return;
+  jobsSnapshot = snapshot;
   const container = element("jobs");
   container.replaceChildren();
   if (!jobs.length) {
     const empty = document.createElement("p");
     empty.className = "quiet";
-    empty.textContent = "No production jobs yet. New PRs appear here once automatic production is enabled.";
+    empty.textContent = "No production jobs yet. Open a new Cleantake PR or submit an existing PR here.";
     container.append(empty);
   }
   for (const job of jobs) {

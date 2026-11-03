@@ -3,14 +3,13 @@
 This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
-When a pull request opens, the app posts:
+A new private, same-repository PR in the Cleantake pilot queues a one-minute video on Jan's Mac.
+The app updates its bot comment with a private, seven-day viewing link when the draft is ready.
+The Mac reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
+forks, updates, and reopened events do not start automatic videos. No CI check or workflow is added.
 
-```text
-hello world from cleantake
-```
-
-It does not read or run pull request code, generate a video, or add a CI check.
-Draft and fork pull requests receive the same greeting. Updates and reopened pull requests do not.
+Other allowed repositories outside `VIDEO_REPOSITORIES` retain the legacy `hello world from cleantake`
+greeting. [Operations](operations.md) covers the queue, private storage, Mac service, and recovery.
 
 ## Worker
 
@@ -25,9 +24,9 @@ Draft and fork pull requests receive the same greeting. Updates and reopened pul
 ## Installation and permissions
 
 The app is registered under the personal account with public installation availability, which is
-required to install a personally owned app on an organization. The current installation selects
-**only `remotely-works/cleantake`**. The Worker's allowlist independently enforces the same restriction.
-No other repository is enabled by publishing the app's install page.
+required to install a personally owned app on an organization. Installation access alone does not
+activate production: the Worker and local operator allowlists keep the pilot limited to
+**`remotely-works/cleantake`**, even when more repositories are selected in GitHub.
 
 The app has **Pull requests: Read and write**, automatic metadata read access, and no other optional
 permissions. It subscribes only to **Pull request** events and does not request user OAuth authorization.
@@ -36,8 +35,8 @@ The owner can manage its webhook URL, webhook secret, keys, and event subscripti
 <https://github.com/settings/apps/cleantake-pr>. Keep webhook delivery active with SSL verification.
 The current installation is at <https://github.com/apps/cleantake-pr/installations/178162671>.
 
-To verify a new installation, open a new PR in an enabled repository. Confirm the greeting's author
-is `cleantake-pr[bot]`, not `github-actions[bot]`. Existing PRs do not trigger the greeting.
+To verify the pilot, open a new eligible PR. Confirm the queued bot comment becomes a working video
+link authored by `cleantake-pr[bot]`, not `github-actions[bot]`. Existing PRs need manual submission.
 Changing the owner to `remotely-works` later requires an app transfer by the owner and acceptance by
 an authorized organization account; this rollout does not transfer it.
 
@@ -55,7 +54,7 @@ This consumes ChatGPT/Codex usage through the Mac's existing `codex login`, not 
 Confirm that login is your intended ChatGPT account; the GitHub operator check does not prove that
 both providers represent the same person. The runner checks `gh api user` against Jan's configured ID.
 
-The pilot accepts only private, same-repository PRs, at most 60 files and 24 KB of eligible patch context.
+The analysis command accepts private, same-repository PRs, at most 60 files and 24 KB of eligible patch context.
 It omits known credential filenames, lock files, binaries, and unavailable patches. Codex receives only
 that context, with command execution, plugins, hooks, child agents, and web search disabled. User config
 and project instructions are excluded. API-key environment variables are not passed to Codex.
@@ -79,16 +78,18 @@ The narration key is loaded from `ELEVENLABS_API_KEY` or that one value in the r
 No other voice is substituted. Paid MP3s, the film plan, frozen batches, and packaged outputs are retained
 under `.cleantake/pr-<repository>-<number>-<head>/`; retries reuse completed work.
 The command verifies duration, 1920×1080 dimensions, an audio stream, and artifact hashes.
-It does not publish by itself. Opening a PR is not connected to this command yet.
+It does not publish by itself. The automatic runner calls the same producer for queued webhook jobs.
 
 ## Local sign-in page
 
-Run `npm start` from `github-app/` and open <http://127.0.0.1:8790> on this Mac.
+Open <http://127.0.0.1:8790> on this Mac. The installed user LaunchAgent keeps it running.
+For foreground development, stop that service first and run `npm start` from `github-app/`.
 The ChatGPT button starts the official `codex login` flow. Finish authentication on OpenAI's page;
 Codex stores and refreshes its own credentials. The control page never receives ChatGPT tokens.
 An existing connection appears as **Connected through Codex on this Mac**.
 The page binds only to loopback and checks its origin and per-process session token before accepting
-control requests. The GitHub operator must still match `operator.json`.
+control requests. The GitHub operator must still match `operator.json`. The page shows production jobs and can queue
+an existing PR through **Generate draft**. Reload the page after a server restart.
 
 ## Setup and deployment
 
@@ -112,9 +113,9 @@ The deployment uses the Cloudflare account pinned in `wrangler.json`. Run `wrang
 expires. `npm run check` checks JavaScript syntax and builds the Worker without publishing it.
 `npm run deploy` deploys the Worker directly; this repo does not configure automatic deployments.
 
-Change `ALLOWED_REPOSITORIES` in `wrangler.json` to enable more repositories, using comma-separated
-`owner/repository` names, then redeploy. Also grant the installation access to those repositories.
-An empty allowlist enables no repositories.
+Do not expand access without approval. Video production requires installation access, both
+`ALLOWED_REPOSITORIES` and `VIDEO_REPOSITORIES` in `wrangler.json`, and the local `operator.json`
+allowlist. [Operations](operations.md) documents private storage and `connect-runner.mjs` setup.
 
 ## Local use
 
@@ -136,11 +137,12 @@ payloads through a public webhook inspection service.
 - Requests over 1 MiB are rejected. Only signed `pull_request.opened` events for allowed repositories
   can request a GitHub installation token.
 - Each token is limited to the event's repository and `pull_requests: write`.
-- The greeting stays on the request path with an eight-second GitHub API time budget. A GitHub or
-  signing failure returns `502`; successful delivery is not acknowledged before the comment operation.
-- Before posting, the Worker checks existing comments for its own app ID and greeting marker.
-  Sequential redelivery does not add another greeting. Concurrent deliveries can still race;
-  this prototype does not promise exactly-once delivery.
+- Video webhooks acknowledge only after SQLite stores the job. The queued comment runs separately;
+  publication checks the current PR head again and updates only this app's own marked comment.
+- A repository/PR/head/profile identity prevents duplicate video jobs; leasing selects one Mac worker.
+  Failed jobs require an explicit retry and retain paid narration and completed media.
+- Legacy greetings stay on the request path with an eight-second GitHub API time budget. Sequential
+  redelivery is deduplicated; concurrent legacy greetings can still race.
 - GitHub does not automatically redeliver failed webhooks. After fixing a configuration, timeout,
   or API failure, redeliver it from the app's **Advanced > Recent deliveries** page.
 - `GET /health` reports that the Worker is reachable, not that GitHub credentials or installation
