@@ -32,6 +32,9 @@ From `github-app/`, use `npm ci`, `npm run dev`, `npm run check`, and `npm run d
 not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
 The repository allowlist defaults to `remotely-works/cleantake`; never widen it or installation access
 without approval. This is an event-driven app, not a GitHub Actions workflow or video renderer.
+`npm run analyze-pr -- remotely-works/cleantake <pr-number>` runs the separate Jan-only, analysis-only
+local pilot through saved Codex ChatGPT authentication. It does not generate or publish a video;
+see `github-app/README.md` for scope, limits, receipt paths, and lock recovery.
 
 ## Two audiences, two rulebooks
 

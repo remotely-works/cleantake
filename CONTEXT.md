@@ -23,6 +23,8 @@ _Avoid_: Opening scene, first frame
 
 **Cleantake GitHub App**: The installable pull request integration, separate from the video-making plugin.
 
+**Operator runner**: Jan's local tool for preparing a PR change analysis with ChatGPT-authenticated Codex.
+
 ## Relationships
 
 - The **Cleantake GitHub App** posts a greeting on new pull requests in enabled repositories; it does not create a **Candidate** or a **Batch**.
