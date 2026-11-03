@@ -1,0 +1,99 @@
+import { createHash, randomUUID } from "node:crypto";
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { cache, operator, profile, python, root, run, saveJSON, skill } from "./runtime.mjs";
+import { collectPR } from "./pr-context.mjs";
+import { planFilm } from "./film-plan.mjs";
+import { narration } from "./narration.mjs";
+import { compose, coverHTML } from "./composition.mjs";
+
+const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
+const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
+const projectCommand = (args, options = {}) => run(python, [join(skill, "scripts/video_project.py"), ...args], options);
+
+async function checkCopy(project) {
+  const extracted = await run(python, [join(root, "github-app/scripts/extract-copy.py"), project]);
+  await run(python, [join(skill, "scripts/check_copy.py"), join(project, "metadata/copy.json"), join(project, "audio/a/lines.txt")]);
+  await run(python, [join(skill, "scripts/check_copy.py"), join(project, "metadata/code-copy.json"), "--allow", extracted.stdout.trim()]);
+}
+
+export async function produceVideo(repository, number, expectedSha, progress = async () => {}) {
+  await progress("Reading the pinned PR changes");
+  const context = await collectPR(repository, number, expectedSha);
+  const project = join(root, ".cleantake", `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}`);
+  const receiptPath = join(project, "out/operator-video.json");
+  if (await exists(receiptPath)) {
+    const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
+    if (await digest(receipt.video) !== receipt.videoSha256 || await digest(receipt.thumbnail) !== receipt.thumbnailSha256) throw new Error("A retained video changed. Restore the original artifacts before retrying.");
+    return receipt;
+  }
+  await run("bash", [join(skill, "scripts/setup.sh")], { timeout: 180000 });
+  await mkdir(cache, { recursive: true, mode: 0o700 });
+  if (!(await exists(join(project, "project.json")))) {
+    const voices = join(cache, `voices-${randomUUID()}.json`);
+    await saveJSON(voices, { host: profile.voice });
+    try {
+      await projectCommand(["init", project, "--brief", `One-minute light English draft explaining only ${repository} PR #${number}, pinned at ${context.headSha}. Jan narrates; no music. Evidence is the supplied GitHub patch, not a runtime test.`, "--mode", "lucky", "--theme", "light", "--brand", "remotely", "--speaker-count", "1", "--voice-direction", "conversational", "--voices", voices]);
+    } finally { await rm(voices, { force: true }); }
+  }
+  await saveJSON(join(project, "metadata/pr-context.json"), context);
+  const planPath = join(project, "metadata/film-plan.json");
+  let plan;
+  if (await exists(planPath)) plan = JSON.parse(await readFile(planPath, "utf8"));
+  else {
+    await progress("Writing the evidence-based film plan with ChatGPT");
+    plan = await planFilm(context);
+    await saveJSON(planPath, plan);
+  }
+  await progress("Generating Jan's narration");
+  const clips = await narration(project, plan.scenes);
+  await copyFile(join(root, "assets/app-icons/play.svg"), join(project, "assets/cleantake.svg"));
+  await compose(project, context, plan, clips);
+  await saveJSON(join(project, "metadata/concepts.json"), {
+    a: {
+      title: plan.title,
+      approach: "Outcome-first explanation with the prior state, changed behavior, exact source evidence, and a clear boundary.",
+      honest_read: "The opening is readable from frame zero. Source excerpts reveal before the corresponding explanation ends. Five distinct evidence scenes fit the requested minute.",
+      casting: { direction: "conversational", speakers: { host: profile.voice } },
+    },
+  });
+  await checkCopy(project);
+  let batch;
+  const state = JSON.parse(await readFile(join(project, "project.json"), "utf8"));
+  const latest = state.batches.at(-1);
+  if (latest) {
+    const previous = JSON.parse(await readFile(join(project, "history/batches", latest, "batch.json"), "utf8"));
+    const sources = Object.entries(previous.source_files).filter(([path]) => /^(candidates|compositions|audio|styles|assets)\//.test(path));
+    const unchanged = await Promise.all(sources.map(async ([path, hash]) => await exists(join(project, path)) && await digest(join(project, path)) === hash));
+    if (unchanged.every(Boolean)) batch = latest;
+  }
+  if (!batch) batch = (await projectCommand(["seal", project, "--request", `Automatically produce the single one-minute draft of ${repository} PR #${number}, at ${context.headSha}; light, Jan narration, no music.`, "--concepts", join(project, "metadata/concepts.json")])).stdout.trim();
+  await progress("Checking and rendering the frozen Cleantake composition");
+  await projectCommand(["render", project, "--batch", batch, "--quality", "draft", "--fps", "30"], { timeout: 1200000 });
+  const cover = join(project, "thumbnails/a");
+  await run(python, [join(skill, "scripts/brand.py"), "--brand", "remotely", "--theme", "light", "--out", cover]);
+  await mkdir(join(cover, "metadata"), { recursive: true });
+  await writeFile(join(cover, "index.html"), coverHTML(context, plan));
+  await saveJSON(join(cover, "metadata/brand-choice.json"), { brand: "remotely", selection: "repository", repository, reason: "The verified subject belongs to remotely-works; preserve the selected light theme and Cleantake's own blue icon." });
+  await checkCopy(project);
+  await progress("Composing the matching thumbnail and packaging frame zero");
+  await projectCommand(["thumbnail", project, "--batch", batch, "--candidate", "a", "--at", "42.2", "--reason", "The fourth evidence scene connects the PR's claimed result to an exact source excerpt; the cover uses that film's title and visual direction."], { timeout: 300000 });
+  const thumbnails = JSON.parse(await readFile(join(project, "history/batches", batch, "thumbnails.json"), "utf8"));
+  const packaged = thumbnails.a;
+  if (!packaged.playback) throw new Error("The thumbnail did not produce a packaged video.");
+  const video = join(project, packaged.playback.path);
+  const thumbnail = join(project, packaged.path);
+  const media = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", video])).stdout);
+  const picture = media.streams.find(stream => stream.codec_type === "video");
+  if (Math.abs(Number(media.format.duration) - 60) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match the one-minute, narrated 1080p profile.");
+  const receipt = {
+    repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, title: context.title,
+    operator: operator.githubLogin, authentication: "codex-chatgpt", profile, project, batch,
+    video, thumbnail, videoSha256: await digest(video), thumbnailSha256: await digest(thumbnail),
+    duration: Number(media.format.duration), width: picture.width, height: picture.height,
+    generatedAt: new Date().toISOString(), limitations: plan.limitations,
+  };
+  await saveJSON(receiptPath, receipt);
+  await progress("Video and thumbnail are ready");
+  return receipt;
+}
