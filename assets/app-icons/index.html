@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cleantake app icon choices</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #1f2328; background: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 1240px; margin: auto; padding: 48px 40px 32px; }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding-bottom: 30px; border-bottom: 1px solid #d1d9e0; }
+    h1 { font-size: 32px; line-height: 1.15; letter-spacing: -1px; margin: 0 0 10px; font-weight: 650; }
+    header p { color: #59636e; margin: 0; font-size: 15px; line-height: 1.5; }
+    .swatch { display: flex; gap: 8px; align-items: center; color: #59636e; font-size: 13px; white-space: nowrap; }
+    .swatch i { width: 16px; height: 16px; border-radius: 50%; background: #2088e7; }
+    .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    article { padding: 28px 24px 0; }
+    article:first-child { padding-left: 0; }
+    article:last-child { padding-right: 0; }
+    article + article { border-left: 1px solid #d1d9e0; }
+    h2 { font-size: 21px; margin: 0 0 8px; letter-spacing: -.4px; font-weight: 650; }
+    .description { font-size: 14px; line-height: 1.5; color: #59636e; min-height: 44px; margin: 0; max-width: 285px; }
+    .hero { height: 240px; display: grid; place-items: center; }
+    .hero img { width: 180px; height: 180px; border-radius: 50%; }
+    .sizes { display: flex; gap: 32px; align-items: end; justify-content: center; padding-bottom: 28px; }
+    .size { display: grid; gap: 8px; place-items: center; }
+    .size img { border-radius: 50%; }
+    .size span { color: #59636e; font-size: 11px; }
+    .mock { padding: 16px 14px; border: 1px solid #d1d9e0; background: #fff; border-radius: 6px; display: flex; align-items: start; gap: 10px; margin-top: 12px; min-height: 92px; }
+    .mock img { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; }
+    .mock-body { min-width: 0; }
+    .identity { font-size: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; line-height: 20px; }
+    .identity strong { font-weight: 600; }
+    .badge { border: 1px solid #d1d9e0; border-radius: 20px; color: #59636e; font-size: 10px; line-height: 15px; padding: 0 5px; }
+    .mock p { font-size: 12px; line-height: 1.5; margin: 5px 0 0; }
+    .dark { background: #0d1117; border-color: #3d444d; color: #f0f6fc; }
+    .dark .badge { color: #9198a1; border-color: #3d444d; }
+    .downloads { display: flex; gap: 16px; padding-top: 20px; }
+    .downloads a { color: #0969da; font-size: 13px; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid #2088e7; outline-offset: 4px; }
+    footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 32px; padding-top: 20px; border-top: 1px solid #d1d9e0; color: #59636e; font-size: 13px; line-height: 1.5; }
+    footer strong { color: #1f2328; font-weight: 600; }
+    @media (max-width: 800px) {
+      main { padding: 24px 20px; }
+      header { display: block; }
+      .swatch { margin-top: 16px; }
+      .choices { grid-template-columns: 1fr; }
+      article, article:first-child, article:last-child { padding: 24px 0; }
+      article + article { border-left: 0; border-top: 1px solid #d1d9e0; }
+      .description { min-height: 0; max-width: none; }
+      .hero { height: 220px; }
+      footer { display: block; }
+      footer span { display: block; margin-top: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Three marks for Cleantake</h1>
+        <p>Big shapes. One color. Built to read beside a GitHub comment.</p>
+      </div>
+      <div class="swatch"><i aria-hidden="true"></i>Cleantake blue · #2088e7</div>
+    </header>
+    <section class="choices" aria-label="Three app icon choices">
+      <article>
+        <h2>A · Play</h2>
+        <p class="description">The direct evolution of the current logo. One bold play symbol, nothing else.</p>
+        <div class="hero"><img src="a-play.svg" alt="A: white play symbol on blue"></div>
+        <div class="sizes" aria-label="A at small sizes">
+          <div class="size"><img src="a-play.svg" alt="" width="48" height="48"><span>48 px</span></div>
+          <div class="size"><img src="a-play.svg" alt="" width="32" height="32"><span>32 px</span></div>
+          <div class="size"><img src="a-play.svg" alt="" width="20" height="20"><span>20 px</span></div>
+        </div>
+        <div class="mock">
+          <img src="a-play.svg" alt="Play avatar in a light GitHub comment">
+          <div class="mock-body"><div class="identity"><strong>cleantake-pr</strong><span class="badge">bot</span></div><p>hello world from cleantake</p></div>
+        </div>
+        <div class="mock dark">
+          <img src="a-play.svg" alt="Play avatar in a dark GitHub comment">
+          <div class="mock-body"><div class="identity"><strong>cleantake-pr</strong><span class="badge">bot</span></div><p>hello world from cleantake</p></div>
+        </div>
+        <div class="downloads"><a href="a-play.png" download>PNG · 1024 px</a><a href="a-play.svg" download>SVG source</a></div>
+      </article>
+      <article>
+        <h2>B · Cut</h2>
+        <p class="description">A chunky C with diagonal film cuts. More ownable than a standard play button.</p>
+        <div class="hero"><img src="b-cut.svg" alt="B: angular white C on blue"></div>
+        <div class="sizes" aria-label="B at small sizes">
+          <div class="size"><img src="b-cut.svg" alt="" width="48" height="48"><span>48 px</span></div>
+          <div class="size"><img src="b-cut.svg" alt="" width="32" height="32"><span>32 px</span></div>
+          <div class="size"><img src="b-cut.svg" alt="" width="20" height="20"><span>20 px</span></div>
+        </div>
+        <div class="mock">
+          <img src="b-cut.svg" alt="Cut avatar in a light GitHub comment">
+          <div class="mock-body"><div class="identity"><strong>cleantake-pr</strong><span class="badge">bot</span></div><p>hello world from cleantake</p></div>
+        </div>
+        <div class="mock dark">
+          <img src="b-cut.svg" alt="Cut avatar in a dark GitHub comment">
+          <div class="mock-body"><div class="identity"><strong>cleantake-pr</strong><span class="badge">bot</span></div><p>hello world from cleantake</p></div>
+        </div>
+        <div class="downloads"><a href="b-cut.png" download>PNG · 1024 px</a><a href="b-cut.svg" download>SVG source</a></div>
+      </article>
+      <article>
+        <h2>C · Camera</h2>
+        <p class="description">A one-eyed, pixel-cut camera. A little character, without a detailed mascot.</p>
+        <div class="hero"><img src="c-camera.svg" alt="C: white pixel camera on blue"></div>
+        <div class="sizes" aria-label="C at small sizes">
+          <div class="size"><img src="c-camera.svg" alt="" width="48" height="48"><span>48 px</span></div>
+          <div class="size"><img src="c-camera.svg" alt="" width="32" height="32"><span>32 px</span></div>
+          <div class="size"><img src="c-camera.svg" alt="" width="20" height="20"><span>20 px</span></div>
+        </div>
+        <div class="mock">
+          <img src="c-camera.svg" alt="Camera avatar in a light GitHub comment">
+          <div class="mock-body"><div class="identity"><strong>cleantake-pr</strong><span class="badge">bot</span></div><p>hello world from cleantake</p></div>
+        </div>
+        <div class="mock dark">
+          <img src="c-camera.svg" alt="Camera avatar in a dark GitHub comment">
+          <div class="mock-body"><div class="identity"><strong>cleantake-pr</strong><span class="badge">bot</span></div><p>hello world from cleantake</p></div>
+        </div>
+        <div class="downloads"><a href="c-camera.png" download>PNG · 1024 px</a><a href="c-camera.svg" download>SVG source</a></div>
+      </article>
+    </section>
+    <footer><strong>A · Play selected and applied to the Cleantake GitHub App.</strong><span>Each export is square; the previews show GitHub's circular crop.</span></footer>
+  </main>
+</body>
+</html>
