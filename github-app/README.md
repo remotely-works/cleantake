@@ -43,9 +43,8 @@ an authorized organization account; this rollout does not transfer it.
 
 ## App icon
 
-The app uses **A · Play**: [1024px PNG](../assets/app-icons/a-play.png) and
-[SVG source](../assets/app-icons/a-play.svg). The three design alternatives and small-size previews
-are in [the icon comparison](../assets/app-icons/index.html).
+The app uses **Play**: [1024px PNG](../assets/app-icons/play.png) and
+[SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 
 ## Setup and deployment
