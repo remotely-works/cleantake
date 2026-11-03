@@ -30,14 +30,32 @@ export async function installationToken(job, env, signal) {
 }
 
 export function videoComment(job) {
-  if (job.status === "ready") return `${marker}\n### 👍 Your PR video is ready\n[Watch the one-minute video](${job.watchUrl})\n\n${profile.narrator} narration · ${profile.theme} theme · ${profile.music ? "Music" : "No music"}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.`;
+  if (job.status === "ready") return `${marker}\n### Your PR video is ready\n[Watch the one-minute video](${job.watchUrl})\n\n${profile.narrator} narration · ${profile.theme} theme · ${profile.music ? "Music" : "No music"}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.`;
   const configuration = [
     `theme: ${profile.theme}`, `duration_seconds: ${profile.duration}`,
     `resolution: ${profile.width}x${profile.height}`, `language: ${profile.language}`,
     `narrator: ${profile.narrator}`, `music: ${profile.music}`,
     `planning_model: ${planning.model}`, `reasoning_effort: ${planning.reasoningEffort}`,
   ].join("\n");
-  return `${marker}\n### 👀 Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate Jan's narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.`;
+  return `${marker}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate Jan's narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.`;
+}
+
+async function graphql(query, variables, token, signal) {
+  const result = await github("/graphql", token, signal, { query, variables });
+  if (result.errors?.length) throw new Error(`GitHub PR reaction failed: ${result.errors.map(error => error.message).join("; ")}`);
+  return result.data;
+}
+
+async function setVideoReaction(job, pr, token, signal) {
+  const state = await graphql("query VideoReaction($subject: ID!) { node(id: $subject) { ... on PullRequest { reactionGroups { content viewerHasReacted } } } }", { subject: pr.node_id }, token, signal);
+  const groups = state?.node?.reactionGroups;
+  if (!Array.isArray(groups)) throw new Error("GitHub did not return reaction state for the original PR description.");
+  const next = job.status === "ready" ? "THUMBS_UP" : "EYES";
+  const previous = job.status === "ready" ? "EYES" : "THUMBS_UP";
+  const add = !groups.some(group => group.content === next && group.viewerHasReacted);
+  const remove = groups.some(group => group.content === previous && group.viewerHasReacted);
+  if (!add && !remove) return;
+  await graphql("mutation VideoReaction($subject: ID!, $next: ReactionContent!, $previous: ReactionContent!, $add: Boolean!, $remove: Boolean!) { addReaction(input: {subjectId: $subject, content: $next}) @include(if: $add) { reaction { content } } removeReaction(input: {subjectId: $subject, content: $previous}) @include(if: $remove) { reaction { content } } }", { subject: pr.node_id, next, previous, add, remove }, token, signal);
 }
 
 export async function publishJob(job, env) {
@@ -47,11 +65,17 @@ export async function publishJob(job, env) {
   if (pr.head.sha !== job.headSha) throw new Error("The PR head changed before publication. Do not present this draft as the latest change.");
   const body = videoComment(job);
   const path = `/repos/${job.repository}/issues/${job.number}/comments`;
+  let comment;
   for (let page = 1; ; page += 1) {
     const comments = await github(`${path}?per_page=100&page=${page}`, token, signal);
     const previous = comments.find(comment => comment.performed_via_github_app?.id === Number(env.GITHUB_APP_ID) && comment.body?.includes(marker));
-    if (previous) return github(`/repos/${job.repository}/issues/comments/${previous.id}`, token, signal, { body }, "PATCH");
+    if (previous) {
+      comment = await github(`/repos/${job.repository}/issues/comments/${previous.id}`, token, signal, { body }, "PATCH");
+      break;
+    }
     if (comments.length < 100) break;
   }
-  return github(path, token, signal, { body });
+  comment ??= await github(path, token, signal, { body });
+  await setVideoReaction(job, pr, token, signal);
+  return comment;
 }
