@@ -2,19 +2,29 @@ import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cache, operator, profile, python, root, run, saveJSON, skill } from "./runtime.mjs";
-import { collectPR } from "./pr-context.mjs";
+import { collectPR, sourceLines } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
 import { narration } from "./narration.mjs";
-import { compose, coverHTML } from "./composition.mjs";
+import { compose, coverHTML, sourcePlaceholder } from "./composition.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
 const projectCommand = (args, options = {}) => run(python, [join(skill, "scripts/video_project.py"), ...args], options);
 
-async function checkCopy(project) {
-  const extracted = await run(python, [join(root, "github-app/scripts/extract-copy.py"), project]);
-  await run(python, [join(skill, "scripts/check_copy.py"), join(project, "metadata/copy.json"), join(project, "audio/a/lines.txt")]);
-  await run(python, [join(skill, "scripts/check_copy.py"), join(project, "metadata/code-copy.json"), "--allow", extracted.stdout.trim()]);
+async function checkProse(files) {
+  try { await run(python, [join(skill, "scripts/check_copy.py"), ...files]); }
+  catch (error) {
+    const failures = (error.stdout ?? "").split("\n").filter(line => line.startsWith("FAIL")).map(line => line.split("“")[0].trim());
+    throw new Error(failures.join("; ") || "The prose copy check failed. Inspect the authored copy metadata.");
+  }
+}
+
+async function checkCopy(project, context) {
+  await run(python, [join(root, "github-app/scripts/extract-copy.py"), project]);
+  const literals = new Set([sourcePlaceholder, ...context.files.flatMap(file => [file.path, ...sourceLines(file).map(line => line.trim())])]);
+  const quoted = JSON.parse(await readFile(join(project, "metadata/code-copy.json"), "utf8"));
+  if (quoted.some(text => !literals.has(text.trim()))) throw new Error("An authored source quote or identifier is absent from the pinned PR. Inspect metadata/code-copy.json.");
+  await checkProse([join(project, "metadata/copy.json"), join(project, "audio/a/lines.txt")]);
 }
 
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}) {
@@ -45,6 +55,9 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     plan = await planFilm(context);
     await saveJSON(planPath, plan);
   }
+  const prose = join(project, "metadata/prose-plan.json");
+  await saveJSON(prose, [sourcePlaceholder, plan.title, plan.subtitle, ...plan.scenes.flatMap(scene => [scene.headline, scene.message, scene.narration])]);
+  await checkProse([prose]);
   await progress("Generating Jan's narration");
   const clips = await narration(project, plan.scenes);
   await copyFile(join(root, "assets/app-icons/play.svg"), join(project, "assets/cleantake.svg"));
@@ -57,7 +70,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
       casting: { direction: "conversational", speakers: { host: profile.voice } },
     },
   });
-  await checkCopy(project);
+  await checkCopy(project, context);
   let batch;
   const state = JSON.parse(await readFile(join(project, "project.json"), "utf8"));
   const latest = state.batches.at(-1);
@@ -75,7 +88,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   await mkdir(join(cover, "metadata"), { recursive: true });
   await writeFile(join(cover, "index.html"), coverHTML(context, plan));
   await saveJSON(join(cover, "metadata/brand-choice.json"), { brand: "remotely", selection: "repository", repository, reason: "The verified subject belongs to remotely-works; preserve the selected light theme and Cleantake's own blue icon." });
-  await checkCopy(project);
+  await checkCopy(project, context);
   await progress("Composing the matching thumbnail and packaging frame zero");
   await projectCommand(["thumbnail", project, "--batch", batch, "--candidate", "a", "--at", "42.2", "--reason", "The fourth evidence scene connects the PR's claimed result to an exact source excerpt; the cover uses that film's title and visual direction."], { timeout: 300000 });
   const thumbnails = JSON.parse(await readFile(join(project, "history/batches", batch, "thumbnails.json"), "utf8"));

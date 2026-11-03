@@ -102,6 +102,7 @@ export async function codexJSON(prompt, schema) {
     const resultPath = join(temporary, "result.json");
     await saveJSON(schemaPath, schema);
     const settings = [
+      "model=\"gpt-6.1-sol\"", "model_reasoning_effort=\"medium\"",
       "model_provider=\"openai\"", "forced_login_method=\"chatgpt\"", "web_search=\"disabled\"",
       "project_doc_max_bytes=0", "mcp_servers={}", "shell_environment_policy.inherit=\"none\"",
       ...["shell_tool", "multi_agent", "multi_agent_v2", "plugins", "hooks", "skill_search"].map(name => `features.${name}=false`),

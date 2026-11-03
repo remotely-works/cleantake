@@ -37,6 +37,7 @@ Keep this checkout on a branch that contains the runner until the stacked change
 Open <http://127.0.0.1:8790>. The ChatGPT button starts official `codex login` on the Mac.
 Finish OpenAI's flow in the browser; only Codex handles the resulting credentials and refreshes.
 The page receives connection status, not OAuth tokens. Do not reconnect during production.
+Planning is pinned to `gpt-6.1-sol` with `model_reasoning_effort="medium"`, not Codex's default.
 There is no API-billing fallback. ChatGPT usage limits stop the job. Narration consumes ElevenLabs credit.
 
 The LaunchAgent runs while Jan is logged into macOS. It restarts after a crash and at the next login;
@@ -61,6 +62,9 @@ Do not run `npm start` on the same port while the managed service is running.
    analysis or production commands. It verifies Jan's GitHub identity and the expected head again.
 4. Tool-disabled Codex plans five evidence-backed scenes. Exact source quotes, trusted escaped HTML,
    Jan narration, and the existing Cleantake project commands produce and verify actual media.
+   The model selects verbatim quotes from file-specific options. Authored prose passes its tone check
+   before paid narration; rendered source code and file identifiers must match pinned patch literals,
+   rather than being rewritten to satisfy prose punctuation rules.
 5. The Mac uploads the packaged MP4 and thumbnail to private Supabase Storage and signs both for
    604,800 seconds. Object paths contain the source head and file hash; raw originals stay local.
 6. The Worker validates the receipt and storage paths, rechecks the PR head, and updates its own
