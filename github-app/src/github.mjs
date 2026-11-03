@@ -1,5 +1,8 @@
 import { sign } from "node:crypto";
 import { Buffer } from "node:buffer";
+import { planning, profile } from "../profile.mjs";
+
+const marker = "<!-- cleantake:video -->";
 
 export function appJwt(env) {
   const now = Math.floor(Date.now() / 1000);
@@ -26,15 +29,23 @@ export async function installationToken(job, env, signal) {
   return result.token;
 }
 
+export function videoComment(job) {
+  if (job.status === "ready") return `${marker}\n### 👍 Your PR video is ready\n[Watch the one-minute video](${job.watchUrl})\n\n${profile.narrator} narration · ${profile.theme} theme · ${profile.music ? "Music" : "No music"}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.`;
+  const configuration = [
+    `theme: ${profile.theme}`, `duration_seconds: ${profile.duration}`,
+    `resolution: ${profile.width}x${profile.height}`, `language: ${profile.language}`,
+    `narrator: ${profile.narrator}`, `music: ${profile.music}`,
+    `planning_model: ${planning.model}`, `reasoning_effort: ${planning.reasoningEffort}`,
+  ].join("\n");
+  return `${marker}\n### 👀 Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate Jan's narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.`;
+}
+
 export async function publishJob(job, env) {
   const signal = AbortSignal.timeout(10000);
   const token = await installationToken(job, env, signal);
   const pr = await github(`/repos/${job.repository}/pulls/${job.number}`, token, signal);
   if (pr.head.sha !== job.headSha) throw new Error("The PR head changed before publication. Do not present this draft as the latest change.");
-  const marker = "<!-- cleantake:video -->";
-  const body = job.status === "ready"
-    ? `${marker}\n### PR video draft\n[Watch the one-minute video](${job.watchUrl})\n\nJan narration · Light theme · No music\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.`
-    : `${marker}\n### PR video queued\nJan's Mac will produce a one-minute narrated draft of commit \`${job.headSha.slice(0, 12)}\`. The job waits while the Mac is offline.`;
+  const body = videoComment(job);
   const path = `/repos/${job.repository}/issues/${job.number}/comments`;
   for (let page = 1; ; page += 1) {
     const comments = await github(`${path}?per_page=100&page=${page}`, token, signal);

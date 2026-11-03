@@ -3,13 +3,14 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { planning } from "../profile.mjs";
+export { profile } from "../profile.mjs";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const skill = join(root, "skills/cleantake");
 export const cache = join(homedir(), ".cache/cleantake/operator-runner");
 export const python = join(homedir(), ".cache/cleantake/venv/bin/python");
 export const operator = JSON.parse(await readFile(new URL("../operator.json", import.meta.url), "utf8"));
-export const profile = { duration: 60, theme: "light", voice: "GWh5CaTULhi0UDAl43n9", language: "en", music: false };
 export const activity = { login: false, production: false };
 const children = new Set();
 export function stopChildren() { for (const child of children) { try { process.kill(-child.pid, "SIGTERM"); } catch {} } }
@@ -102,7 +103,7 @@ export async function codexJSON(prompt, schema) {
     const resultPath = join(temporary, "result.json");
     await saveJSON(schemaPath, schema);
     const settings = [
-      "model=\"gpt-6.1-sol\"", "model_reasoning_effort=\"medium\"",
+      `model="${planning.model}"`, `model_reasoning_effort="${planning.reasoningEffort}"`,
       "model_provider=\"openai\"", "forced_login_method=\"chatgpt\"", "web_search=\"disabled\"",
       "project_doc_max_bytes=0", "mcp_servers={}", "shell_environment_policy.inherit=\"none\"",
       ...["shell_tool", "multi_agent", "multi_agent_v2", "plugins", "hooks", "skill_search"].map(name => `features.${name}=false`),
