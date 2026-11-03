@@ -1,6 +1,7 @@
 # Working on cleantake
 
-This repo is a Claude Code **plugin**, not an application.
+This repo ships a Claude Code **plugin** and a separate GitHub App prototype in `github-app/`.
+The plugin and GitHub App have separate runtimes; the app is not part of `/cleantake`.
 
 ```
 .claude-plugin/plugin.json       the manifest: name, version, author, license
@@ -21,6 +22,16 @@ not in a guard that is live in every session the user has.
 inside the skill and a Python venv in `~/.cache/cleantake`. Needs Node 22+, Python 3.12+, FFmpeg and ffprobe.
 Paths inside the skill resolve from `scripts/`, two levels below the skill root, so `node_modules`,
 `package.json`, and `assets/` all live in `skills/cleantake/`. Keep them together.
+
+## GitHub App
+
+`github-app/` contains a Cloudflare Worker for `pull_request.opened` events. Setup, deployment,
+registration, and recovery are in [`github-app/README.md`](github-app/README.md).
+From `github-app/`, use `npm ci`, `npm run dev`, `npm run check`, and `npm run deploy`.
+`npm run check` checks syntax and builds without deployment. The Worker uses GitHub App credentials,
+not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
+The repository allowlist defaults to `remotely-works/cleantake`; never widen it or installation access
+without approval. This is an event-driven app, not a GitHub Actions workflow or video renderer.
 
 ## Two audiences, two rulebooks
 

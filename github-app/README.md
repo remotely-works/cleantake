@@ -1,0 +1,114 @@
+# Cleantake GitHub App
+
+This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
+Installing the app subscribes it to repository events; target repositories need no workflow file.
+
+When a pull request opens, the app posts:
+
+```text
+hello world from cleantake
+```
+
+It does not read or run pull request code, generate a video, or add a CI check.
+Draft and fork pull requests receive the same greeting. Updates and reopened pull requests do not.
+
+## Worker
+
+- GitHub App: [Cleantake PR](https://github.com/apps/cleantake-pr), owned by `jcllobet`
+- App ID: `5594172`
+- Installation ID on `remotely-works`: `178162671`
+- Worker: `cleantake-github-app`
+- Health: <https://cleantake-github-app.missedcall-agent-jcarbs.workers.dev/health>
+- Webhook: `https://cleantake-github-app.missedcall-agent-jcarbs.workers.dev/webhooks/github`
+- Allowed repository: `remotely-works/cleantake`
+
+## Installation and permissions
+
+The app is registered under the personal account with public installation availability, which is
+required to install a personally owned app on an organization. The current installation selects
+**only `remotely-works/cleantake`**. The Worker's allowlist independently enforces the same restriction.
+No other repository is enabled by publishing the app's install page.
+
+The app has **Pull requests: Read and write**, automatic metadata read access, and no other optional
+permissions. It subscribes only to **Pull request** events and does not request user OAuth authorization.
+
+The owner can manage its webhook URL, webhook secret, keys, and event subscriptions at
+<https://github.com/settings/apps/cleantake-pr>. Keep webhook delivery active with SSL verification.
+The current installation is at <https://github.com/apps/cleantake-pr/installations/178162671>.
+
+To verify a new installation, open a new PR in an enabled repository. Confirm the greeting's author
+is `cleantake-pr[bot]`, not `github-actions[bot]`. Existing PRs do not trigger the greeting.
+Changing the owner to `remotely-works` later requires an app transfer by the owner and acceptance by
+an authorized organization account; this rollout does not transfer it.
+
+## App icon
+
+The app uses **A · Play**: [1024px PNG](../assets/app-icons/a-play.png) and
+[SVG source](../assets/app-icons/a-play.svg). The three design alternatives and small-size previews
+are in [the icon comparison](../assets/app-icons/index.html).
+Change the app avatar in its GitHub settings to update its identity beside PR comments.
+
+## Setup and deployment
+
+Use Node.js 22 or later. Run commands from `github-app/`:
+
+```sh
+npm ci
+npx wrangler whoami
+npm run check
+npm run deploy
+npx wrangler secret put GITHUB_APP_ID
+npx wrangler secret put GITHUB_WEBHOOK_SECRET
+npx wrangler secret put GITHUB_APP_PRIVATE_KEY
+```
+
+The `secret put` commands prompt for their values; they do not belong in command arguments.
+Alternatively, pipe the downloaded PEM directly to the private-key command through standard input.
+Keep the original key in a secure secret store and out of Git history.
+
+The deployment uses the Cloudflare account pinned in `wrangler.json`. Run `wrangler login` if access
+expires. `npm run check` checks JavaScript syntax and builds the Worker without publishing it.
+`npm run deploy` deploys the Worker directly; this repo does not configure automatic deployments.
+
+Change `ALLOWED_REPOSITORIES` in `wrangler.json` to enable more repositories, using comma-separated
+`owner/repository` names, then redeploy. Also grant the installation access to those repositories.
+An empty allowlist enables no repositories.
+
+## Local use
+
+Create an ignored `.dev.vars` file beside `wrangler.json` with `GITHUB_APP_ID`,
+`GITHUB_WEBHOOK_SECRET`, and `GITHUB_APP_PRIVATE_KEY`. Use a quoted, multiline PEM value for the key.
+Then run:
+
+```sh
+npm run dev
+```
+
+The local webhook path is `/webhooks/github`. GitHub needs a public HTTPS endpoint to deliver real
+events; use the deployed Worker or an HTTPS development tunnel. Do not send real app keys or signed
+payloads through a public webhook inspection service.
+
+## Delivery and recovery
+
+- The Worker checks the SHA-256 webhook signature against the raw request body before processing it.
+- Requests over 1 MiB are rejected. Only signed `pull_request.opened` events for allowed repositories
+  can request a GitHub installation token.
+- Each token is limited to the event's repository and `pull_requests: write`.
+- The greeting stays on the request path with an eight-second GitHub API time budget. A GitHub or
+  signing failure returns `502`; successful delivery is not acknowledged before the comment operation.
+- Before posting, the Worker checks existing comments for its own app ID and greeting marker.
+  Sequential redelivery does not add another greeting. Concurrent deliveries can still race;
+  this prototype does not promise exactly-once delivery.
+- GitHub does not automatically redeliver failed webhooks. After fixing a configuration, timeout,
+  or API failure, redeliver it from the app's **Advanced > Recent deliveries** page.
+- `GET /health` reports that the Worker is reachable, not that GitHub credentials or installation
+  permissions work. A webhook returns `503` while its required credentials are missing.
+
+Inspect Worker failures with `npx wrangler tail`. Request bodies, private keys, webhook secrets,
+and installation tokens are not logged by the app.
+
+## References
+
+- [GitHub's webhook app tutorial](https://docs.github.com/en/apps/creating-github-apps/writing-code-for-a-github-app/building-a-github-app-that-responds-to-webhook-events)
+- [Webhook delivery guidance](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks)
+- [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
