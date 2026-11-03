@@ -86,6 +86,12 @@ copy: FAIL — 4 fail, 0 warn
 
 "Sync your notes in 2 seconds" passes. English and Spanish.
 
+## GitHub App prototype
+
+The separate [GitHub App](github-app/README.md) runs on Cloudflare Workers. Once registered and installed,
+it comments `hello world from cleantake` when a new PR opens. The rollout is limited to this repository.
+It does not generate videos or change the `/cleantake` plugin.
+
 ## Install
 
 cleantake is a Claude Code plugin. In any repository:

@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cleantake-github-app",
+  "account_id": "750563ee768fc77bdc33a0a89df74945",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "ALLOWED_REPOSITORIES": "remotely-works/cleantake"
+  }
+}

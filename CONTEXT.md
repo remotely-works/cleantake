@@ -21,8 +21,11 @@ _Avoid_: Opening scene, first frame
 
 **Time-left bar**: A thin, number-free indicator of remaining video time pinned to the absolute bottom edge.
 
+**Cleantake GitHub App**: The installable pull request integration, separate from the video-making plugin.
+
 ## Relationships
 
+- The **Cleantake GitHub App** posts a greeting on new pull requests in enabled repositories; it does not create a **Candidate** or a **Batch**.
 - Each **Batch** contains one **Candidate** by default; four **Candidates** require an explicit variants request.
 - Each rendered **Candidate** needs one **Thumbnail** before presentation and selection.
 - A **Thumbnail** belongs to a specific rendered **Candidate** and has its own frozen sources.
