@@ -6,7 +6,9 @@ Installing the app subscribes it to repository events; target repositories need 
 A new private, same-repository PR in the Cleantake pilot queues a one-minute video on Jan's Mac.
 The app updates its bot comment with a private, seven-day viewing link when the draft is ready.
 The Mac reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
-forks, updates, and reopened events do not start automatic videos. No CI check or workflow is added.
+forks, updates, and reopened events do not start automatic videos. A human repository writer can post
+`@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
+See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
 
 Other allowed repositories outside `VIDEO_REPOSITORIES` retain the legacy `hello world from cleantake`
 greeting. [Operations](operations.md) covers the queue, private storage, Mac service, and recovery.
@@ -28,8 +30,10 @@ required to install a personally owned app on an organization. Installation acce
 activate production: the Worker and local operator allowlists keep the pilot limited to
 **`remotely-works/cleantake`**, even when more repositories are selected in GitHub.
 
-The app has **Pull requests: Read and write**, automatic metadata read access, and no other optional
-permissions. It subscribes only to **Pull request** events and does not request user OAuth authorization.
+The app needs **Pull requests: Read and write**, **Issues: Read** for comment webhooks, and automatic
+metadata read access. It subscribes to **Pull request** and **Issue comment** events; it processes only
+eligible PR comments and does not request user OAuth authorization. Posting tokens remain limited to
+`pull_requests: write`.
 
 The owner can manage its webhook URL, webhook secret, keys, and event subscriptions at
 <https://github.com/settings/apps/cleantake-pr>. Keep webhook delivery active with SSL verification.

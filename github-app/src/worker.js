@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { appJwt, github, publishJob } from "./github.mjs";
-import { enqueueVideo, videoAPI, videoEnabled } from "./video-api.mjs";
+import { appJwt, github } from "./github.mjs";
+import { enqueueVideo, notifyJob, videoAPI, videoEnabled } from "./video-api.mjs";
+import { triggerMention } from "./mentions.mjs";
 export { VideoJobs } from "./jobs.mjs";
 
 const greeting = "hello world from cleantake";
@@ -56,7 +57,7 @@ async function greetPullRequest(payload, env) {
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env);
+    if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env, ctx);
     if (path === "/health" && request.method === "GET") {
       return Response.json({ app: "cleantake", status: "ok" });
     }
@@ -79,7 +80,7 @@ export default {
     if (!payload || typeof payload !== "object") return new Response("invalid payload", { status: 400 });
     const event = request.headers.get("x-github-event");
     if (event === "ping") return new Response("pong");
-    if (event !== "pull_request" || payload.action !== "opened") {
+    if (!((event === "pull_request" && payload.action === "opened") || (event === "issue_comment" && payload.action === "created"))) {
       return new Response("ignored", { status: 200 });
     }
     if (typeof payload.repository?.full_name !== "string"
@@ -91,13 +92,15 @@ export default {
       return new Response("repository not enabled", { status: 200 });
     }
     if (!Number.isSafeInteger(payload.installation?.id) || payload.installation.id <= 0
-      || !Number.isSafeInteger(payload.repository?.id) || payload.repository.id <= 0
-      || !Number.isSafeInteger(payload.number) || payload.number <= 0
+      || !Number.isSafeInteger(payload.repository?.id) || payload.repository.id <= 0) return new Response("invalid installation context", { status: 400 });
+    if (!env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY) return new Response("app not configured", { status: 503 });
+    if (event === "issue_comment") {
+      try { return await triggerMention(payload, env, ctx); }
+      catch (error) { console.error("Cleantake manual trigger failed:", error.message); return new Response("manual trigger failed; redeliver after recovery", { status: 502 }); }
+    }
+    if (!Number.isSafeInteger(payload.number) || payload.number <= 0
       || !payload.pull_request || payload.pull_request.number !== payload.number) {
       return new Response("invalid pull request payload", { status: 400 });
-    }
-    if (!env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY) {
-      return new Response("app not configured", { status: 503 });
     }
     try {
       if (videoEnabled(payload.repository.full_name, env)) {
@@ -111,7 +114,7 @@ export default {
         if (!queued.ok) return queued;
         const created = queued.headers.get("x-cleantake-created") === "1";
         const job = await queued.json();
-        if (created) ctx.waitUntil(publishJob(job, env).catch(error => console.error("Cleantake queue comment failed:", error.message)));
+        if (created) ctx.waitUntil(notifyJob(job, env).catch(error => console.error("Cleantake queue comment failed:", error.message)));
         return Response.json({ status: job.status, jobId: job.id });
       }
       return new Response(await greetPullRequest(payload, env));

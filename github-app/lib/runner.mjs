@@ -1,7 +1,9 @@
-import { activity, chatgptStatus, connection, operator, serial } from "./runtime.mjs";
+import { activity, chatgptStatus, connection, operator, root, serial, voiceKey } from "./runtime.mjs";
 import { collectPR } from "./pr-context.mjs";
 import { produceVideo } from "./video.mjs";
 import { uploadVideo } from "./storage.mjs";
+import { homedir } from "node:os";
+import { publicFailure } from "../failure.mjs";
 
 async function cloud(path, body) {
   const config = await connection();
@@ -51,17 +53,23 @@ export function startRunner() {
       state.running = true;
       state.jobId = job.id;
       await serial(async () => {
-        const progress = message => cloud(`/api/jobs/${job.id}/progress`, { leaseId: job.leaseId, progress: message });
+        const progress = message => {
+          job.progress = message;
+          return cloud(`/api/jobs/${job.id}/progress`, { leaseId: job.leaseId, progress: message });
+        };
         const receipt = await produceVideo(job.repository, job.number, job.headSha, progress);
         await progress("Uploading the private video and thumbnail");
         const result = await uploadVideo(receipt);
+        await progress("Publishing the video link");
         await cloud(`/api/jobs/${job.id}/complete`, { leaseId: job.leaseId, result });
       });
     } catch (error) {
-      state.error = error.message;
+      const config = await connection().catch(() => null);
+      const secrets = [config?.runnerToken, config?.supabaseServiceKey, process.env.GH_TOKEN, process.env.GITHUB_TOKEN, await voiceKey().catch(() => null)];
+      state.error = publicFailure(error, secrets).replaceAll(root, "<repo>/").replaceAll(homedir(), "<home>");
       if (!job) state.connected = false;
-      if (job) await cloud(`/api/jobs/${job.id}/failed`, { leaseId: job.leaseId, error: error.message }).catch(() => {});
-      console.error("Cleantake runner:", error.message);
+      if (job) await cloud(`/api/jobs/${job.id}/failed`, { leaseId: job.leaseId, error: state.error, failureStage: job.progress }).catch(notification => console.error("Cleantake failure notification:", publicFailure(notification, secrets)));
+      console.error("Cleantake runner:", state.error);
     } finally {
       checking = false;
       state.running = false;

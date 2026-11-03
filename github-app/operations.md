@@ -6,7 +6,8 @@ Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates t
 The profile is fixed: one 60-second, 1920×1080 light-theme draft, English, Jan's private ElevenLabs
 voice, no music, and one thumbnail. This is a separate app, not a plugin hook or GitHub Action.
 
-The app uses Pull requests write and metadata read. Jan's local `gh` session reads the private PR
+The app needs Pull requests write, metadata read, and Issues read for comment webhooks.
+Posting tokens still request only Pull requests write. Jan's local `gh` session reads the private PR
 patches; the GitHub App does not need Contents permission. The renderer never checks out the PR.
 Patch context is bounded to 60 changed files and 60 KB for videos; this is not a complete secret scanner.
 Only approved repositories may send their eligible patch text to Jan's ChatGPT account.
@@ -81,11 +82,23 @@ remove the private objects or revoke copies already downloaded. No public bucket
 
 ## Manual work and recovery
 
+Post `@cleantake` as normal text in an open PR conversation to generate its current head.
+`@cleantake-pr` also works. Only human users with write, maintain, or admin access can trigger it;
+bots, ordinary issues, edited comments, quoted mentions, and code examples do not start jobs.
+The comment is a trigger, not a chat prompt: extra text cannot change the locked video configuration.
+
+Each trigger comment creates one pinned job and one bot response, updated from working to a video
+link or a failure explanation with a bounded, redacted error block. Delivery duplicates never rerun
+the comment, even after new commits arrive. A new comment requests the latest head; unchanged heads
+reuse retained media. Notifications retry without rerunning paid generation, and generation waits
+for its working response. Closed and fork PR requests fail without making model or narration calls.
+
 - **Generate draft** queues an existing PR through the same service; it does not publish as Jan's user.
   A still-valid completed job is returned instead of producing a duplicate. An expired job can be
   submitted explicitly to reuse local media and issue new links.
-- Failed jobs do not retry paid work automatically. Fix the cause and submit the PR again. Five failed
-  attempts block further retries; inspect the job and source revision before another production run.
+- Failed jobs do not retry paid work automatically. Fix the cause and post a new mention or submit
+  the PR from the control page. Control-page retries stop after five failures for the same job;
+  inspect the job and source revision before another production run.
 - A production lease lasts 45 minutes and extends with progress. An expired running lease becomes
   failed rather than silently rerunning. Check the Mac's process and `active.lock/pid` before retrying;
   never remove a live lock. Reuse retained plans, raw paid MP3s, frozen batches, and packaged outputs.
