@@ -37,6 +37,7 @@ Keep this checkout on a branch that contains the runner until the stacked change
 Open <http://127.0.0.1:8790>. The ChatGPT button starts official `codex login` on the Mac.
 Finish OpenAI's flow in the browser; only Codex handles the resulting credentials and refreshes.
 The page receives connection status, not OAuth tokens. Do not reconnect during production.
+Planning is pinned to `gpt-6.1-sol` with `model_reasoning_effort="medium"`, not Codex's default.
 There is no API-billing fallback. ChatGPT usage limits stop the job. Narration consumes ElevenLabs credit.
 
 The LaunchAgent runs while Jan is logged into macOS. It restarts after a crash and at the next login;
