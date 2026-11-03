@@ -23,7 +23,7 @@ _Avoid_: Opening scene, first frame
 
 **Cleantake GitHub App**: The installable pull request integration, separate from the video-making plugin.
 
-**Operator runner**: Jan's local tool for preparing a PR change analysis with ChatGPT-authenticated Codex.
+**Operator runner**: Jan's local tool for preparing PR change analyses and narrated draft videos with ChatGPT-authenticated Codex.
 
 ## Relationships
 

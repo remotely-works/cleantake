@@ -37,6 +37,8 @@ local pilot through saved Codex ChatGPT authentication. It does not generate or 
 see `github-app/README.md` for scope, limits, receipt paths, and lock recovery.
 `npm start` in `github-app/` serves the Jan-only local control page at `http://127.0.0.1:8790`.
 Its ChatGPT button delegates sign-in to `codex login`; the web page never receives OAuth tokens.
+`npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real one-minute draft and thumbnail
+under `.cleantake/` using the core project CLI. It retains paid narration and freezes sources normally.
 
 ## Two audiences, two rulebooks
 

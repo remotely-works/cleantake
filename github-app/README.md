@@ -65,9 +65,21 @@ One local lock serializes runner jobs. Private analysis receipts go under
 After an interrupted run, inspect `active.lock/pid` there and confirm the process has stopped before
 removing a stale lock. Auth failures require `codex login`; usage limits stop the job without API fallback.
 
-This first slice does **not** watch webhooks, queue offline jobs, generate videos, call ElevenLabs,
-or publish results. It changes no live Worker behavior. ElevenLabs credentials are not loaded yet.
+The analysis command does **not** watch webhooks, generate videos, call ElevenLabs, or publish results.
+It changes no live Worker behavior.
 See [Codex's private CI authentication guide](https://learn.chatgpt.com/codex/auth/ci-cd-auth).
+
+## Manual PR video
+
+From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>`.
+It produces one 60-second, light, 1080p draft with Jan's private ElevenLabs voice and no music.
+The ChatGPT step receives bounded patches with tools disabled; trusted templates and Cleantake's
+existing `init`, `seal`, `render`, and `thumbnail` commands create the actual film.
+The narration key is loaded from `ELEVENLABS_API_KEY` or that one value in the repository `.env`.
+No other voice is substituted. Paid MP3s, the film plan, frozen batches, and packaged outputs are retained
+under `.cleantake/pr-<repository>-<number>-<head>/`; retries reuse completed work.
+The command verifies duration, 1920×1080 dimensions, an audio stream, and artifact hashes.
+It does not publish by itself. Opening a PR is not connected to this command yet.
 
 ## Local sign-in page
 
