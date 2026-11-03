@@ -1,0 +1,101 @@
+# PR video operations
+
+## Active pilot
+
+Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates this Mac.
+The profile is fixed: one 60-second, 1920×1080 light-theme draft, English, Jan's private ElevenLabs
+voice, no music, and one thumbnail. This is a separate app, not a plugin hook or GitHub Action.
+
+The app uses Pull requests write and metadata read. Jan's local `gh` session reads the private PR
+patches; the GitHub App does not need Contents permission. The renderer never checks out the PR.
+Patch context is bounded to 60 changed files and 60 KB for videos; this is not a complete secret scanner.
+Only approved repositories may send their eligible patch text to Jan's ChatGPT account.
+
+## Setup on this Mac
+
+Prerequisites: the plugin's setup, Node 22+, Python 3.12+, FFmpeg, Codex, `gh`, Supabase CLI, and Wrangler.
+Jan must be signed into GitHub and the intended ChatGPT account. From `github-app/`:
+
+```sh
+npm ci
+node scripts/setup-storage.mjs serjjaqhulmwznjbwdek
+node scripts/connect-runner.mjs
+```
+
+Storage setup uses the Supabase CLI's saved login. It verifies or creates private bucket
+`cleantake-pr-videos`; it changes no Supabase database tables. The service-role key has broad project
+access and stays only in `~/.cache/cleantake/operator-runner/connection.json`, mode `0600`.
+Do not put this file, the key, or signed viewing links into Git, logs, or public diagnostics.
+
+Connection setup uploads only the dedicated `RUNNER_TOKEN` to the Worker, deploys the Worker and its
+SQLite Durable Object migration, verifies the private job API, and installs the user LaunchAgent
+`works.remotely.cleantake`. Existing GitHub App secrets remain on Cloudflare. No ChatGPT token or
+Supabase service key is uploaded to Cloudflare. Worker storage origin and bucket must match the local
+configuration. Reconnect only while production is idle; another application on port 8790 is not stopped.
+Keep this checkout on a branch that contains the runner until the stacked changes merge.
+
+Open <http://127.0.0.1:8790>. The ChatGPT button starts official `codex login` on the Mac.
+Finish OpenAI's flow in the browser; only Codex handles the resulting credentials and refreshes.
+The page receives connection status, not OAuth tokens. Do not reconnect during production.
+There is no API-billing fallback. ChatGPT usage limits stop the job. Narration consumes ElevenLabs credit.
+
+The LaunchAgent runs while Jan is logged into macOS. It restarts after a crash and at the next login;
+it does not keep a sleeping Mac awake. Logs are `server.log` and `server.stderr.log` in the private
+operator-runner cache. To stop until next login:
+
+```sh
+launchctl bootout "gui/$(id -u)/works.remotely.cleantake"
+```
+
+Remove the owned plist at `~/Library/LaunchAgents/works.remotely.cleantake.plist` to remove automatic
+startup. This does not delete Codex credentials, paid narration, local films, or stored videos.
+Do not run `npm start` on the same port while the managed service is running.
+
+## Event to delivery
+
+1. GitHub signs `pull_request.opened`. The Worker checks the raw-body HMAC and repository allowlist.
+   Eligible private, same-repository PRs enter SQLite before GitHub receives a successful response.
+2. A repository/PR/head/profile identity deduplicates delivery. One queued app comment is scheduled.
+   Jobs remain queued while the Mac is offline or ChatGPT is disconnected.
+3. The Mac checks every ten seconds and leases one job. Its local lock also prevents simultaneous
+   analysis or production commands. It verifies Jan's GitHub identity and the expected head again.
+4. Tool-disabled Codex plans five evidence-backed scenes. Exact source quotes, trusted escaped HTML,
+   Jan narration, and the existing Cleantake project commands produce and verify actual media.
+5. The Mac uploads the packaged MP4 and thumbnail to private Supabase Storage and signs both for
+   604,800 seconds. Object paths contain the source head and file hash; raw originals stay local.
+6. The Worker validates the receipt and storage paths, rechecks the PR head, and updates its own
+   `cleantake-pr[bot]` comment with a watch link. The page streams the signed video and matching poster.
+
+The watch link requires no GitHub login: **anyone holding it can view until expiry**. The random
+viewing capability and both storage links expire; unsigned storage requests fail. Expiry does not
+remove the private objects or revoke copies already downloaded. No public bucket or R2 is used.
+
+## Manual work and recovery
+
+- **Generate draft** queues an existing PR through the same service; it does not publish as Jan's user.
+  A still-valid completed job is returned instead of producing a duplicate. An expired job can be
+  submitted explicitly to reuse local media and issue new links.
+- Failed jobs do not retry paid work automatically. Fix the cause and submit the PR again. Five failed
+  attempts block further retries; inspect the job and source revision before another production run.
+- A production lease lasts 45 minutes and extends with progress. An expired running lease becomes
+  failed rather than silently rerunning. Check the Mac's process and `active.lock/pid` before retrying;
+  never remove a live lock. Reuse retained plans, raw paid MP3s, frozen batches, and packaged outputs.
+- If the PR head changes, production or publication stops. Submit the current revision explicitly.
+  Automatic `synchronize` and reopened-event revisions are not enabled.
+- The job may have playable media while GitHub publication failed. The control page shows that error;
+  a retry reuses the local verified output rather than hiding the failure or choosing another voice.
+- For a rejected delivery, repair access or configuration, then use GitHub App settings → Advanced →
+  Recent deliveries to redeliver. GitHub does not retry failures automatically.
+- After a service restart, reload the local page to obtain its new control-session token.
+
+## Verification
+
+Run `npm run check` in `github-app/`; run `claude plugin validate . --strict` and `git diff --check`
+from the repository root.
+A real smoke check uses **Generate draft** for an existing PR. A full event check opens a fresh PR,
+then confirms the bot comment, source SHA, hosted poster, 60-second playback with audio, and download.
+`/health` alone proves none of those outcomes. Do not use fabricated media to claim production passed.
+
+The authenticated `/api/jobs` routes are internal to the Mac runner. The local page proxies status and
+submission with Host, Origin, and per-process control-session checks. Only the capability-protected
+`/watch/<job-id>` page exposes hosted videos; no model credentials, admin storage key, or runner key reach it.

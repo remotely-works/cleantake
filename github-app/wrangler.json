@@ -8,6 +8,13 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    "ALLOWED_REPOSITORIES": "remotely-works/cleantake"
-  }
+    "ALLOWED_REPOSITORIES": "remotely-works/cleantake",
+    "VIDEO_REPOSITORIES": "remotely-works/cleantake",
+    "SUPABASE_ORIGIN": "https://serjjaqhulmwznjbwdek.supabase.co",
+    "STORAGE_BUCKET": "cleantake-pr-videos"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "VIDEO_JOBS", "class_name": "VideoJobs" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VideoJobs"] }]
 }

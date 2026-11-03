@@ -1,0 +1,81 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { Buffer } from "node:buffer";
+import { jobStore } from "./jobs.mjs";
+import { github, installationToken, publishJob } from "./github.mjs";
+
+const escaped = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+export const videoEnabled = (repository, env) => (env.VIDEO_REPOSITORIES ?? "").split(",").map(value => value.trim().toLowerCase()).includes(repository.toLowerCase());
+const equal = (a, b) => { const x = Buffer.from(a ?? ""); const y = Buffer.from(b ?? ""); return x.length === y.length && timingSafeEqual(x, y); };
+
+export async function enqueueVideo(input, env, retry = false) {
+  if (!videoEnabled(input.repository, env)) throw new Error("This repository is not enabled for video production.");
+  if (!Number.isSafeInteger(input.number) || input.number < 1 || !/^[a-f0-9]{40}$/.test(input.headSha) || !Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.installationId)) throw new Error("Invalid PR video context.");
+  const id = createHash("sha256").update(`${input.repository}:${input.number}:${input.headSha}:jan-60-light-v1`).digest("hex");
+  return jobStore(env, "/enqueue", { ...input, id, retry });
+}
+
+async function page(request, env, id) {
+  const response = await jobStore(env, `/job/${id}`);
+  if (!response.ok) return new Response("Video not found", { status: 404 });
+  const job = await response.json();
+  const token = new URL(request.url).searchParams.get("token");
+  if (!token || !job.watchToken || !equal(token, job.watchToken)) return new Response("Video not found", { status: 404 });
+  if (!job.result || job.status !== "ready") return new Response("Video not ready", { status: 404 });
+  if (job.result.expiresAt <= Date.now()) return new Response("This viewing link expired. Jan can generate a new link from the control page.", { status: 410 });
+  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escaped(job.title)} · Cleantake</title><style>body{margin:0;background:#fff;color:#1f2328;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1120px;margin:auto;padding:40px 24px}h1{font-size:32px;line-height:1.15;letter-spacing:-.8px;margin:12px 0 16px}p{color:#59636e}video{width:100%;aspect-ratio:16/9;background:#f6f8fa;border-radius:8px}a{color:#0969da}.meta{font-size:13px}</style></head><body><main><p>cleantake · PR video draft</p><h1>${escaped(job.title)}</h1><p class="meta">${escaped(job.repository)} #${job.number} · Source ${job.headSha.slice(0, 12)} · Jan narration</p><video controls playsinline preload="metadata" poster="${escaped(job.result.thumbnailUrl)}" src="${escaped(job.result.videoUrl)}"></video><p><a href="${escaped(job.result.videoUrl)}">Download MP4</a> · <a href="${escaped(job.result.thumbnailUrl)}">Download thumbnail</a></p><p class="meta">This signed link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding it can view until expiry.</p></main></body></html>`;
+  return new Response(body, { headers: {
+    "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow",
+    "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; img-src ${env.SUPABASE_ORIGIN}; media-src ${env.SUPABASE_ORIGIN}; frame-ancestors 'none'; base-uri 'none'`,
+  } });
+}
+
+export async function videoAPI(request, env) {
+  const url = new URL(request.url);
+  if (!env.VIDEO_JOBS) return new Response("Video jobs are not configured", { status: 503 });
+  const watch = url.pathname.match(/^\/watch\/([a-f0-9]{64})$/);
+  if (watch && request.method === "GET") return page(request, env, watch[1]);
+  if (!env.RUNNER_TOKEN) return new Response("Runner authentication is not configured", { status: 503 });
+  if (!equal(request.headers.get("Authorization"), `Bearer ${env.RUNNER_TOKEN}`)) return new Response("Unauthorized", { status: 401 });
+  try {
+    if (url.pathname === "/api/jobs" && request.method === "GET") return jobStore(env, "/list");
+    if (url.pathname === "/api/jobs/lease" && request.method === "POST") return jobStore(env, "/lease", {});
+    const text = request.method === "POST" ? await request.text() : "{}";
+    if (text.length > 20000) return new Response("Request too large", { status: 413 });
+    const input = JSON.parse(text);
+    if (url.pathname === "/api/jobs" && request.method === "POST") {
+      if (typeof input.repository !== "string" || !videoEnabled(input.repository, env)) return new Response("Repository not enabled", { status: 403 });
+      const token = await installationToken(input, env, AbortSignal.timeout(10000));
+      const pr = await github(`/repos/${input.repository}/pulls/${input.number}`, token, AbortSignal.timeout(10000));
+      if (!pr.base.repo.private || pr.head.repo?.full_name !== input.repository || pr.head.sha !== input.headSha || pr.base.repo.id !== input.repositoryId) throw new Error("The private PR context changed or is not eligible.");
+      return enqueueVideo(input, env, true);
+    }
+    const match = url.pathname.match(/^\/api\/jobs\/([a-f0-9]{64})\/(progress|complete|failed)$/);
+    if (!match || request.method !== "POST") return new Response("Not found", { status: 404 });
+    const id = match[1];
+    const operation = match[2];
+    if (operation !== "complete") return jobStore(env, `/job/${id}/${operation}`, input);
+    const previous = await jobStore(env, `/job/${id}`);
+    if (!previous.ok) return previous;
+    const job = await previous.json();
+    const result = input.result;
+    if (!result || !Number.isFinite(result.duration) || !Number.isFinite(result.expiresAt) || Math.abs(result.duration - 60) > 0.15 || result.width !== 1920 || result.height !== 1080 || result.expiresAt <= Date.now() || result.expiresAt > Date.now() + 605100000) throw new Error("Invalid video receipt.");
+    for (const [field, hash, extension] of [["videoUrl", result.videoSha256, "mp4"], ["thumbnailUrl", result.thumbnailSha256, "jpg"]]) {
+      const asset = new URL(result[field]);
+      const expected = `/storage/v1/object/sign/${env.STORAGE_BUCKET}/${job.repository.replace("/", "-")}/pr-${job.number}/${job.headSha}/${hash}.${extension}`;
+      if (!/^[a-f0-9]{64}$/.test(hash) || asset.origin !== env.SUPABASE_ORIGIN || asset.pathname !== expected || !asset.searchParams.get("token")) throw new Error("Artifact URL is outside this job's private storage location.");
+    }
+    const watchToken = job.watchToken ?? randomBytes(32).toString("hex");
+    const watchUrl = `${url.origin}/watch/${id}?token=${watchToken}`;
+    const stored = await jobStore(env, `/job/${id}/complete`, { leaseId: input.leaseId, result, watchToken, watchUrl });
+    if (!stored.ok) return stored;
+    const ready = await stored.json();
+    try {
+      const comment = await publishJob(ready, env);
+      return jobStore(env, `/job/${id}/published`, { leaseId: input.leaseId, commentUrl: comment.html_url });
+    } catch (error) {
+      await jobStore(env, `/job/${id}/failed`, { leaseId: input.leaseId, error: error.message });
+      return Response.json({ error: error.message, watchUrl }, { status: 502 });
+    }
+  } catch (error) { return Response.json({ error: error.message }, { status: 400 }); }
+}

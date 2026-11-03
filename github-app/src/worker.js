@@ -1,5 +1,8 @@
-import { createHmac, sign, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
+import { appJwt, github, publishJob } from "./github.mjs";
+import { enqueueVideo, videoAPI, videoEnabled } from "./video-api.mjs";
+export { VideoJobs } from "./jobs.mjs";
 
 const greeting = "hello world from cleantake";
 const commentBody = `${greeting}\n\n<!-- cleantake:hello-world -->`;
@@ -28,37 +31,6 @@ async function readBody(request) {
   }
 }
 
-function appJwt(env) {
-  const now = Math.floor(Date.now() / 1000);
-  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
-  const payload = Buffer.from(JSON.stringify({
-    iat: now - 60,
-    exp: now + 540,
-    iss: env.GITHUB_APP_ID,
-  })).toString("base64url");
-  const input = `${header}.${payload}`;
-  const signature = sign("RSA-SHA256", Buffer.from(input), env.GITHUB_APP_PRIVATE_KEY);
-  return `${input}.${signature.toString("base64url")}`;
-}
-
-async function github(path, token, signal, body) {
-  const response = await fetch(`https://api.github.com${path}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      "User-Agent": "cleantake-github-app",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal,
-    redirect: "manual",
-  });
-  if (!response.ok) throw new Error(`GitHub ${response.status} at ${path}`);
-  return response.json();
-}
-
 async function greetPullRequest(payload, env) {
   const signal = AbortSignal.timeout(8000);
   const { token } = await github(
@@ -82,8 +54,9 @@ async function greetPullRequest(payload, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env);
     if (path === "/health" && request.method === "GET") {
       return Response.json({ app: "cleantake", status: "ok" });
     }
@@ -127,10 +100,24 @@ export default {
       return new Response("app not configured", { status: 503 });
     }
     try {
+      if (videoEnabled(payload.repository.full_name, env)) {
+        const pr = payload.pull_request;
+        if (!payload.repository.private || pr.head?.repo?.full_name !== payload.repository.full_name) return new Response("private same-repository videos only");
+        const queued = await enqueueVideo({
+          repository: payload.repository.full_name, repositoryId: payload.repository.id,
+          installationId: payload.installation.id, number: payload.number,
+          headSha: pr.head.sha, baseSha: pr.base.sha, title: pr.title,
+        }, env);
+        if (!queued.ok) return queued;
+        const created = queued.headers.get("x-cleantake-created") === "1";
+        const job = await queued.json();
+        if (created) ctx.waitUntil(publishJob(job, env).catch(error => console.error("Cleantake queue comment failed:", error.message)));
+        return Response.json({ status: job.status, jobId: job.id });
+      }
       return new Response(await greetPullRequest(payload, env));
     } catch (error) {
-      console.error("Cleantake greeting failed:", error.name);
-      return new Response("greeting failed; redeliver this webhook after recovery", { status: 502 });
+      console.error("Cleantake PR processing failed:", error.message);
+      return new Response("PR processing failed; redeliver this webhook after recovery", { status: 502 });
     }
   },
 };

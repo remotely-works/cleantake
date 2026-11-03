@@ -23,11 +23,16 @@ _Avoid_: Opening scene, first frame
 
 **Cleantake GitHub App**: The installable pull request integration, separate from the video-making plugin.
 
-**Operator runner**: Jan's local tool for preparing PR change analyses and narrated draft videos with ChatGPT-authenticated Codex.
+**Operator runner**: Jan's local tool and Mac service for PR change analyses and narrated draft videos with ChatGPT-authenticated Codex.
+
+**PR video job**: A request for one draft film and thumbnail about a particular pull request head.
 
 ## Relationships
 
-- The **Cleantake GitHub App** posts a greeting on new pull requests in enabled repositories; it does not create a **Candidate** or a **Batch**.
+- The **Cleantake GitHub App** queues a **PR video job** when an eligible pull request opens.
+- Each **PR video job** names one pull request head and one production profile.
+- The **Operator runner** produces one **Candidate** in a **Batch** and one **Thumbnail** for a **PR video job**.
+- The **Cleantake GitHub App** publishes a time-limited viewing link to the produced **Candidate** and **Thumbnail**.
 - Each **Batch** contains one **Candidate** by default; four **Candidates** require an explicit variants request.
 - Each rendered **Candidate** needs one **Thumbnail** before presentation and selection.
 - A **Thumbnail** belongs to a specific rendered **Candidate** and has its own frozen sources.
