@@ -35,6 +35,8 @@ without approval. This is an event-driven app, not a GitHub Actions workflow or 
 `npm run analyze-pr -- remotely-works/cleantake <pr-number>` runs the separate Jan-only, analysis-only
 local pilot through saved Codex ChatGPT authentication. It does not generate or publish a video;
 see `github-app/README.md` for scope, limits, receipt paths, and lock recovery.
+`npm start` in `github-app/` serves the Jan-only local control page at `http://127.0.0.1:8790`.
+Its ChatGPT button delegates sign-in to `codex login`; the web page never receives OAuth tokens.
 
 ## Two audiences, two rulebooks
 

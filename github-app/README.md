@@ -69,6 +69,15 @@ This first slice does **not** watch webhooks, queue offline jobs, generate video
 or publish results. It changes no live Worker behavior. ElevenLabs credentials are not loaded yet.
 See [Codex's private CI authentication guide](https://learn.chatgpt.com/codex/auth/ci-cd-auth).
 
+## Local sign-in page
+
+Run `npm start` from `github-app/` and open <http://127.0.0.1:8790> on this Mac.
+The ChatGPT button starts the official `codex login` flow. Finish authentication on OpenAI's page;
+Codex stores and refreshes its own credentials. The control page never receives ChatGPT tokens.
+An existing connection appears as **Connected through Codex on this Mac**.
+The page binds only to loopback and checks its origin and per-process session token before accepting
+control requests. The GitHub operator must still match `operator.json`.
+
 ## Setup and deployment
 
 Use Node.js 22 or later. Run commands from `github-app/`:
