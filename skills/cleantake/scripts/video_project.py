@@ -517,7 +517,7 @@ def review(project, record, receipts):
                       f'<p>{html.escape(concept["approach"])}</p>'
                       f'<video controls preload="metadata" poster="{html.escape(poster, quote=True)}" '
                       f'src="{html.escape(path, quote=True)}"></video>'
-                      f'<p><a href="{html.escape(poster, quote=True)}" download>Download thumbnail</a></p></section>')
+                      f'<p><a href="{html.escape(path, quote=True)}" download style="display:inline-block;padding:12px 20px;border-radius:8px;background:#222;color:#fff;text-decoration:none;font-weight:600">Download video</a> <a href="{html.escape(poster, quote=True)}" download>Download thumbnail</a></p></section>')
     destination = project / f'out/reviews/{record["id"]}.html'
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text('<!doctype html><html lang="en"><meta charset="UTF-8">'
