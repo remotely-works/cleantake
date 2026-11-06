@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "gsap": "3.15.0",
-    "hyperframes": "0.8.216"
+    "gsap": "3.15.1",
+    "hyperframes": "0.9.19"
   }
 }

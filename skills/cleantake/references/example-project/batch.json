@@ -48,8 +48,8 @@
   },
   "source_sha256": "16793e425ed6290dccb77b733f7dd140a4c256777740cfffb0ab34151a6032a7",
   "tool_versions": {
-    "hyperframes": "0.8.216",
-    "gsap": "3.15.0",
+    "hyperframes": "0.9.19",
+    "gsap": "3.15.1",
     "node": "v26.7.0",
     "ffmpeg": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers",
     "dependency_lock_sha256": "e26a08405c18ee94da4532830125f31183ff8ba4c91f5d7fe23c278aedf24ab3"
