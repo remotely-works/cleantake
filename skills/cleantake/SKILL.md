@@ -149,7 +149,7 @@ finished film. Resolve its thumbnail brand via `references/thumbnail-brands.md`;
 No people or flashy backgrounds unless explicitly requested. Record evidence times and a reason, then run
 `video_project.py thumbnail`. Do not ask the user to do it. Inspect the JPG at full size and 320 pixels wide.
 `render` preserves MP4s while thumbnails are pending. The last thumbnail completes the review page with
-posters and image downloads. Present every candidate and thumbnail with **no recommended winner**.
+posters and a one-click Download video button; open it in Chrome. Present every candidate and thumbnail with **no recommended winner**.
 
 ## 6 · Decide, revise, deliver
 

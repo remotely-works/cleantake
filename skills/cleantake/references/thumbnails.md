@@ -115,7 +115,8 @@ uses live film edits or another candidate's thumbnail assets to render a cover.
 `render` preserves completed MP4s and reports pending thumbnails. It does not present an incomplete review.
 The thumbnail command also packages `<candidate>.share.mp4` with the JPG as its first encoded frame.
 The original render stays unchanged. The last required thumbnail creates `out/reviews/<batch-id>.html`,
-with the packaged videos, JPG posters, and thumbnail downloads.
+with the packaged videos, JPG posters, and one Download video button per candidate. The button embeds the
+MP4 as a `data:` link because Chrome ignores `download` on `file://` pages; open the review page in Chrome.
 Selection and ranking require all candidate thumbnails. The decision pins the presented images and sources.
 For an older selection that predates thumbnails, complete this pass, show both outputs, and record the actual
 selection again before final encode. Final delivery rejects a thumbnail not pinned by that selection.
