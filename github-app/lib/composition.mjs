@@ -1,78 +1,181 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const sourcePlaceholder = "Source changes are described in this PR.";
 const html = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+const openingSeconds = 3;
+const endSeconds = 4;
+export const sceneSeconds = 10.6;
+export const voiceOffset = 0.8;
+export const voiceRoom = sceneSeconds - voiceOffset - 0.35;
+
+export function callToAction(context) {
+  if (context.repository === "remotely-works/cleantake") return {
+    kind: "update", title: "Update cleantake", line: "Get this change in Claude Code, then restart it.",
+    commands: ["claude plugin marketplace update cleantake", "claude plugin update cleantake@cleantake"],
+    evidence: "AGENTS.md § Videos made in this repository",
+  };
+  return { kind: "review", title: `Review PR #${context.number}`, line: context.title, commands: [context.url], evidence: "The pinned pull request URL" };
+}
 const css = `
 #ROOT {position:absolute;inset:0;background:#fff;color:#1f2328;font-family:var(--text);overflow:hidden}
-.header {position:absolute;left:192px;right:192px;top:94px;display:flex;justify-content:space-between;align-items:center;font-size:23px;color:#59636e}
-.header img {width:44px;height:44px;border-radius:9px}
-h1 {position:absolute;left:192px;right:192px;top:154px;margin:0;font-family:var(--display);font-weight:600;font-size:76px;line-height:1.06;letter-spacing:-2px}
-.message {position:absolute;left:192px;right:192px;top:338px;margin:0;font-size:32px;line-height:1.4;color:#45505e}
-.source {position:absolute;left:192px;right:192px;top:457px;height:310px;border:2px solid #d8dee4;border-radius:16px;background:#f6f8fa;padding:24px 32px;overflow:hidden}
-.path {font-family:var(--mono);font-size:23px;line-height:1.2;color:#59636e;overflow-wrap:anywhere}
-code {display:block;margin-top:35px;font-family:var(--mono);font-size:29px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:#14273e}
-.rule {position:absolute;left:0;top:0;width:7px;height:100%;background:#2088e7}
-.caption {position:absolute;left:224px;right:224px;top:818px;margin:0;font-size:30px;line-height:1.45;color:#303943}
+.header {position:absolute;left:192px;right:192px;top:90px;display:flex;justify-content:space-between;align-items:center;font-size:28px;color:#59636e}
+.header img {width:48px;height:48px;border-radius:10px}
+h1 {position:absolute;left:192px;right:192px;top:162px;margin:0;font-family:var(--display);font-weight:600;font-size:76px;line-height:1.06;letter-spacing:-2px}
+.message {position:absolute;left:192px;right:192px;top:330px;margin:0;font-size:34px;line-height:1.4;color:#45505e}
+.panel {position:absolute;left:192px;right:192px;top:448px;border:2px solid #d8dee4;border-radius:16px;background:#f6f8fa;padding:26px 34px 30px;overflow:hidden}
+.path {font-family:var(--mono);font-size:28px;line-height:1.2;color:#59636e;overflow-wrap:anywhere}
+.row {position:relative;margin-top:22px;padding:10px 18px 10px 64px;border-radius:10px}
+.row::before {position:absolute;left:22px;top:10px;font-family:var(--mono);font-size:30px;line-height:1.5;font-weight:600}
+.row.removed {background:#ffebe9}
+.row.removed::before {content:"\\2212";color:#cf222e}
+.row.added {background:#dafbe1}
+.row.added::before {content:"+";color:#1a7f37}
+.row.quote {padding-left:18px}
+.band {position:absolute;inset:0;border-radius:10px;background:#ddf4ff;transform-origin:left center}
+.strike {position:absolute;left:64px;right:18px;top:50%;height:3px;background:#cf222e;transform-origin:left center}
+code {position:relative;display:block;font-family:var(--mono);font-size:30px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:#14273e}
+.caption {position:absolute;left:224px;right:224px;top:846px;margin:0;font-size:30px;line-height:1.45;color:#303943}
+`;
+const statementCss = id => `
+#${id}-title {top:250px;font-size:96px;letter-spacing:-3px}
+#${id}-message {top:470px;font-size:46px;line-height:1.35;color:#303943}
+#${id}-message .w {color:#7d8590}
 `;
 
-function scene(context, item, index) {
+export function sceneShot(item) {
+  if (item.removedLine || item.addedLine) return "diff";
+  if (item.codeQuote) return "quote";
+  return "statement";
+}
+
+function panel(id, item, shot) {
+  if (shot === "statement") return "";
+  const rows = shot === "quote"
+    ? `<div id="${id}-row" class="row quote"><div id="${id}-band" class="band"></div><code id="${id}-code">${html(item.codeQuote)}</code></div>`
+    : [
+      item.removedLine ? `<div id="${id}-removed" class="row removed"><code>${html(item.removedLine)}</code><div id="${id}-strike" class="strike"></div></div>` : "",
+      item.addedLine ? `<div id="${id}-added" class="row added"><code>${html(item.addedLine)}</code></div>` : "",
+    ].join("");
+  return `<div id="${id}-panel" class="panel"><div class="path">${html(item.evidencePath)}</div>${rows}</div>`;
+}
+
+function beats(id, item, shot, beat, clip) {
+  if (shot === "quote") return `tl.fromTo('#${id}-band',{scaleX:0},{scaleX:1,duration:.7,ease:'power2.inOut'},${beat});`;
+  if (shot === "statement") return `tl.to('#${id}-message .w',{color:'#303943',duration:.25,ease:'none',stagger:{amount:${(0.6 * clip.duration).toFixed(2)}}},${(voiceOffset + 0.2).toFixed(2)});`;
+  return [
+    item.removedLine ? `tl.fromTo('#${id}-strike',{scaleX:0},{scaleX:1,duration:.45,ease:'power2.inOut'},${beat});tl.to('#${id}-removed code',{opacity:.45,duration:.45,ease:'none'},${beat});` : "",
+    item.addedLine ? `tl.fromTo('#${id}-added',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:.6,ease:'power3.out'},${(beat + (item.removedLine ? 0.35 : 0)).toFixed(2)});` : "",
+  ].join("\n");
+}
+
+function scene(context, item, index, clip) {
   const id = `s${index + 1}`;
-  return `<template><style>${css.replace("ROOT", id)}</style>
-<div id="${id}" data-composition-id="${id}" data-width="1920" data-height="1080" data-duration="11.4">
+  const shot = sceneShot(item);
+  const beat = Number((voiceOffset + 0.4 * clip.duration).toFixed(2));
+  const message = shot === "statement"
+    ? item.message.split(/\s+/).map(word => `<span class="w">${html(word)}</span>`).join(" ")
+    : html(item.message);
+  return `<template><style>${css.replaceAll("ROOT", id)}${shot === "statement" ? statementCss(id) : ""}</style>
+<div id="${id}" data-composition-id="${id}" data-width="1920" data-height="1080" data-duration="${sceneSeconds}">
 <div class="header"><span>${html(context.repository)} · PR #${context.number}</span><img src="assets/cleantake.svg" alt=""></div>
-<h1 id="${id}-title">${html(item.headline)}</h1><p id="${id}-message" class="message">${html(item.message)}</p>
-<div id="${id}-source" class="source"><div class="rule"></div><div class="path">${html(item.evidencePath)}</div><code id="${id}-code">${html(item.codeQuote || sourcePlaceholder)}</code></div>
+<h1 id="${id}-title">${html(item.headline)}</h1><p id="${id}-message" class="message">${message}</p>
+${panel(id, item, shot)}
 <p id="${id}-caption" class="caption">${html(item.narration)}</p>
 </div><script>
 const tl=gsap.timeline({paused:true});
-tl.fromTo('#${id}-title',{y:20,opacity:0},{y:0,opacity:1,duration:.55,ease:'power3.out'},.1);
-tl.fromTo('#${id}-message',{y:14,opacity:0},{y:0,opacity:1,duration:.5,ease:'power2.out'},.65);
-tl.fromTo('#${id}-source',{y:20,opacity:0},{y:0,opacity:1,duration:.6,ease:'power3.out'},1.2);
-tl.fromTo('#${id}-code',{opacity:0},{opacity:1,duration:.6,ease:'none'},2.2);
-tl.fromTo('#${id}-caption',{opacity:0},{opacity:1,duration:.4,ease:'none'},.8);
-tl.fromTo('#${id}-source .rule',{scaleY:0},{scaleY:1,duration:7.5,ease:'none'},2.3);
+tl.fromTo('#${id}-title',{opacity:0,filter:'blur(8px)'},{opacity:1,filter:'blur(0px)',duration:.2,ease:'power2.out'},.1);
+tl.fromTo('#${id}-message',{opacity:0},{opacity:1,duration:.35,ease:'none'},.25);
+${shot === "statement" ? "" : `tl.fromTo('#${id}-panel',{y:24,opacity:0},{y:0,opacity:1,duration:.6,ease:'power3.out'},.35);`}
+tl.fromTo('#${id}-caption',{opacity:0},{opacity:1,duration:.3,ease:'none'},${voiceOffset});
+${beats(id, item, shot, beat, clip)}
 window.__timelines['${id}']=tl;
 </script></template>`;
+}
+
+function motion(plan) {
+  const assertions = plan.scenes.flatMap((item, index) => {
+    const id = `s${index + 1}`;
+    const start = openingSeconds + index * sceneSeconds;
+    const rows = [
+      { kind: "appearsBy", selector: `#${id}-title`, bySec: Number((start + 0.6).toFixed(2)) },
+      { kind: "before", a: `#${id}-title`, b: `#${id}-caption` },
+      { kind: "staysInFrame", selector: `#${id}-caption` },
+    ];
+    if (sceneShot(item) !== "statement") rows.push(
+      { kind: "appearsBy", selector: `#${id}-panel`, bySec: Number((start + 1.4).toFixed(2)) },
+      { kind: "staysInFrame", selector: `#${id}-panel` },
+    );
+    return rows;
+  });
+  const end = openingSeconds + plan.scenes.length * sceneSeconds;
+  assertions.push({ kind: "appearsBy", selector: "#end-commands", bySec: Number((end + 1).toFixed(2)) }, { kind: "staysInFrame", selector: "#end-commands" });
+  return JSON.stringify({ assertions }, null, 2) + "\n";
+}
+
+function ending(context) {
+  const cta = callToAction(context);
+  return `<template><style>
+#end {position:absolute;inset:0;background:#fff;color:#1f2328;font-family:var(--text)}
+.identity {position:absolute;left:192px;top:136px;display:flex;align-items:center;gap:20px;font-size:28px;color:#59636e}
+.identity img {width:64px;height:64px;border-radius:12px}
+h1 {position:absolute;left:192px;right:192px;top:250px;margin:0;font-family:var(--display);font-size:96px;line-height:1.03;letter-spacing:-3px;font-weight:600}
+.line {position:absolute;left:192px;right:192px;top:390px;margin:0;font-size:40px;line-height:1.35;color:#45505e}
+.commands {position:absolute;left:192px;right:192px;top:520px;border:2px solid #d8dee4;border-radius:16px;background:#f6f8fa;padding:30px 36px}
+code {display:block;font-family:var(--mono);font-size:36px;line-height:1.6;color:#14273e;overflow-wrap:anywhere}
+</style><div id="end" data-composition-id="end" data-width="1920" data-height="1080" data-duration="${endSeconds}">
+<div class="identity"><img src="assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div>
+<h1 id="end-title">${html(cta.title)}</h1><p id="end-line" class="line">${html(cta.line)}</p>
+<div id="end-commands" class="commands">${cta.commands.map(command => `<code>${html(command)}</code>`).join("")}</div>
+</div><script>const tl=gsap.timeline({paused:true});
+tl.fromTo('#end-title',{opacity:0,filter:'blur(8px)'},{opacity:1,filter:'blur(0px)',duration:.2,ease:'power2.out'},.1);
+tl.fromTo('#end-line',{opacity:0},{opacity:1,duration:.3,ease:'none'},.25);
+tl.fromTo('#end-commands',{y:24,opacity:0},{y:0,opacity:1,duration:.6,ease:'power3.out'},.35);
+window.__timelines.end=tl;</script></template>`;
 }
 
 function opening(context, plan) {
   return `<template><style>
 #opening {position:absolute;inset:0;background:#fff;color:#1f2328;font-family:var(--text)}
-.identity {position:absolute;left:192px;top:136px;display:flex;align-items:center;gap:20px;font-size:26px;color:#59636e}
+.identity {position:absolute;left:192px;top:136px;display:flex;align-items:center;gap:20px;font-size:28px;color:#59636e}
 .identity img {width:64px;height:64px;border-radius:12px}
 h1 {position:absolute;left:192px;right:192px;top:286px;margin:0;font-family:var(--display);font-size:104px;line-height:1.03;letter-spacing:-3px;font-weight:600}
 .agenda {position:absolute;left:192px;top:698px;display:flex;gap:52px;font-size:29px;color:#59636e}
 </style><div id="opening" data-composition-id="opening" data-width="1920" data-height="1080" data-duration="3">
 <div class="identity"><img src="assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div>
 <h1>${html(plan.title)}</h1><div class="agenda"><span>Before</span><span>The change</span><span>Evidence</span></div>
-</div><script>const tl=gsap.timeline({paused:true});tl.fromTo('.agenda span',{y:10,opacity:0},{y:0,opacity:1,duration:.3,stagger:.12,ease:'power2.out'},.2);window.__timelines.opening=tl;</script></template>`;
+</div><script>const tl=gsap.timeline({paused:true});tl.fromTo('.agenda span',{color:'#d0d7de'},{color:'#59636e',duration:.3,stagger:.12,ease:'none'},.2);window.__timelines.opening=tl;</script></template>`;
 }
 
 export async function compose(project, context, plan, clips) {
   const folder = join(project, "compositions/shared");
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, "opening.html"), opening(context, plan));
-  for (const [index, item] of plan.scenes.entries()) await writeFile(join(folder, `s${index + 1}.html`), scene(context, item, index));
-  const hosts = ["opening", ...plan.scenes.map((_, index) => `s${index + 1}`)].map((id, index) => {
-    const start = index === 0 ? 0 : 3 + (index - 1) * 11.4;
-    const duration = index === 0 ? 3 : 11.4;
+  await writeFile(join(folder, "end.html"), ending(context));
+  for (const [index, item] of plan.scenes.entries()) {
+    await writeFile(join(folder, `s${index + 1}.html`), scene(context, item, index, clips[index]));
+  }
+  const ids = ["opening", ...plan.scenes.map((_, index) => `s${index + 1}`), "end"];
+  const hosts = ids.map((id, index) => {
+    const start = index === 0 ? 0 : openingSeconds + (index - 1) * sceneSeconds;
+    const duration = index === 0 ? openingSeconds : id === "end" ? endSeconds : sceneSeconds;
     return `<div id="${id}" class="clip" data-composition-id="${id}" data-composition-src="../compositions/shared/${id}.html" data-start="${start.toFixed(3)}" data-duration="${duration}" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>`;
   }).join("\n");
-  const audio = clips.map((clip, index) => `<audio id="voice-${index + 1}" class="clip" src="../${clip.src}" data-start="${(3.8 + index * 11.4).toFixed(3)}" data-duration="${clip.duration.toFixed(3)}" data-track-index="1" data-audio-group="voiceover" data-volume="1"></audio>`).join("\n");
+  const audio = clips.map((clip, index) => `<audio id="voice-${index + 1}" class="clip" src="../${clip.src}" data-start="${(openingSeconds + voiceOffset + index * sceneSeconds).toFixed(3)}" data-duration="${clip.duration.toFixed(3)}" data-track-index="1" data-audio-group="voiceover" data-volume="1"></audio>`).join("\n");
   const source = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(plan.title)}</title>
 <script src="../assets/vendor/gsap.min.js"></script><link rel="stylesheet" href="../styles/brand.css">
 <style>html,body{margin:0}#root{position:relative;width:100%;height:100%;overflow:hidden}.ground{position:absolute;inset:0;background:#fff}.video-progress{position:absolute;left:0;right:0;bottom:0;height:6px;z-index:30;background:#d8dee4}#progress-fill{width:100%;height:100%;background:#303943;opacity:1;transform-origin:left center}</style></head><body>
 <div id="root" data-composition-id="a" data-start="0" data-duration="60" data-width="1920" data-height="1080"><div class="ground"></div>${hosts}${audio}<div class="video-progress" aria-label="Video progress"><div id="progress-fill"></div></div></div>
 <script>const duration=Number(document.getElementById('root').dataset.duration);const tl=gsap.timeline({paused:true});tl.fromTo('#progress-fill',{scaleX:0},{scaleX:1,duration,ease:'none'},0);window.__timelines.a=tl;</script></body></html>`;
   await writeFile(join(project, "candidates/a.html"), source);
+  await writeFile(join(project, "candidates/a.motion.json"), motion(plan));
+  await writeFile(join(project, "index.motion.json"), motion(plan));
   await writeFile(join(project, "index.html"), source.replaceAll('"../', '"'));
 }
 
 export function coverHTML(context, plan) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(plan.title)}</title><link rel="stylesheet" href="styles/brand.css"><style>
 html,body{margin:0}#cover{width:100%;height:100%;background:#fff;color:#1f2328;position:relative;font-family:var(--text)}
-.identity{position:absolute;left:192px;top:136px;display:flex;align-items:center;gap:20px;font-size:26px;color:#59636e}.identity img{width:64px;height:64px;border-radius:12px}
+.identity{position:absolute;left:192px;top:136px;display:flex;align-items:center;gap:20px;font-size:28px;color:#59636e}.identity img{width:64px;height:64px;border-radius:12px}
 h1{position:absolute;left:192px;right:192px;top:286px;font-family:var(--display);font-size:104px;line-height:1.03;font-weight:600;letter-spacing:-3px;margin:0}
 p{position:absolute;left:192px;right:192px;top:698px;font-size:32px;line-height:1.4;margin:0;color:#45505e}
 </style></head><body><div id="cover" data-composition-id="cover" data-width="1920" data-height="1080" data-duration="1" data-no-timeline><div class="identity"><img src="../../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div><h1>${html(plan.title)}</h1><p>${html(plan.subtitle)}</p></div></body></html>`;
