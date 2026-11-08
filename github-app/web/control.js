@@ -53,9 +53,10 @@ async function refresh() {
   try {
     const state = await api("/api/status");
     element("operator").textContent = `${state.operator.name}'s production desk`;
-    element("auth-status").textContent = state.auth.connected ? "Connected through Codex on this Mac" : "ChatGPT is not connected on this Mac.";
+    element("auth-status").textContent = state.auth.remote ? (state.auth.connected ? "Private Codex bridge configured; ChatGPT stays on its host" : "Configure the private Codex bridge credential") : state.auth.connected ? "Connected through Codex on this Mac" : "ChatGPT is not connected on this Mac.";
     element("login").textContent = state.login.phase === "awaiting-sign-in" ? "Restart ChatGPT sign-in" : state.auth.connected ? "Reconnect ChatGPT" : "Sign in with ChatGPT";
     busy = state.runner.running;
+    element("login").hidden = Boolean(state.auth.remote);
     element("login").disabled = busy || state.login.phase === "starting";
     element("submit").disabled = !state.auth.connected || !state.canSubmit;
     element("runner-status").textContent = state.runner.error ?? (busy ? "Producing a video…" : state.runner.connected ? "Runner ready" : "Webhook connection not configured");

@@ -43,6 +43,15 @@ For foreground development, stop the service before `npm start`. Its ChatGPT but
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real one-minute draft and thumbnail
 under `.cleantake/` using the core project CLI. It retains paid narration and freezes sources normally.
 
+## AI Bridge boundary
+
+The separate `remotely-works/ai-bridge` repo owns the generic host API, web-safe client,
+Codex login/execution, setup CLI, local service, and stable networking. This repo pins
+its client package and owns PR policy, evidence, film planning/validation, rendering,
+and publishing. Do not duplicate the host runtime or use a sibling checkout path.
+The app-specific live check is `npm run prove-bridge` from `github-app/`; its receipt
+is private and its synthetic input does not prove production webhook delivery.
+
 ## Two audiences, two rulebooks
 
 This file governs **maintaining cleantake**. `SKILL.md` § Always governs **cleantake making a video in

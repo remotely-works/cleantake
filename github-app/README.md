@@ -84,6 +84,55 @@ under `.cleantake/pr-<repository>-<number>-<head>/`; retries reuse completed wor
 The command verifies duration, 1920×1080 dimensions, an audio stream, and artifact hashes.
 It does not publish by itself. The automatic runner calls the same producer for queued webhook jobs.
 
+## Private Codex bridge
+
+The app can call [AI Bridge](https://github.com/remotely-works/ai-bridge), a separate
+host service. Only that host runs Codex and signs into ChatGPT. Repository installers
+and CleanTake's hosted app do not sign in with ChatGPT.
+
+**AI Bridge owns:** installation, host configuration, login, Codex execution, generic
+HTTP authentication/client, service lifecycle, and stable connection documentation.
+**CleanTake owns:** GitHub installation and allowlists, PR evidence, film prompts and
+schema validation, rendering, narration, storage, and bot publication.
+
+CleanTake imports `@remotely-works/ai-bridge/client` from a full commit pinned in
+`package.json` and the lockfile. `npm ci` requires GitHub access to that private repo.
+There is no sibling-checkout dependency and no local path to the bridge's code.
+Set up the host using the bridge repo's instructions; configure a stable HTTPS origin
+using its [networking guide](https://github.com/remotely-works/ai-bridge/blob/main/docs/networking.md).
+A cloud app cannot reach the host through `127.0.0.1`.
+
+Choose one server-side configuration:
+
+- **Direct bridge:** set `CODEX_BRIDGE_URL` (origin, without `/ask`) and
+  `CODEX_BRIDGE_TOKEN` on the renderer process. The existing PR planning step calls
+  the bridge without a local Codex installation or ChatGPT login.
+- **Hosted app relay:** set those two secrets on the Cloudflare Worker. Its private
+  `POST /api/plan` route accepts bounded PR context for already allowed repositories,
+  builds the app's film prompt/schema, calls the bridge, and validates the result.
+  Set `CLEANTAKE_PLANNER_URL` (app origin) and `CLEANTAKE_PLANNER_TOKEN` (the existing
+  private `RUNNER_TOKEN`) on the renderer to use the relay in the PR workflow.
+
+Use `npx wrangler secret put CODEX_BRIDGE_URL` and
+`npx wrangler secret put CODEX_BRIDGE_TOKEN` to configure the relay, then deploy normally.
+No ChatGPT token, bridge config file, or tunnel credential is uploaded to the app.
+Keep bearer tokens in server secrets, never browser code. Partially configured or
+failed remote requests do not fall back to local Codex or API billing. Without remote
+settings, the existing Mac-local pilot retains its behavior.
+
+PR events still enter the durable queue. The renderer leases a job, collects bounded
+patches, obtains the plan over HTTP, and performs its existing rendering/publishing.
+This integration adds remote planning, not remote rendering. Private-repository and
+installation allowlists are unchanged. Installing on another repo does not enable it.
+
+`npm test` covers app authentication, allowlists, and film validation. `npm run check`
+builds the Worker. To verify against a running bridge, provide `CODEX_BRIDGE_URL` and
+`CODEX_BRIDGE_TOKEN`, then run `npm run prove-bridge`. This consumes real subscription
+usage. The actual renderer entry point calls the actual Worker handler in a separate
+local HTTP process; both callers have no Codex on PATH or OpenAI credentials supplied.
+The PR patch is explicitly synthetic, so this is not proof of a deployed webhook or
+rendered video. Private receipts go to `.cleantake/bridge-proof/` in the repo root.
+
 ## Local sign-in page
 
 Open <http://127.0.0.1:8790> on this Mac. The installed user LaunchAgent keeps it running.
