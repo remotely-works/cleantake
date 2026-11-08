@@ -8,7 +8,7 @@ Use verified logo assets and licensed fonts accurately. Layout, background, medi
 
 ```text
 /cleantake --brand remotely light explainer
-/cleantake --brand remotely dark teaser autopilot no voice
+/cleantake default-auto --brand remotely dark teaser no voice
 ```
 
 Brand and theme are separate starting preferences. Light/dark selects starter tokens, not a restriction on every scene. See `../references/production.md` for technical checks and creative guidance.

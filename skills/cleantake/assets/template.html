@@ -15,8 +15,8 @@
     .agenda { display: flex; gap: 48px; list-style: none; padding: 0; margin: 40px 0 0; font-size: min(3vw, 32px); }
     .agenda li { display: flex; gap: 14px; }
     .agenda-number { font-family: var(--mono); color: var(--mute); }
-    .remaining-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 10; background: var(--line); pointer-events: none; }
-    #remaining-fill { width: 100%; height: 100%; background: var(--progress-color, var(--ink)); opacity: 0.65; transform-origin: left center; }
+    .video-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; z-index: 10; background: var(--line); pointer-events: none; }
+    #progress-fill { width: 100%; height: 100%; background: var(--progress-color, var(--ink)); opacity: 1; transform-origin: left center; }
   </style>
 </head>
 <body>
@@ -33,8 +33,8 @@
       <h1 id="headline">Author a real concept.</h1>
       <p id="payoff">This starter proves wiring, not creative quality.</p>
     </section>
-    <div class="remaining-progress" aria-label="Video time remaining">
-      <div id="remaining-fill"></div>
+    <div class="video-progress" aria-label="Video progress">
+      <div id="progress-fill"></div>
     </div>
   </div>
   <script>
@@ -43,7 +43,7 @@
     tl.fromTo('#opening-index li', { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, stagger: 0.12, ease: 'power2.out' }, 0.15);
     tl.fromTo('#headline', { y: 24 }, { y: 0, duration: 0.6, ease: 'power3.out' }, 3);
     tl.fromTo('#payoff', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: 'power3.out' }, 4.4);
-    tl.fromTo('#remaining-fill', { scaleX: 1 }, { scaleX: 0, duration, ease: 'none' }, 0);
+    tl.fromTo('#progress-fill', { scaleX: 0 }, { scaleX: 1, duration, ease: 'none' }, 0);
     window.__timelines['__CANDIDATE__'] = tl;
   </script>
 </body>

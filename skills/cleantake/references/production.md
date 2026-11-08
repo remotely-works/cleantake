@@ -7,12 +7,12 @@ A brand pack replaces that palette and type: read `../assets/brands/<name>/READM
 
 The suggestions below describe a useful calm starting style. Adapt them when another treatment serves the story. Brand selection does not change the subject, casting options, review workflow, workspace, or render engine.
 
-## Opening and time-left bar
+## Opening and progress bar
 
 Follow `opening.md` for the title/index and `progress.md` for the bar. Reserve `0–3s` for the title and a quick index.
-Keep a thin visual time-left bar pinned to the absolute bottom edge, with no numbers, labels, clock, or
-footer panel. It shrinks continuously from full to empty over the authored duration. Remotely uses its
-purple accent; other brands use a quiet, suitable colour. Keep it in the seekable composition, not a
+Keep a clearly visible 6px visual progress bar (on a 1080p canvas) pinned to the absolute bottom edge, with no numbers, labels, clock, or
+footer panel. It fills continuously from left to right, empty to full, over the authored duration. Remotely uses its
+purple accent; other brands use a contrasting, suitable colour. Keep it in the seekable composition, not a
 post-render overlay. Existing presented videos stay unchanged unless a revision is requested.
 
 ## Motion
@@ -34,7 +34,7 @@ post-render overlay. Existing presented videos stay unchanged unless a revision 
 ## Sound
 
 - Sound should support the story and leave speech clear. Quiet contact sounds are one option, not a required palette. Use licensed local assets.
-- **Always ask before selecting background music**, including Autopilot. A user-chosen track or explicit request for the default is approval; otherwise ask.
+- **Always ask before selecting background music**, including in `default-auto`. A user-chosen track or explicit request for the default is approval; otherwise ask.
 - The requested default is Stargazer by Alien_I_Trust, https://freesound.org/people/Alien_I_Trust/sounds/785736/. Verify the current source licence; older repository guidance called it CC BY 4.0, while the current verified page lists CC0 1.0. Retain the source, licence, edits, and actual approval locally. See `video-projects.md`.
 - Place speech, music, and effects as timed Hyperframes clips. Use its audio contract for gain, fades, and ducking, not a second premixed timeline. Playback or an audio stream alone does not prove good balance.
 - Risers, drops, and other musical treatments are creative choices, not automatic additions or blanket prohibitions.

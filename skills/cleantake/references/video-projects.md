@@ -40,7 +40,7 @@ media, and ignores renders, derived WAVs, fonts, and vendored GSAP. The reasonin
 - After selection, `seal` defaults to `lucky`: one focused revision using the selected candidate ID.
 - `seal --mode variants` explicitly requests four candidates, even after selection.
 - `seal --mode lucky` can switch an unselected creation to one candidate `a`.
-- Output count is separate from Checkpoints/Autopilot, casting, scene scope, and human approval.
+- Choosing how many videos to make does not change the review steps, casting, or scope of an edit.
 - A one-output generation is not an AI-selected winner from unseen alternatives.
 
 The project stores its creation `output_mode`; each new batch freezes its effective `output_mode`. Historical

@@ -40,5 +40,5 @@ authoring, and again before presenting. Most of these pass native checks, which 
 | Read a path you assumed exists | Use only discovered or documented paths. |
 | Select a winner from the alternatives | Present them all with no recommendation. Only a human response is a selection. |
 | Record an automatic choice as a human one | Tag it `--actor-kind ai`. Invent no reason; write "not supplied". |
-| Add background music because the film feels empty | Ask first, every time, including in Autopilot. |
+| Add background music because the film feels empty | Ask first, every time, including in `default-auto`. |
 | Re-audition a voice you have already heard | Check `tts_elevenlabs.py auditions` first. The library is shared across projects and costs nothing to replay. |

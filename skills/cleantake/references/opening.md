@@ -31,4 +31,4 @@ A technical finishing pass is not permission to invent additional creative varia
 First-frame packaging remains a compatibility fallback for hosts that sample frame zero. It does not author
 this three-second sequence. The opening must already exist in the checked composition.
 
-See `progress.md` for the separate bottom time-left bar.
+See `progress.md` for the separate bottom elapsed-time progress bar.
