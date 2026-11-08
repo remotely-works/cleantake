@@ -35,6 +35,7 @@ You can change any setting in the request, such as `/cleantake default-auto 30s 
 
 `/cleantake` asks you to review each stage; `default-auto` brings back a finished draft.
 Edits keep your previous choices unless you ask to change them. You still approve the final export.
+On macOS, the finished video is copied to your clipboard, ready to paste into another app.
 
 ```
 /cleantake

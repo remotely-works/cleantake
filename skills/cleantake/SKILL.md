@@ -190,6 +190,7 @@ No people or flashy backgrounds unless explicitly requested. Record evidence tim
 `video_project.py thumbnail`. Do not ask the user to do it. Inspect the JPG at full size and 320 pixels wide.
 `render` preserves MP4s while thumbnails are pending. The last thumbnail completes the review page with
 posters and a one-click Download video button; open it in Chrome. Present every candidate and thumbnail with **no recommended winner**.
+For a single draft, copy its packaged MP4 to the clipboard using the command in § 6.
 
 ## 6 · Decide, revise, deliver
 
@@ -218,6 +219,15 @@ $PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution lan
 
 `final` captures the selected frozen thumbnail after encoding, then uses it as the first frame of the packaged
 MP4 without adding time or moving audio. Deliver that MP4 **and matching JPG**, the review page, and history.
+Copy the delivered video file to the clipboard so the user can paste it into another app:
+
+```bash
+$PY "$SKILL/scripts/copy_video.py" "<packaged MP4 path>"
+```
+
+Do this for a single draft and again after final export. For variants, copy only the selected video.
+Copy the file, not its path or the thumbnail. On success, say: “Video copied to your clipboard.”
+If file copying is unavailable, provide the file link and say it could not be copied.
 Deliver files; never publish, upload, or commit them.
 
 ## References
