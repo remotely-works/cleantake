@@ -34,7 +34,7 @@ post-render overlay. Existing presented videos stay unchanged unless a revision 
 ## Sound
 
 - Sound should support the story and leave speech clear. Quiet contact sounds are one option, not a required palette. Use licensed local assets.
-- **Always ask before selecting background music**, including Autopilot. A user-chosen track or explicit request for the default is approval; otherwise ask.
+- **Always ask before selecting background music**, including in `default-auto`. A user-chosen track or explicit request for the default is approval; otherwise ask.
 - The requested default is Stargazer by Alien_I_Trust, https://freesound.org/people/Alien_I_Trust/sounds/785736/. Verify the current source licence; older repository guidance called it CC BY 4.0, while the current verified page lists CC0 1.0. Retain the source, licence, edits, and actual approval locally. See `video-projects.md`.
 - Place speech, music, and effects as timed Hyperframes clips. Use its audio contract for gain, fades, and ducking, not a second premixed timeline. Playback or an audio stream alone does not prove good balance.
 - Risers, drops, and other musical treatments are creative choices, not automatic additions or blanket prohibitions.

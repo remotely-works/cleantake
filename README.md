@@ -24,16 +24,26 @@ You do not need to write HTML, know the renderer, or install a video toolchain b
 | Theme | Light · Dark · Mixed · Your product's own colours |
 | Type | Explainer · Before and after · Launch teaser · Feature walkthrough · Social short (9:16) |
 | Length | 30s · 1min · 2min · 3min · Type a custom duration |
-| Pace | Checkpoints, you approve each stage · Autopilot |
 | Voice | None · ElevenLabs · Your own recording |
 
-Anything you say up front skips that question.
+`/cleantake` asks what kind of video you want. It skips questions you have already answered.
+
+`/cleantake default-auto` starts with [these settings](skills/cleantake/SKILL.md#default-auto-settings): one minute,
+landscape, light theme, English, Darian’s male voice from ElevenLabs, and no music. It works until the draft is ready for review.
+For PRs, it shows what changed. For products, it explains how they work.
+You can change any setting in the request, such as `/cleantake default-auto 30s no voice`.
+
+`/cleantake` asks you to review each stage; `default-auto` brings back a finished draft.
+Edits keep your previous choices unless you ask to change them. You still approve the final export.
+On macOS, the finished video is copied to your clipboard, ready to paste into another app.
 
 ```
 /cleantake
+/cleantake default-auto
+/cleantake default-auto 30s before and after of PR #42
 /cleantake dark explainer
 /cleantake --brand notion before and after of this refactor
-/cleantake --brand remotely light teaser autopilot no voice
+/cleantake default-auto --brand remotely light teaser no voice
 /cleantake vertical short with elevenlabs, in Spanish
 /cleantake variants
 make a 60 second video explaining this project to a new teammate
@@ -53,7 +63,7 @@ with the video's bottom edge; Remotely uses purple. Both follow the authored tim
 | 4. Review | your video and thumbnail; requested alternatives side by side | approve, revise, or choose between requested alternatives |
 | 5. Final | a delivery-quality export of the one you chose | |
 
-Music always needs your say-so, including in Autopilot. Nothing is ever committed, pushed, uploaded, or turned
+Music always needs your say-so, including in `default-auto`. Nothing is ever committed, pushed, uploaded, or turned
 into a PR.
 
 ## Where the videos live

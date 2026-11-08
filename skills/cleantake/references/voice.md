@@ -71,7 +71,7 @@ account that owns it.
 
 Prefer American English when the accent is verified; offer British voices for contrast. Do not guess an
 unverified accent. Show 3–5 relevant choices per speaker with name, gender, accent and delivery notes. Let the
-user choose any catalog voice or a voice from their account. In Autopilot, choose and record the cast yourself.
+user choose any catalog voice or a voice from their account. In `default-auto` mode, choose any unspecified voices and record the cast.
 
 **Availability:** ElevenLabs says its legacy default voices require an account created before March 2026 and
 expire on December 31, 2026. The catalog marks them and includes current Voice Library replacements. Prefer
