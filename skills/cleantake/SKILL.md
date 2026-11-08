@@ -15,6 +15,16 @@ authoring composition HTML or using an unfamiliar engine command.
 
 `$SKILL` below is this skill's directory, `${CLAUDE_PLUGIN_ROOT}/skills/cleantake` when installed as a plugin.
 
+## How to start
+
+`/cleantake` asks the questions in § 2 and waits for answers.
+`/cleantake default-auto` uses the settings in § 2 and works until the draft is ready for review.
+The user can add a request or change any setting, such as `/cleantake default-auto 30s no voice`.
+Use this mode only when `default-auto` is the first argument.
+
+Make the video about the requested PR, change, or product, or about the current repository if none is named.
+Continue an existing video only if it matches the request. Ask if you cannot tell which one the user means.
+
 ## 0 · Start from project state
 
 Apply the **first** matching row. Do not evaluate lower rows.
@@ -41,7 +51,8 @@ record of what a human already saw.
 | "feeling lucky" | **one**, the same as the default |
 
 Develop one direction, not four hidden drafts with an AI-picked winner. Keep selected parents and locks.
-Checkpoints reviews each stage; Autopilot decides unlocked choices but stops for music and final approval.
+With `/cleantake`, ask the user to review each stage. With `/cleantake default-auto`, bring back a finished
+draft. In both modes, ask before choosing music or making the final export.
 
 ## Always
 
@@ -49,7 +60,7 @@ Checkpoints reviews each stage; Autopilot decides unlocked choices but stops for
   working-tree changes.
 - **Never print, copy, commit, or execute `.env`.** Load one credential into a child process. Keep secrets,
   customer data, and account dumps out of project source and metadata.
-- **Ask before choosing background music**, including in Autopilot. A user-named track or an explicit request
+- **Ask before choosing background music**, including in `default-auto`. A user-named track or an explicit request
   for the default is approval. Otherwise ask.
 - Keep every presented alternative, every sealed batch, and every decision. Those are small. Renders are not
   retained; they rebuild from a sealed batch.
@@ -70,8 +81,9 @@ fetch an unpinned engine. One install serves every video project.
 
 ## 2 · Intake
 
-Parse supplied choices; never ask twice. Ask missing theme, type, pace, voice, and **video length** in one round.
-Length gets its own question: **30s · 1min · 2min · 3min**, plus free text. Combine related style choices if needed.
+Ask about theme, video type, voice, and music together. Skip anything the user
+already answered. Ask about length separately: **30s · 1min · 2min · 3min**, or a custom length.
+With `/cleantake default-auto`, ask only if you need an answer to continue, such as when the chosen voice is unavailable.
 See `references/video-types.md` and `references/voice.md`. Record language, total length, and frame in the brief.
 
 Casting has three independent axes: speaker count, voice direction, and specific voices. Each is automatic or
@@ -82,6 +94,34 @@ automatic choices as AI, not human taste.
 Audition from the shared library before generating anything: `$PY "$SKILL/scripts/tts_elevenlabs.py" auditions`
 lists every voice already playable on this machine, needs no API key, and costs nothing. Only an uncached
 voice is worth a paid call. See `references/voice.md`.
+
+### Default-auto settings
+
+Use these settings unless the user asks for something else. Continue through the draft without reviews
+between stages, then show the video and thumbnail for approval.
+
+| Setting | Default |
+|---|---|
+| Audience | Developers |
+| Output | One focused video (`lucky`) |
+| Type | Before and after for a PR or change; explainer for a product or repository |
+| Length | 60 seconds total, including opening and closing |
+| Frame | Landscape, 16:9, 1920×1080 |
+| Theme | Light |
+| Brand | Use the product’s brand if requested or confirmed in the repository; otherwise use the plain style |
+| Language | English |
+| Narration | ElevenLabs, one speaker, Darian (`gOupLcAkjEnguROwi4oS`) |
+| Voice direction | Calm, conversational technical explanations |
+| Music | None |
+
+Darian is an American male baritone. Follow `voice.md` to check access and use an existing voice sample.
+If the voice is unavailable, explain why and ask which voice to use. Ask before adding a voice to the account.
+
+When editing a selected video, keep the user’s previous choices unless they ask to change them.
+Record the settings used in the brief, including changes to these defaults. Mark decisions made by the agent as AI.
+
+Build the story around the actual product or change. Ask about music only if the user requests it.
+Show the draft and thumbnail, then ask before making the final export.
 
 ## 3 · Evidence
 
