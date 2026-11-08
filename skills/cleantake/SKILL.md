@@ -129,7 +129,7 @@ code rather than rewriting facts to satisfy a tone default.
 
 Author requested candidates with seekable timelines and local assets. Put shared scenes under `compositions/`;
 match host, inner composition, and timeline IDs. Search the Hyperframes catalog before hand-authoring motion.
-Follow `references/opening.md` for the 3s title/index and `references/progress.md` for the subtle bottom bar.
+Follow `references/opening.md` for the 3s title/index and `references/progress.md` for the visible left-to-right progress bar.
 Ship fonts, licences, GSAP, speech, and approved music. HTML timing stays authoritative; no competing JSON timeline.
 
 ```bash
@@ -192,7 +192,7 @@ Deliver files; never publish, upload, or commit them.
 | `references/code-vocabulary.md` | the `code-*` blocks for diffs, typing, highlights, terminals |
 | `references/production.md` | motion, words, sound, checks |
 | `references/opening.md` | three-second title and quick index |
-| `references/progress.md` | subtle, number-free bottom time-left bar |
+| `references/progress.md` | 6px, number-free bottom elapsed-time progress bar |
 | `references/video-types.md` | length, frame, and story shape per type |
 | `references/voice.md` + `elevenlabs-voices.json` | providers, casting, speaker maps |
 | `references/hyperframes/` | the three engine skills cleantake uses |

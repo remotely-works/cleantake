@@ -42,7 +42,7 @@ edit the one I picked, keep the rest of its direction
 
 ## How a film gets made
 
-The first three seconds show the title and a quick index. A subtle, number-free time-left bar sits flush
+The first three seconds show the title and a quick index. A visible, number-free elapsed-time progress bar sits flush
 with the video's bottom edge; Remotely uses purple. Both follow the authored timeline.
 
 | Stage | You see | You can change |
