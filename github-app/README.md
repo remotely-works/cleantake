@@ -221,3 +221,8 @@ PR comments contain a link to the Cloudflare Worker’s `/watch/<job-id>` page.
 The MP4 and thumbnail stay in private Supabase storage and play through signed URLs;
 they are never attached to the GitHub comment. GitHub attachment size limits therefore
 do not apply. Storage retains its separate 49 MB artifact limit.
+
+After a successful run, the bot marks its earlier failed attempts on that PR as
+superseded and links to the successful video. Original errors stay in collapsed
+details for diagnosis. Each manual request still has its own reply; GitHub shows
+that reply's creation time even when the bot later updates it with the result.
