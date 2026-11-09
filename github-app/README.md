@@ -60,7 +60,9 @@ Confirm that login is your intended ChatGPT account; the GitHub operator check d
 both providers represent the same person. The runner checks `gh api user` against Jan's configured ID.
 
 The analysis command accepts private, same-repository PRs, at most 60 files and 24 KB of eligible patch context.
-It omits known credential filenames, lock files, binaries, and unavailable patches. Codex receives only
+It omits known credential filenames, lock files, binaries, and unavailable patches.
+When the remaining patches exceed the context budget, it retains complete patches, prioritizes
+source files, and records every omission for the plan’s limitations. Codex receives only
 that context, with command execution, plugins, hooks, child agents, and web search disabled. User config
 and project instructions are excluded. API-key environment variables are not passed to Codex.
 

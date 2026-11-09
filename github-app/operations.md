@@ -10,6 +10,9 @@ The app needs Pull requests write, metadata read, and Issues read for comment we
 Posting tokens still request only Pull requests write. Jan's local `gh` session reads the private PR
 patches; the GitHub App does not need Contents permission. The renderer never checks out the PR.
 Patch context is bounded to 60 changed files and 60 KB for videos; this is not a complete secret scanner.
+When all eligible patches do not fit, whole patch files are selected within that limit,
+with source files first. Every omitted file is listed in the planning context so the film
+can disclose its limits; patches are never truncated into misleading partial lines.
 Only approved repositories may send their eligible patch text to Jan's ChatGPT account.
 
 ## Setup on this Mac

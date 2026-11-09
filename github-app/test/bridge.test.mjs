@@ -4,6 +4,7 @@ import { requestCodexJSON, requestFilmPlan } from '../src/codex-bridge.mjs';
 import worker from '../src/worker.js';
 import { filmSchema, validateFilm } from '../src/film-plan.mjs';
 import { sceneShot, callToAction } from '../lib/composition.mjs';
+import { boundContext } from '../src/pr-evidence.mjs';
 
 test('hosted Worker route requires authentication and preserves repository allowlist', async () => {
   const env = { RUNNER_TOKEN: 'test-token', CODEX_BRIDGE_URL: 'https://example.com', CODEX_BRIDGE_TOKEN: 'secret', ALLOWED_REPOSITORIES: 'remotely-works/cleantake' };
@@ -11,6 +12,18 @@ test('hosted Worker route requires authentication and preserves repository allow
   assert.equal((await worker.fetch(request({}, null), env, {})).status, 401);
   assert.equal((await worker.fetch(request({ repository: 'other/repo' }, 'test-token'), env, {})).status, 403);
   assert.equal((await worker.fetch(request({ repository: 'remotely-works/cleantake', files: [] }, 'test-token'), env, {})).status, 400);
+});
+
+test('large PRs retain whole source patches within budget and disclose every omission', () => {
+  const small = { path: 'src/ready.js', patch: '+const ready = true;' };
+  const large = { path: 'README.md', patch: '+' + '文'.repeat(2000) };
+  const context = { files: [large, small], skipped: [{ path: '.env', reason: 'credential file excluded' }] };
+  const bounded = boundContext(context, 600);
+  assert.ok(new TextEncoder().encode(JSON.stringify(bounded)).length <= 600);
+  assert.deepEqual(bounded.files, [small]);
+  assert.deepEqual(bounded.skipped.map(item => item.path), ['.env', 'README.md']);
+  assert.equal(context.files.length, 2);
+  assert.throws(() => boundContext({ files: [large], skipped: [] }, 600), /No complete PR patch/);
 });
 
 test('bridge plans retain removed and added evidence for PR shots and the update end card', () => {
