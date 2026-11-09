@@ -1,0 +1,28 @@
+{
+  "name": "cleantake-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "flask",
+    "skills/cleantake"
+  ],
+  "scripts": {
+    "dev": "npm --workspace flask-review-clone run dev",
+    "build": "npm --workspace flask-review-clone run build",
+    "start": "npm --workspace flask-review-clone run start",
+    "test:editor": "node flask/scripts/test-editor.mjs",
+    "flask": "node skills/cleantake/scripts/flask.mjs"
+  },
+  "overrides": {
+    "hyperframes": "0.9.23",
+    "@hyperframes/core": "0.9.23",
+    "@hyperframes/player": "0.9.23",
+    "@hyperframes/studio": "0.9.23"
+  },
+  "dependencies": {
+    "hyperframes": "0.9.23"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.64.1"
+  }
+}

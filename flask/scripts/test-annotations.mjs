@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import path from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import sharp from "sharp";
+
+const require = createRequire(path.join(process.env.REA_ROOT || path.join(homedir(), "Code/rea"), "package.json"));
+const { chromium } = require("playwright-core");
+await mkdir(new URL("../../evidence/clone/", import.meta.url), {recursive:true});
+const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:5292";
+const agent = "OpenAI File Downloader, XaiImageApiFetch/1.0";
+const headers = { "User-Agent": agent };
+const checks = [];
+async function api(route, method = "GET", body) {
+  const response = await fetch(origin + route, { method, headers: body instanceof FormData ? headers : { ...headers, "Content-Type": "application/json" }, body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body) });
+  const result = await response.json();
+  assert(response.ok, `${route}: ${JSON.stringify(result)}`);
+  return result;
+}
+async function tool(name, args = {}) {
+  const result = (await api("/mcp", "POST", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })).result;
+  assert(!result.isError, JSON.stringify(result));
+  return result.structuredContent.data;
+}
+async function upload(versionOf) {
+  const form = new FormData();
+  form.append("file", new Blob([await readFile(new URL("../public/demo/gesture.mp4", import.meta.url))], { type: "video/mp4" }), "annotation-regression.mp4");
+  if (versionOf) form.append("versionOf", versionOf);
+  return api("/api/upload", "POST", form);
+}
+const fixture = await upload();
+const browser = await chromium.launch({ executablePath: process.env.CHROME_BINARY || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
+const page = await browser.newPage({ userAgent: agent, viewport: { width: 1280, height: 800 } });
+const errors = [];
+page.on("pageerror", error => errors.push(error.message));
+try {
+  await page.goto(`${origin}/a/${fixture.asset.id}`);
+  await page.waitForSelector('.tiptap[contenteditable="true"]');
+  await page.waitForFunction(() => document.querySelector("video.review-media")?.readyState >= 1);
+  assert.equal(fixture.version.frameRate, 60);
+  await page.getByRole("button", { name: "Play", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  assert(Math.abs(await page.locator("video.review-media").evaluate(video => video.currentTime) - 10 / 60) < 0.001);
+  await page.keyboard.press("Shift+ArrowRight");
+  assert(Math.abs(await page.locator("video.review-media").evaluate(video => video.currentTime) - 11 / 60) < 0.001);
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.locator("video.review-media").evaluate(video => video.currentTime), 0);
+  checks.push("Arrow keys advance ten source frames, or one with Shift, matching Flask");
+  async function forwardFiveSeconds() {
+    for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowRight");
+  }
+  await page.getByRole("button", { name: "Play", exact: true }).focus();
+  await forwardFiveSeconds();
+  await page.waitForFunction(() => document.querySelector("video.review-media").currentTime >= 4.99);
+  const box = await page.locator(".media-fit").boundingBox();
+  async function draw(x, y) {
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * (x + 0.12), box.y + box.height * (y + 0.12), { steps: 12 });
+    await page.mouse.up();
+  }
+  await draw(0.25, 0.25);
+  await page.getByRole("button", { name: "Pen #ff453a", exact: true }).click();
+  await draw(0.55, 0.35);
+  await page.getByRole("button", { name: "Play", exact: true }).focus();
+  await forwardFiveSeconds();
+  await page.waitForFunction(() => document.querySelector("video.review-media").currentTime >= 9.99);
+  await page.getByRole("textbox", { name: "Comment Editor", exact: true }).fill("More space on the right.");
+  await page.getByRole("button", { name: "Submit Feedback", exact: true }).click();
+  await page.waitForSelector('.feedback-card:has-text("More space on the right.")');
+  let state = await api("/api/state");
+  const feedback = state.feedback.find(value => value.versionId === fixture.version.id && !value.replyTo);
+  assert.equal(feedback.timestamp, 5);
+  assert.equal(feedback.strokes.length, 2);
+  checks.push("Drawing directly on media starts a draft and keeps its original frame after seeking");
+  await page.locator(".feedback-card").getByRole("button", { name: "Open", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".drawing-layer polyline").length === 2);
+  await page.getByRole("button", { name: "Play", exact: true }).focus();
+  await forwardFiveSeconds();
+  await page.waitForFunction(() => document.querySelectorAll(".drawing-layer polyline").length === 0);
+  await page.waitForFunction(() => !location.search.includes("comment="));
+  state = await api("/api/state");
+  assert.deepEqual(state.feedback.find(value => value.id === feedback.id).tags, []);
+  checks.push("Leaving an anchored frame hides ink without resolving or deleting feedback");
+  await page.locator(".feedback-card").getByRole("button", { name: "0:05", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".drawing-layer polyline").length === 2);
+  checks.push("Returning to the feedback timestamp restores its drawing");
+  const frames = await tool("get_annotated_frames", { feedback_id: feedback.id });
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].timestamp, 5);
+  assert(frames[0].url && frames[0].clean_url);
+  assert.notEqual(frames[0].url, frames[0].clean_url);
+  const annotated = Buffer.from(await fetch(frames[0].url, { headers }).then(response => response.arrayBuffer()));
+  const clean = Buffer.from(await fetch(frames[0].clean_url, { headers }).then(response => response.arrayBuffer()));
+  const [ink, base] = await Promise.all([sharp(annotated).removeAlpha().raw().toBuffer(), sharp(clean).removeAlpha().raw().toBuffer()]);
+  let redPixels = 0;
+  for (let i = 0; i < ink.length; i += 3) if (ink[i] > 230 && ink[i + 1] < 110 && ink[i + 2] < 110 && Math.abs(ink[i] - base[i]) + Math.abs(ink[i + 1] - base[i + 1]) + Math.abs(ink[i + 2] - base[i + 2]) > 40) redPixels++;
+  assert(redPixels > 20, `Expected drawn red ink, found ${redPixels} pixels`);
+  assert.equal((await tool("get_annotated_frames", { feedback_id: feedback.id }))[0].url, frames[0].url);
+  checks.push("Agents receive actual annotated and clean PNGs, with persisted frame caching");
+  const exact = await tool("get_frame", { feedback_id: feedback.id, timestamp: 7 });
+  assert.equal(exact.timestamp, 7);
+  assert.equal(exact.url, exact.clean_url);
+  checks.push("Explicit frame requests use the requested moment and omit unrelated drawing ink");
+  const range = await api("/api/feedback", "POST", { versionId: fixture.version.id, body: "Range drawing", anchor: "range", timestamp: 4, endTimestamp: 8, strokes: feedback.strokes });
+  await page.goto(`${origin}/a/${fixture.asset.id}?comment=${range.id}`);
+  await page.waitForSelector(".feedback-card.selected");
+  await page.waitForFunction(() => document.querySelectorAll(".drawing-layer polyline").length === 2);
+  await page.getByRole("button", { name: "Play", exact: true }).focus();
+  await forwardFiveSeconds();
+  await page.waitForFunction(() => document.querySelectorAll(".drawing-layer polyline").length === 0);
+  checks.push("Ranged drawings disappear after their explicit end time");
+  const general = await api("/api/feedback", "POST", { versionId: fixture.version.id, body: "General drawing", anchor: "general", timestamp: 0, strokes: feedback.strokes });
+  await page.goto(`${origin}/a/${fixture.asset.id}?comment=${general.id}`);
+  await page.waitForSelector(".feedback-card.selected");
+  await page.getByRole("button", { name: "Play", exact: true }).focus();
+  await forwardFiveSeconds();
+  await page.waitForFunction(() => document.querySelectorAll(".drawing-layer polyline").length === 2);
+  checks.push("General feedback remains visible without a timestamp restriction");
+  const generalFrames = await tool("get_annotated_frames", { feedback_id: general.id });
+  assert.equal(generalFrames[0].timestamp, 5);
+  assert.notEqual(generalFrames[0].url, generalFrames[0].clean_url);
+  const generalFrame = await tool("get_frame", { feedback_id: general.id });
+  assert.equal(generalFrame.timestamp, 5);
+  assert.notEqual(generalFrame.url, generalFrame.clean_url);
+  checks.push("General feedback preserves its drawn frame for agent image retrieval");
+  const done = await tool("feedback_update", { feedback_id: feedback.id, add_tags: ["done"] });
+  const open = await tool("feedback_list", { version_id: fixture.version.id });
+  assert(!open.some(value => value.id === feedback.id));
+  const reply = await tool("feedback_post", { reply_to: feedback.id, text: "Spacing addressed in the next render." });
+  assert.equal(reply.versionId, fixture.version.id);
+  const waiting = await tool("wait_for_feedback", { asset_id: fixture.asset.id, cursor: done.updatedAt, timeout_seconds: 0 });
+  assert(!waiting.feedback.some(value => value.id === reply.id));
+  checks.push("Agents explicitly mark feedback Done and do not receive their own replies as new reviews");
+  const revision = await upload(fixture.asset.id);
+  assert.deepEqual(await tool("feedback_list", { asset_id: fixture.asset.id, status: "all" }), []);
+  await page.goto(`${origin}/a/${revision.version.id}?pin=1&comment=${feedback.id}`);
+  await page.waitForSelector(".review");
+  assert.equal(await page.locator(".drawing-layer polyline").count(), 0);
+  assert((await tool("feedback_get", { feedback_id: feedback.id })).url.includes(fixture.version.id));
+  checks.push("New versions start without inherited annotations and old feedback links retain their reviewed version");
+  assert.deepEqual(errors, []);
+  await writeFile(new URL("../../evidence/clone/annotation-results.json", import.meta.url), JSON.stringify({ checkedAt: new Date().toISOString(), origin, checks, redPixels, browserErrors: errors }, null, 2) + "\n");
+  console.log(`${checks.length} annotation and agent iteration checks passed`);
+} finally {
+  await browser.close();
+  const state = await api("/api/state");
+  for (const feedback of state.feedback.filter(value => value.versionId === fixture.version.id).sort((a, b) => Number(Boolean(b.replyTo)) - Number(Boolean(a.replyTo)))) await api(`/api/feedback/${feedback.id}`, "DELETE");
+  await api(`/api/assets/${fixture.asset.id}`, "DELETE");
+}
