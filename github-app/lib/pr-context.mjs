@@ -31,6 +31,4 @@ export async function collectPR(repository, number, expectedSha, maxBytes = 6000
   return context;
 }
 
-export function sourceLines(file) {
-  return file.patch.split("\n").filter(line => /^[ +\-]/.test(line) && !/^(---|\+\+\+)/.test(line)).map(line => line.slice(1));
-}
+export { sourceLines, changedLines } from "../src/pr-evidence.mjs";

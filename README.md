@@ -31,11 +31,16 @@ You do not need to write HTML, know the renderer, or install a video toolchain b
 `/cleantake default-auto` starts with [these settings](skills/cleantake/SKILL.md#default-auto-settings): one minute,
 landscape, light theme, English, Darian’s male voice from ElevenLabs, and no music. It works until the draft is ready for review.
 For PRs, it shows what changed. For products, it explains how they work.
+Every film ends with one call to action. `/cleantake` proposes two or three, each with the real command or URL
+from your repository; `default-auto` shows how to try the product (its URL, package, or command).
 You can change any setting in the request, such as `/cleantake default-auto 30s no voice`.
 
 `/cleantake` asks you to review each stage; `default-auto` brings back a finished draft.
 Edits keep your previous choices unless you ask to change them. You still approve the final export.
-On macOS, the finished video is copied to your clipboard, ready to paste into another app.
+Files are named after the repository, video type, and subject, such as
+`cleantake-pr-diff-progress-modes-and-clipboard.mp4`. On macOS, the video is copied to your clipboard,
+ready to paste into another app, and the draft opens in Hyperframes Studio, where you can inspect its layers,
+edit it, or select an element and describe a change for the agent.
 
 ```
 /cleantake

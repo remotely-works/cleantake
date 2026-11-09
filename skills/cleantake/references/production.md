@@ -17,8 +17,9 @@ post-render overlay. Existing presented videos stay unchanged unless a revision 
 
 ## Motion
 
-- Search Hyperframes' catalog for the intended move before writing motion. Word reveals, type-on, cause-and-effect UI changes, and a camera that leads and settles are useful options, not the only permitted moves.
-- Use seekable timelines and deterministic media. Avoid CSS clocks and unseeded randomness that make preview and render disagree.
+- Build each move with `motion.md`, time several moves with `choreography.md`, and name shots with `motion-vocabulary.md`. The engine's measured eases, holds, and transitions are in `hyperframes/hyperframes/references/motion.md`.
+- Search the curated catalog (`video_project.py catalog`) for the intended move before writing motion. Word reveals, type-on, cause-and-effect UI changes, and a camera that leads and settles are useful options, not the only permitted moves.
+- Use seekable timelines and deterministic media (`render-performance.md`).
 - Calm UI moves often take 0.35–0.7 s with little overshoot. More expressive motion is valid when it explains the subject or matches the requested concept. Follow the installed animation contract, not the historical onetake `CALM` API.
 - A cursor should cause an action or direct attention. Use continuity, varied shot lengths, and reading holds when they help; not every cut needs a carried element.
 - Do not add effects merely to fill time. There is no blanket ban on 3D, particles, gradients, texture, or other visual material. Preserve such material when it belongs to the real product, footage, or a deliberate creative choice.
@@ -29,7 +30,7 @@ post-render overlay. Existing presented videos stay unchanged unless a revision 
 - Use concrete verbs and real numbers. Do not make unsupported claims.
 - Run `scripts/check_copy.py` on authored screen copy and narration. Review warnings in context. Preserve accurate quoted UI and code rather than rewriting them to match a tone template.
 - Conversational present-tense narration is a useful default. Choose another voice direction when the concept needs it.
-- The end card identifies the subject and a useful next action. A Remotely brand reference is not a reason to make the subject Remotely.
+- The end card identifies the subject and carries the film's one call to action, with its real command or URL (`cta.md`). A Remotely brand reference is not a reason to make the subject Remotely.
 
 ## Sound
 

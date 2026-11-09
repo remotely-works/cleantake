@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { environment, profile, run, voiceKey } from "./runtime.mjs";
+import { voiceRoom } from "./composition.mjs";
 
 export async function narration(project, scenes) {
   const folder = join(project, "audio/a");
@@ -25,7 +26,7 @@ export async function narration(project, scenes) {
     }
     const info = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-of", "json", raw])).stdout);
     const duration = Number(info.format.duration);
-    const speed = Math.max(1, duration / 10.25);
+    const speed = Math.max(1, duration / voiceRoom);
     if (!Number.isFinite(duration) || duration <= 0 || speed > 1.22) throw new Error(`Narration line ${index + 1} does not fit its scene. Keep the paid raw audio and shorten the script.`);
     const env = await environment();
     await run("ffmpeg", ["-v", "error", "-y", "-i", raw, "-af", `atempo=${speed},loudnorm=I=-16:TP=-1.5:LRA=11`, "-ar", "48000", "-ac", "1", wave], { env, timeout: 120000 });

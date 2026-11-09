@@ -1,24 +1,25 @@
 {
   "version": 1,
-  "note": "Upstream skills vendored into references/hyperframes/ from hyperframes v0.8.216. Only the ones cleantake actually uses.",
+  "note": "Upstream skills vendored into references/hyperframes/ from the hyperframes v0.9.23 npm package (dist/skills). Only the ones cleantake actually uses. cleantake's overrides of these docs are in ../engine.md.",
   "skills": {
     "hyperframes": {
-      "source": "heygen-com/hyperframes",
-      "sourceType": "github",
-      "skillPath": "skills/hyperframes/SKILL.md",
-      "computedHash": "126f3b0588ba564c4d5767d12357eebda38c006a375015eb4a563c23337ce6f9"
+      "source": "hyperframes@0.9.23 (npm)",
+      "sourceType": "npm",
+      "skillPath": "dist/skills/hyperframes/SKILL.md",
+      "computedHash": "c40e5ec6fa49258891c6846b8213505bc171f54e85bf08c85bf4b4471dda6a3a"
     },
     "hyperframes-cli": {
-      "source": "heygen-com/hyperframes",
-      "sourceType": "github",
-      "skillPath": "skills/hyperframes-cli/SKILL.md",
-      "computedHash": "bbeec05623e23a5a0270df7fccd5dff285e27763d11ab6de601ed2b9e6c1322f"
+      "source": "hyperframes@0.9.23 (npm)",
+      "sourceType": "npm",
+      "skillPath": "dist/skills/hyperframes-cli/SKILL.md",
+      "computedHash": "9317f8228616ac5d47a0b1437e5e5dc6d8c50ccff2cc33ee90e646912fb71f19"
     },
     "media-use": {
-      "source": "heygen-com/hyperframes",
-      "sourceType": "github",
-      "skillPath": "skills/media-use/SKILL.md",
-      "computedHash": "93861272ac23325e7520a7d9815302e069d108eb8bb260c050d2bdaa4eac6b1f"
+      "source": "hyperframes@0.9.23 (npm)",
+      "sourceType": "npm",
+      "skillPath": "dist/skills/media-use/SKILL.md",
+      "computedHash": "2e0a21b112de2712bb404b4451e11c7da180f83c7fbd4d74a61d55db4bcb5975"
     }
-  }
+  },
+  "hashMethod": "sha256 of the sorted lines '<relative path>\\0<sha256 of file>\\n' for every file in the skill folder except .gitignore"
 }

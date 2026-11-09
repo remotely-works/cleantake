@@ -113,7 +113,7 @@ uses live film edits or another candidate's thumbnail assets to render a cover.
 ## Review, provenance, and delivery
 
 `render` preserves completed MP4s and reports pending thumbnails. It does not present an incomplete review.
-The thumbnail command also packages `<candidate>.share.mp4` with the JPG as its first encoded frame.
+The thumbnail command also packages `<repo>-<video-type>-<title>.mp4` with the JPG as its first encoded frame.
 The original render stays unchanged. The last required thumbnail creates `out/reviews/<batch-id>.html`,
 with the packaged videos, JPG posters, and one Download video button per candidate. The button embeds the
 MP4 as a `data:` link because Chrome ignores `download` on `file://` pages; open the review page in Chrome.
@@ -132,7 +132,8 @@ or thumbnail failure does not justify re-encoding a completed film. Inspect any 
 moving it aside and retrying. Restore missing or altered recorded outputs and source objects.
 
 After final encode, `final` renders the selected thumbnail again from its frozen sources at delivery size,
-then packages the delivery MP4 with that JPG as frame zero. It retains the original as `<delivery-id>.render.mp4`.
-Deliver `<delivery-id>.mp4`, `<delivery-id>.jpg`, and the JSON receipt, not the intermediate render. The receipt
+then packages the delivery MP4 with that JPG as frame zero. It retains the original as `<name>.render.mp4`.
+Deliver the matching `<repo>-<video-type>-<title>.mp4`, JPG, and JSON receipt from
+`out/final/<delivery-id>/`, not the intermediate render. The receipt
 links the original render, packaged video, and thumbnail. Changes to working sources cannot leak into that final.
 After a film revision, watch the new render and repeat the thumbnail pass; do not reuse a stale receipt.

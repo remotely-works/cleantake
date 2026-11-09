@@ -67,6 +67,22 @@ unmaintainable. Keep them separate.
   credential, load that one value into the child process.
 - Changing a product rule means changing `SKILL.md`, not this file.
 
+## Videos made in this repository
+
+Every video about cleantake itself, including PR videos from the GitHub App, ends with an **Update** call to
+action for existing users, following `skills/cleantake/references/cta.md`. cleantake is a Claude Code plugin,
+not an npm package (`npm view cleantake` is a 404), so the commands are:
+
+```
+claude plugin marketplace update cleantake
+claude plugin update cleantake@cleantake
+```
+
+Then restart Claude Code. Show both lines on the end card and record them as the candidate's `cta`, with
+`kind: update` and `evidence: AGENTS.md § Videos made in this repository`. For a film aimed at people who
+have never installed cleantake, propose **Try it** with the install command from `README.md` § Install instead.
+This rule is for this repository only; videos made with cleantake in other repositories use `cta.md`'s defaults.
+
 ## Vocabulary
 
 | Term        | Meaning                                                                    |
@@ -102,6 +118,27 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
 - Detached browser jobs must get a stable `TMPDIR`/`TMP`/`TEMP`. Inheriting a tool call's temp dir makes
   Puppeteer fail `mkdtemp` with `ENOENT` after the call ends.
 - `hyperframes compare` renders variants into one labeled sheet. Check it before hand-rolling a review page.
+- `skills/cleantake/references/engine.md` maps each cleantake step to the engine feature it should use.
+  `render` surfaces every `check` warning and writes `snapshot --review` sheets; `candidates/<c>.motion.json`
+  is staged as the root's `index.motion.json`, because sidecars beside scene files are not discovered.
+- Studio stamps `data-hf-id` on the HTML it opens. `studio --changes` ignores those stamps. The Studio copy
+  drops `candidates/` so the rebased `index.html` is the only root the user can edit.
+- `hyperframes add` copies to the clipboard by default; always pass `--no-clipboard`.
+- When bumping `hyperframes`, refresh `skills/cleantake/references/hyperframes/` from
+  `node_modules/hyperframes/dist/skills/` (procedure in its README), then diff the docs for instructions that
+  install, sign in, upload, or send data, and add a row to `references/engine.md` § Overrides.
+- `skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
+  sections. Every pack item must be a kept catalog item. `scripts/code_block.mjs` fills `code-*` blocks using the
+  pinned `shiki` and `@shikijs/magic-move` in `skills/cleantake/package.json`.
+- `video_project.py gallery` (`scripts/gallery.py`, template `assets/gallery/index.html`) renders every kept item
+  with default settings into `~/.cache/cleantake/gallery/<engine version>/` and opens a local page grouped by pack.
+  Defect notes, dark-ground items, and demo markup for style-only snippets live in `catalog.json` § `gallery`.
+  After an engine bump, run it once and add notes for anything that renders wrong or fails.
+- `skills/cleantake/references/catalog.json` curates the engine catalog (104 kept of 448 at v0.9.23; every item
+  labelled). After an engine bump, run `video_project.py catalog` and label any item it lists as not reviewed.
+- `render` measures pacing with `measure events`; `seal --picture-unchanged-from` runs `diff` on technical
+  revisions and blocks review when the picture moved; `video_project.py reference` turns a reference film
+  into numbers. All run with `DO_NOT_TRACK=1` and write engine scratch files into a temporary directory.
 - HTML timing is authoritative, including manual Studio edits. `project.json` holds the brief, batches, and
   selection, never a competing scene timeline.
 - Thumbnails are a required post-render creative pass, not first-frame extraction. Sources freeze separately
