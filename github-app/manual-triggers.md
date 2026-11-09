@@ -14,7 +14,7 @@ access to the enabled repository. The pilot supports only open, private, same-re
 
 A mention requests the current PR head. The app fetches that head from GitHub; it does not take a
 revision or settings from the comment. Extra text is not a prompt. The profile stays fixed at one
-60-second, 1920×1080 light-theme video, English, Jan narration, no music, and a matching thumbnail.
+60-second, 1920×1080 light-theme video, English, River narration, no music, and a matching thumbnail.
 Planning uses `gpt-6.1-sol` with medium reasoning through Jan's Codex-managed ChatGPT login.
 
 The app posts one response for the request:

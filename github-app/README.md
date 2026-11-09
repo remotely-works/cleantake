@@ -76,7 +76,7 @@ See [Codex's private CI authentication guide](https://learn.chatgpt.com/codex/au
 ## Manual PR video
 
 From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>`.
-It produces one 60-second, light, 1080p draft with Jan's private ElevenLabs voice and no music.
+It produces one 60-second, light, 1080p draft with the default ElevenLabs River voice and no music.
 The ChatGPT step receives bounded patches with tools disabled; trusted templates and Cleantake's
 existing `init`, `seal`, `render`, and `thumbnail` commands create the actual film.
 The narration key is loaded from `ELEVENLABS_API_KEY` or that one value in the repository `.env`.

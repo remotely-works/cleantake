@@ -1,4 +1,5 @@
 // Pure planning contract shared by the local renderer and hosted Worker.
+import { profile } from "../profile.mjs";
 function sourceLines(file) {
   return file.patch.split("\n").filter(line => /^[ +\-]/.test(line) && !/^(---|\+\+\+)/.test(line)).map(line => line.slice(1));
 }
@@ -35,7 +36,7 @@ export function filmSchema(context) {
 export function filmRequest(context) {
   const schema = filmSchema(context);
   const prompt = [
-    "Write one English, one-minute Cleantake PR-change explainer. Light theme. Jan narrates. No music.",
+    `Write one English, one-minute Cleantake PR-change explainer. Light theme. ${profile.narrator} narrates. No music.`,
     "Return five scenes: the outcome, the before-state, the change, evidence, and the remaining boundary or next action.",
     "This is a change explainer, not a product advertisement. Explain only facts supported by the supplied patches.",
     "Each scene needs a clear short headline, one message, and 22–28 natural spoken words. Total narration: 115–135 words.",

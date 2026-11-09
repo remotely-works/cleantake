@@ -3,7 +3,7 @@
 ## Active pilot
 
 Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates this Mac.
-The profile is fixed: one 60-second, 1920×1080 light-theme draft, English, Jan's private ElevenLabs
+The profile is fixed: one 60-second, 1920×1080 light-theme draft, English, the default ElevenLabs River
 voice, no music, and one thumbnail. This is a separate app, not a plugin hook or GitHub Action.
 
 The app needs Pull requests write, metadata read, and Issues read for comment webhooks.
@@ -70,7 +70,7 @@ Do not run `npm start` on the same port while the managed service is running.
 3. The Mac checks every ten seconds and leases one job. Its local lock also prevents simultaneous
    analysis or production commands. It verifies Jan's GitHub identity and the expected head again.
 4. Tool-disabled Codex plans five evidence-backed scenes. Exact source quotes, trusted escaped HTML,
-   Jan narration, and the existing Cleantake project commands produce and verify actual media.
+   River narration, and the existing Cleantake project commands produce and verify actual media.
    The model selects verbatim quotes from file-specific options. Authored prose passes its tone check
    before paid narration; rendered source code and file identifiers must match pinned patch literals,
    rather than being rewritten to satisfy prose punctuation rules.

@@ -84,7 +84,7 @@ export async function voiceKey() {
   if (process.env.ELEVENLABS_API_KEY) return process.env.ELEVENLABS_API_KEY;
   const contents = await readFile(join(root, ".env"), "utf8");
   const value = contents.match(/^\s*(?:export\s+)?ELEVENLABS_API_KEY\s*=\s*(.*?)\s*$/m)?.[1]?.replace(/^(["'])(.*)\1$/, "$2");
-  if (!value) throw new Error("Set ELEVENLABS_API_KEY in the project .env with Jan's private voice access.");
+  if (!value) throw new Error("Set ELEVENLABS_API_KEY in the project .env with access to the configured narration voice.");
   return value;
 }
 

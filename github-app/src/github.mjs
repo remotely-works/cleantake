@@ -40,7 +40,7 @@ export function videoComment(job) {
     `narrator: ${profile.narrator}`, `music: ${profile.music}`,
     `planning_model: ${planning.model}`, `reasoning_effort: ${planning.reasoningEffort}`,
   ].join("\n");
-  return `${marker(job)}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate Jan's narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.${request}`;
+  return `${marker(job)}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate ${profile.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.${request}`;
 }
 
 async function graphql(query, variables, token, signal) {

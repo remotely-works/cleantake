@@ -30,7 +30,8 @@ async function checkCopy(project, context) {
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}) {
   await progress("Reading the pinned PR changes");
   const context = await collectPR(repository, number, expectedSha);
-  const project = join(root, ".cleantake", `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}`);
+  const profileHash = createHash("sha256").update(JSON.stringify(profile)).digest("hex").slice(0, 12);
+  const project = join(root, ".cleantake", `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
   const receiptPath = join(project, "out/operator-video.json");
   if (await exists(receiptPath)) {
     const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
@@ -43,7 +44,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     const voices = join(cache, `voices-${randomUUID()}.json`);
     await saveJSON(voices, { host: profile.voice });
     try {
-      await projectCommand(["init", project, "--brief", `One-minute light English draft explaining only ${repository} PR #${number}, pinned at ${context.headSha}. Jan narrates; no music. Evidence is the supplied GitHub patch, not a runtime test.`, "--mode", "lucky", "--theme", "light", "--brand", "remotely", "--speaker-count", "1", "--voice-direction", "conversational", "--voices", voices]);
+      await projectCommand(["init", project, "--brief", `One-minute light English draft explaining only ${repository} PR #${number}, pinned at ${context.headSha}. ${profile.narrator} narrates; no music. Evidence is the supplied GitHub patch, not a runtime test.`, "--mode", "lucky", "--theme", "light", "--brand", "remotely", "--speaker-count", "1", "--voice-direction", "conversational", "--voices", voices]);
     } finally { await rm(voices, { force: true }); }
   }
   await saveJSON(join(project, "metadata/pr-context.json"), context);
@@ -58,7 +59,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const prose = join(project, "metadata/prose-plan.json");
   await saveJSON(prose, [sourcePlaceholder, plan.title, plan.subtitle, ...plan.scenes.flatMap(scene => [scene.headline, scene.message, scene.narration])]);
   await checkProse([prose]);
-  await progress("Generating Jan's narration");
+  await progress(`Generating ${profile.narrator}'s narration`);
   const clips = await narration(project, plan.scenes);
   await copyFile(join(root, "assets/app-icons/play.svg"), join(project, "assets/cleantake.svg"));
   await compose(project, context, plan, clips);
@@ -80,7 +81,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     const unchanged = await Promise.all(sources.map(async ([path, hash]) => await exists(join(project, path)) && await digest(join(project, path)) === hash));
     if (unchanged.every(Boolean)) batch = latest;
   }
-  if (!batch) batch = (await projectCommand(["seal", project, "--request", `Automatically produce the single one-minute draft of ${repository} PR #${number}, at ${context.headSha}; light, Jan narration, no music.`, "--concepts", join(project, "metadata/concepts.json")])).stdout.trim();
+  if (!batch) batch = (await projectCommand(["seal", project, "--request", `Automatically produce the single one-minute draft of ${repository} PR #${number}, at ${context.headSha}; light, ${profile.narrator} narration, no music.`, "--concepts", join(project, "metadata/concepts.json")])).stdout.trim();
   await progress("Checking and rendering the frozen Cleantake composition");
   await projectCommand(["render", project, "--batch", batch, "--quality", "draft", "--fps", "30"], { timeout: 1200000 });
   const cover = join(project, "thumbnails/a");
