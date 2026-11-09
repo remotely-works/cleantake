@@ -1,0 +1,566 @@
+import { readFile, writeFile, mkdir, stat, cp } from "node:fs/promises";
+import { createReadStream, existsSync } from "node:fs";
+import { Readable } from "node:stream";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { createHash, randomBytes, scryptSync } from "node:crypto";
+import {
+  root,
+  projectsRoot,
+  engineVersion,
+  skill,
+  uid,
+  now,
+  atomic,
+  json,
+  listProjects,
+  projectFolder,
+  getProject,
+  registerProject,
+  meta,
+  requireIdle,
+  message,
+  messages,
+  checkpoints,
+  checkpoint,
+  recordExport,
+  catalog,
+  safeFile,
+  busy,
+} from "./storage.mjs";
+import { refresh, assetList, bridge } from "./preview.mjs";
+import { startRun, cancelRun, steer, recover, restore } from "./runs.mjs";
+import { thumbnail } from "./thumbnails.mjs";
+import { transcribe } from "./speech.mjs";
+import { editTimeline } from "./timeline.mjs";
+const reply = (value, status = 200) => Response.json(value, { status });
+const clean = (s) =>
+  String(s).replace(
+    /[<>&"']/g,
+    (c) =>
+      ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+export async function state(project) {
+  const run = await recover(project);
+  const preview = await refresh(project);
+  const folder = projectFolder(project);
+  const siblings = (await listProjects())
+    .filter((item) => projectFolder(item).id === folder.id)
+    .map((item) => ({ id: item.id, name: item.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    project: { id: project.id, name: project.name, engineVersion, folder },
+    siblings,
+    preview,
+    run,
+    busy: await busy(project),
+    messages: await messages(project),
+    checkpoints: await checkpoints(project),
+    current: await json(meta(project, "current.json")),
+    assets: await assetList(project),
+    export: await json(meta(project, "export.json")),
+  };
+}
+export async function summaries() {
+  const projects = await listProjects();
+  return Promise.all(
+    projects.map(async (p) => {
+      const read = await json(meta(p, "read.json"), { at: "" });
+      const notices = (await messages(p)).filter(
+        (m) =>
+          (m.role === "comment" || (m.role === "assistant" && !m.progress)) &&
+          m.at > read.at,
+      );
+      return { ...p, folder: projectFolder(p), unread: notices.length, lastUpdate: notices.at(-1)?.text };
+    }),
+  );
+}
+export async function createProject(name) {
+  await mkdir(projectsRoot, { recursive: true });
+  const directory = path.join(projectsRoot, uid());
+  await mkdir(path.join(directory, "assets"), { recursive: true });
+  await cp(
+    path.join(root, "node_modules/gsap/dist/gsap.min.js"),
+    path.join(directory, "assets/gsap.min.js"),
+  );
+  await writeFile(
+    path.join(directory, "index.html"),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>body{margin:0}#film{position:relative;width:1920px;height:1080px;overflow:hidden;background:#f3f0e9;color:#243a31;font-family:Arial,sans-serif}.scene{position:absolute;inset:0;padding:120px}h1{font-size:120px;line-height:1.05;letter-spacing:-5px;max-width:1300px}p{font-size:42px}.label{font-size:26px;letter-spacing:4px}#closing{background:#243a31;color:#f3f0e9}</style></head><body><main id="film" data-composition-id="film" data-duration="16" data-width="1920" data-height="1080"><section id="opening" class="scene clip" data-composition-id="opening" data-name="Opening" data-start="0" data-duration="8" data-track-index="0"><p class="label">CLEANTAKE / FLASK</p><h1 id="main-title" class="clip" data-name="Main title" data-start="0" data-duration="8" data-track-index="1">${clean(name)}</h1><p id="subtitle" class="clip" data-name="Subtitle" data-start="0" data-duration="8" data-track-index="2">Select something. Tell CleanTake what to change.</p></section><section id="closing" class="scene clip" data-composition-id="closing" data-name="Closing" data-start="8" data-duration="8" data-track-index="0"><p class="label">MADE TOGETHER</p><h1 id="closing-title" class="clip" data-name="Closing title" data-start="0" data-duration="8" data-track-index="1">From an idea<br>to the next cut.</h1></section></main><script>window.__timelines=window.__timelines||{};const tl=gsap.timeline({paused:true});tl.fromTo('#main-title',{y:40,opacity:1},{y:0,opacity:1,duration:.7},0);tl.to({}, {duration:16},0);window.__timelines.film=tl;</script></body></html>`,
+  );
+  const project = await registerProject(directory, name);
+  await checkpoint(project, "Created project");
+  await refresh(project);
+  return project;
+}
+export async function serveFile(file, request) {
+  const info = await stat(file);
+  const ext = path.extname(file).toLowerCase();
+  const type =
+    {
+      ".html": "text/html; charset=utf-8",
+      ".js": "text/javascript",
+      ".css": "text/css",
+      ".json": "application/json",
+      ".mp4": "video/mp4",
+      ".webm": "video/webm",
+      ".mp3": "audio/mpeg",
+      ".wav": "audio/wav",
+      ".flac": "audio/flac",
+      ".png": "image/png",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".svg": "image/svg+xml",
+      ".woff2": "font/woff2",
+      ".ttf": "font/ttf",
+    }[ext] || "application/octet-stream";
+  const headers = {
+    "Content-Type": type,
+    "Cache-Control": "no-cache",
+    "Accept-Ranges": "bytes",
+  };
+  let start = 0,
+    end = info.size - 1,
+    status = 200;
+  const range = request.headers.get("range");
+  if (range) {
+    const match = range.match(/^bytes=(\d*)-(\d*)$/);
+    if (!match) return new Response(null, { status: 416 });
+    if (match[1]) {
+      start = Number(match[1]);
+      end = match[2] ? Math.min(end, Number(match[2])) : end;
+    } else {
+      start = Math.max(0, info.size - Number(match[2]));
+    }
+    if (start > end || start < 0)
+      return new Response(null, {
+        status: 416,
+        headers: { "Content-Range": `bytes */${info.size}` },
+      });
+    status = 206;
+    headers["Content-Range"] = `bytes ${start}-${end}/${info.size}`;
+  }
+  headers["Content-Length"] = String(Math.max(0, end - start + 1));
+  return new Response(
+    request.method === "HEAD"
+      ? null
+      : Readable.toWeb(createReadStream(file, { start, end })),
+    { status, headers },
+  );
+}
+async function annotate(project, input) {
+  await requireIdle(project);
+  const current = await json(meta(project, "preview.json"));
+  return message(project, {
+    role: "comment",
+    text: String(input.text || ""),
+    selection: input.selection || null,
+    strokes: input.strokes || [],
+    recording: input.recording || null,
+    replyTo: input.replyTo || null,
+    revision: current?.revision,
+    author: input.author || "You",
+    resolved: false,
+  });
+}
+export async function api(request) {
+  try {
+    const url = new URL(request.url);
+    const bits = decodeURIComponent(url.pathname)
+      .split("/")
+      .filter(Boolean)
+      .slice(2);
+    const method = request.method;
+    const input =
+      method === "POST" || method === "PATCH"
+        ? await request.json().catch(() => ({}))
+        : {};
+    if (bits[0] === "capabilities")
+      return reply({
+        engineVersion,
+        catalog: await catalog(),
+        agent: "CleanTake",
+        editor: "Flask",
+        live: true,
+        entry: "index.html",
+      });
+    if (bits[0] === "bridge.js")
+      return new Response(bridge, {
+        headers: { "Content-Type": "text/javascript" },
+      });
+    if (bits[0] === "catalog") return reply(await catalog());
+    if (bits[0] === "projects" && !bits[1]) {
+      if (method === "GET") return reply(await summaries());
+      if (method === "POST") {
+        const project = input.directory
+          ? await registerProject(path.resolve(input.directory), input.name)
+          : await createProject(input.name || "Untitled film");
+        if (input.renderFile) {
+          await requireIdle(project);
+          const file = await safeFile(project.directory, input.renderFile);
+          if (path.extname(file).toLowerCase() !== ".mp4")
+            throw new Error("The completed render must be an MP4");
+          await recordExport(project, file, (await json(meta(project, "current.json"))).id);
+        }
+        return reply(project, 201);
+      }
+    }
+    if (bits[0] === "shares") return shareApi(bits.slice(1), request, input);
+    if (bits[0] !== "projects" || !bits[1])
+      return reply({ error: "Not found" }, 404);
+    const project = await getProject(bits[1]);
+    const action = bits[2];
+    if (action === "checkpoints" && bits[4] === "files")
+      return serveFile(
+        await safeFile(
+          meta(project, "checkpoints/" + bits[3] + "/source"),
+          bits.slice(5).join("/"),
+        ),
+        request,
+      );
+    if (!action) return reply(await state(project));
+    if (action === "read" && method === "POST") {
+      await atomic(meta(project, "read.json"), { at: now() });
+      return reply({ read: true });
+    }
+    if (action === "thumbnail") {
+      const preview = await refresh(project);
+      return serveFile(
+        await thumbnail(
+          project,
+          preview,
+          Number(url.searchParams.get("start")) || 0,
+          url.origin,
+        ),
+        request,
+      );
+    }
+    if (action === "preview") {
+      await refresh(project);
+      const checkpointId = url.searchParams.get("checkpoint");
+      if (checkpointId) {
+        if (!/^[a-f0-9]{16}$/.test(checkpointId))
+          throw new Error("Invalid version");
+        const { bundleToSingleHtml } = await import(
+          "@hyperframes/core/compiler"
+        );
+        const dir = meta(project, "checkpoints/" + checkpointId + "/source");
+        let html = await bundleToSingleHtml(dir, {
+          runtime: "inline",
+          inlineAssets: false,
+          stampHfIds: true,
+        });
+        html = html.replace(
+          /<head([^>]*)>/i,
+          '<head$1><base href="/api/editor/projects/' +
+            project.id +
+            "/checkpoints/" +
+            checkpointId +
+            "/files/" +
+            '">',
+        );
+        return new Response(html, {
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      }
+      return new Response(
+        await readFile(meta(project, "preview.html"), "utf8"),
+        {
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+          },
+        },
+      );
+    }
+    if (action === "files") {
+      const checkpointId = url.searchParams.get("checkpoint");
+      const directory =
+        checkpointId && /^[a-f0-9]{16}$/.test(checkpointId)
+          ? meta(project, "checkpoints/" + checkpointId + "/source")
+          : project.directory;
+      return serveFile(
+        await safeFile(directory, bits.slice(3).join("/")),
+        request,
+      );
+    }
+    if (action === "timeline" && method === "POST")
+      return reply(await editTimeline(project, input));
+    if (action === "run" && method === "POST")
+      return reply(await startRun(project, input), 202);
+    if (action === "cancel" && method === "POST")
+      return reply(await cancelRun(project));
+    if (action === "steer" && method === "POST")
+      return reply(await steer(project, input.text));
+    if (action === "comments" && method === "POST")
+      return reply(await annotate(project, input), 201);
+    if (action === "resolve" && method === "POST") {
+      await requireIdle(project);
+      return reply(
+        await message(project, {
+          role: "resolution",
+          commentId: input.id,
+          resolved: input.resolved !== false,
+        }),
+      );
+    }
+    if (action === "restore" && method === "POST")
+      return reply(await restore(project, input.id));
+    if (action === "upload" && method === "PUT") {
+      await requireIdle(project);
+      const name = path.basename(url.searchParams.get("name") || "upload");
+      const destination = path.join(
+        project.directory,
+        "assets",
+        uid() + "-" + name,
+      );
+      await mkdir(path.dirname(destination), { recursive: true });
+      await writeFile(destination, Buffer.from(await request.arrayBuffer()));
+      return reply({ path: path.relative(project.directory, destination) });
+    }
+    if (action === "recording" && method === "PUT") {
+      await requireIdle(project);
+      const name = "recording-" + uid() + ".webm";
+      await mkdir(meta(project, "recordings"), { recursive: true });
+      await writeFile(
+        meta(project, "recordings/" + name),
+        Buffer.from(await request.arrayBuffer()),
+      );
+      let transcript = "",
+        warning = "";
+      try {
+        transcript = await transcribe(meta(project, "recordings/" + name));
+      } catch {
+        warning =
+          "Audio saved, but transcription is unavailable on this machine.";
+      }
+      return reply({ path: name, transcript, warning });
+    }
+    if (action === "recordings")
+      return serveFile(
+        await safeFile(meta(project, "recordings"), bits[3]),
+        request,
+      );
+    if (action === "export" && method === "POST")
+      return reply(
+        await startRun(project, {
+          kind: "export",
+          text: "Export current version",
+        }),
+        202,
+      );
+    if (action === "waveform") {
+      const asset = url.searchParams.get("asset");
+      const file = await safeFile(project.directory, asset);
+      const offset = Number(url.searchParams.get("start") || 0);
+      const duration = Number(url.searchParams.get("duration") || 0);
+      if (!Number.isFinite(offset) || offset < 0 || !Number.isFinite(duration) || duration < 0)
+        throw new Error("Invalid waveform window");
+      const key = createHash("sha256")
+        .update(file + String((await stat(file)).mtimeMs) + `:${offset}:${duration}`)
+        .digest("hex");
+      const output = meta(project, "waveforms/" + key + ".png");
+      if (!existsSync(output)) {
+        await mkdir(path.dirname(output), { recursive: true });
+        await new Promise((resolve, reject) => {
+          const child = spawn(
+            "ffmpeg",
+            [
+              "-v",
+              "error",
+              "-y",
+              "-ss",
+              String(offset),
+              ...(duration ? ["-t", String(duration)] : []),
+              "-i",
+              file,
+              "-filter_complex",
+              "showwavespic=s=900x80:colors=0xc4cbff",
+              "-frames:v",
+              "1",
+              output,
+            ],
+            { stdio: "ignore" },
+          );
+          child.on("error", reject);
+          child.on("close", (code) =>
+            code ? reject(new Error("Waveform unavailable")) : resolve(),
+          );
+        });
+      }
+      return serveFile(output, request);
+    }
+    if (action === "download") {
+      const output = await json(meta(project, "export.json"));
+      if (!output) throw new Error("Export a video first");
+      if (
+        output.checkpointId !== (await json(meta(project, "current.json")))?.id
+      )
+        throw new Error("The project changed. Export this version first.");
+      const response = await serveFile(output.file, request);
+      response.headers.set(
+        "Content-Disposition",
+        `attachment; filename="${project.name.replace(/[^a-z0-9-]/gi, "-")}.mp4"`,
+      );
+      return response;
+    }
+    if (action === "clipboard" && method === "POST") {
+      await requireIdle(project);
+      const output = await json(meta(project, "export.json"));
+      if (!output) throw new Error("Export a video first");
+      if (
+        output.checkpointId !== (await json(meta(project, "current.json")))?.id
+      )
+        throw new Error("The project changed. Export this version first.");
+      await new Promise((resolve, reject) => {
+        const child = spawn(
+          process.env.CLEANTAKE_PYTHON ||
+            path.join(process.env.HOME, ".cache/cleantake/venv/bin/python"),
+          [path.join(skill, "scripts/copy_video.py"), output.file],
+          { stdio: "ignore" },
+        );
+        child.on("error", reject);
+        child.on("close", (code) =>
+          code ? reject(new Error("Clipboard copy failed")) : resolve(),
+        );
+      });
+      return reply({ copied: true });
+    }
+    if (action === "shares" && method === "POST") {
+      await requireIdle(project);
+      const current = await json(meta(project, "current.json"));
+      const id = randomBytes(24).toString("hex");
+      const links = await json(meta(project, "shares.json"), []);
+      const link = {
+        id,
+        checkpointId: input.pinned ? current.id : null,
+        access: input.access === "view" ? "view" : "comment",
+        expiresAt: input.expiresAt || null,
+        passwordHash: input.password
+          ? scryptSync(String(input.password), id, 32).toString("hex")
+          : null,
+        at: now(),
+      };
+      await atomic(meta(project, "shares.json"), [...links, link]);
+      await atomic(path.join(root, ".flask-editor/share-" + id + ".json"), {
+        projectId: project.id,
+      });
+      return reply({ id, url: "/review/" + id });
+    }
+    if (action === "revoke" && method === "POST") {
+      await requireIdle(project);
+      const links = await json(meta(project, "shares.json"), []);
+      await atomic(
+        meta(project, "shares.json"),
+        links.map((link) =>
+          link.id === input.id ? { ...link, revoked: true } : link,
+        ),
+      );
+      return reply({ revoked: true });
+    }
+    return reply({ error: "Not found" }, 404);
+  } catch (error) {
+    return reply({ error: String(error.message) }, error.status || 400);
+  }
+}
+async function shareApi(bits, request, input) {
+  const id = bits[0];
+  if (!/^[a-f0-9]{48}$/.test(id || ""))
+    return reply({ error: "Link not found" }, 404);
+  const record = await json(
+    path.join(root, ".flask-editor/share-" + id + ".json"),
+  );
+  if (!record) return reply({ error: "Link not found" }, 404);
+  const project = await getProject(record.projectId);
+  const link = (await json(meta(project, "shares.json"), [])).find(
+    (link) => link.id === id,
+  );
+  if (
+    !link ||
+    link.revoked ||
+    (link.expiresAt && Date.parse(link.expiresAt) < Date.now())
+  )
+    return reply({ error: "Link expired or revoked" }, 410);
+  const session = createHash("sha256")
+    .update(id + link.passwordHash)
+    .digest("hex");
+  if (bits[1] === "unlock") {
+    if (
+      scryptSync(String(input.password), id, 32).toString("hex") !==
+      link.passwordHash
+    )
+      return reply({ error: "Incorrect passphrase" }, 401);
+    return new Response("{}", {
+      headers: {
+        "Content-Type": "application/json",
+        "Set-Cookie": `share_${id}=${session}; HttpOnly; SameSite=Strict; Path=/api/editor/shares/${id}; Max-Age=28800`,
+      },
+    });
+  }
+  if (
+    link.passwordHash &&
+    !request.headers.get("cookie")?.includes(`share_${id}=${session}`)
+  )
+    return reply({ error: "Enter the passphrase", locked: true }, 401);
+  const current = await json(meta(project, "current.json"));
+  const checkpointId = link.checkpointId || current.id;
+  if (bits[1] === "preview") {
+    const { bundleToSingleHtml } = await import("@hyperframes/core/compiler");
+    let html = await bundleToSingleHtml(
+      meta(project, "checkpoints/" + checkpointId + "/source"),
+      { runtime: "inline", inlineAssets: false },
+    );
+    html = html.replace(
+      /<head([^>]*)>/i,
+      '<head$1><base href="/api/editor/shares/' + id + '/files/">',
+    );
+    html = html.replace(
+      /<\/body>/i,
+      '<script src="/api/editor/bridge.js"></script></body>',
+    );
+    return new Response(html, {
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+  if (bits[1] === "files")
+    return serveFile(
+      await safeFile(
+        meta(project, "checkpoints/" + checkpointId + "/source"),
+        bits.slice(2).join("/"),
+      ),
+      request,
+    );
+  if (bits[1] === "comments" && request.method === "POST") {
+    if (link.access !== "comment")
+      return reply({ error: "This link is view-only" }, 403);
+    await requireIdle(project);
+    return reply(
+      await message(project, {
+        role: "comment",
+        author: "Guest",
+        text: String(input.text || ""),
+        selection: input.selection || null,
+        revision: checkpointId,
+      }),
+    );
+  }
+  const source = await readFile(
+    meta(project, "checkpoints/" + checkpointId + "/source/index.html"),
+    "utf8",
+  );
+  const duration =
+    Number(source.match(/data-duration=["']([\d.]+)/)?.[1]) || 30;
+  return reply({
+    project: { name: project.name, id: project.id },
+    checkpointId,
+    duration,
+    access: link.access,
+    messages: (await messages(project)).filter(
+      (m) =>
+        m.role === "comment" &&
+        (m.revision === checkpointId ||
+          m.revision === current.signature?.slice(0, 12)),
+    ),
+  });
+}
