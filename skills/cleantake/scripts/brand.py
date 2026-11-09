@@ -9,6 +9,17 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def dependency(name):
+    """Locate the pinned dependency in a standalone install or parent workspace."""
+    expected = json.loads((ROOT / 'package.json').read_text())['dependencies'].get(name)
+    for parent in (ROOT, *ROOT.parents):
+        folder = parent / 'node_modules' / name
+        manifest = folder / 'package.json'
+        if manifest.is_file() and (not expected or json.loads(manifest.read_text())['version'] == expected):
+            return folder
+    raise ValueError(f'Missing pinned dependency {name}; run setup.sh')
+
+
 def contrast(a, b):
     def luminance(hex_color):
         rgb = [int(hex_color.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)]

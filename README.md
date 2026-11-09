@@ -9,6 +9,32 @@
   A video about your project, made from your project. One focused video. Variations on request.
 </p>
 
+## Local Flask editor
+
+The repository now contains both **CleanTake**, the video agent, and **Flask**, the local editing and review interface. They use the same pinned HyperFrames 0.9.23 runtime and work on the same project sources.
+
+```sh
+npm install
+npm --workspace flask-review-clone run db:migrate
+npm run dev
+```
+
+Open `http://127.0.0.1:5292/projects`. Flask uses a separate `cleantake_flask` PostgreSQL database and port 5293 for its native media service. Existing Flask installations on port 5192 are unaffected.
+
+Use the header breadcrumbs to browse project folders, switch videos, or select a scene. Select an element, annotate a frame, and talk to CleanTake in the right-hand panel. Drag timeline clips between lanes or trim their edges; edits update the shared sources and retain checkpoints. During a run the shared project is locked against competing edits, while playback and chat remain available. Valid edits appear live; completed edits are checkpointed. History supports comparison and restore. Exports can be downloaded or copied as an actual video file to the macOS clipboard.
+
+CleanTake chat uses the installed Codex CLI and its existing login (`codex login status`). No model API key is copied into Flask. Voice notes use the existing local FFmpeg/Whisper installation. The app remains local-only; its inherited member selector is not remote authentication.
+
+To open an existing composition without copying its source into another working project:
+
+```sh
+npm run flask -- open /absolute/path/to/project
+npm run flask -- capabilities
+npm run flask -- context <project-id>
+```
+
+The project must be inside this repository or the configured `FLASK_PROJECTS_DIR`. `FLASK_URL` overrides the default editor URL for the CLI. See [the scoped checklist](docs/agentic-editor-scope.md) and [verification](docs/editor-verification.md).
+
 ## What it does
 
 Install it once, open any repository, and run `/cleantake`. It reads the real code and the working-tree diff,
@@ -39,8 +65,9 @@ You can change any setting in the request, such as `/cleantake default-auto 30s 
 Edits keep your previous choices unless you ask to change them. You still approve the final export.
 Files are named after the repository, video type, and subject, such as
 `cleantake-pr-diff-progress-modes-and-clipboard.mp4`. On macOS, the video is copied to your clipboard,
-ready to paste into another app, and the draft opens in Hyperframes Studio, where you can inspect its layers,
-edit it, or select an element and describe a change for the agent.
+ready to paste into another app, and the draft opens in the local Flask editor when it is running. Inspect
+its layers, select an element, and describe a change to CleanTake. The full HyperFrames Studio remains
+available with `studio --legacy-studio`.
 
 ```
 /cleantake

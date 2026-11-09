@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-from brand import ROOT, prepare
+from brand import ROOT, prepare, dependency
 from thumbnail import capture, package_first_frame, verify_image
 
 CANDIDATES = ('a', 'b', 'c', 'd')
@@ -92,7 +92,7 @@ def delivery_name(project, record, candidate):
 
 
 def engine():
-    executable = ROOT / 'node_modules/.bin/hyperframes'
+    executable = dependency('hyperframes') / 'bin/hyperframes.mjs'
     if not executable.is_file():
         raise ValueError('run bash scripts/setup.sh before using Hyperframes')
     return str(executable)
@@ -176,7 +176,7 @@ def init(a):
         for name in ('candidates', 'compositions/shared', 'media/product', 'media/proof',
                      'audio', 'captions', 'assets/vendor', 'out/previews', 'out/scenes', 'out/final'):
             (staged / name).mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / 'node_modules/gsap/dist/gsap.min.js', staged / 'assets/vendor/gsap.min.js')
+        shutil.copy2(dependency('gsap') / 'dist/gsap.min.js', staged / 'assets/vendor/gsap.min.js')
         (staged / '.gitignore').write_text(PROJECT_GITIGNORE)
         template = (ROOT / 'assets/template.html').read_text()
         for candidate in (CANDIDATES if a.mode == 'variants' else ('a',)):
@@ -384,8 +384,8 @@ def seal(a):
     folder = project / 'history/batches' / batch_id
     folder.mkdir(parents=True)
     hashes = store_objects(project, source_files(project))
-    versions = {'hyperframes': load(ROOT / 'node_modules/hyperframes/package.json')['version'],
-                'gsap': load(ROOT / 'node_modules/gsap/package.json')['version'],
+    versions = {'hyperframes': load(dependency('hyperframes') / 'package.json')['version'],
+                'gsap': load(dependency('gsap') / 'package.json')['version'],
                 'node': subprocess.check_output(['node', '--version'], text=True).strip(),
                 'ffmpeg': subprocess.check_output(['ffmpeg', '-version'], text=True).splitlines()[0],
                 'dependency_lock_sha256': digest(ROOT / 'package-lock.json')}
@@ -855,6 +855,40 @@ def final(a):
 
 
 def studio(a):
+    if not getattr(a, 'legacy_studio', False):
+        origin = os.environ.get('FLASK_URL', 'http://127.0.0.1:5292')
+        if not a.changes and not a.stop:
+            project = a.project.resolve()
+            registration = {'directory': str(project), 'name': a.project.name}
+            folder, record = batch(project, a.batch)
+            if a.candidate not in record['candidates']:
+                raise ValueError(f'{a.candidate}: candidate is not in this batch')
+            receipts = load(folder / 'renders.json') if (folder / 'renders.json').exists() else {}
+            rendered = receipts.get(a.candidate)
+            source_matches = all((project / relative).is_file() and digest(project / relative) == expected
+                                 for relative, expected in record['source_files'].items())
+            if rendered and source_matches:
+                movie = project / rendered['path']
+                if not movie.is_file() or digest(movie) != rendered['sha256']:
+                    raise ValueError('The completed render has changed; restore it before opening it in Flask')
+                thumbnails = verified_thumbnails(project, record, receipts, required=False)
+                registration['renderFile'] = thumbnails.get(a.candidate, {}).get('playback', {}).get('path', rendered['path'])
+            payload = json.dumps(registration).encode()
+            request = urllib.request.Request(origin + '/api/editor/projects', data=payload, headers={'Content-Type': 'application/json', 'User-Agent': 'OpenAI File Downloader, XaiImageApiFetch/1.0'})
+            try:
+                with urllib.request.urlopen(request, timeout=20) as response:
+                    project_record = json.load(response)
+            except urllib.error.HTTPError:
+                raise
+            except (urllib.error.URLError, TimeoutError):
+                project_record = None
+            if project_record:
+                url = origin + '/projects/' + project_record['id']
+                if a.open:
+                    import webbrowser
+                    webbrowser.open(url)
+                print('Flask: ' + url)
+                return
     project = a.project.resolve()
     folder, record = batch(project, a.batch)
     if a.candidate not in record['candidates']:
@@ -1099,6 +1133,7 @@ def main():
     p.add_argument('--resolution', choices=('landscape-4k', 'portrait-4k', 'square-4k'))
     p.set_defaults(function=final)
     p = subs.add_parser('studio')
+    p.add_argument('--legacy-studio', action='store_true', help='Use the original full HyperFrames Studio instead of Flask')
     p.add_argument('project', type=Path)
     p.add_argument('--batch', required=True)
     p.add_argument('--candidate', choices=CANDIDATES, required=True)
