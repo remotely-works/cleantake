@@ -1,3 +1,4 @@
+import { resolveReferences } from "./references.mjs";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -17,6 +18,8 @@ import {
   checkpoint,
 } from "./storage.mjs";
 
+export const requestCommand = (text) => /^\/trim(?:\s|$)/i.test(String(text).trimStart()) ? "trim" : null;
+
 export async function startRun(project, input) {
   if (!String(input.text || "").trim())
     throw new Error("Write a request first");
@@ -25,6 +28,7 @@ export async function startRun(project, input) {
     status: "starting",
     kind: input.kind || "edit",
     text: String(input.text).slice(0, 16000),
+    command: requestCommand(input.text),
     selection: input.selection
       ? {
           ...input.selection,
@@ -32,6 +36,7 @@ export async function startRun(project, input) {
           recording: input.recording || null,
         }
       : null,
+    references: await resolveReferences(project, input.references),
     feedbackId: input.feedbackId || input.replyTo || null,
     at: now(),
     pid: null,
@@ -40,7 +45,9 @@ export async function startRun(project, input) {
   await message(project, {
     role: "user",
     text: run.text,
+    command: run.command,
     selection: run.selection,
+    references: run.references,
     feedbackId: run.feedbackId,
     runId: run.id,
   });
@@ -105,7 +112,7 @@ export async function cancelRun(project) {
   if (run.pid && alive(run.pid)) process.kill(run.pid, "SIGTERM");
   return { ...run, status: "cancelling" };
 }
-export async function steer(project, text) {
+export async function steer(project, text, references = []) {
   const run = await runState(project);
   if (!["starting", "working"].includes(run?.status))
     throw new Error("No active run");
@@ -114,6 +121,8 @@ export async function steer(project, text) {
     text: String(text).slice(0, 16000),
     runId: run.id,
     steering: true,
+    command: requestCommand(text),
+    references: await resolveReferences(project, references),
   });
   return entry;
 }

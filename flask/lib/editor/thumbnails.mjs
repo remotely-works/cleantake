@@ -5,19 +5,19 @@ import path from "node:path";
 import { meta } from "./storage.mjs";
 let browser;
 const jobs = new Map();
-export async function thumbnail(project, preview, start, origin) {
-  const file = meta(project, `thumbnails/${preview.revision}-${start}.png`);
+export async function thumbnail(project, preview, start, origin, checkpointId = null) {
+  const file = meta(project, `thumbnails/${checkpointId || preview.revision}-${start}.png`);
   if (existsSync(file)) return file;
   if (!jobs.has(file))
     jobs.set(
       file,
-      capture(project, preview, start, origin, file).finally(() =>
+      capture(project, preview, start, origin, file, checkpointId).finally(() =>
         jobs.delete(file),
       ),
     );
   return jobs.get(file);
 }
-async function capture(project, preview, start, origin, file) {
+async function capture(project, preview, start, origin, file, checkpointId) {
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin))
     throw new Error("Local preview origin required");
   if (!browser?.connected) {
@@ -43,8 +43,7 @@ async function capture(project, preview, start, origin, file) {
       origin +
         "/api/editor/projects/" +
         project.id +
-        "/preview?v=" +
-        preview.revision,
+        (checkpointId ? "/preview?checkpoint=" + checkpointId : "/preview?v=" + preview.revision),
       { waitUntil: "load" },
     );
     await page.waitForFunction(() => typeof window.__player?.seek === "function", {

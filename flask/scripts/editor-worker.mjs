@@ -151,14 +151,16 @@ try {
     };
     await atomic(meta(project, "answer-schema.json"), schema);
     let next = run.text;
+    let commandType = run.command;
     for (let turn = 0; turn < 8; turn++) {
       const history = (await messages(project))
         .slice(-20)
-        .map((m) => m.role + ": " + m.text)
+        .map((m) => m.role + ": " + m.text + (m.references?.length ? "\nReferenced context: " + JSON.stringify(m.references) : ""))
         .join("\n");
       const context = await refresh(project);
       const prompt =
         guide +
+        (commandType === "trim" ? "\n/trim command: remove only the section described by the user from the referenced scene(s). Interpret typed timestamps as relative to the referenced scene unless the user specifies global time; a selected timeline range is global. If the target or the section to cut is unclear, ask one focused question before editing. Ripple subsequent scene times, keep remaining media in-points and audio/captions synchronized, and reduce the composition duration by the removed time. Do not replace trimming with a split, hiding content, or masking. Preserve unrelated content.\n" : "") +
         "\n\nHyperFrames executable: " +
         engine +
         "\nProject directory: " +
@@ -169,7 +171,9 @@ try {
         JSON.stringify(context) +
         "\nSelected context: " +
         JSON.stringify(run.selection) +
-        "\nConversation:\n" +
+        "\nExplicitly referenced assets, annotations, versions, scenes and layers:\n" +
+        JSON.stringify(run.references || []) +
+        "\nVersion source directories are read-only references. Apply changes only to the live project. Inspect referenced media when needed.\nConversation:\n" +
         history +
         "\n\nRequest: " +
         next +
@@ -220,6 +224,7 @@ try {
       );
       if (!pending.length) break;
       lastSteering = pending.at(-1).at;
+      commandType = pending.some((message) => message.command === "trim") ? "trim" : null;
       next =
         "Apply these additional instructions to the same project:\n" +
         pending.map((m) => m.text).join("\n");

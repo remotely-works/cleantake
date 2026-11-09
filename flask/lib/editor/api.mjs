@@ -28,7 +28,7 @@ import {
   safeFile,
   busy,
 } from "./storage.mjs";
-import { refresh, assetList, bridge } from "./preview.mjs";
+import { refresh, assetList, bridge, checkpointPreview } from "./preview.mjs";
 import { startRun, cancelRun, steer, recover, restore } from "./runs.mjs";
 import { thumbnail } from "./thumbnails.mjs";
 import { transcribe } from "./speech.mjs";
@@ -106,6 +106,10 @@ export async function serveFile(file, request) {
       ".mp4": "video/mp4",
       ".webm": "video/webm",
       ".mp3": "audio/mpeg",
+      ".m4a": "audio/mp4",
+      ".ogg": "audio/ogg",
+      ".webp": "image/webp",
+      ".pdf": "application/pdf",
       ".wav": "audio/wav",
       ".flac": "audio/flac",
       ".png": "image/png",
@@ -151,13 +155,22 @@ export async function serveFile(file, request) {
 }
 async function annotate(project, input) {
   await requireIdle(project);
-  const current = await json(meta(project, "preview.json"));
+  const current = input.checkpointId ? (await checkpointPreview(project, input.checkpointId)).info : await json(meta(project, "preview.json"));
   return message(project, {
     role: "comment",
     text: String(input.text || ""),
     selection: input.selection || null,
     strokes: input.strokes || [],
     recording: input.recording || null,
+    recordingMedia: input.recordingMedia || null,
+    visuals: input.visuals || [],
+    attachments: input.attachments || [],
+    tags: input.tags || [],
+    anchor: input.anchor || "time",
+    transcript: input.transcript || "",
+    reviewMoments: input.reviewMoments || [],
+    waveform: input.waveform || [],
+    recordingDuration: input.recordingDuration || 0,
     replyTo: input.replyTo || null,
     revision: current?.revision,
     author: input.author || "You",
@@ -219,19 +232,22 @@ export async function api(request) {
         ),
         request,
       );
+    if (action === "checkpoints" && bits.length === 4) return reply((await checkpointPreview(project, bits[3])).info);
     if (!action) return reply(await state(project));
     if (action === "read" && method === "POST") {
       await atomic(meta(project, "read.json"), { at: now() });
       return reply({ read: true });
     }
     if (action === "thumbnail") {
-      const preview = await refresh(project);
+      const checkpointId = url.searchParams.get("checkpoint");
+      const preview = checkpointId ? (await checkpointPreview(project, checkpointId)).info : await refresh(project);
       return serveFile(
         await thumbnail(
           project,
           preview,
           Number(url.searchParams.get("start")) || 0,
           url.origin,
+          checkpointId,
         ),
         request,
       );
@@ -240,29 +256,8 @@ export async function api(request) {
       await refresh(project);
       const checkpointId = url.searchParams.get("checkpoint");
       if (checkpointId) {
-        if (!/^[a-f0-9]{16}$/.test(checkpointId))
-          throw new Error("Invalid version");
-        const { bundleToSingleHtml } = await import(
-          "@hyperframes/core/compiler"
-        );
-        const dir = meta(project, "checkpoints/" + checkpointId + "/source");
-        let html = await bundleToSingleHtml(dir, {
-          runtime: "inline",
-          inlineAssets: false,
-          stampHfIds: true,
-        });
-        html = html.replace(
-          /<head([^>]*)>/i,
-          '<head$1><base href="/api/editor/projects/' +
-            project.id +
-            "/checkpoints/" +
-            checkpointId +
-            "/files/" +
-            '">',
-        );
-        return new Response(html, {
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-        });
+        const { html } = await checkpointPreview(project, checkpointId);
+        return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
       return new Response(
         await readFile(meta(project, "preview.html"), "utf8"),
@@ -292,7 +287,7 @@ export async function api(request) {
     if (action === "cancel" && method === "POST")
       return reply(await cancelRun(project));
     if (action === "steer" && method === "POST")
-      return reply(await steer(project, input.text));
+      return reply(await steer(project, input.text, input.references));
     if (action === "comments" && method === "POST")
       return reply(await annotate(project, input), 201);
     if (action === "resolve" && method === "POST") {
@@ -321,7 +316,9 @@ export async function api(request) {
     }
     if (action === "recording" && method === "PUT") {
       await requireIdle(project);
-      const name = "recording-" + uid() + ".webm";
+      const extension = path.extname(url.searchParams.get("name") || "feedback.webm").toLowerCase();
+      const allowed = [".webm", ".mp4", ".m4a", ".wav", ".mp3", ".ogg", ".flac", ".png", ".jpg", ".jpeg", ".webp", ".pdf"];
+      const name = "recording-" + uid() + (allowed.includes(extension) ? extension : ".bin");
       await mkdir(meta(project, "recordings"), { recursive: true });
       await writeFile(
         meta(project, "recordings/" + name),
@@ -330,7 +327,7 @@ export async function api(request) {
       let transcript = "",
         warning = "";
       try {
-        transcript = await transcribe(meta(project, "recordings/" + name));
+        if (url.searchParams.get("transcribe") !== "0") transcript = await transcribe(meta(project, "recordings/" + name));
       } catch {
         warning =
           "Audio saved, but transcription is unavailable on this machine.";
@@ -352,7 +349,9 @@ export async function api(request) {
       );
     if (action === "waveform") {
       const asset = url.searchParams.get("asset");
-      const file = await safeFile(project.directory, asset);
+      const checkpointId = url.searchParams.get("checkpoint");
+      if (checkpointId && !/^[a-f0-9]{16}$/.test(checkpointId)) throw new Error("Invalid version");
+      const file = await safeFile(checkpointId ? meta(project, "checkpoints/" + checkpointId + "/source") : project.directory, asset);
       const offset = Number(url.searchParams.get("start") || 0);
       const duration = Number(url.searchParams.get("duration") || 0);
       if (!Number.isFinite(offset) || offset < 0 || !Number.isFinite(duration) || duration < 0)

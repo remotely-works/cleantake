@@ -13,6 +13,7 @@ import {
 } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { parseHTML } from "linkedom";
 import { fileURLToPath } from "node:url";
 
 export const root = path.resolve(
@@ -226,13 +227,22 @@ export async function release(project, run) {
   await atomic(meta(project, "run.json"), run);
   await rm(meta(project, "writer.lock"), { recursive: true, force: true });
 }
+async function versionDimensions(directory) {
+  const { document } = parseHTML(await readFile(path.join(directory, "index.html"), "utf8"));
+  const root = document.querySelector("[data-composition-id]");
+  return {
+    duration: Number(root?.getAttribute("data-duration")) || 0,
+    width: Number(root?.getAttribute("data-width")) || 1920,
+    height: Number(root?.getAttribute("data-height")) || 1080,
+  };
+}
 export async function checkpoints(project) {
   const directory = meta(project, "checkpoints");
   if (!existsSync(directory)) return [];
   const result = [];
   for (const name of await readdir(directory)) {
     const entry = await json(path.join(directory, name, "checkpoint.json"));
-    if (entry) result.push(entry);
+    if (entry) result.push(entry.duration !== undefined ? entry : { ...entry, ...await versionDimensions(path.join(directory, name, "source")) });
   }
   return result.sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -263,6 +273,7 @@ export async function checkpoint(project, label, runId = null) {
     signature: await signature(project),
     engineVersion,
     catalogRevision: project.catalogRevision,
+    ...await versionDimensions(project.directory),
   };
   await atomic(path.join(directory, "checkpoint.json"), entry);
   await atomic(meta(project, "current.json"), entry);
