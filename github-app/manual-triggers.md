@@ -21,7 +21,7 @@ Planning uses `gpt-6.1-sol` with medium reasoning through Jan's Codex-managed Ch
 The app posts one response for the request:
 
 1. A working message names the source revision and shows the settings. Generation waits for this
-   acknowledgement. The job stays queued while the Mac is offline or ChatGPT is disconnected.
+   acknowledgement. The job stays queued while the Mac is offline. An unavailable bridge produces an explicit failure; restore the bridge and post a new request.
 2. On success, the same response becomes the video link.
 3. On failure, the same response explains the failed step and includes a bounded, redacted error
    in a code block. Closed or fork PRs fail before model or narration calls.

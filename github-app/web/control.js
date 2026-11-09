@@ -53,26 +53,23 @@ async function refresh() {
   try {
     const state = await api("/api/status");
     element("operator").textContent = `${state.operator.name}'s production desk`;
-    element("auth-status").textContent = state.auth.remote ? (state.auth.connected ? "Private Codex bridge configured; ChatGPT stays on its host" : "Configure the private Codex bridge credential") : state.auth.connected ? "Connected through Codex on this Mac" : "ChatGPT is not connected on this Mac.";
-    element("login").textContent = state.login.phase === "awaiting-sign-in" ? "Restart ChatGPT sign-in" : state.auth.connected ? "Reconnect ChatGPT" : "Sign in with ChatGPT";
+    element("bridge-status").textContent = state.bridge.connected ? `Connected through ai-api-sub-bridge${state.bridge.model ? ` · ${state.bridge.model}` : ""}` : state.bridge.error;
+    element("bridge-status").setAttribute("role", state.bridge.connected ? "status" : "alert");
+    element("bridge-status").closest("section").dataset.connected = String(state.bridge.connected);
     busy = state.runner.running;
-    element("login").hidden = Boolean(state.auth.remote);
-    element("login").disabled = busy || state.login.phase === "starting";
-    element("submit").disabled = !state.auth.connected || !state.canSubmit;
+    element("submit").disabled = !state.bridge.connected || !state.canSubmit;
     element("runner-status").textContent = state.runner.error ?? (busy ? "Producing a video…" : state.runner.connected ? "Runner ready" : "Webhook connection not configured");
-    element("automatic").textContent = state.runner.connected ? "New Cleantake PRs are queued automatically. This Mac must remain online." : "Automatic PR videos are not connected yet.";
-    element("login-message").hidden = state.login.phase === "idle";
-    element("login-message").textContent = state.login.error ?? (state.login.phase === "connected" ? "ChatGPT sign-in completed." : "Finish sign-in in the OpenAI browser page.");
-    element("login-link").hidden = !state.login.url;
-    if (state.login.url) element("login-link").href = state.login.url;
+    element("automatic").textContent = !state.bridge.connected ? "Planning is unavailable until the bridge connection is restored. Failed requests require an explicit retry." : state.runner.connected ? "New Cleantake PRs are queued automatically. This Mac must remain online." : "Automatic PR videos are not connected yet.";
     displayJobs(await api("/api/jobs"));
-  } catch (error) { element("runner-status").textContent = error.message; }
+  } catch (error) {
+    element("runner-status").textContent = error.message;
+    element("bridge-status").textContent = `Cannot verify ai-api-sub-bridge: ${error.message}`;
+    element("bridge-status").setAttribute("role", "alert");
+    element("bridge-status").closest("section").dataset.connected = "false";
+    element("submit").disabled = true;
+  }
 }
 
-element("login").addEventListener("click", async () => {
-  try { await api("/api/login", {}); await refresh(); }
-  catch (error) { element("job-message").textContent = error.message; }
-});
 element("generate").addEventListener("submit", async event => {
   event.preventDefault();
   element("submit").disabled = true;
@@ -83,6 +80,7 @@ element("generate").addEventListener("submit", async event => {
   } catch (error) { element("job-message").textContent = error.message; }
   finally { await refresh(); }
 });
+element("check-bridge").addEventListener("click", refresh);
 element("refresh").addEventListener("click", refresh);
 refresh();
 setInterval(refresh, 10000);

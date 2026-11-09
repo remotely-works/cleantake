@@ -1,8 +1,9 @@
-import { activity, chatgptStatus, connection, operator, root, serial, voiceKey } from "./runtime.mjs";
+import { activity, connection, operator, root, serial, voiceKey } from "./runtime.mjs";
 import { collectPR } from "./pr-context.mjs";
 import { produceVideo } from "./video.mjs";
 import { uploadVideo } from "./storage.mjs";
 import { homedir } from "node:os";
+import { bridgeStatus } from "./bridge.mjs";
 import { publicFailure } from "../failure.mjs";
 
 async function cloud(path, body) {
@@ -26,6 +27,8 @@ export async function listJobs() {
 }
 
 export async function submitPR(repository, number) {
+  const bridge = await bridgeStatus();
+  if (!bridge.connected) throw new Error(bridge.error);
   const context = await collectPR(repository, Number(number));
   return cloud("/api/jobs", {
     repository, number: context.number, title: context.title, repositoryId: context.repositoryId,
@@ -33,43 +36,44 @@ export async function submitPR(repository, number) {
   });
 }
 
-export function startRunner() {
+export function startRunner({ request = cloud, readConnection = connection, checkBridge = bridgeStatus, withLock = serial } = {}) {
   const state = { running: false, connected: false, error: null, jobId: null };
   let stopped = false;
   let checking = false;
   const tick = async () => {
-    if (stopped || checking || state.running || activity.login) return;
+    if (stopped || checking || state.running) return;
     checking = true;
     let job;
     try {
-      if (!(await connection())) { state.error = "Run the private storage and runner setup."; return; }
-      if (!(await chatgptStatus()).connected) { state.error = "Connect ChatGPT to start queued production jobs."; return; }
-      if (activity.login) return;
+      if (!(await readConnection())) { state.error = "Run the private storage and runner setup."; return; }
       activity.production = true;
-      job = await cloud("/api/jobs/lease", {});
+      job = await request("/api/jobs/lease", {});
       state.connected = true;
       state.error = null;
       if (!job) return;
       state.running = true;
       state.jobId = job.id;
-      await serial(async () => {
+      await withLock(async () => {
         const progress = message => {
           job.progress = message;
-          return cloud(`/api/jobs/${job.id}/progress`, { leaseId: job.leaseId, progress: message });
+          return request(`/api/jobs/${job.id}/progress`, { leaseId: job.leaseId, progress: message });
         };
+        await progress("Checking ai-api-sub-bridge");
+        const bridge = await checkBridge();
+        if (!bridge.connected) throw new Error(bridge.error);
         const receipt = await produceVideo(job.repository, job.number, job.headSha, progress,
           { duration: job.profile?.duration, theme: job.profile?.theme, ...job.request });
         await progress("Uploading the private video and thumbnail");
         const result = await uploadVideo(receipt);
         await progress("Publishing the video link");
-        await cloud(`/api/jobs/${job.id}/complete`, { leaseId: job.leaseId, result });
+        await request(`/api/jobs/${job.id}/complete`, { leaseId: job.leaseId, result });
       });
     } catch (error) {
-      const config = await connection().catch(() => null);
+      const config = await readConnection().catch(() => null);
       const secrets = [config?.runnerToken, config?.supabaseServiceKey, process.env.GH_TOKEN, process.env.GITHUB_TOKEN, await voiceKey().catch(() => null)];
       state.error = publicFailure(error, secrets).replaceAll(root, "<repo>/").replaceAll(homedir(), "<home>");
       if (!job) state.connected = false;
-      if (job) await cloud(`/api/jobs/${job.id}/failed`, { leaseId: job.leaseId, error: state.error, failureStage: job.progress }).catch(notification => console.error("Cleantake failure notification:", publicFailure(notification, secrets)));
+      if (job) await request(`/api/jobs/${job.id}/failed`, { leaseId: job.leaseId, error: state.error, failureStage: job.progress }).catch(notification => console.error("Cleantake failure notification:", publicFailure(notification, secrets)));
       console.error("Cleantake runner:", state.error);
     } finally {
       checking = false;

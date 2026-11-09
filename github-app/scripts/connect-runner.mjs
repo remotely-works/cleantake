@@ -2,7 +2,9 @@ import { spawnSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { cache, chatgptStatus, connection, requireOperator, root, run } from "../lib/runtime.mjs";
+import { cache, connection, requireOperator, root, run } from "../lib/runtime.mjs";
+
+import { bridgeConfiguration, bridgeStatus } from "../lib/bridge.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character]);
 const service = `gui/${process.getuid()}/works.remotely.cleantake`;
@@ -19,7 +21,8 @@ try {
   await requireOperator();
   const config = await connection();
   if (!config?.supabaseServiceKey || !config.runnerToken) throw new Error("Run setup-storage.mjs first.");
-  if (!config.plannerUrl && !(await chatgptStatus()).connected) throw new Error("Complete ChatGPT sign-in on the local control page first.");
+  const bridgeEnv = config.plannerUrl ? { ...process.env, CLEANTAKE_PLANNER_URL: config.plannerUrl, CLEANTAKE_PLANNER_TOKEN: config.runnerToken } : process.env;
+  const bridge = bridgeConfiguration(bridgeEnv);
   const app = join(root, "github-app");
   const wrangler = join(app, "node_modules/.bin/wrangler");
   await run(wrangler, ["secret", "put", "RUNNER_TOKEN"], { cwd: app, input: config.runnerToken, timeout: 120000 });
@@ -27,6 +30,8 @@ try {
   console.log(deployed.stdout);
   const health = await fetch(`${config.workerUrl}/api/jobs`, { headers: { Authorization: `Bearer ${config.runnerToken}` }, signal: AbortSignal.timeout(15000) });
   if (!health.ok || !Array.isArray(await health.json())) throw new Error("The deployed private job API did not pass its authenticated check.");
+  const status = await bridgeStatus({ env: bridgeEnv });
+  if (!status.connected) throw new Error(status.error);
   const current = spawnSync("launchctl", ["print", service], { encoding: "utf8" });
   const owned = [];
   const listeners = spawnSync("lsof", ["-t", "-iTCP:8790", "-sTCP:LISTEN"], { encoding: "utf8" });
@@ -49,11 +54,13 @@ try {
   if (!node) throw new Error("Node is not installed on this Mac.");
   const environment = { HOME: homedir(), USER: process.env.USER,
     PATH: [dirname(process.execPath), join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":") };
-  if (config.plannerUrl) {
-    environment.CLEANTAKE_PLANNER_URL = config.plannerUrl;
-    environment.CLEANTAKE_PLANNER_TOKEN = config.runnerToken;
+  if (bridge.hosted) {
+    environment.CLEANTAKE_PLANNER_URL = bridge.url;
+    environment.CLEANTAKE_PLANNER_TOKEN = bridge.token;
+  } else {
+    environment.CODEX_BRIDGE_URL = bridge.url;
+    environment.CODEX_BRIDGE_TOKEN = bridge.token;
   }
-  if (process.env.CODEX_HOME) environment.CODEX_HOME = process.env.CODEX_HOME;
   const variables = Object.entries(environment).map(([key, value]) => `<key>${key}</key><string>${escape(value)}</string>`).join("");
   const plist = join(agents, "works.remotely.cleantake.plist");
   await writeFile(plist, `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>Label</key><string>works.remotely.cleantake</string><key>ProgramArguments</key><array><string>${escape(node)}</string><string>${escape(join(app, "scripts/serve.mjs"))}</string></array><key>WorkingDirectory</key><string>${escape(app)}</string><key>EnvironmentVariables</key><dict>${variables}</dict><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>StandardOutPath</key><string>${escape(join(cache, "server.log"))}</string><key>StandardErrorPath</key><string>${escape(join(cache, "server.stderr.log"))}</string></dict></plist>`, { mode: 0o600 });
@@ -61,7 +68,7 @@ try {
   await waitFor(async () => {
     try {
       const status = await (await fetch("http://127.0.0.1:8790/api/status", { signal: AbortSignal.timeout(3000) })).json();
-      return status.auth.connected && status.runner.connected;
+      return status.bridge.connected && status.runner.connected;
     } catch { return false; }
   }, 45000);
   console.log("Cleantake is connected: http://127.0.0.1:8790 . The Mac runner starts at login and processes authorized new-PR jobs.");

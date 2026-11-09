@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { requestCodexJSON } from './codex-bridge.mjs';
+import { readBridgeStatus, requestCodexJSON } from './codex-bridge.mjs';
 import { filmRequest, validateFilm } from './film-plan.mjs';
 import { normalizeRequest } from './video-request.mjs';
 
@@ -47,4 +47,14 @@ export async function plannerAPI(request, env) {
     // No upstream bodies, prompts, machine paths, or secrets in public errors.
     return json({ error: 'Private Codex planning failed. Check bridge availability, login, usage limits, and the PR evidence.' }, 502);
   }
+}
+
+export async function bridgeStatusAPI(request, env) {
+  const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  if (!env.RUNNER_TOKEN) return json({ error: 'Runner authentication is not configured.' }, 503);
+  const supplied = Buffer.from(request.headers.get('authorization') ?? ''), expected = Buffer.from(`Bearer ${env.RUNNER_TOKEN}`);
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return json({ error: 'Unauthorized.' }, 401);
+  if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405);
+  try { return json(await readBridgeStatus({ url: env.CODEX_BRIDGE_URL, token: env.CODEX_BRIDGE_TOKEN })); }
+  catch { return json({ error: 'ai-api-sub-bridge is unavailable. Check the connection and bridge host sign-in. No local fallback is available.' }, 503); }
 }
