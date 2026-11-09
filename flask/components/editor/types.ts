@@ -1,0 +1,60 @@
+export type Selection = {
+  id?: string;
+  selector?: string;
+  name: string;
+  sceneId?: string;
+  time?: number;
+  start?: number;
+  end?: number;
+  box?: { x: number; y: number; width: number; height: number };
+};
+export type Stroke = { points: { x: number; y: number }[]; color: string };
+export type Entry = {
+  id: string;
+  at: string;
+  role: string;
+  text?: string;
+  selection?: Selection;
+  strokes?: Stroke[];
+  recording?: string;
+  revision?: string;
+  replyTo?: string;
+  commentId?: string;
+  resolved?: boolean;
+  author?: string;
+  question?: boolean;
+  progress?: boolean;
+  feedbackId?: string;
+  options?: { id: string; label: string }[];
+};
+export type ElementInfo = Selection & {
+  tag: string;
+  sourceId?: string;
+  start: number;
+  duration: number;
+  track: number;
+  source?: string;
+  mediaStart?: number;
+  playbackRate?: number;
+  text?: string;
+};
+export type EditorState = {
+  project: { id: string; name: string; engineVersion: string; folder?: { id: string; name: string } };
+  siblings?: { id: string; name: string }[];
+  preview: {
+    revision?: string;
+    duration?: number;
+    width?: number;
+    height?: number;
+    scenes?: { id: string; name: string; start: number; duration: number }[];
+    elements?: ElementInfo[];
+    error?: string;
+  };
+  run?: { id: string; status: string; text: string; error?: string };
+  busy: boolean;
+  messages: Entry[];
+  checkpoints: { id: string; at: string; label: string; signature?: string }[];
+  current?: { id: string };
+  assets: { path: string; name: string; type: string }[];
+  export?: { at: string; checkpointId: string };
+};

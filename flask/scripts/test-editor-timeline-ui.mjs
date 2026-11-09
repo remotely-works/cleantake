@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { readFile, writeFile, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import { createProject } from "../lib/editor/api.mjs";
+import { atomic, registry, listProjects } from "../lib/editor/storage.mjs";
+
+const origin = "http://127.0.0.1:5292";
+const userAgent = "OpenAI File Downloader, XaiImageApiFetch/1.0";
+const project = await createProject("Timeline interaction test");
+const source = path.join(project.directory, "index.html");
+await writeFile(source, (await readFile(source, "utf8")).replace('</main>', '<audio id="narration" data-name="Narration" src="assets/voice.wav" data-start="0" data-duration="16" data-track-index="3"></audio><div id="focus" data-name="Focus" data-start="2" data-duration="3" data-track-index="4"></div></main>'));
+assert.equal(spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=240:duration=16", path.join(project.directory, "assets/voice.wav")]).status, 0);
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const errors = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${origin}/projects/${project.id}`);
+  await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
+  assert.equal(await page.locator(".editor-right:visible").count(), 1);
+  assert.equal(await page.locator(".editor-left:visible").count(), 0);
+  assert.equal(await page.locator(".editor-panel-rail").getByRole("button", { name: "Scenes", exact: true }).count(), 0);
+  for (const name of ["Assets", "Feedback (0)", "CleanTake"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    assert.equal(await page.locator(".editor-left:visible, .editor-right:visible").count(), 1);
+  }
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  assert.equal(await page.locator(".editor-left:visible, .editor-right:visible").count(), 0);
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  const waveform = page.locator(".editor-waveform");
+  await waveform.waitFor();
+  await page.waitForFunction(() => document.querySelector(".editor-waveform")?.naturalWidth > 0);
+  assert.equal(await page.locator(".editor-clip-effect").count(), 1);
+  const clip = page.getByRole("button", { name: "Select Main title", exact: true });
+  const end = await clip.locator(".editor-trim-handle.end").boundingBox();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x - 100, end.y + end.height / 2, { steps: 12 });
+  const trimmed = page.waitForResponse((response) => response.url().endsWith("/timeline") && response.request().method() === "POST");
+  await page.mouse.up();
+  assert.equal((await trimmed).status(), 200);
+  await page.locator('.editor-timeline[aria-busy="false"]').waitFor();
+  const box = await clip.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 48, box.y + box.height / 2 + 35, { steps: 5 });
+  await page.locator(".editor-timeline-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });
+  const target = await page.locator(".editor-new-track .editor-track-lane").boundingBox();
+  await page.mouse.move(box.x + box.width / 2 + 48, target.y + target.height / 2, { steps: 12 });
+  const moved = page.waitForResponse((response) => response.url().endsWith("/timeline") && response.request().method() === "POST");
+  await page.mouse.up();
+  assert.equal((await moved).status(), 200);
+  await page.locator('.editor-timeline[aria-busy="false"]').waitFor();
+  assert.equal(await page.locator(".editor-error").count(), 0, await page.locator(".editor-error").allTextContents());
+  await page.reload();
+  await clip.waitFor();
+  const result = await (await fetch(`${origin}/api/editor/projects/${project.id}`, { headers: { "User-Agent": userAgent } })).json();
+  const edited = result.preview.elements.find((element) => element.name === "Main title");
+  assert(edited.start > 0 && edited.duration < 7 && edited.track === 5, JSON.stringify(edited));
+  await page.getByLabel("Timeline zoom").fill("3");
+  assert(await page.locator(".editor-timeline-scroll").evaluate((node) => node.scrollWidth > node.clientWidth));
+  await page.getByRole("button", { name: "Fit timeline" }).click();
+  await page.screenshot({ path: "/tmp/cleantake-editor-timeline.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Assets", exact: true }).click();
+  assert.equal(await page.locator(".editor-left:visible").count(), 1);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({ path: "/tmp/cleantake-editor-timeline-mobile.png", fullPage: true });
+  assert.deepEqual(errors, []);
+  console.log("PASS sidebar switching, collapse, waveform, effects, trim, move, layer drop, reload persistence, timeline zoom and mobile layout");
+} finally {
+  await browser.close();
+  await rm(project.directory, { recursive: true, force: true });
+  await atomic(path.join(registry, "projects.json"), (await listProjects()).filter((item) => item.id !== project.id));
+}
