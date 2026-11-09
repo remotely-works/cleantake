@@ -1,4 +1,5 @@
-import { defaultPermissions, type WorkspaceState } from "./types";
+import { defaultPermissions, type Label, type WorkspaceState } from "./types";
+import defaultLabels from "./default-labels.json";
 
 export function seedState(): Omit<WorkspaceState, "observedAt"> {
   const now = new Date().toISOString();
@@ -116,22 +117,7 @@ export function seedState(): Omit<WorkspaceState, "observedAt"> {
         authorId: "john",
       },
     ],
-    labels: [
-      {
-        id: "done",
-        name: "Done",
-        color: "#7dbd8c",
-        category: "Completed",
-        order: 0,
-      },
-      ...["Edit", "Graphics", "Important", "Music", "SFX"].map((name, i) => ({
-        id: name.toLowerCase(),
-        name,
-        color: ["#90adfa", "#bd96ed", "#f7af73", "#e995bc", "#e9d37d"][i],
-        category: "General" as const,
-        order: i,
-      })),
-    ],
+    labels: defaultLabels.map((label) => ({ ...label })) as Label[],
     activity: [
       {
         id: "activity-demo-upload",

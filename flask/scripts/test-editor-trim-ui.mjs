@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { readFile, writeFile, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import { createProject, state } from "../lib/editor/api.mjs";
+import { acquire, release, uid, atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+
+const project = await createProject("Chat trim test");
+const origin = "http://127.0.0.1:5292";
+const file = path.join(project.directory, "index.html");
+const fixture = { id: uid(), status: "working", pid: process.pid };
+await acquire(project, fixture);
+try {
+  const audio = path.join(project.directory, "assets/narration.wav");
+  assert.equal(spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=8", audio]).status, 0);
+  const source = await readFile(file, "utf8");
+  await writeFile(file, source.replace('</section><section id="closing"', '<audio id="narration" data-name="Narration" data-start="0" data-duration="8" data-track-index="3" src="assets/narration.wav"></audio></section><section id="closing"'));
+} finally { await release(project, { ...fixture, status: "completed" }); }
+const initial = await state(project);
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${origin}/projects/${project.id}`);
+  await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Cut at playhead", exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("Range end", { exact: true }).count(), 0);
+  const input = page.getByRole("textbox", { name: "Message CleanTake", exact: true });
+  await input.fill("/tr");
+  await page.getByRole("listbox", { name: "Chat commands", exact: true }).waitFor();
+  await input.press("Enter");
+  assert.equal(await input.inputValue(), "/trim @scene:");
+  const scenes = page.getByRole("listbox", { name: "Project references", exact: true });
+  assert.equal(await scenes.getByRole("option").count(), 2);
+  await scenes.getByRole("option", { name: "Scenes: Opening", exact: true }).click();
+  await input.fill(await input.inputValue() + "remove the last 2 seconds of this scene. Keep the closing scene's content unchanged and the narration aligned with Opening.");
+  assert(await page.getByRole("button", { name: "Remove reference: Opening", exact: true }).isVisible());
+  await page.screenshot({ path: "/tmp/cleantake-chat-trim.png" });
+  const started = page.waitForResponse((response) => response.url().endsWith("/run") && response.request().method() === "POST");
+  await input.press("Control+Enter");
+  const response = await started;
+  assert.equal(response.status(), 202);
+  const job = await response.json();
+  assert.equal(job.command, "trim");
+  assert.equal(job.references[0].scene.id, "opening");
+  await page.locator(".editor-busy").waitFor();
+  await page.waitForFunction(() => !document.querySelector(".editor-busy"), null, { timeout: 240000 });
+  const result = await state(project);
+  assert.equal(result.run.status, "completed", result.run.error);
+  const opening = result.preview.scenes.find((scene) => scene.id === "opening");
+  const closing = result.preview.scenes.find((scene) => scene.id === "closing");
+  assert.equal(opening.duration, 6);
+  assert.equal(closing.start, 6);
+  assert.equal(closing.duration, 8);
+  assert.equal(result.preview.duration, 14);
+  assert.equal(result.preview.elements.find((element) => element.name === "Main title").text, "Chat trim test");
+  assert.equal(result.preview.elements.find((element) => element.name === "Closing title").text, initial.preview.elements.find((element) => element.name === "Closing title").text);
+  const narration = result.preview.elements.find((element) => element.name === "Narration");
+  assert.equal(narration.duration, 6);
+  assert.equal(narration.mediaStart, 0);
+  assert(result.checkpoints.length > initial.checkpoints.length);
+  assert.deepEqual(errors, []);
+  console.log("PASS /trim autocomplete, scene tagging, removed sidebar action, real scene trim, ripple timing, aligned audio and checkpoints");
+} finally {
+  await browser.close();
+  await rm(project.directory, { recursive: true, force: true });
+  await atomic(path.join(registry, "projects.json"), (await listProjects()).filter((item) => item.id !== project.id));
+}

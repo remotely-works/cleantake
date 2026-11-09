@@ -1,4 +1,4 @@
-import type { EditorState, Selection } from "./types";
+import type { EditorState, Selection, Stroke } from "./types";
 export class EditorStore {
   data: EditorState;
   listeners = new Set<() => void>();
@@ -6,8 +6,31 @@ export class EditorStore {
   iframe: HTMLIFrameElement | null = null;
   comparison: HTMLIFrameElement | null = null;
   selection: Selection | null = null;
+  viewedCheckpoint: string | null = null;
+  viewedPreview: EditorState["preview"] | null = null;
+  private viewRequest = 0;
+  get preview() { return this.viewedPreview || this.data.preview; }
+  async viewCheckpoint(id: string | null) {
+    const request = ++this.viewRequest;
+    this.command("pause");
+    this.playing = false;
+    try {
+      const response = id ? await fetch(`/api/editor/projects/${this.data.project.id}/checkpoints/${id}`) : null;
+      const preview = response ? await response.json() : null;
+      if (request !== this.viewRequest) return;
+      if (response && !response.ok) throw new Error(preview.error || "Could not open version");
+      this.viewedCheckpoint = id;
+      this.viewedPreview = preview;
+      this.selection = null;
+      this.time = 0;
+      this.emit();
+    } catch (error) { if (request === this.viewRequest) this.setError(String(error)); }
+  }
   time = 0;
   playing = false;
+  playbackRate = 1;
+  reviewRecording = false;
+  reviewStrokes: Stroke[] = [];
   resolvedPreview: EditorState["preview"] | null = null;
   mode: "edit" | "feedback" = "edit";
   error = "";
@@ -39,8 +62,27 @@ export class EditorStore {
     this.playing = !this.playing;
     this.emit();
   }
+  setPlaybackRate(rate: number) {
+    if (!Number.isFinite(rate) || rate < 1 || rate > 4) return;
+    this.playbackRate = rate;
+    this.command("set-playback-rate", { playbackRate: rate });
+    this.emit();
+  }
+  setReviewStrokes(strokes: Stroke[]) {
+    this.reviewStrokes = strokes;
+    if (this.reviewRecording) this.emit();
+  }
+  setReviewRecording(active: boolean) {
+    this.reviewRecording = active;
+    if (active) this.command("pause");
+    this.emit();
+  }
   getSnapshot = () => this.version;
   emit = () => {
+    if (this.reviewRecording) window.dispatchEvent(new CustomEvent("flask-review-moment", { detail: {
+      videoTime: this.time,
+      strokes: this.reviewStrokes.map((stroke, index) => ({ ...stroke, id: `stroke-${index}`, width: 3, startTimestamp: this.time })),
+    } }));
     this.version++;
     for (const listener of this.listeners) listener();
   };
@@ -70,7 +112,7 @@ export class EditorStore {
       event.data?.type === "timeline"
     ) {
       const packet = event.data;
-      const base = this.data.preview;
+      const base = this.preview;
       const clips = (packet.clips || []) as {
         kind: string;
         id: string;
@@ -82,7 +124,7 @@ export class EditorStore {
         parentCompositionId: string;
         assetUrl?: string;
       }[];
-      this.resolvedPreview = {
+      const resolved = {
         ...base,
         duration: packet.durationSeconds,
         width: packet.compositionWidth,
@@ -119,7 +161,11 @@ export class EditorStore {
             };
           }),
       };
-      this.data = { ...this.data, preview: this.resolvedPreview };
+      if (this.viewedCheckpoint) this.viewedPreview = resolved;
+      else {
+        this.resolvedPreview = resolved;
+        this.data = { ...this.data, preview: resolved };
+      }
       this.emit();
       return;
     }
@@ -127,6 +173,10 @@ export class EditorStore {
       this.time = event.data.currentTime;
       this.playing = event.data.isPlaying;
       this.emit();
+      return;
+    }
+    if (event.data?.source === "hf-preview" && event.data?.type === "ready") {
+      this.command("set-playback-rate", { playbackRate: this.playbackRate });
       return;
     }
     if (!event.data?.flask) return;
@@ -142,18 +192,19 @@ export class EditorStore {
     }
     if (type === "ready")
       this.command("seek", {
-        time: Math.min(this.time, this.data.preview.duration || 0),
+        time: Math.min(this.time, this.preview.duration || 0),
       });
   };
   command(type: string, extra: Record<string, unknown> = {}) {
     for (const frame of [this.iframe, this.comparison])
       frame?.contentWindow?.postMessage(
-        ["play", "pause", "seek"].includes(type)
+        ["play", "pause", "seek", "set-playback-rate"].includes(type)
           ? {
               source: "hf-parent",
               type: "control",
               action: type,
               timeSeconds: extra.time,
+              playbackRate: extra.playbackRate,
               frame:
                 typeof extra.time === "number"
                   ? Math.round(extra.time * 30)
@@ -222,14 +273,14 @@ export class EditorStore {
       return null;
     }
   }
-  async upload(file: File, recording = false) {
+  async upload(file: File, recording = false, transcribe = true) {
     const response = await fetch(
       "/api/editor/projects/" +
         this.data.project.id +
         "/" +
         (recording ? "recording" : "upload") +
         "?name=" +
-        encodeURIComponent(file.name),
+        encodeURIComponent(file.name) + (recording ? "&transcribe=" + (transcribe ? "1" : "0") : ""),
       { method: "PUT", body: file },
     );
     const result = await response.json();

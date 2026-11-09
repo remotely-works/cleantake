@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import type { EditorState } from "./types";
 
 type Scene = NonNullable<EditorState["preview"]["scenes"]>[number];
@@ -26,11 +26,11 @@ export function EditorBreadcrumbs({ project, siblings, scenes, scene, onScene }:
         if (event.key === "Escape") setMenu(null);
       }}>
       <Link href="/projects" className="editor-brand" aria-label="Home — media library" title="Home — media library">flask</Link>
-      <ChevronRight className="editor-crumb-separator" size={13} aria-hidden="true" />
+      <span className="editor-crumb-separator" aria-hidden="true">/</span>
       <Link className="editor-folder-crumb" href={folder ? `/projects?folder=${encodeURIComponent(folder.id)}` : "/projects"} title={`Browse ${folder?.name || "Assets"}`}>
         {folder?.name || "Assets"}
       </Link>
-      <ChevronRight className="editor-crumb-separator" size={13} aria-hidden="true" />
+      <span className="editor-crumb-separator" aria-hidden="true">/</span>
       <div className="editor-crumb editor-video-crumb">
         <button aria-label={`Choose video: ${project.name}`} title={project.name} aria-expanded={menu === "video"} aria-controls="editor-video-menu"
           onClick={() => setMenu(menu === "video" ? null : "video")}>
@@ -44,7 +44,7 @@ export function EditorBreadcrumbs({ project, siblings, scenes, scene, onScene }:
           </Link>)}
         </div>}
       </div>
-      <ChevronRight className="editor-crumb-separator" size={13} aria-hidden="true" />
+      <span className="editor-crumb-separator" aria-hidden="true">/</span>
       <div className="editor-crumb editor-scene-crumb">
         <button aria-label={`Choose scene: ${scene?.name || "Video"}`} aria-expanded={menu === "scene"} aria-controls="editor-scene-menu" disabled={!scenes.length}
           onClick={() => setMenu(menu === "scene" ? null : "scene")}>

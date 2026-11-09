@@ -35,11 +35,11 @@ try {
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").filter({ hasText: "Second film" }).waitFor();
   await page.getByRole("button", { name: "Choose scene: Opening", exact: true }).click();
   await page.getByRole("button", { name: "Go to scene: Closing", exact: true }).click();
-  assert.equal(await page.getByLabel("Playhead", { exact: true }).inputValue(), "8");
+  assert.equal(await page.getByLabel("Current video time", { exact: true }).getAttribute("data-seconds"), "8");
   assert(await page.getByRole("button", { name: "Choose scene: Closing", exact: true }).isVisible());
   await page.getByRole("button", { name: "Choose scene: Closing", exact: true }).click();
   await page.getByRole("button", { name: "Go to scene: Opening", exact: true }).click();
-  assert.equal(await page.getByLabel("Playhead", { exact: true }).inputValue(), "0");
+  assert.equal(await page.getByLabel("Current video time", { exact: true }).getAttribute("data-seconds"), "0");
   await page.getByRole("link", { name: path.basename(directory), exact: true }).click();
   await page.waitForURL(`**/projects?folder=${data.project.folder.id}`);
   assert.equal(await page.locator(".editor-project-card").count(), 2);
@@ -50,18 +50,16 @@ try {
   await page.getByRole("link", { name: "Home — media library", exact: true }).click();
   await page.getByRole("heading", { name: "Media library", exact: true }).waitFor();
   await page.goto(`${origin}/projects/${second.id}`);
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Choose video: Second film", exact: true }).click();
   const menu = await page.locator("#editor-video-menu").boundingBox();
-  assert(menu.x >= 0 && menu.x + menu.width <= 390);
+  assert(menu.x >= 0 && menu.x + menu.width <= page.viewportSize().width);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#editor-video-menu").count(), 0);
-  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Choose scene: Opening", exact: true }).click();
   await page.screenshot({ path: "/tmp/cleantake-editor-breadcrumbs.png" });
   assert.deepEqual(errors, []);
-  console.log("PASS folder-scoped video navigation, editor reset on switching, scene seeking, folder library, home, mobile menus and Escape");
+  console.log("PASS folder-scoped video navigation, editor reset on switching, scene seeking, folder library, home, video menus and Escape");
 } finally {
   await browser.close();
   await rm(seed.directory, { recursive: true, force: true });

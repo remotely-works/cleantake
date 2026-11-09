@@ -1,11 +1,18 @@
 "use client";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Clock3, Download, FolderOpen, History, MessageSquareMore, Sparkles, Mic, PanelRightClose, PanelRightOpen, Pencil, Pause, Play, Square, StepBack, StepForward, X } from "lucide-react";
+import { ArrowUp, Clock3, Download, Paperclip, History, MessageSquareMore, NotebookPen, Sparkles, Mic, PanelRightClose, PanelRightOpen, Pencil, Square, X } from "lucide-react";
+import { ChatInput } from "./ChatInput";
+import { referenceChoices, assetReference, referenceNames } from "./chat-references";
 import { EditorStore } from "./store";
+import { PlaybackToolbar } from "./PlaybackToolbar";
+import { VersionHistory } from "./VersionHistory";
 import { Timeline } from "./Timeline";
 import { EditorBreadcrumbs } from "./EditorBreadcrumbs";
+import { FeedbackComposer } from "./FeedbackComposer";
+import { Markdown } from "../product/markdown";
+import defaultLabels from "@/lib/product/default-labels.json";
 import { AnnotatedPreview } from "./AnnotatedPreview";
-import type { EditorState, ElementInfo, Stroke } from "./types";
+import type { EditorState, ElementInfo, Stroke, ChatReference } from "./types";
 import "./editor.css";
 const stamp = (t: number) =>
   `${Math.floor(t / 60)
@@ -17,32 +24,40 @@ export function Editor({ initial }: { initial: EditorState }) {
   const [store] = useState(() => new EditorStore(initial));
   useSyncExternalStore(store.subscribe, store.getSnapshot, () => 0);
   const data = store.data;
-  const [panel, setPanel] = useState<"assets" | "chat" | "feedback" | null>("chat");
+  const preview = store.preview;
+  const viewingHistory = Boolean(store.viewedCheckpoint);
+  const [panel, setPanel] = useState<"chat" | "history" | "feedback" | "annotations" | null>("chat");
   const [prompt, setPrompt] = useState("");
-  const [history, setHistory] = useState(false);
   const [compare, setCompare] = useState("");
   const [sharing, setSharing] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
-  const [assetFilter, setAssetFilter] = useState("all");
-  const [query, setQuery] = useState("");
+  const [references, setReferences] = useState<ChatReference[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [rangeEnd, setRangeEnd] = useState("");
   const [drawing, setDrawing] = useState(false);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [zoom, setZoom] = useState(1);
+  const [timelineZoom, setTimelineZoom] = useState(25);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [feedbackReplyTo, setFeedbackReplyTo] = useState<string | null>(null);
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null);
   const [recording, setRecording] = useState<string | null>(null);
   const panAnchor = useRef<{ x: number; y: number } | null>(null);
   const recordingChunks = useRef<Blob[]>([]);
   const upload = useRef<HTMLInputElement>(null);
-  const scenes = data.preview.scenes || [];
+  const choices = referenceChoices(data);
+  const usedReferences = references.filter((reference) => prompt.includes(reference.token));
+  const scenes = preview.scenes || [];
   const scene =
     scenes.find(
       (s) => store.time >= s.start && store.time < s.start + s.duration,
     ) ||
     scenes[0];
-  const duration = data.preview.duration || 30;
+  const duration = preview.duration || 30;
+  const timelineSeconds = timelineZoom <= 25
+    ? 40 * (Math.max(duration, 160) / 40) ** ((25 - timelineZoom) / 25)
+    : 40 / 2 ** ((timelineZoom - 25) / 12.5);
   const edit = store.mode === "edit";
   function openPanel(next: typeof panel) {
     setPanel(next);
@@ -59,6 +74,7 @@ export function Editor({ initial }: { initial: EditorState }) {
     ? data.messages.filter((m) => ["user", "assistant"].includes(m.role))
     : unresolved;
   async function submit() {
+    if (edit && viewingHistory) return;
     if (!prompt.trim() && !recording) return;
     const selection = {
       ...store.selection,
@@ -72,6 +88,7 @@ export function Editor({ initial }: { initial: EditorState }) {
       strokes,
       recording,
       replyTo,
+      references: usedReferences,
     };
     const result = await store.act(
       edit ? (data.busy ? "steer" : "run") : "comments",
@@ -79,7 +96,8 @@ export function Editor({ initial }: { initial: EditorState }) {
     );
     if (result) {
       setPrompt("");
-      setStrokes([]);
+      setReferences([]);
+      changeStrokes([]);
       setRecording(null);
       setReplyTo(null);
     }
@@ -130,6 +148,10 @@ export function Editor({ initial }: { initial: EditorState }) {
       store.emit();
     }
   }
+  function changeStrokes(next: Stroke[]) {
+    setStrokes(next);
+    store.setReviewStrokes(next);
+  }
   function selectElement(el: ElementInfo) {
     store.select(el);
   }
@@ -160,19 +182,18 @@ export function Editor({ initial }: { initial: EditorState }) {
           scenes={scenes} scene={scene} onScene={selectScene} />
         <div className="editor-top-actions">
           <span className="editor-save-status" role="status">
-            {data.busy
+            {viewingHistory ? "Viewing saved version" : data.busy
               ? "● CleanTake is working"
               : data.run?.status === "awaiting_input"
                 ? "CleanTake has a question"
                 : "● Saved"}{" "}
           </span>
-          <button className="editor-icon-button" aria-label="Version history" title="Version history" onClick={() => setHistory(!history)}><History size={17} /></button>
-          <button className="editor-share-button" disabled={data.busy} onClick={() => setSharing(true)}>
+          <button className="editor-share-button" disabled={data.busy || viewingHistory} onClick={() => setSharing(true)}>
             Share
           </button>
           <button
             className="editor-export-button"
-            disabled={data.busy}
+            disabled={data.busy || viewingHistory}
             onClick={() => void store.act("export")}
           >
             <Download size={14} /> Export
@@ -201,25 +222,26 @@ export function Editor({ initial }: { initial: EditorState }) {
           <button onClick={() => void store.act("cancel")}>Cancel work</button>
         </div>
       )}
-      {(store.error || data.preview.error) && (
+      {(store.error || preview.error) && (
         <div className="editor-error" role="alert">
           {store.error ||
-            "Showing the last valid preview. " + data.preview.error}
+            "Showing the last valid preview. " + preview.error}
         </div>
       )}
       <div className={"editor-workspace " + (panel ? "" : "panel-collapsed")}>
         <nav className="editor-panel-rail" aria-label="Editor panels">
           {([
-            ["assets", "Assets", FolderOpen],
             ["chat", "CleanTake", Sparkles],
+            ["history", "Version history", History],
             ["feedback", `Feedback (${unresolved.length})`, MessageSquareMore],
+            ["annotations", "Annotations", NotebookPen],
           ] as const).map(([id, label, Icon]) => (
-            <button key={id} className={panel === id ? "active" : ""}
-              aria-label={label} title={label} aria-pressed={panel === id}
-              onClick={() => openPanel(panel === id ? null : id)}>
-              <Icon size={20} strokeWidth={1.6} />
-              {id === "feedback" && unresolved.length > 0 && <span className="editor-rail-badge">{unresolved.length}</span>}
-            </button>
+              <button key={id} className={panel === id ? "active" : ""}
+                aria-label={label} title={label} aria-pressed={panel === id}
+                onClick={() => openPanel(panel === id ? null : id)}>
+                <Icon size={20} strokeWidth={1.6} />
+                {id === "feedback" && unresolved.length > 0 && <span className="editor-rail-badge">{unresolved.length}</span>}
+              </button>
           ))}
           <button className={`editor-rail-annotate ${drawing ? "active" : ""}`}
             aria-label="Annotate" title="Annotate" aria-pressed={drawing}
@@ -236,84 +258,6 @@ export function Editor({ initial }: { initial: EditorState }) {
             {panel ? <PanelRightClose size={19} /> : <PanelRightOpen size={19} />}
           </button>
         </nav>
-        <aside className="editor-left" hidden={panel !== "assets"}>
-          <div className="editor-panel-title"><strong>Assets</strong>
-            <p>Media for your project</p>
-          </div>
-            <div className="editor-assets">
-              <input
-                placeholder="Find an asset…"
-                aria-label="Find an asset"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <div className="asset-filters">
-                {["all", "video", "image", "audio"].map((filter) => (
-                  <button
-                    className={filter === assetFilter ? "active" : ""}
-                    key={filter}
-                    onClick={() => setAssetFilter(filter)}
-                  >
-                    {filter}
-                  </button>
-                ))}
-              </div>
-              <button
-                disabled={data.busy}
-                onClick={() => upload.current?.click()}
-              >
-                ＋ Upload asset
-              </button>
-              <input
-                hidden
-                type="file"
-                ref={upload}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (file)
-                    try {
-                      await store.upload(file);
-                    } catch (error) {
-                      store.setError(String(error));
-                      store.emit();
-                    }
-                }}
-              />
-              {data.assets
-                .filter(
-                  (a) =>
-                    (assetFilter === "all" || a.type === assetFilter) &&
-                    a.name.toLowerCase().includes(query.toLowerCase()),
-                )
-                .map((asset) => (
-                  <button
-                    className="editor-asset"
-                    key={asset.path}
-                    onClick={() =>
-                      store.select({ name: asset.name, id: asset.path })
-                    }
-                  >
-                    {asset.type === "image" ? (
-                      <img
-                        alt=""
-                        src={
-                          "/api/editor/projects/" +
-                          data.project.id +
-                          "/files/" +
-                          asset.path
-                        }
-                      />
-                    ) : (
-                      <span>{asset.type === "audio" ? "♫" : "▸"}</span>
-                    )}
-                    <div>
-                      {asset.name}
-                      <small>{asset.type}</small>
-                    </div>
-                  </button>
-                ))}
-            </div>
-        </aside>
         <main className="editor-center">
           <div
             className="editor-stage"
@@ -336,15 +280,16 @@ export function Editor({ initial }: { initial: EditorState }) {
             onPointerUp={() => (panAnchor.current = null)}
             onPointerCancel={() => (panAnchor.current = null)}
           >
+            {viewingHistory && <div className="editor-viewing-version">Saved version<button onClick={() => void store.viewCheckpoint(null)}>Back to current</button></div>}
             <AnnotatedPreview
-              drawing={drawing} disabled={data.busy} strokes={strokes} onChange={setStrokes}
+              drawing={drawing} disabled={data.busy} strokes={strokes} onChange={changeStrokes}
               onDrawingChange={(next) => {
                 setDrawing(next);
                 if (next) store.command("pause");
               }}
               style={{
-                "--editor-aspect": (data.preview.width || 1920) / (data.preview.height || 1080),
-                aspectRatio: `${data.preview.width || 1920}/${data.preview.height || 1080}`,
+                "--editor-aspect": (preview.width || 1920) / (preview.height || 1080),
+                aspectRatio: `${preview.width || 1920}/${preview.height || 1080}`,
                 transform: `translate(${pan.x}px,${pan.y}px) scale(${zoom})`,
               } as React.CSSProperties}
             >
@@ -352,15 +297,11 @@ export function Editor({ initial }: { initial: EditorState }) {
                 ref={frame}
                 title="Live video preview"
                 allow="autoplay; fullscreen"
-                src={
-                  "/api/editor/projects/" +
-                  data.project.id +
-                  "/preview?v=" +
-                  data.preview.revision
-                }
+                src={`/api/editor/projects/${data.project.id}/preview?${store.viewedCheckpoint ? "checkpoint=" + store.viewedCheckpoint : "v=" + preview.revision}`}
                 onLoad={() => store.command("seek", { time: store.time })}
               />
             </AnnotatedPreview>
+
           </div>
           {compare && (
             <div className="editor-comparison">
@@ -379,59 +320,27 @@ export function Editor({ initial }: { initial: EditorState }) {
               />
             </div>
           )}
-          <div className="editor-playback">
-            <button
-              aria-label={store.playing ? "Pause" : "Play"}
-              className="editor-play-button"
-              onClick={() => store.togglePlayback()}
-            >
-              {store.playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
-            </button>
-            <span>
-              {stamp(store.time)} / {stamp(duration)}
-            </span>
-            <input
-              aria-label="Playhead"
-              type="range"
-              min={0}
-              max={duration}
-              step={0.04}
-              value={Math.min(store.time, duration)}
-              onChange={(e) => store.seek(Number(e.target.value))}
-            />
-            <button
-              aria-label="Previous frame" title="Previous frame"
-              onClick={() => store.seek(Math.max(0, store.time - 1 / 30))}
-            >
-              <StepBack size={16} />
-            </button>
-            <button
-              aria-label="Next frame" title="Next frame"
-              onClick={() =>
-                store.seek(Math.min(duration, store.time + 1 / 30))
-              }
-            >
-              <StepForward size={16} />
-            </button>
-              <button
-                className="editor-preview-zoom" title="Preview zoom"
-                onClick={() => {
-                  setZoom(zoom === 1 ? 1.5 : zoom === 1.5 ? 2 : 1);
-                  setPan({ x: 0, y: 0 });
-                }}
-              >
-                {zoom === 1 ? "Fit" : Math.round(zoom * 100) + "%"}
-              </button>
-          </div>
+          <PlaybackToolbar time={store.time} duration={duration} playing={store.playing}
+            zoom={zoom} timelineZoom={timelineZoom} timelineSeconds={timelineSeconds} playbackRate={store.playbackRate}
+            onSeek={(time) => store.seek(time)} onPlay={() => store.togglePlayback()}
+            onPlaybackRate={(rate) => store.setPlaybackRate(rate)}
+            onZoom={(value) => { setZoom(value); setPan({ x: 0, y: 0 }); }}
+            onTimelineZoom={setTimelineZoom} />
         </main>
+        <div className={`editor-feedback-overlay ${panel === "annotations" ? "docked" : ""}`}>
+          <FeedbackComposer docked={panel === "annotations"} onDockChange={(next) => openPanel(next ? "annotations" : null)} store={store} strokes={strokes} replyTo={feedbackReplyTo}
+            onSubmitted={() => { changeStrokes([]); setFeedbackReplyTo(null); setDrawing(false); openPanel("feedback"); }} />
+        </div>
         <Timeline
           projectId={data.project.id}
-          preview={data.preview}
+          preview={preview}
+          checkpointId={store.viewedCheckpoint}
           time={store.time}
+          visibleSeconds={timelineSeconds}
           selectedId={store.selection?.id}
           sceneId={scene?.id}
           rangeEnd={rangeEnd ? Number(rangeEnd) : undefined}
-          busy={data.busy}
+          busy={data.busy || viewingHistory}
           onSeek={(time) => store.seek(time)}
           onRange={(start, end) => {
             store.seek(start);
@@ -440,10 +349,17 @@ export function Editor({ initial }: { initial: EditorState }) {
           onScene={selectScene}
           onElement={selectElement}
           onEdit={async (element, change) => {
-            const result = await store.act("timeline", { id: element.id, revision: data.preview.revision, ...change });
+            const result = await store.act("timeline", { id: element.id, revision: preview.revision, ...change });
             if (result) store.select({ ...element, ...change });
           }}
         />
+        <div className="editor-version-panel" hidden={panel !== "history"}>
+          <VersionHistory projectId={data.project.id} versions={data.checkpoints} messages={data.messages}
+            currentId={data.current?.id} selectedId={store.viewedCheckpoint} busy={data.busy}
+            onSelect={(id) => { void store.viewCheckpoint(id); changeStrokes([]); }}
+            onCompare={setCompare}
+            onRestore={async (id) => { if (await store.act("restore", { id })) await store.viewCheckpoint(null); }} />
+        </div>
         <aside className="editor-right" hidden={panel !== "chat" && panel !== "feedback"}>
           <div className="editor-panel-title">
             <strong>
@@ -486,7 +402,7 @@ export function Editor({ initial }: { initial: EditorState }) {
                       onClick={() => {
                         if (
                           entry.revision &&
-                          entry.revision !== data.preview.revision
+                          entry.revision !== preview.revision
                         ) {
                           const previous = data.checkpoints.find((c) =>
                             c.signature?.startsWith(entry.revision!),
@@ -500,7 +416,7 @@ export function Editor({ initial }: { initial: EditorState }) {
                           }
                         } else if (entry.selection)
                           store.select(entry.selection);
-                        setStrokes(entry.strokes || []);
+                        changeStrokes(entry.strokes || []);
                       }}
                     >
                       {entry.selection.name} ·{" "}
@@ -510,7 +426,14 @@ export function Editor({ initial }: { initial: EditorState }) {
                         : ""}
                     </button>
                   )}
-                  <p>{entry.text}</p>
+                  {entry.role === "comment" ? <Markdown text={entry.text || ""} /> : <p>{entry.text}</p>}
+                  {entry.tags && entry.tags.length > 0 && <div className="editor-feedback-tags">{entry.tags.map((id) => {
+                    const label = defaultLabels.find((item) => item.id === id);
+                    return label ? <span key={id} style={{ color: label.color }}>{label.name}</span> : null;
+                  })}</div>}
+                  {entry.visuals?.map((visual) => <video key={visual.file.key} className="editor-feedback-video" controls src={visual.file.url} />)}
+                  {entry.attachments?.map((file) => <a key={file.key} href={file.url} target="_blank" rel="noreferrer">{file.name}</a>)}
+                  {entry.references && entry.references.length > 0 && <div className="editor-message-references">{entry.references.map((reference) => <span key={`${reference.kind}:${reference.id}`} title={`${referenceNames[reference.kind]}: ${reference.label}`}>{reference.label}</span>)}</div>}
                   {entry.options?.map((option) => (
                     <button
                       key={option.id}
@@ -552,7 +475,7 @@ export function Editor({ initial }: { initial: EditorState }) {
                           store.emit();
                           setPrompt(entry.text || "");
                           setReplyTo(entry.id);
-                          setStrokes(entry.strokes || []);
+                          changeStrokes(entry.strokes || []);
                         }}
                       >
                         ✦ Try a fix
@@ -560,8 +483,7 @@ export function Editor({ initial }: { initial: EditorState }) {
                       <button
                         disabled={data.busy}
                         onClick={() => {
-                          setReplyTo(entry.id);
-                          setPrompt("");
+                          setFeedbackReplyTo(entry.id);
                         }}
                       >
                         Reply
@@ -586,7 +508,7 @@ export function Editor({ initial }: { initial: EditorState }) {
               </div>
             )}
           </div>
-          <form
+          {edit && <form
             className="editor-composer"
             onSubmit={(e) => {
               e.preventDefault();
@@ -616,47 +538,27 @@ export function Editor({ initial }: { initial: EditorState }) {
                 </button>
               </small>
             )}
-            <textarea
-              aria-label={edit ? "Message CleanTake" : "Write feedback"}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder={
-                data.busy
-                  ? "Steer CleanTake while it works…"
-                  : edit
-                    ? "Make this title smaller…"
-                    : "What could be better here?"
-              }
-              disabled={data.busy && !edit}
-            />
-            <label className="editor-range">
-              <span><Clock3 size={12} /> Range ends at</span>{" "}
-              <input
-                type="number"
-                min={store.time}
-                max={duration}
-                step=".1"
-                aria-label="Range end"
-                value={rangeEnd}
-                onChange={(e) => setRangeEnd(e.target.value)}
-                placeholder="seconds"
-                disabled={data.busy}
-              />
-            </label>
-            {rangeEnd && edit && (
-              <button
-                type="button"
-                disabled={data.busy}
-                onClick={() =>
-                  setPrompt(
-                    `Trim the selected range from ${stamp(store.time)} to ${stamp(Number(rangeEnd))}. Adjust the remaining scene timing and audio accordingly.`,
-                  )
-                }
-              >
-                Ask CleanTake to trim this range
-              </button>
-            )}
+            <ChatInput value={prompt} references={usedReferences} choices={choices}
+              onChange={setPrompt} onReferencesChange={setReferences} onSubmit={() => void submit()}
+              disabled={viewingHistory || uploading}
+              placeholder={viewingHistory ? "Return to the current version to edit…" : data.busy ? "Steer CleanTake… @ to add context" : "Describe an edit… @ context · / commands"} />
+            {rangeEnd && <div className="context-chip"><Clock3 size={12} />{stamp(store.time)}–{stamp(Number(rangeEnd))}<button type="button" aria-label="Clear selected range" onClick={() => setRangeEnd("")}>×</button></div>}
             <div className="editor-compose-actions">
+              <button type="button" className="editor-attach-assets" aria-label="Attach assets" title="Attach assets" disabled={data.busy || viewingHistory || uploading} onClick={() => upload.current?.click()}><Paperclip size={16} /></button>
+              <input ref={upload} type="file" multiple hidden aria-label="Upload chat assets" onChange={async (event) => {
+                const files = Array.from(event.target.files || []);
+                event.target.value = "";
+                setUploading(true);
+                try {
+                  for (const file of files) {
+                    const saved = await store.upload(file);
+                    const reference = assetReference({ path: saved.path, name: file.name });
+                    setReferences((current) => [...current, reference]);
+                    setPrompt((current) => `${current.trimEnd()} ${reference.token} `.trimStart());
+                  }
+                } catch (error) { store.setError(String(error)); }
+                finally { setUploading(false); }
+              }} />
               <button
                 type="button"
                 disabled={data.busy}
@@ -669,46 +571,12 @@ export function Editor({ initial }: { initial: EditorState }) {
                 className="primary editor-send-button"
                 aria-label={edit ? data.busy ? "Send direction" : "Send to CleanTake" : "Add comment"}
                 title={edit ? data.busy ? "Send direction" : "Send to CleanTake" : "Add comment"}
-                disabled={(!prompt.trim() && !recording) || (data.busy && !edit)}
+                disabled={uploading || viewingHistory || (!prompt.trim() && !recording) || (data.busy && !edit)}
               ><ArrowUp size={18} /></button>
             </div>
-          </form>
+          </form>}
         </aside>
       </div>
-      {history && (
-        <div className="editor-modal-backdrop">
-          <section className="editor-modal">
-            <header>
-              <h2>Version history</h2>
-              <button className="editor-icon-button" aria-label="Close version history" onClick={() => setHistory(false)}><X size={16} /></button>
-            </header>
-            <p>Completed edits and recovery checkpoints.</p>
-            {data.checkpoints.map((cp) => (
-              <div className="editor-history" key={cp.id}>
-                <strong>{cp.label}</strong>
-                <small>{new Date(cp.at).toLocaleString()}</small>
-                <button
-                  onClick={() => {
-                    setCompare(cp.id);
-                    setHistory(false);
-                  }}
-                >
-                  Compare
-                </button>
-                <button
-                  disabled={data.busy}
-                  onClick={async () => {
-                    await store.act("restore", { id: cp.id });
-                    setHistory(false);
-                  }}
-                >
-                  Restore
-                </button>
-              </div>
-            ))}
-          </section>
-        </div>
-      )}
       {sharing && (
         <div className="editor-modal-backdrop">
           <section className="editor-modal">

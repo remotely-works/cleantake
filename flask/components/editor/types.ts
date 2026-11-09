@@ -1,3 +1,11 @@
+export type ChatReference = {
+  kind: "asset" | "annotation" | "version" | "scene" | "layer";
+  id: string;
+  label: string;
+  token: string;
+  description?: string;
+};
+import type { MediaFile, Feedback } from "@/lib/product/types";
 export type Selection = {
   id?: string;
   selector?: string;
@@ -17,6 +25,13 @@ export type Entry = {
   selection?: Selection;
   strokes?: Stroke[];
   recording?: string;
+  recordingMedia?: MediaFile;
+  visuals?: Feedback["visuals"];
+  attachments?: MediaFile[];
+  tags?: string[];
+  anchor?: string;
+  transcript?: string;
+  reviewMoments?: Feedback["reviewMoments"];
   revision?: string;
   replyTo?: string;
   commentId?: string;
@@ -25,6 +40,7 @@ export type Entry = {
   question?: boolean;
   progress?: boolean;
   feedbackId?: string;
+  references?: ChatReference[];
   options?: { id: string; label: string }[];
 };
 export type ElementInfo = Selection & {
@@ -37,6 +53,10 @@ export type ElementInfo = Selection & {
   mediaStart?: number;
   playbackRate?: number;
   text?: string;
+};
+export type Checkpoint = {
+  id: string; at: string; label: string; signature?: string; runId?: string;
+  duration?: number; width?: number; height?: number; engineVersion?: string;
 };
 export type EditorState = {
   project: { id: string; name: string; engineVersion: string; folder?: { id: string; name: string } };
@@ -53,7 +73,7 @@ export type EditorState = {
   run?: { id: string; status: string; text: string; error?: string };
   busy: boolean;
   messages: Entry[];
-  checkpoints: { id: string; at: string; label: string; signature?: string }[];
+  checkpoints: Checkpoint[];
   current?: { id: string };
   assets: { path: string; name: string; type: string }[];
   export?: { at: string; checkpointId: string };

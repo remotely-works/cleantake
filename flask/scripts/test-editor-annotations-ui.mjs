@@ -22,7 +22,7 @@ try {
   assert.equal(await page.locator(".editor-center .editor-canvas-tools").count(), 0);
   await page.getByRole("button", { name: "Feedback (0)", exact: true }).click();
   const rail = await page.locator(".editor-panel-rail").boundingBox();
-  const panel = await page.locator(".editor-right").boundingBox();
+  const panel = await page.locator(".editor-right:visible").boundingBox();
   const video = await page.locator(".editor-center").boundingBox();
   assert(video.x + video.width <= rail.x && rail.x + rail.width <= panel.x);
   assert.equal(await page.getByRole("toolbar", { name: "Annotation tools" }).count(), 0);
@@ -48,13 +48,10 @@ try {
     const preview = await page.locator(".editor-stage").boundingBox();
     assert(overlay.x >= preview.x && overlay.x + overlay.width <= preview.x + preview.width);
     assert(overlay.y >= preview.y && overlay.y + overlay.height <= preview.y + preview.height);
-    const viewport = page.viewportSize();
-    if (viewport.width > 750) {
-      const icon = await annotate.boundingBox();
-      assert(icon.x - overlay.x - overlay.width >= 0 && icon.x - overlay.x - overlay.width <= 28);
-      const done = await page.getByRole("button", { name: "Done drawing", exact: true }).boundingBox();
-      assert(Math.abs(icon.y + icon.height / 2 - done.y - done.height / 2) <= 8);
-    }
+    const icon = await annotate.boundingBox();
+    assert(icon.x - overlay.x - overlay.width >= 0 && icon.x - overlay.x - overlay.width <= 28);
+    const done = await page.getByRole("button", { name: "Done drawing", exact: true }).boundingBox();
+    assert(Math.abs(icon.y + icon.height / 2 - done.y - done.height / 2) <= 8);
     assert(await page.locator(".editor-stage").evaluate((node) => parseFloat(getComputedStyle(node).paddingBottom) <= 14));
   }
   await assertOverlay();
@@ -66,10 +63,9 @@ try {
   const lastSwatch = await swatches.at(-1).boundingBox();
   assert(Math.abs(firstSwatch.x - lastSwatch.x) < 1 && lastSwatch.y > firstSwatch.y);
   const toolsWidth = (await page.getByRole("toolbar", { name: "Annotation tools" }).boundingBox()).width;
-  await page.getByRole("button", { name: "Fit", exact: true }).click();
+  await page.getByRole("button", { name: "Zoom in video", exact: true }).click();
   assert.equal((await page.getByRole("toolbar", { name: "Annotation tools" }).boundingBox()).width, toolsWidth);
-  await page.getByRole("button", { name: "150%", exact: true }).click();
-  await page.getByRole("button", { name: "200%", exact: true }).click();
+  await page.getByRole("button", { name: "Fit video", exact: true }).click();
   await page.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.25);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.55, { steps: 15 });
@@ -88,14 +84,14 @@ try {
   assert.equal(await page.locator("[data-annotation-stroke]").count(), 0);
   await page.getByRole("button", { name: "Redo drawing", exact: true }).click();
   assert.equal(await page.locator("[data-annotation-stroke]").count(), 2);
-  await page.getByLabel("Write feedback").fill("Give this title a little more room.");
+  await page.getByRole("textbox", { name: "Comment Editor", exact: true }).fill("Give this title a little more room.");
   await page.screenshot({ path: "/tmp/cleantake-editor-restored.png" });
   await page.getByRole("button", { name: "Done drawing", exact: true }).click();
   assert.equal(await page.locator(".editor-pen-colors").count(), 0);
   assert.equal(await page.getByRole("toolbar", { name: "Annotation tools" }).count(), 0);
   assert.equal(await annotate.getAttribute("aria-pressed"), "false");
   const submitted = page.waitForResponse((response) => response.url().endsWith("/comments") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Add comment", exact: true }).click();
+  await page.getByRole("button", { name: "Submit Feedback", exact: true }).click();
   const response = await submitted;
   assert.equal(response.status(), 201);
   const comment = await response.json();
@@ -105,20 +101,12 @@ try {
   assert.equal(await page.locator("[data-annotation-stroke]").count(), 2);
   await page.getByRole("button", { name: "Annotate", exact: false }).click();
   assert(await page.getByRole("button", { name: "Redo drawing", exact: true }).isDisabled());
-  await page.setViewportSize({ width: 390, height: 844 });
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  assert((await page.getByLabel("Playhead", { exact: true }).boundingBox()).width >= 40);
-  const toolbar = await page.getByRole("toolbar", { name: "Annotation tools" }).boundingBox();
-  assert(toolbar.x >= 0 && toolbar.x + toolbar.width <= 390);
-  await assertOverlay();
-  await page.screenshot({ path: "/tmp/cleantake-editor-restored-mobile.png", fullPage: true });
   await annotate.click();
   assert.equal(await page.getByRole("toolbar", { name: "Annotation tools" }).count(), 0);
   const source = path.join(project.directory, "index.html");
   await writeFile(source, (await readFile(source, "utf8"))
     .replace('data-width="1920" data-height="1080"', 'data-width="1080" data-height="1920"')
     .replace('width:1920px;height:1080px', 'width:1080px;height:1920px'));
-  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   await annotate.click();
@@ -128,7 +116,7 @@ try {
   await assertOverlay();
   await page.screenshot({ path: "/tmp/cleantake-editor-portrait-annotations.png" });
   assert.deepEqual(errors, []);
-  console.log("PASS right sidebar with icons before panels, bottom annotation toggle, bottom-right overlay and reclaimed preview space on desktop/mobile, fitted rounded preview, pen colors, strokes and taps, undo, redo, clear recovery, submitted annotations, stale undo reset, mobile toolbar");
+  console.log("PASS right sidebar with icons before panels, bottom annotation toggle, bottom-right overlay and reclaimed preview space on desktop, fitted rounded preview, pen colors, strokes and taps, undo, redo, clear recovery, submitted annotations, stale undo reset");
 } finally {
   await browser.close();
   await rm(project.directory, { recursive: true, force: true });

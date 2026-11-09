@@ -1,10 +1,9 @@
 "use client";
-import { transferAttachment } from "@/lib/product/upload";
 import { useCallback, useImperativeHandle, useRef, useState } from "react";
-import { Icon, IconButton, Menu, MenuItem, Pill, useProduct } from "./ui";
+import { Icon, IconButton, Menu, MenuItem, Pill } from "./ui";
 import type { MediaFile, ReviewMoment } from "@/lib/product/types";
 
-type Recorded = {
+export type Recorded = {
   reviewMoments?: ReviewMoment[];
   file: MediaFile;
   transcript: string;
@@ -70,14 +69,21 @@ type Clip = {
   end: number;
   kind: "camera" | "screen";
 };
+export type RecordingServices = {
+  upload: (blob: Blob, name: string, progress: (percent: number) => void) => Promise<MediaFile>;
+  transcribe: (file: MediaFile) => Promise<{ transcript: string; organized: string; segments: { text: string; start: number; end: number }[] }>;
+  notify: (message: string) => void;
+};
 export function Recorder({
   onRecorded,
   onStateChange,
+  services,
 }: {
+  services: RecordingServices;
   onRecorded: (value: Recorded) => void;
   onStateChange?: (active: boolean) => void;
 }) {
-  const { store, notify } = useProduct();
+  const { notify } = services;
   const [phase, setPhase] = useState<"idle" | "starting" | "active" | "saving">(
     "idle",
   );
@@ -103,6 +109,13 @@ export function Recorder({
   const startRef = useRef<
     (kind?: "voice" | "camera" | "screen") => Promise<void>
   >(async () => {});
+  function showPreview(node: HTMLVideoElement, stream: MediaStream) {
+    if (node.srcObject === stream) return;
+    node.srcObject = stream;
+    void node.play().catch((error: DOMException) => {
+      if (error.name !== "AbortError") notify(error.message);
+    });
+  }
   function release() {
     streams.current.forEach((stream) =>
       stream.getTracks().forEach((track) => track.stop()),
@@ -149,10 +162,7 @@ export function Recorder({
     clips.current.push(clip);
     instance.start(250);
     setVisual(kind);
-    if (preview.current) {
-      preview.current.srcObject = videoOnly;
-      void preview.current.play();
-    }
+    if (preview.current) showPreview(preview.current, videoOnly);
     videoOnly.getVideoTracks().forEach(
       (track) =>
         (track.onended = () => {
@@ -187,7 +197,7 @@ export function Recorder({
     setStatus("Saving feedback...");
     try {
       async function upload(blob: Blob, name: string) {
-        return transferAttachment(blob, name, store, (percent) =>
+        return services.upload(blob, name, (percent) =>
           setStatus(`Saving feedback ${percent}%`),
         );
       }
@@ -211,11 +221,7 @@ export function Recorder({
       let segments: NonNullable<Recorded["segments"]> = [];
       try {
         try {
-          const result = await store.mutate<{
-            transcript: string;
-            organized: string;
-            segments: typeof segments;
-          }>("transcribe", "POST", { url: file.url });
+          const result = await services.transcribe(file);
           transcript = result.transcript;
           organized = result.organized;
           segments = result.segments;
@@ -410,7 +416,6 @@ export function Recorder({
                 alt=""
               />
             )}
-            <span className="mobile-record-label">Record Feedback</span>
           </button>
           <Menu label="" icon="ChevronDown" title="Recording Options">
             <MenuItem icon="Mic" onClick={() => setMode("voice")}>
@@ -504,10 +509,7 @@ export function Recorder({
         playsInline
         ref={(node) => {
           preview.current = node;
-          if (node && visualStream.current) {
-            node.srcObject = visualStream.current;
-            void node.play();
-          }
+          if (node && visualStream.current) showPreview(node, visualStream.current);
         }}
       />
     </div>

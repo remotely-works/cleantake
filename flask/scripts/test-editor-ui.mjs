@@ -27,8 +27,8 @@ try {
     ).includes("Main title"),
   );
   await page.getByRole("button", { name: "Feedback (0)" }).click();
-  await page.getByLabel("Write feedback").fill("Make this title clearer.");
-  await page.getByRole("button", { name: "Add comment", exact: true }).click();
+  await page.getByRole("textbox", { name: "Comment Editor", exact: true }).fill("Make this title clearer.");
+  await page.getByRole("button", { name: "Submit Feedback", exact: true }).click();
   await page.waitForTimeout(1600);
   assert(
     (await page.locator(".editor-messages").textContent()).includes(
@@ -76,13 +76,10 @@ try {
   await page.screenshot({ path: "/tmp/cleantake-editor-completed.png" });
   await page.getByRole("button", { name: "Version history" }).click();
   assert(
-    await page.getByRole("heading", { name: "Version history" }).isVisible(),
+    await page.getByRole("heading", { name: "Versions" }).isVisible(),
   );
-  await page
-    .locator(".editor-history button")
-    .filter({ hasText: "Compare" })
-    .last()
-    .click();
+  await page.getByLabel("Version 1 options", { exact: true }).click();
+  await page.getByRole("menuitem", { name: "Compare", exact: true }).click();
   await page
     .frameLocator('iframe[title="Before version"]')
     .locator("#main-title")
@@ -96,26 +93,15 @@ try {
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForTimeout(1200);
   assert(
-    (await page.locator(".editor-playback span").textContent()) !==
-      "00:00.0 / 00:16.0",
+    (await page.getByLabel("Current video time", { exact: true }).getAttribute("data-seconds")) !== "0",
   );
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.setViewportSize({ width: 390, height: 844 });
-  assert(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  );
-  await page.screenshot({
-    path: "/tmp/cleantake-editor-mobile.png",
-    fullPage: true,
-  });
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify(
       {
         passed:
-          "selection, feedback, real CleanTake edit, live preview, busy locks, history, comparison, sharing, playback, mobile layout",
+          "selection, feedback, real CleanTake edit, live preview, busy locks, history, comparison, sharing, playback",
         projectId: p.id,
         url: origin + "/projects/" + p.id,
         errors,

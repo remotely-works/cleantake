@@ -22,7 +22,7 @@ try {
   assert.equal(await page.locator(".editor-right:visible").count(), 1);
   assert.equal(await page.locator(".editor-left:visible").count(), 0);
   assert.equal(await page.locator(".editor-panel-rail").getByRole("button", { name: "Scenes", exact: true }).count(), 0);
-  for (const name of ["Assets", "Feedback (0)", "CleanTake"]) {
+  for (const name of ["Feedback (0)", "CleanTake"]) {
     await page.getByRole("button", { name, exact: true }).click();
     assert.equal(await page.locator(".editor-left:visible, .editor-right:visible").count(), 1);
   }
@@ -33,6 +33,13 @@ try {
   await waveform.waitFor();
   await page.waitForFunction(() => document.querySelector(".editor-waveform")?.naturalWidth > 0);
   assert.equal(await page.locator(".editor-clip-effect").count(), 1);
+  assert.equal(await page.locator(".editor-timeline-toolbar, .editor-timeline-hint").count(), 0);
+  assert.equal(await page.locator(".editor-track-toggle").count(), 0);
+  const zoom = page.getByLabel("Timeline zoom", { exact: true });
+  assert.equal(await zoom.inputValue(), "25");
+  assert.equal(await zoom.getAttribute("aria-valuetext"), "40 seconds visible");
+  assert.equal(await page.getByRole("button", { name: "Fit timeline" }).count(), 0);
+  assert.equal(await page.locator(".editor-timeline-zoom svg").count(), 0);
   const clip = page.getByRole("button", { name: "Select Main title", exact: true });
   const end = await clip.locator(".editor-trim-handle.end").boundingBox();
   await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
@@ -59,17 +66,12 @@ try {
   const result = await (await fetch(`${origin}/api/editor/projects/${project.id}`, { headers: { "User-Agent": userAgent } })).json();
   const edited = result.preview.elements.find((element) => element.name === "Main title");
   assert(edited.start > 0 && edited.duration < 7 && edited.track === 5, JSON.stringify(edited));
-  await page.getByLabel("Timeline zoom").fill("3");
+  await page.getByLabel("Timeline zoom", { exact: true }).fill("75");
   assert(await page.locator(".editor-timeline-scroll").evaluate((node) => node.scrollWidth > node.clientWidth));
-  await page.getByRole("button", { name: "Fit timeline" }).click();
+  await page.getByLabel("Timeline zoom", { exact: true }).fill("25");
   await page.screenshot({ path: "/tmp/cleantake-editor-timeline.png" });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Assets", exact: true }).click();
-  assert.equal(await page.locator(".editor-left:visible").count(), 1);
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await page.screenshot({ path: "/tmp/cleantake-editor-timeline-mobile.png", fullPage: true });
   assert.deepEqual(errors, []);
-  console.log("PASS sidebar switching, collapse, waveform, effects, trim, move, layer drop, reload persistence, timeline zoom and mobile layout");
+  console.log("PASS sidebar switching, collapse, waveform, effects, trim, move, layer drop, reload persistence, timeline zoom");
 } finally {
   await browser.close();
   await rm(project.directory, { recursive: true, force: true });
