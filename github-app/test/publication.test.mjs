@@ -39,7 +39,7 @@ test('PR comments identify the default voice and link to hosted video without at
   assert.equal(profile.voice, 'SAz9YHcvj6GT2YYXdXww');
   assert.match(videoComment({ ...job, status: 'queued' }), /generate River's narration/);
   assert.match(videoComment(job), /River narration/);
-  assert.ok(videoComment(job).includes(`[Watch the one-minute video](${job.watchUrl})`));
+  assert.ok(videoComment(job).includes(`[Watch the ${profile.duration}-second video](${job.watchUrl})`));
   assert.doesNotMatch(videoComment(job), /data:video|!\[/);
 });
 

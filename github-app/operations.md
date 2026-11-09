@@ -3,8 +3,9 @@
 ## Active pilot
 
 Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates this Mac.
-The profile is fixed: one 60-second, 1920×1080 light-theme draft, English, the default ElevenLabs River
-voice, no music, and one thumbnail. This is a separate app, not a plugin hook or GitHub Action.
+Automatic jobs default to one 30-second, 1920×1080 light-theme draft, English, the default ElevenLabs River
+voice, no music, and one thumbnail. Tagged requests can select 30 or 60 seconds, light or dark theme,
+a title, and editorial focus; see `manual-triggers.md`. This is a separate app, not a plugin hook or GitHub Action.
 
 The app needs Pull requests write, metadata read, and Issues read for comment webhooks.
 Posting tokens still request only Pull requests write. Jan's local `gh` session reads the private PR
@@ -124,7 +125,7 @@ for its working response. Closed and fork PR requests fail without making model 
 Run `npm run check` in `github-app/`; run `claude plugin validate . --strict` and `git diff --check`
 from the repository root.
 A real smoke check uses **Generate draft** for an existing PR. A full event check opens a fresh PR,
-then confirms the bot comment, source SHA, hosted poster, 60-second playback with audio, and download.
+then confirms the bot comment, source SHA, hosted poster, 30-second playback with audio, and download.
 `/health` alone proves none of those outcomes. Do not use fabricated media to claim production passed.
 
 The authenticated `/api/jobs` routes are internal to the Mac runner. The local page proxies status and

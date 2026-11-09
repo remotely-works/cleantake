@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { environment, profile, run, voiceKey } from "./runtime.mjs";
-import { voiceRoom } from "./composition.mjs";
+import { environment, profile as defaultProfile, run, voiceKey } from "./runtime.mjs";
+import { videoTiming } from "../src/video-request.mjs";
 
-export async function narration(project, scenes) {
+export async function narration(project, scenes, selectedProfile = defaultProfile) {
+  const profile = selectedProfile;
+  const { voiceRoom } = videoTiming(profile.duration);
   const folder = join(project, "audio/a");
   await mkdir(join(folder, "raw"), { recursive: true });
   const key = await voiceKey();

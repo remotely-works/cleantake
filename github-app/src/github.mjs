@@ -31,16 +31,19 @@ export async function installationToken(job, env, signal) {
 }
 
 export function videoComment(job) {
+  const selected = job.profile ?? profile;
   const request = job.trigger ? `\n\nRequested by @${job.trigger.login}: [manual trigger](${job.trigger.url}).` : "";
   if (job.error) return `${marker(job)}\n### Video generation failed\nI couldn't finish this request while ${String(job.failureStage ?? "generating the video").toLowerCase()}.\n\n${failureBlock(job.error)}\n\nSource: \`${job.headSha.slice(0, 12)}\`. Fix the cause, then post a new \`@cleantake\` comment to retry the current PR head.${request}`;
-  if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n[Watch the one-minute video](${job.watchUrl})\n\n${profile.narrator} narration · ${profile.theme} theme · ${profile.music ? "Music" : "No music"}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${request}`;
+  if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n[Watch the ${selected.duration}-second video](${job.watchUrl})\n\n${selected.narrator} narration · ${selected.theme} theme · ${selected.music ? "Music" : "No music"}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${request}`;
   const configuration = [
-    `theme: ${profile.theme}`, `duration_seconds: ${profile.duration}`,
-    `resolution: ${profile.width}x${profile.height}`, `language: ${profile.language}`,
-    `narrator: ${profile.narrator}`, `music: ${profile.music}`,
+    `theme: ${selected.theme}`, `duration_seconds: ${selected.duration}`,
+    `resolution: ${selected.width}x${selected.height}`, `language: ${selected.language}`,
+    `narrator: ${selected.narrator}`, `music: ${selected.music}`,
+    ...(job.request?.title ? [`title: ${JSON.stringify(job.request.title)}`] : []),
+    ...(job.request?.focus ? [`focus: ${JSON.stringify(job.request.focus)}`] : []),
     `planning_model: ${planning.model}`, `reasoning_effort: ${planning.reasoningEffort}`,
   ].join("\n");
-  return `${marker(job)}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate ${profile.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.${request}`;
+  return `${marker(job)}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate ${selected.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.${request}`;
 }
 
 export function supersededFailure(comment, job, appId, latestUrl) {
@@ -49,7 +52,7 @@ export function supersededFailure(comment, job, appId, latestUrl) {
   const original = comment.body?.match(/<!-- cleantake:original-failure -->\n([\s\S]*)\n<!-- \/cleantake:original-failure -->/)?.[1] ?? comment.body;
   if (!/^<!-- cleantake:video(?::request-\d+)? -->\n### Video generation failed\n/.test(original ?? "")
     || original.startsWith(`${marker(job)}\n`)) return null;
-  return `### Earlier attempt — superseded by a successful video\n[Watch the latest video](${job.watchUrl}) · [Successful request](${latestUrl})\n\nSource: \`${job.headSha.slice(0, 12)}\` · ${profile.narrator} narration. The failure below belongs to an earlier attempt.\n\n<details>\n<summary>Earlier failure details</summary>\n\n<!-- cleantake:original-failure -->\n${original}\n<!-- /cleantake:original-failure -->\n</details>`;
+  return `### Earlier attempt — superseded by a successful video\n[Watch the latest video](${job.watchUrl}) · [Successful request](${latestUrl})\n\nSource: \`${job.headSha.slice(0, 12)}\` · ${(job.profile ?? profile).narrator} narration. The failure below belongs to an earlier attempt.\n\n<details>\n<summary>Earlier failure details</summary>\n\n<!-- cleantake:original-failure -->\n${original}\n<!-- /cleantake:original-failure -->\n</details>`;
 }
 
 async function graphql(query, variables, token, signal) {

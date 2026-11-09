@@ -40,7 +40,7 @@ Jan's Mac runs the control page and queue poller as user LaunchAgent `works.remo
 setup, private storage, logs, and stop commands are in [`github-app/operations.md`](github-app/operations.md).
 For foreground development, stop the service before `npm start`. Its ChatGPT button delegates to
 `codex login`; the page never receives OAuth tokens.
-`npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real one-minute draft and thumbnail
+`npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail
 under `.cleantake/` using the core project CLI. It retains paid narration and freezes sources normally.
 
 ## AI Bridge boundary

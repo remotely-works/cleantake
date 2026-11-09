@@ -10,11 +10,12 @@ Post this as normal text in the PR's **Conversation** tab:
 access to the enabled repository. The pilot supports only open, private, same-repository PRs in
 `remotely-works/cleantake`.
 
-## One request, not a chat
+## One request per comment
 
-A mention requests the current PR head. The app fetches that head from GitHub; it does not take a
-revision or settings from the comment. Extra text is not a prompt. The profile stays fixed at one
-60-second, 1920×1080 light-theme video, English, River narration, no music, and a matching thumbnail.
+A mention requests the current PR head, which the app fetches from GitHub. The comment can provide
+duration, theme, title, focus, and editorial instructions as shown below; it cannot choose another
+revision, execute tools, or override the repository allowlist. The default is one 30-second,
+1920×1080 light-theme video, English, River narration, no music, and a matching thumbnail.
 Planning uses `gpt-6.1-sol` with medium reasoning through Jan's Codex-managed ChatGPT login.
 
 The app posts one response for the request:
@@ -35,7 +36,7 @@ Pushing commits does **not** request another video. Post a new mention to reques
 Editing an old comment does not create a request. Redelivering its webhook also does not create a
 request, even if the PR head changed after the original comment.
 
-Each new trigger comment has a separate job and response. An unchanged head reuses retained media;
+Each new trigger comment has a separate job and response. An unchanged head, base, and request reuses retained media;
 notification retries do not rerun paid generation. If the source changes during generation or
 publication, the job stops rather than presenting a film as a review of the new head.
 
@@ -66,3 +67,22 @@ ChatGPT connection, queue, retained media, and private-storage recovery steps.
 
 The watch link needs no GitHub login. Anyone holding it can view until its seven-day expiry.
 Do not publish viewing capabilities, storage links, credentials, or private runner diagnostics.
+
+## Request changes
+
+Automatic PR videos default to 30 seconds, light theme, River narration, and no music.
+A writer can request a new version without changing the PR head:
+
+```text
+@cleantake
+Duration: 30s
+Theme: dark
+Title: Retry policy explained
+Focus: Explain the retry limit and the final failure state.
+```
+
+Duration accepts 30 or 60 seconds; theme accepts light or dark. The title is preserved
+exactly. Focus and additional prose guide the planner within the PR evidence; they
+do not authorize tools or unsupported factual claims. The voice remains River.
+Every request has its own reply and a cache identity including its settings and base
+revision, so a requested change cannot silently reuse an earlier video.

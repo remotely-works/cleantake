@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { requestCodexJSON } from './codex-bridge.mjs';
 import { filmRequest, validateFilm } from './film-plan.mjs';
+import { normalizeRequest } from './video-request.mjs';
 
 /** Optional private hosted planning API. Only the bridge host signs in to ChatGPT. */
 export async function plannerAPI(request, env) {
@@ -30,6 +31,8 @@ export async function plannerAPI(request, env) {
   if (!Number.isSafeInteger(context.number) || context.number < 1 || typeof context.title !== 'string'
     || !Array.isArray(context.skipped) || !Array.isArray(context.files) || !context.files.length || context.files.length > 60
     || context.files.some(file => typeof file?.path !== 'string' || typeof file.patch !== 'string')) return json({ error: 'Invalid PR context.' }, 400);
+  try { context.videoRequest = normalizeRequest(context.videoRequest); }
+  catch (error) { return json({ error: error.message }, 400); }
   let stage = 'request';
   try {
     const { prompt, schema } = filmRequest(context);

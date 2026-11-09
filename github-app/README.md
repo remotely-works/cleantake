@@ -3,7 +3,7 @@
 This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
-A new private, same-repository PR in the Cleantake pilot queues a one-minute video on Jan's Mac.
+A new private, same-repository PR in the Cleantake pilot queues a 30-second video on Jan's Mac.
 The app updates its bot comment with a private, seven-day viewing link when the draft is ready.
 The Mac reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
@@ -78,7 +78,7 @@ See [Codex's private CI authentication guide](https://learn.chatgpt.com/codex/au
 ## Manual PR video
 
 From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>`.
-It produces one 60-second, light, 1080p draft with the default ElevenLabs River voice and no music.
+It produces one 30-second, light, 1080p draft with the default ElevenLabs River voice and no music.
 The ChatGPT step receives bounded patches with tools disabled; trusted templates and Cleantake's
 existing `init`, `seal`, `render`, and `thumbnail` commands create the actual film.
 Each scene's shot follows its evidence: a removed or added patch line becomes a diff (the old line is struck

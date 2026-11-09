@@ -57,7 +57,8 @@ export function startRunner() {
           job.progress = message;
           return cloud(`/api/jobs/${job.id}/progress`, { leaseId: job.leaseId, progress: message });
         };
-        const receipt = await produceVideo(job.repository, job.number, job.headSha, progress);
+        const receipt = await produceVideo(job.repository, job.number, job.headSha, progress,
+          { duration: job.profile?.duration, theme: job.profile?.theme, ...job.request });
         await progress("Uploading the private video and thumbnail");
         const result = await uploadVideo(receipt);
         await progress("Publishing the video link");
