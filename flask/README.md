@@ -80,11 +80,10 @@ npm run test:media
 npm run test:native
 npm run test:annotations
 npm run test:review-ui
-npm run test:review-mobile
 npm run test:recording-ui
 ```
 
-Tests create their own items and remove them. Evidence is saved in `../evidence/clone/`. REA scenarios and their retained results are there too. The desktop, mobile and recording UI checks complete 75 REA steps against the production Next.js server with zero console errors. Browser recording tests use synthetic audio and canvas tracks; no microphone, camera or real screen content was recorded.
+Tests create their own items and remove them. Evidence is saved in `../evidence/clone/`. REA scenarios and their retained results are there too. The editor and review UI are desktop-only. Desktop and recording UI checks cover feedback, playback and persistence. Browser recording tests use synthetic audio and canvas tracks; no microphone, camera or real screen content was recorded.
 
 The upload and annotation comparison is in `../evidence/clone/upload-annotation/comparison.html`, with live Flask captures and matching 1280 × 800 shared-review screenshots. This verifies the tested upload, drawing, timestamp, seek and reload workflow. Header and feedback-control styling still differ. To regenerate local screenshots after the regression checks, run `node scripts/capture-upload-annotation.mjs` followed by `node scripts/capture-shared-review.mjs`. These capture scripts retain a named proof asset for inspection.
 

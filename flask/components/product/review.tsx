@@ -790,18 +790,6 @@ export function Review({
               setMuted((value) => !value);
             }}
           />
-          <IconButton
-            icon="Undo2"
-            label="Back"
-            className="mobile-only mobile-back"
-            onClick={() => seek(time - 5)}
-          />
-          <IconButton
-            icon="Redo2"
-            label="Forward"
-            className="mobile-only mobile-forward"
-            onClick={() => seek(time + 5)}
-          />
           <Menu label="" icon="SlidersHorizontal" title="View Options">
             {["Fit", "Fill", "Original"].map((value) => (
               <MenuItem key={value} onClick={() => setFit(value)}>
@@ -837,7 +825,6 @@ export function Review({
       style={
         {
           "--feedback-width": selected ? "500px" : "360px",
-          "--mobile-media-height": `calc((100vw - 33px) / ${mediaDimensions[version.id] ? mediaDimensions[version.id].width / mediaDimensions[version.id].height : version.width / (version.height || 1) || 16 / 9} + 8px)`,
         } as CSSProperties
       }
       className={`review ${feedbackOpen || draftDocked ? "with-feedback" : ""} ${versionsOpen ? "with-versions" : ""} ${draftDocked ? "with-draft" : ""} ${selected ? "with-selected" : ""}`}
@@ -1008,15 +995,6 @@ export function Review({
         <div
           className={`review-feedback-heading ${draftDocked ? "draft-heading" : ""}`}
         >
-          <button
-            className="mobile-feedback-title"
-            onClick={() => {
-              setDraftDocked(false);
-              setFeedbackOpen(true);
-            }}
-          >
-            Feedback
-          </button>
           {draftDocked && (
             <>
               <IconButton
@@ -1027,10 +1005,8 @@ export function Review({
               <span className="draft-heading-title">Add Feedback</span>
             </>
           )}
-          {!draftDocked && (
-            <div
-              className={`feedback-navigation ${!feedbackOpen ? "mobile-only" : ""}`}
-            >
+          {!draftDocked && feedbackOpen && (
+            <div className="feedback-navigation">
               {selected ? (
                 <button onClick={clearComment}>
                   <Icon name="ArrowLeft" size={14} />
@@ -1684,9 +1660,9 @@ export function Review({
             />
           </div>
         )}
-        {
+        {(feedbackOpen || draftDocked) && (
           <aside
-            className={`feedback-column ${draftDocked ? "draft-background" : ""} ${!feedbackOpen && !draftDocked ? "mobile-only" : ""}`}
+            className={`feedback-column ${draftDocked ? "draft-background" : ""}`}
           >
             <div className="feedback-list">
               {(selected ? [selected] : feedback).map((comment) => (
@@ -1721,7 +1697,7 @@ export function Review({
               )}
             </div>
           </aside>
-        }
+        )}
       </div>
       <div className="review-player-bottom">
         {controls(version)}

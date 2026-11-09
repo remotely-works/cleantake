@@ -121,7 +121,7 @@
     },
     {
       "type": "paragraph",
-      "text": "One more honest note: Flask is web-based and desktop-focused today, with mobile on the way. If your review workflow lives on a phone, check back."
+      "text": "Flask is web-based and desktop-only. Use a desktop browser for your review workflow."
     },
     {
       "type": "heading",

@@ -391,7 +391,7 @@ try {
       await page.goto(`${origin}/s/${publicLink.id}`);
       await page.locator("audio").waitFor();
       assert.equal(await page.getByLabel("Shared feedback").count(), 0);
-      for (const width of [390, 1280]) {
+      for (const width of [1280, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         assert(
           await page.evaluate(
@@ -401,7 +401,7 @@ try {
       }
       assert.deepEqual(errors, []);
       pass(
-        "Browser: approval, audio playback/seek, inbox, zoom/pan/reset, shared review and responsive layout",
+        "Browser: approval, audio playback/seek, inbox, zoom/pan/reset, shared review and desktop layout",
       );
     } finally {
       await browser.close();

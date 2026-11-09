@@ -36,7 +36,6 @@ fixture.append(
   "review-ui-regression.mp4",
 );
 const uploaded = await api("/api/upload", "POST", fixture);
-const mobile = process.env.TEST_VIEWPORT === "mobile";
 const actions = [];
 function step(id, action, selector, extra = {}) {
   actions.push({
@@ -51,10 +50,10 @@ function wait(id, selector) {
   step(id, "wait_for", selector, { state: "visible", timeout_ms: 10000 });
 }
 const editor = '.floating-composer [aria-label="Comment Editor"]';
-wait("ready", mobile ? '[aria-label="Type Feedback"]' : editor);
-step("focus", "click", mobile ? '[aria-label="Type Feedback"]' : editor);
+wait("ready", editor);
+step("focus", "click", editor);
 wait(
-  mobile ? "focused_mobile_editor" : "focused_compact",
+  "focused_compact",
   ".composer.active:not(.has-draft)",
 );
 step("draft", "fill", editor, {
@@ -64,12 +63,10 @@ step("select_all", "press", editor, { key: "Meta+a" });
 step("bold", "press", editor, { key: "Meta+b" });
 step("collapse_selection", "press", editor, { key: "ArrowRight" });
 wait("formatted", ".composer .tiptap strong");
-if (!mobile) {
-  step("expand", "click", '[aria-label="Expand Feedback Editor"]');
-  wait("docked", ".composer.docked .tiptap strong");
-  step("collapse", "click", '[aria-label="Back to Feedback"]');
-  wait("draft_preserved", ".floating-composer:not(.docked) .tiptap strong");
-}
+step("expand", "click", '[aria-label="Expand Feedback Editor"]');
+wait("docked", ".composer.docked .tiptap strong");
+step("collapse", "click", '[aria-label="Back to Feedback"]');
+wait("draft_preserved", ".floating-composer:not(.docked) .tiptap strong");
 step("commands", "click", '.floating-composer [aria-label="Open Add Menu"]');
 wait("command_menu", '[aria-label="Command Menu"]');
 step("label", "click", '.editor-suggestions button:has-text("Important")');
@@ -79,24 +76,11 @@ step("heading_option", "press", editor, { key: "ArrowDown" });
 step("list_option", "press", editor, { key: "ArrowDown" });
 step("apply_list", "press", editor, { key: "Enter" });
 wait("list_applied", ".composer .tiptap ul li");
-if (mobile) {
-  step(
-    "anchor_options",
-    "click",
-    '.composer-author summary[title="Feedback Timestamp"]',
-  );
-  step(
-    "general_anchor",
-    "click",
-    '.composer-author [role="menuitem"]:has-text("General Comment")',
-  );
-} else {
-  step(
-    "general_anchor",
-    "click",
-    '.anchor-segments button:has-text("General")',
-  );
-}
+step(
+  "general_anchor",
+  "click",
+  '.anchor-segments button:has-text("General")',
+);
 step("submit", "click", '.floating-composer [aria-label="Submit Feedback"]');
 wait("saved_feedback", ".feedback-card .markdown strong");
 step("reply", "click", '.feedback-actions button:has-text("Reply")');
@@ -113,8 +97,8 @@ step("reload", "goto", null, {
   wait_until: "load",
   timeout_ms: 20000,
 });
-wait("reloaded", mobile ? '[aria-label="Type Feedback"]' : editor);
-if (!mobile) step("open_feedback", "click", '[aria-label="Show Feedback"]');
+wait("reloaded", editor);
+step("open_feedback", "click", '[aria-label="Show Feedback"]');
 wait(
   "persisted_feedback",
   '.feedback-card:has-text("Composer regression draft")',
@@ -129,8 +113,8 @@ const scenario = {
   start_url: { url: `${origin}/a/${uploaded.asset.id}` },
   environment: {
     viewport: {
-      width: mobile ? 390 : 1280,
-      height: mobile ? 844 : 800,
+      width: 1280,
+      height: 800,
       device_scale_factor: 1,
     },
   },
@@ -141,7 +125,7 @@ const scenario = {
     events: ["console"],
   },
 };
-const prefix = mobile ? "qa-review-ui-mobile" : "qa-review-ui";
+const prefix = "qa-review-ui";
 const scenarioPath = new URL(`${prefix}-scenario.json`, evidence);
 const resultPath = new URL(`${prefix}-result.json`, evidence);
 await writeFile(scenarioPath, JSON.stringify(scenario, null, 2) + "\n");
@@ -195,9 +179,9 @@ try {
     ),
   );
   const checks = [
-    mobile ? "Mobile record and text layout" : "Compact focused editor",
+    "Compact focused editor",
     "Rich text keyboard formatting",
-    ...(mobile ? [] : ["Dock and undock preserve draft"]),
+    "Dock and undock preserve draft",
     "Slash menu keyboard commands",
     "Label selection",
     "General anchor",
@@ -208,7 +192,7 @@ try {
   ];
   await writeFile(
     new URL(
-      mobile ? "review-ui-mobile-results.json" : "review-ui-results.json",
+      "review-ui-results.json",
       evidence,
     ),
     JSON.stringify(

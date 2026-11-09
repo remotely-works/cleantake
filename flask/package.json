@@ -22,7 +22,6 @@
     "db:migrate": "node scripts/setup-local.mjs",
     "db:import:legacy": "node scripts/migrate-legacy.mjs",
     "test:review-ui": "node scripts/test-review-ui.mjs",
-    "test:review-mobile": "TEST_VIEWPORT=mobile node scripts/test-review-ui.mjs",
     "test:recording-ui": "node scripts/test-review-recording.mjs"
   },
   "dependencies": {
