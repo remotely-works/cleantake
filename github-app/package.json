@@ -16,6 +16,6 @@
     "wrangler": "4.156.2"
   },
   "dependencies": {
-    "@remotely-works/ai-bridge": "github:remotely-works/ai-bridge#d3b8b98244109006dab8528b83e5ea2d52ff1697"
+    "@remotely-works/ai-bridge": "github:remotely-works/ai-api-sub-bridge#7196bf8a7898f23371ae654f9d79588265f83bcf"
   }
 }

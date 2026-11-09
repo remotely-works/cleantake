@@ -45,7 +45,7 @@ under `.cleantake/` using the core project CLI. It retains paid narration and fr
 
 ## AI Bridge boundary
 
-The separate `remotely-works/ai-bridge` repo owns the generic host API, web-safe client,
+The separate `remotely-works/ai-api-sub-bridge` repo owns the generic host API, web-safe client,
 Codex login/execution, setup CLI, local service, and stable networking. This repo pins
 its client package and owns PR policy, evidence, film planning/validation, rendering,
 and publishing. Do not duplicate the host runtime or use a sibling checkout path.

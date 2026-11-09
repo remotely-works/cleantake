@@ -93,7 +93,7 @@ It does not publish by itself. The automatic runner calls the same producer for 
 
 ## Private Codex bridge
 
-The app can call [AI Bridge](https://github.com/remotely-works/ai-bridge), a separate
+The app can call [AI API Sub Bridge](https://github.com/remotely-works/ai-api-sub-bridge), a separate
 host service. Only that host runs Codex and signs into ChatGPT. Repository installers
 and CleanTake's hosted app do not sign in with ChatGPT.
 
@@ -106,7 +106,7 @@ CleanTake imports `@remotely-works/ai-bridge/client` from a full commit pinned i
 `package.json` and the lockfile. `npm ci` requires GitHub access to that private repo.
 There is no sibling-checkout dependency and no local path to the bridge's code.
 Set up the host using the bridge repo's instructions; configure a stable HTTPS origin
-using its [networking guide](https://github.com/remotely-works/ai-bridge/blob/main/docs/networking.md).
+using its [networking guide](https://github.com/remotely-works/ai-api-sub-bridge/blob/main/docs/networking.md).
 A cloud app cannot reach the host through `127.0.0.1`.
 
 Choose one server-side configuration:
@@ -216,3 +216,8 @@ and installation tokens are not logged by the app.
 - [GitHub's webhook app tutorial](https://docs.github.com/en/apps/creating-github-apps/writing-code-for-a-github-app/building-a-github-app-that-responds-to-webhook-events)
 - [Webhook delivery guidance](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks)
 - [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+PR comments contain a link to the Cloudflare Worker’s `/watch/<job-id>` page.
+The MP4 and thumbnail stay in private Supabase storage and play through signed URLs;
+they are never attached to the GitHub comment. GitHub attachment size limits therefore
+do not apply. Storage retains its separate 49 MB artifact limit.
