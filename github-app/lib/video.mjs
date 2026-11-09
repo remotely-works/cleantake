@@ -76,6 +76,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     },
   });
   await checkCopy(project, context);
+  await progress("Freezing the film and validating its shots and end card");
   let batch;
   const state = JSON.parse(await readFile(join(project, "project.json"), "utf8"));
   const latest = state.batches.at(-1);
