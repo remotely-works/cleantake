@@ -78,7 +78,9 @@ validator cannot prove that the visuals obey a brand, message, or camera-directi
 
 By default, `metadata/concepts.json` contains only `a`; a selected edit contains only its selected candidate
 ID. Explicit variants contain exactly `a`, `b`, `c`, and `d`. Each has a title, an approach,
-short honest-read review, and cast when speech is used. This is a visible creative brief, not hidden reasoning.
+short honest-read review, a `pack` (`packs.md`), a `shots` list with one shot per scene
+(`motion-vocabulary.md`), a `cta` (`cta.md`), and cast when speech is used. `seal` rejects a candidate missing `pack`, `shots`, or `cta`; it warns when
+`candidates/<c>.motion.json` is absent and when an installed catalog block is suppressed or outside the pack. This is a visible creative brief, not hidden reasoning.
 
 The following example is for explicitly requested variants; the default needs only one entry.
 
@@ -88,24 +90,36 @@ The following example is for explicitly requested variants; the default needs on
     "title":"The result first",
     "approach":"Show four finished alternatives before explaining how the brief becomes them.",
     "honest_read":"The payoff appears at 0.4s; remove the long setup; each later reveal adds evidence.",
+    "shots":["Real product walkthrough","Callout on the product","Big number"],
+    "pack":"product",
+    "cta":{"kind":"try","line":"Try it in any repository","target":"/plugin install cleantake --marketplace remotely-works/cleantake","evidence":"README.md § Install"},
     "casting":{"direction":"conversational", "speakers":{"host":"Caleb","guest":"Maisie"}}
   },
   "b": {
     "title":"Before and after",
     "approach":"Contrast a single take with a four-way review and selection.",
     "honest_read":"Show the difference before the feature names.",
+    "shots":["Before / after, side by side","Big number"],
+    "pack":"product",
+    "cta":{"kind":"try","line":"Try it in any repository","target":"/plugin install cleantake --marketplace remotely-works/cleantake","evidence":"README.md § Install"},
     "casting":{"direction":"conversational", "speakers":{"host":"Caleb","guest":"Maisie"}}
   },
   "c": {
     "title":"Follow a revision",
     "approach":"Change one opening while the rest of the selected film stays fixed.",
     "honest_read":"The unchanged film gives immediate context for the opening choice.",
+    "shots":["Real product walkthrough","Flow of steps"],
+    "pack":"product",
+    "cta":{"kind":"try","line":"Try it in any repository","target":"/plugin install cleantake --marketplace remotely-works/cleantake","evidence":"README.md § Install"},
     "casting":{"direction":"conversational", "speakers":{"host":"Caleb","guest":"Maisie"}}
   },
   "d": {
     "title":"A question and proof",
     "approach":"A teammate asks for a change; the demonstration answers with actual outputs.",
     "honest_read":"Keep the question short and spend the time on visible proof.",
+    "shots":["Conversation","Terminal proof"],
+    "pack":"product",
+    "cta":{"kind":"try","line":"Try it in any repository","target":"/plugin install cleantake --marketplace remotely-works/cleantake","evidence":"README.md § Install"},
     "casting":{"direction":"conversational", "speakers":{"host":"Caleb","guest":"Maisie"}}
   }
 }
@@ -137,7 +151,7 @@ files or metadata; exclusion rules are not secret detection.
 Each candidate has a browser check and a playable MP4 with hashes, fps, dimensions, duration, and audio-stream
 count. After rendering, the agent completes the required creative thumbnail pass in `thumbnails.md`, using
 `video_project.py thumbnail`. This freezes post-render thumbnail sources separately, exports a matching JPG,
-and packages `<candidate>.share.mp4` with that image as the first frame. The review uses packaged videos
+and packages `<repo>-<video-type>-<title>.mp4` with that image as the first frame. The review uses packaged videos
 and completes only when every candidate has a thumbnail. Original renders remain unchanged; selection pins
 both originals and presented packages. Rendering checks and encodes the same rebased temporary index, not the live working tree. A rerun skips
 unchanged, completed renders and resumes the missing ones only with the original fps and quality. It refuses
@@ -232,20 +246,47 @@ changes to existing unrelated files. Its one or four outputs are full-film conte
 snippets. To change the slot length and retime the rest, request a full-video batch. A scene selection becomes
 the next full-film parent, with the original parent retained in its batch manifest.
 
+## Pacing, picture checks, and reference films
+
+After each render, `measure events` on the MP4 writes `history/batches/<batch>/<c>-pacing.json` and prints the
+median and longest still stretch, excluding the last 4 s. Over 4 s median or 8 s longest is reported as a
+slideshow. When `metadata/reference/*.json` exists, the film's shot length and cut rate print beside each
+reference's.
+
+`seal --picture-unchanged-from <batch>` marks a technical revision. `render` runs `diff` between that batch's
+render of the same candidate and the new one, requires SSIM mean 0.995, 5th percentile 0.98, and worst-cell
+0.95 with matching duration and cuts, and ignores sound. The result is stored in the render receipt; a failed
+check blocks thumbnails and review. Comparison sheets go to `out/reviews/<batch>/<c>/picture/`.
+
+`video_project.py reference "$PROJECT" <video> [--name] [--note] [--move START,END,X,Y,W,H ...]` writes
+`metadata/reference/<name>.json`: the frame, pacing, shots, cuts per minute, look, and each measured move's
+timing and closest GSAP ease. The video stays where it is; the record keeps its path and SHA-256.
+
+## Check findings, review sheets, and motion assertions
+
+`render` stages each candidate as the engine's root `index.html` and copies `candidates/<c>.motion.json`, when
+present, to `index.motion.json`, so `check` asserts its motion intent in root-timeline seconds. Every check
+warning or error is saved to `history/batches/<batch>/<c>-findings.json` and printed. After each render, the
+engine's `snapshot --review` writes the beat sheet, seam strips, and phone sheet to `out/reviews/<batch>/<c>/`.
+
 ## Studio and delivery
 
 ```bash
-$PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate b --port <free-port>
+$PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate b
 $PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution landscape-4k
 ```
 
-Studio runs from `out/studio/<batch-id>-<candidate>/`, separate from immutable archives. It uses HTML timing.
-Copy approved edits back into working candidates and seal another creative batch; no tool overwrites edits
-from a metadata timeline. Stop the owned preview with `"$HF" preview <printed-review-directory> --stop`.
+Studio runs from `out/studio/<delivery-name>-<batch-suffix>/`, separate from immutable archives, and uses HTML
+timing. `studio` opens the browser (`--no-open` to skip), verifies the server answers, and prints the
+`#project/<name>` URL. Studio stamps `data-hf-id` attributes on the HTML it opens; `studio --changes` ignores
+them and lists only real edits against the sealed batch, flagging root edits that belong in
+`candidates/<c>.html`. Copy approved edits back into working candidates and seal another creative batch; no
+tool overwrites edits from a metadata timeline. Stop the server with `studio --stop`.
 Final renders only the recorded selection, in delivery quality, to a new timestamped path. It then captures
 the selected frozen thumbnail source at delivery size and writes a matching JPG beside the MP4. The delivery
 MP4 replaces exactly its first frame with that image, without changing duration or audio timing. The original
-encode stays in `<delivery-id>.render.mp4`; deliver the packaged `<delivery-id>.mp4`. The receipt records
+encode stays in `<name>.render.mp4`; deliver `<repo>-<video-type>-<title>.mp4`.
+Each delivery has its own folder under `out/final/<delivery-id>/`, so revisions keep their earlier files. The receipt records
 original and packaged hashes, the first-frame treatment, and thumbnail provenance. Omit resolution to use the authored canvas; use
 portrait-4k for a portrait composition. Do not encode a long final without approval. Existing batches without
 thumbnails must finish the post-render pass before review, selection, or final delivery.

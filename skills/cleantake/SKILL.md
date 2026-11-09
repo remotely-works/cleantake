@@ -85,6 +85,11 @@ Ask about theme, video type, voice, and music together. Skip anything the user
 already answered. Ask about length separately: **30s · 1min · 2min · 3min**, or a custom length.
 With `/cleantake default-auto`, ask only if you need an answer to continue, such as when the chosen voice is unavailable.
 See `references/video-types.md` and `references/voice.md`. Record language, total length, and frame in the brief.
+In `/cleantake`, read the evidence first, then ask three questions in one round: **length**, **Visual approach**
+(the two or three packs from `references/packs.md` that fit, each with one line on how it would feel, plus the
+`video_project.py gallery` page so they can watch each pack), and **Call to action** (two
+or three kinds with the real command or URL in each option, from `references/cta.md`; best fit first and
+recommended). When the user describes motion loosely, name it from the vocabulary first.
 
 Casting has three independent axes: speaker count, voice direction, and specific voices. Each is automatic or
 user-locked, in any combination. Lock two speakers and let the voices vary, or lock one host voice and cast
@@ -113,6 +118,9 @@ between stages, then show the video and thumbnail for approval.
 | Narration | ElevenLabs, one speaker, Darian (`gOupLcAkjEnguROwi4oS`) |
 | Voice direction | Calm, conversational technical explanations |
 | Music | None |
+| Visual approach | The pack for the video type (`packs.md`: `developer` for changes, `product` for explainers, `launch` for teasers, `editorial` for non-technical updates) and a shot per scene from the evidence, recorded as AI |
+| Call to action | **Try it**: the real URL, package, or command to try the product, from the README; for a change video, how to get that change. A repository's own CTA instructions win (`cta.md`) |
+| Review | `check` warnings fixed or justified, review sheets read, then the film opened in Studio |
 
 Darian is an American male baritone. Follow `voice.md` to check access and use an existing voice sample.
 If the voice is unavailable, explain why and ask which voice to use. Ask before adding a voice to the account.
@@ -130,8 +138,19 @@ working tree and `git diff`, including untracked files; a staged-only or committ
 Run the product when it helps and capture real commands and screens into the project. Never read `.env` as
 evidence.
 
+Name delivered files `<repo>-<video-type>-<title>.mp4`, for example
+`cleantake-pr-diff-progress-modes-and-clipboard.mp4`. Pass `--video-type pr-diff` for PR changes,
+`product` for product explainers, or another clear type. The repository name comes from Git; use
+`--repo-name` if the subject is a different repository. Give each concept a short, descriptive title;
+use `filename_title` when its on-screen title would make a vague filename. Thumbnails use the same name.
+
+When the user gives a reference film ("make it feel like this"), measure it before writing concepts and put its
+numbers in the brief: `$PY "$SKILL/scripts/video_project.py" reference "$PROJECT" <video> --note "<what they
+want from it>"`, adding `--move START,END,X,Y,W,H` for a move whose timing matters. Later renders print their
+pacing beside it. Copy its rhythm and feel, never its content.
+
 Write a short brief: subject, audience, before-state, three concrete benefits with their evidence, one proof,
-the end-card ask, brand/theme/type/language/length/frame, locks, cast policy, music approval, font fallbacks.
+the call to action with its exact command or URL and where it came from (`references/cta.md`), brand/theme/type/language/length/frame, locks, cast policy, music approval, font fallbacks.
 
 ```bash
 PROJECT=.cleantake/<video-slug>
@@ -154,6 +173,15 @@ Then apply an **honest read** to each: shorten setup, bring the message-bearing 
 purposeful motion across the scene instead of one entrance followed by an empty hold. Check reading times and
 narration sync. Record what you actually changed in that candidate's `honest_read`. It is a visible creative note, not stored reasoning.
 
+Choose a shot per scene from its evidence (`references/motion-vocabulary.md`), not one layout for the whole
+film, and record them in the candidate's `shots`. Pick each scene's block from the film's pack by what the scene must
+communicate (`references/packs.md` § Scene intents) and record the pack in `pack`; for a change, include the
+**code becomes the feature** beat when the code drives something visible. Record its `cta` (`references/cta.md`); the last scene is
+that end card. Write each scene's timeline with `references/choreography.md`, build each move with
+`references/motion.md`, and state the moves that matter in `candidates/<c>.motion.json` (`references/engine.md`).
+`seal` rejects a candidate without `pack`, `shots`, or `cta`, and warns about blocks outside the pack. These passes run in `default-auto` too; that mode skips
+questions, not craft.
+
 Copy-check the real screen text and spoken lines before anything renders:
 
 ```bash
@@ -168,8 +196,9 @@ code rather than rewriting facts to satisfy a tone default.
 **Read `references/anti-patterns.md` first.** Every row there is a real failure that passed a native check.
 
 Author requested candidates with seekable timelines and local assets. Put shared scenes under `compositions/`;
-match host, inner composition, and timeline IDs. Search the Hyperframes catalog before hand-authoring motion.
-Follow `references/opening.md` for the 3s title/index and `references/progress.md` for the visible left-to-right progress bar.
+match host, inner composition, and timeline IDs. Use the engine as `references/engine.md` maps it: blocks from the curated catalog
+(`video_project.py catalog`, `references/catalog.json`) before hand-written motion, `capture` for real screens, word times from `transcribe`, and motion intent in
+`candidates/<c>.motion.json`. Follow `references/opening.md` for the 3s title/index and `references/progress.md` for the visible left-to-right progress bar.
 Ship fonts, licences, GSAP, speech, and approved music. HTML timing stays authoritative; no competing JSON timeline.
 
 ```bash
@@ -180,32 +209,58 @@ $PY "$SKILL/scripts/video_project.py" render "$PROJECT" --batch "$BATCH" --quali
 
 `seal` freezes the source into a content-addressed store and `render` runs the engine's real `check` on every
 candidate before rendering from that frozen manifest. Fix failures in the working sources and seal a new
-batch; never edit a sealed one.
+batch; never edit a sealed one. `render` prints every check warning (`line_unread`, `dead_stretch`,
+`text_below_floor`, contrast, motion) and writes the engine's review sheets to `out/reviews/<batch>/<c>/`.
+Fix each warning or keep it on purpose and say why. A passing check with warnings is not a clean draft.
+`render` also measures the rendered MP4's pacing: a median still stretch over 4 s or any over 8 s (end card
+excluded) reads as a slideshow. Add beats the eye can see, or name the deliberate holds in `honest_read`.
 
-Watch every draft and its scene midpoints. Judge motion, brand, type, reading time, sound, captions, and
-factual accuracy. Native checks do not prove taste, narration balance, or that the words on screen are right.
+Read the review sheets with `references/hyperframes/hyperframes/references/review.md`: the beat sheet, every
+seam strip, and the phone sheet. Watch every draft and its scene midpoints. Judge motion, brand, type, reading time, sound, captions, and
+factual accuracy against `references/taste.md`. Native checks do not prove taste, narration balance, or that the
+words on screen are right. When a render is slow or preview and render disagree, use `references/render-performance.md`.
 Complete the required **post-render thumbnail pass** in `references/thumbnails.md` after watching each
 finished film. Resolve its thumbnail brand via `references/thumbnail-brands.md`; use a large title and relevant visuals.
 No people or flashy backgrounds unless explicitly requested. Record evidence times and a reason, then run
 `video_project.py thumbnail`. Do not ask the user to do it. Inspect the JPG at full size and 320 pixels wide.
 `render` preserves MP4s while thumbnails are pending. The last thumbnail completes the review page with
-posters and a one-click Download video button; open it in Chrome. Present every candidate and thumbnail with **no recommended winner**.
-For a single draft, copy its packaged MP4 to the clipboard using the command in § 6.
+posters and a one-click Download video button. Present every candidate and thumbnail with **no recommended winner**.
+
+**Show the film in Hyperframes Studio.** For a single draft, first copy its packaged MP4 to the clipboard
+(§ 6), then open Studio and give the user its URL:
+
+```bash
+$PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate a
+```
+
+It opens the browser and prints a verified `http://127.0.0.1:<port>/#project/<name>` URL. Tell the user, in
+one short message: the video is copied to their clipboard; Studio shows the film with its scenes, layers,
+timeline, and voice tracks; they can play it, edit text, timing, and styles directly, or select an element and
+use **Describe a change to the agent** to send you a precise request. Studio has no comment threads; that
+prompt, or naming what they see, is how they comment. Also link the packaged MP4 and the review page. With
+variants, open the review page to compare them and open Studio for any candidate the user wants to inspect.
+
 
 ## 6 · Decide, revise, deliver
 
 ```bash
 $PY "$SKILL/scripts/video_project.py" decide "$PROJECT" --stage draft --kind select \
   --batch "$BATCH" --candidate b --actor-kind human --reviewer "<id>" --reason "<what they actually said>"
-$PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate b --port <free-port>
+$PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate b
 ```
 
 Record the real response, never an invented reason; write "not supplied" when none was given. A four-output
 review offers select, rank, combine parts, reject all, or reroll; a one-output review offers approve, revise,
 reject, or request variants. Only actual human responses are human preferences.
 
-Studio opens a separate review copy, so edits there never mutate a sealed batch. Copy approved edits into the
-working candidates and seal a focused revision. Technical repairs and metadata changes need no variants.
+Studio opens a separate review copy, so edits there never mutate a sealed batch. When the user says "change
+this" or "the selected card", read their Studio selection instead of guessing from a screenshot: run
+`"$HF" preview --context --json --context-fields selection` from the Studio copy's folder. After they edit in
+Studio, list the edits with `studio --changes`, copy the approved ones into the working candidates, and seal a
+focused revision. Stop the server with `studio --stop` when review ends. Technical repairs and metadata changes
+need no variants. Seal a repair that must not change the picture (loudness, narration level, music bed,
+metadata, packaging) with `--picture-unchanged-from <batch>`: `render` compares each frame with that batch's
+render and blocks the review if the picture moved.
 
 For an opening-only change, copy the selected parent and change only its nested scene source, then
 `seal --scope scene --scene-id opening`. A retiming that shifts the rest of the film is a full revision.
@@ -241,6 +296,14 @@ Deliver files; never publish, upload, or commit them.
 | `references/style.md` | palette, type, layout |
 | `references/code-vocabulary.md` | the `code-*` blocks for diffs, typing, highlights, terminals |
 | `references/production.md` | motion, words, sound, checks |
+| `references/motion-vocabulary.md` | named shots and moves; intake options; translating feedback |
+| `references/motion.md` | building one move: purpose, properties, ease, variety |
+| `references/choreography.md` | roles, overlap, narration sync, scene seams |
+| `references/render-performance.md` | determinism and render cost |
+| `references/taste.md` | the quality bar, generated-looking defaults, review notes |
+| `references/engine.md` | which Hyperframes features cleantake uses at each step, and which it does not |
+| `references/packs.md` | packs of catalog blocks that go together; scene intents; the code-to-feature recipe; component gotchas |
+| `references/cta.md` | the closing call to action: precedence, finding the real target, proposing options |
 | `references/opening.md` | three-second title and quick index |
 | `references/progress.md` | 6px, number-free bottom elapsed-time progress bar |
 | `references/video-types.md` | length, frame, and story shape per type |

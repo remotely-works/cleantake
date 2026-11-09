@@ -17,8 +17,24 @@ def main():
         parser.error(f'Video does not exist: {video}')
     if sys.platform != 'darwin':
         parser.error('File clipboard copying is supported on macOS only.')
-    script = 'on run argv\nset the clipboard to (POSIX file (item 1 of argv) as alias)\nend run'
-    result = subprocess.run(['osascript', '-e', script, str(video)], capture_output=True, text=True)
+    script = """ObjC.import('AppKit');
+ObjC.import('Foundation');
+function run(argv) {
+    const file = $.NSURL.fileURLWithPath(argv[0]);
+    const clipboard = $.NSPasteboard.generalPasteboard;
+    clipboard.clearContents;
+    if (!clipboard.writeObjects($.NSArray.arrayWithObject(file))) {
+        throw new Error('The clipboard rejected the video file.');
+    }
+    const copied = clipboard.stringForType('public.file-url');
+    if (!copied || ObjC.unwrap(copied) !== ObjC.unwrap(file.absoluteString)) {
+        throw new Error('The clipboard does not contain the video file URL.');
+    }
+}"""
+    result = subprocess.run(
+        ['osascript', '-l', 'JavaScript', '-e', script, str(video)],
+        capture_output=True, text=True,
+    )
     if result.returncode:
         print(f'Could not copy the video: {result.stderr.strip()}', file=sys.stderr)
         return result.returncode

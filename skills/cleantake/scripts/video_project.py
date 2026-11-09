@@ -14,6 +14,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import urllib.parse
+import urllib.request
 import uuid
 
 from brand import ROOT, prepare
@@ -66,6 +68,27 @@ def identity():
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def filename_slug(value, limit):
+    slug = re.sub(r'[\W_]+', '-', value.casefold()).strip('-')
+    return slug.encode('utf-8')[:limit].decode('utf-8', errors='ignore').rstrip('-')
+
+
+def repository_name(project):
+    root = project.parent.parent if project.parent.name == '.cleantake' else project.parent
+    remote = subprocess.run(['git', '-C', str(root), 'remote', 'get-url', 'origin'],
+                            capture_output=True, text=True)
+    return remote.stdout.strip().rsplit('/', 1)[-1].removesuffix('.git') if remote.returncode == 0 else root.name
+
+
+def delivery_name(project, record, candidate):
+    concept = record['candidates'][candidate]
+    repository = filename_slug(record.get('repo_name') or repository_name(project), 50) or 'video'
+    kind = filename_slug(record.get('video_type', 'product'), 30) or 'product'
+    title = filename_slug(concept.get('filename_title') or concept['title'], 140) or 'video'
+    variant = f'-{candidate}' if len(record['candidates']) > 1 else ''
+    return f'{repository}-{kind}-{title}{variant}'
 
 
 def engine():
@@ -163,6 +186,7 @@ def init(a):
         save(staged / 'metadata/attribution.json', {'music': None, 'approval': None})
         save(staged / 'hyperframes.json', {'name': project.name})
         save(staged / 'project.json', {'schema_version': 1, 'id': identity(), 'name': project.name,
+             'repo_name': a.repo_name or repository_name(project), 'video_type': a.video_type,
              'brief': a.brief, 'constraints': constraints, 'brand': {'name': look['name'], 'theme': a.theme},
              'casting_policy': casting, 'output_mode': a.mode, 'batches': [], 'selection': None})
         (staged / 'README.md').write_text(f'# {project.name}\n\n{a.brief}\n\n'
@@ -197,8 +221,67 @@ def validate_concepts(project, concepts, casting, *, mode='lucky', parent=None):
                 raise ValueError(f'{candidate}: voice for {role} violates the user lock')
         if not (project / f'candidates/{candidate}.html').is_file():
             raise ValueError(f'{candidate}: missing authored HTML')
+        validate_plan(candidate, concept)
+        report_blocks(project, candidate, concept['pack'])
+        if not (project / f'candidates/{candidate}.motion.json').is_file():
+            print(f'{candidate}: no candidates/{candidate}.motion.json; check cannot assert this film\'s motion intent (references/engine.md)')
     if mode == 'variants' and len({c['approach'] for c in concepts.values()}) != 4:
         raise ValueError('each candidate needs a different approach, not only a different colour or voice')
+
+
+CTA_KINDS = ('try', 'update', 'review', 'open', 'read', 'reply')
+
+
+def report_blocks(project, candidate, pack):
+    """Warn about installed catalog blocks that are suppressed or outside the candidate's pack."""
+    used, record = installed_blocks(project)
+    allowed = set(packs().get(pack, []))
+    for name in used:
+        if name in record['suppressed']:
+            print(f'{candidate}: {name} is suppressed ({record["reasons"][record["suppressed"][name]]}); keep it only if the user asked for it')
+        elif pack != 'custom' and name not in allowed:
+            print(f'{candidate}: {name} is outside the {pack} pack; pick from `catalog --pack {pack}` or record why')
+
+
+def packs():
+    """Read each pack's allowed catalog items from references/packs.md, the single source for packs."""
+    found, current = {}, None
+    for line in (ROOT / 'references/packs.md').read_text().splitlines():
+        heading = re.match(r'^### `([a-z-]+)`', line)
+        if heading:
+            current = found.setdefault(heading.group(1), [])
+        elif line.startswith('## '):
+            current = None
+        elif current is not None and line.startswith('- ') and not line.startswith('- Motion:'):
+            current += re.findall(r'`([a-z0-9-]+)`', line)
+    return found
+
+
+def installed_blocks(project):
+    """Return the catalog items installed in a project's compositions, by file name."""
+    record = load(ROOT / 'references/catalog.json')
+    known = ({n for v in record['categories'].values() for n in v['keep']} | set(record['suppressed']) |
+             set(record.get('portrait_counterparts', {}).values()))
+    files = list((project / 'compositions').glob('*.html')) + list((project / 'compositions/components').glob('*.html'))
+    return sorted({path.stem for path in files if path.stem in known}), record
+
+
+def validate_plan(candidate, concept):
+    """Require the shot plan and call to action that references/motion-vocabulary.md and cta.md define."""
+    shots = concept.get('shots')
+    if not isinstance(shots, list) or not shots or not all(isinstance(shot, str) and shot.strip() for shot in shots):
+        raise ValueError(f'{candidate}: missing shots; list one shot per scene from references/motion-vocabulary.md')
+    cta = concept.get('cta')
+    if not isinstance(cta, dict):
+        raise ValueError(f'{candidate}: missing cta; every film ends with one call to action (references/cta.md)')
+    if cta.get('kind') not in CTA_KINDS:
+        raise ValueError(f'{candidate}: cta.kind must be one of {", ".join(CTA_KINDS)}')
+    for field in ('line', 'evidence'):
+        if not str(cta.get(field) or '').strip():
+            raise ValueError(f'{candidate}: missing cta.{field}; say what to do and where the command or URL came from')
+    names = packs()
+    if concept.get('pack') not in (*names, 'custom'):
+        raise ValueError(f'{candidate}: pack must be one of {", ".join(names)} or custom (references/packs.md)')
 
 
 def source_files(project, roots=SOURCE_ROOTS):
@@ -273,6 +356,8 @@ def seal(a):
         batch(project, parent['batch_id'])
     if a.scope == 'scene':
         validate_scene(project, parent, a.scene_id, concepts)
+    if a.picture_unchanged_from:
+        batch(project, a.picture_unchanged_from)
     attribution = load(project / 'metadata/attribution.json')
     if attribution.get('music'):
         approval = attribution.get('approval') or {}
@@ -305,6 +390,9 @@ def seal(a):
                 'ffmpeg': subprocess.check_output(['ffmpeg', '-version'], text=True).splitlines()[0],
                 'dependency_lock_sha256': digest(ROOT / 'package-lock.json')}
     record = {'schema_version': 1, 'id': batch_id, 'created_at': now(), 'request': a.request,
+              'picture_check': {'baseline_batch': a.picture_unchanged_from} if a.picture_unchanged_from else None,
+              'repo_name': current.get('repo_name') or repository_name(project),
+              'video_type': current.get('video_type', 'product'),
               'scope': {'kind': a.scope, 'scene_id': a.scene_id}, 'parent': parent, 'output_mode': mode,
               'constraints': current['constraints'], 'brand': current['brand'],
               'casting_policy': current['casting_policy'], 'music': attribution,
@@ -326,6 +414,15 @@ def as_index(source, entry):
         target = os.path.normpath(str(Path(entry).parent / value))
         return f'{key}={quote}{target}{quote}'
     return re.sub(r'(\b(?:src|href|data-composition-src))=([\"\'])(.*?)\2', replace, source)
+
+
+def stage_entry(staged, candidate):
+    """Stage a candidate as the engine's root `index.html`, carrying its `.motion.json` assertions along."""
+    entry = f'candidates/{candidate}.html'
+    (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
+    motion = staged / f'candidates/{candidate}.motion.json'
+    if motion.is_file():
+        shutil.copyfile(motion, staged / 'index.motion.json')
 
 
 def store_objects(project, files):
@@ -387,23 +484,132 @@ def render(a):
         with tempfile.TemporaryDirectory(prefix='cleantake-render-') as tmp:
             staged = Path(tmp)
             unpack(project, record, staged)
-            entry = f'candidates/{candidate}.html'
-            (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
+            stage_entry(staged, candidate)
             check_log = folder / f'{candidate}-check.json'
             run([engine(), 'check', str(staged), '--json'], log=check_log)
             check = load(check_log)
             if not check.get('ok') or check.get('browserSkipped'):
                 raise ValueError(f'{candidate}: browser check did not pass; inspect {check_log}')
+            report_findings(candidate, check, folder / f'{candidate}-findings.json')
             command = [engine(), 'render', str(staged),
                        '--quality', a.quality, '--fps', str(a.fps), '--workers', '1',
                        '--output', str(output), '--strict']
             run(command, log=folder / f'{candidate}-render.log')
-        info = media(output)
-        receipts[candidate] = {'path': str(output.relative_to(project)), 'sha256': digest(output),
-                               'created_at': now(), 'quality': a.quality, 'fps': a.fps, 'media': info}
-        save(receipt_file, receipts)
-        print(f'{candidate}: {output} ({info["duration"]:.2f}s, {info["width"]}x{info["height"]})')
+            info = media(output)
+            receipts[candidate] = {'path': str(output.relative_to(project)), 'sha256': digest(output),
+                                   'created_at': now(), 'quality': a.quality, 'fps': a.fps, 'media': info}
+            save(receipt_file, receipts)
+            print(f'{candidate}: {output} ({info["duration"]:.2f}s, {info["width"]}x{info["height"]})')
+            sheets = project / 'out/reviews' / a.batch / candidate
+            run([engine(), 'snapshot', str(staged), '--review', '--json', '--output', str(sheets)],
+                log=folder / f'{candidate}-snapshot.json')
+            print(f'{candidate}: review sheets in {sheets}; read them with references/hyperframes/hyperframes/references/review.md')
+            receipts[candidate]['pacing'] = report_pacing(project, candidate, output, staged, folder)
+            if record.get('picture_check'):
+                receipts[candidate]['picture_check'] = check_picture(project, record, candidate, output, staged, folder)
+            save(receipt_file, receipts)
     finish_review(project, record, receipts)
+
+
+PACING_MEDIAN_SECONDS = 4.0
+PACING_LONGEST_SECONDS = 8.0
+END_CARD_SECONDS = 4.0
+PICTURE_THRESHOLDS = {'mean': 0.995, 'p05': 0.98, 'cell': 0.95}
+
+
+def measure(video, kind, cwd, log, extra=()):
+    """Run one `hyperframes measure` analysis on a video file and return its JSON result."""
+    run([engine(), 'measure', kind, str(video), '--json', *extra], cwd=cwd, log=log)
+    return json.loads(log.read_text())
+
+
+def film_numbers(video, cwd, folder, prefix, *, full):
+    """Measure pacing (and, when full, shots and look) of a rendered or reference video."""
+    events = measure(video, 'events', cwd, folder / f'{prefix}-events.json')
+    end = events['end'] - END_CARD_SECONDS
+    holds = [e['seconds'] for e in events['events'] if e['type'] == 'hold' and e['t'] < end]
+    numbers = {'duration': events['end'] - events['start'],
+               'hold_median': round(sorted(holds)[len(holds) // 2], 2) if holds else 0,
+               'hold_longest': round(max(holds), 2) if holds else 0, 'holds': len(holds)}
+    if full:
+        cuts = measure(video, 'cuts', cwd, folder / f'{prefix}-cuts.json')
+        shots = sorted(shot['seconds'] for shot in cuts['shots'])
+        look = measure(video, 'look', cwd, folder / f'{prefix}-look.json')
+        numbers.update({'shots': len(shots), 'shot_median': round(shots[len(shots) // 2], 2) if shots else 0,
+                        'cuts_per_minute': round(len(cuts['cuts']) * 60 / max(numbers['duration'], 1), 1),
+                        'look': {key: look[key] for key in ('luma', 'contrast', 'saturation', 'bw_share', 'warmth')}})
+    return numbers
+
+
+def report_pacing(project, candidate, video, cwd, folder):
+    """Measure how long the rendered picture stays still and compare it with any recorded reference films."""
+    references = sorted((project / 'metadata/reference').glob('*.json'))
+    numbers = film_numbers(video, cwd, folder, f'{candidate}-pacing', full=bool(references))
+    save(folder / f'{candidate}-pacing.json', numbers)
+    slow = numbers['hold_median'] > PACING_MEDIAN_SECONDS or numbers['hold_longest'] > PACING_LONGEST_SECONDS
+    verdict = 'reads as a slideshow; add beats the eye can see, or say why the holds are deliberate' if slow else 'ok'
+    print(f"{candidate}: pacing {verdict} (still stretches: median {numbers['hold_median']}s, longest "
+          f"{numbers['hold_longest']}s; targets {PACING_MEDIAN_SECONDS}s and {PACING_LONGEST_SECONDS}s, end card excluded)")
+    for path in references:
+        reference = load(path)['numbers']
+        print(f"  reference {path.stem}: median {reference['hold_median']}s, longest {reference['hold_longest']}s, "
+              f"shot median {reference.get('shot_median')}s vs film {numbers.get('shot_median')}s, "
+              f"cuts/min {reference.get('cuts_per_minute')} vs {numbers.get('cuts_per_minute')}")
+    return {'slow': slow, **{key: numbers[key] for key in ('hold_median', 'hold_longest')}}
+
+
+def check_picture(project, record, candidate, video, cwd, folder):
+    """Compare a technical revision's picture with its baseline render; sound may differ, the picture may not."""
+    baseline_id = record['picture_check']['baseline_batch']
+    baseline_receipts = project / 'history/batches' / baseline_id / 'renders.json'
+    receipt = (load(baseline_receipts) if baseline_receipts.is_file() else {}).get(candidate)
+    baseline = project / receipt['path'] if receipt else None
+    if not baseline or not baseline.is_file() or digest(baseline) != receipt['sha256']:
+        raise ValueError(f'{candidate}: baseline render from batch {baseline_id} is missing or changed; '
+                         f'render that batch again before checking this revision')
+    out = project / 'out/reviews' / record['id'] / candidate / 'picture'
+    log = folder / f'{candidate}-picture.json'
+    command = [engine(), 'diff', str(baseline), str(video), '--json', '--out', str(out),
+               '--min-mean', str(PICTURE_THRESHOLDS['mean']), '--min-p05', str(PICTURE_THRESHOLDS['p05']),
+               '--min-cell', str(PICTURE_THRESHOLDS['cell'])]
+    result = subprocess.run(command, cwd=cwd, env=dict(os.environ, DO_NOT_TRACK='1'), capture_output=True, text=True)
+    log.write_text(result.stdout)
+    diff = json.loads(result.stdout)
+    ssim = diff['ssim']
+    passed = (ssim['mean'] >= PICTURE_THRESHOLDS['mean'] and ssim['p05'] >= PICTURE_THRESHOLDS['p05'] and
+              ssim['cell_p05'] >= PICTURE_THRESHOLDS['cell'] and diff['duration']['pass'] and
+              diff['cuts']['pass'] and diff['missing_content']['pass'])
+    worst = ', '.join(f"{row['t']}s" for row in diff.get('worst', [])[:4]) or 'none'
+    print(f"{candidate}: picture {'unchanged' if passed else 'CHANGED'} against batch {baseline_id} "
+          f"(SSIM mean {ssim['mean']}, p05 {ssim['p05']}; worst moments {worst}; sheets in {out})")
+    return {'baseline_batch': baseline_id, 'passed': passed, 'ssim': ssim, 'worst': worst}
+
+
+def check_findings(check):
+    """Return every warning and error from a `hyperframes check --json` result as flat rows."""
+    rows = []
+    for section, value in check.items():
+        if not isinstance(value, dict):
+            continue
+        for item in value.get('findings') or []:
+            if item.get('severity') in ('warning', 'error'):
+                rows.append({'section': section, 'code': item.get('code'), 'severity': item.get('severity'),
+                             'source': item.get('sourceFile'), 'time': item.get('time'),
+                             'message': item.get('message')})
+    return rows
+
+
+def report_findings(candidate, check, path):
+    """Save the check's craft findings and print one line each, so warnings are seen before review."""
+    rows = check_findings(check)
+    save(path, rows)
+    if not rows:
+        print(f'{candidate}: check passed with no warnings')
+        return
+    print(f'{candidate}: check passed with {len(rows)} warning(s); fix each or keep it on purpose and say why ({path})')
+    for row in rows:
+        where = ' '.join(str(part) for part in (row['source'], f"@{row['time']}s" if row['time'] is not None else None) if part)
+        print(f"  [{row['code']}] {where}: {(row['message'] or '')[:160]}")
 
 
 def thumbnail_sources(project, candidate):
@@ -472,7 +678,7 @@ def thumbnail(a):
 
 def create_thumbnail(a, project, record, video, thumbnails):
     movie = project / video['path']
-    output = movie.with_name(movie.stem + '.share.jpg')
+    output = movie.with_name(delivery_name(project, record, a.candidate) + '.jpg')
     if output.exists():
         raise ValueError(f'{output}: unrecorded thumbnail exists; inspect and move it aside before retry')
     files = thumbnail_sources(project, a.candidate)
@@ -492,6 +698,11 @@ def create_thumbnail(a, project, record, video, thumbnails):
 
 
 def finish_review(project, record, receipts):
+    changed = sorted(c for c, r in receipts.items() if not (r.get('picture_check') or {}).get('passed', True))
+    if changed:
+        raise ValueError(f'{", ".join(changed)}: this batch was sealed as a technical revision with the picture unchanged, '
+                         'but the picture changed. Inspect the picture sheets, fix the source, and seal again; '
+                         'seal without --picture-unchanged-from if the visual change is intended.')
     thumbnails = verified_thumbnails(project, record, receipts, required=False)
     pending = set(record['candidates']) - set(thumbnails)
     if pending:
@@ -518,7 +729,7 @@ def review(project, record, receipts):
                       f'<p>{html.escape(concept["approach"])}</p>'
                       f'<video controls preload="metadata" poster="{html.escape(poster, quote=True)}" '
                       f'src="{html.escape(path, quote=True)}"></video>'
-                      f'<p><a href="data:video/mp4;base64,{base64.b64encode((project / playback["path"]).read_bytes()).decode()}" download="{html.escape(project.name, quote=True)}-{candidate}.mp4" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#222;color:#fff;text-decoration:none;font-weight:600">Download video</a></p></section>')
+                      f'<p><a href="data:video/mp4;base64,{base64.b64encode((project / playback["path"]).read_bytes()).decode()}" download="{html.escape(delivery_name(project, record, candidate), quote=True)}.mp4" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#222;color:#fff;text-decoration:none;font-weight:600">Download video</a></p></section>')
     destination = project / f'out/reviews/{record["id"]}.html'
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text('<!doctype html><html lang="en"><meta charset="UTF-8">'
@@ -613,14 +824,13 @@ def final(a):
     if item != approved:
         raise ValueError('final: thumbnail differs from the selection; review both outputs and record select again')
     delivery_id = identity()
-    output = project / f'out/final/{delivery_id}.mp4'
+    output = project / f'out/final/{delivery_id}/{delivery_name(project, record, candidate)}.mp4'
     rendered = output.with_name(output.stem + '.render.mp4')
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='cleantake-final-') as tmp:
         staged = Path(tmp)
         unpack(project, record, staged)
-        entry = f'candidates/{candidate}.html'
-        (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
+        stage_entry(staged, candidate)
         command = [engine(), 'render', str(staged),
                    '--quality', 'delivery', '--fps', str(a.fps), '--workers', '1',
                    '--output', str(rendered), '--strict']
@@ -649,15 +859,171 @@ def studio(a):
     folder, record = batch(project, a.batch)
     if a.candidate not in record['candidates']:
         raise ValueError(f'{a.candidate}: candidate is not in this batch')
-    # A review copy is separate from editable sources and the immutable source archive.
-    staged = project / f'out/studio/{a.batch}-{a.candidate}'
+    staged = project / f'out/studio/{delivery_name(project, record, a.candidate)}-{a.batch.rsplit("-", 1)[-1]}'
+    if a.changes:
+        studio_changes(project, record, staged, a.candidate)
+        return
+    if a.stop:
+        if staged.exists():
+            run([engine(), 'preview', str(staged), '--stop'])
+        return
     if not staged.exists():
         unpack(project, record, staged)
-        entry = f'candidates/{a.candidate}.html'
-        (staged / 'index.html').write_text(as_index((staged / entry).read_text(), entry))
-    run([engine(), 'preview', str(staged), '--background', '--no-open', '--port', str(a.port)])
-    print('Studio edits in this review copy are not silently applied to a sealed batch. '
-          'Copy approved edits into working candidates and seal a new batch.')
+        stage_entry(staged, a.candidate)
+        shutil.rmtree(staged / 'candidates')
+    command = [engine(), 'preview', str(staged), '--background', '--json']
+    if a.port:
+        command += ['--port', str(a.port)]
+    if not a.open:
+        command.append('--no-open')
+    started = subprocess.run(command, env=dict(os.environ, DO_NOT_TRACK='1'), capture_output=True, text=True)
+    if started.returncode:
+        raise ValueError(f'hyperframes preview failed ({started.returncode}): {preview_error(started.stdout) or started.stderr.strip()}')
+    url = studio_url(started.stdout, staged.name)
+    with urllib.request.urlopen(url.split('#')[0], timeout=20) as response:
+        if response.status != 200:
+            raise ValueError(f'Studio did not answer at {url} (HTTP {response.status})')
+    print(f'Studio: {url}')
+    print('Edits in Studio change this review copy only. List them with `studio --changes`, copy approved edits '
+          'into the working candidates, and seal a new batch. Stop the server with `studio --stop`.')
+
+
+def preview_lines(output):
+    """Yield the JSON objects that `hyperframes preview --json` printed, skipping other lines."""
+    for line in reversed(output.strip().splitlines()):
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            yield value
+
+
+def preview_error(output):
+    """Return the engine's own error message from `preview --json` output, if it printed one."""
+    for value in preview_lines(output):
+        if value.get('error'):
+            return value['error'].get('message') or str(value['error'])
+    return ''
+
+
+def studio_url(output, name):
+    """Return the Studio project URL from `preview --json` output."""
+    for value in preview_lines(output):
+        result = value.get('result') or {}
+        found = result.get('studioUrl') or result.get('serverUrl')
+        if found:
+            return found if '#project/' in found else f'{found.rstrip("/")}/#project/{urllib.parse.quote(name)}'
+    raise ValueError(f'hyperframes preview printed no Studio URL: {output.strip()[:300]}')
+
+
+def studio_changes(project, record, staged, candidate):
+    """List files the user changed in a Studio review copy against the sealed batch it came from."""
+    if not staged.exists():
+        raise ValueError(f'{staged}: no Studio review copy; open it with `studio` first')
+    entry = f'candidates/{candidate}.html'
+    sealed = dict(record['source_files'], **{'index.html': None})
+    current = sorted(str(path.relative_to(staged)) for path in staged.rglob('*')
+                     if path.is_file() and not path.relative_to(staged).parts[0].startswith(('.', 'out', 'renders', 'node_modules')))
+    rows = []
+    for relative in current:
+        if relative == 'index.motion.json':
+            continue
+        if relative not in sealed:
+            rows.append(f'added     {relative}')
+            continue
+        if relative == 'index.html':
+            original = as_index(read_object(project, record, entry).decode(), entry).encode()
+        else:
+            original = read_object(project, record, relative)
+        if studio_normalized(relative, (staged / relative).read_bytes()) != studio_normalized(relative, original):
+            note = f'  (Studio root; copy back into {entry} with its asset paths un-rebased)' if relative == 'index.html' else ''
+            rows.append(f'modified  {relative}{note}')
+    rows += [f'deleted   {relative}' for relative in sorted(set(sealed) - set(current)) if not relative.startswith('candidates/')]
+    print('\n'.join(rows) if rows else 'No Studio edits in this review copy.')
+
+
+def studio_normalized(relative, content):
+    """Drop the element ids Studio stamps on HTML it opens, so only real edits compare as changes."""
+    if not relative.endswith('.html'):
+        return content
+    return re.sub(rb'\s+data-hf-id="[^"]*"', b'', content)
+
+
+def reference(a):
+    """Measure a reference film into numbers (shots, pacing, look, chosen moves) the brief can target."""
+    project = a.project.resolve()
+    video = a.video.resolve()
+    if not video.is_file():
+        raise ValueError(f'{video}: reference video not found')
+    name = filename_slug(a.name or video.stem, 60) or 'reference'
+    folder = project / 'out/reference' / name
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='cleantake-reference-') as tmp:
+        probe = measure(video, 'probe', tmp, folder / 'probe.json')
+        numbers = film_numbers(video, tmp, folder, 'film', full=True)
+        moves = []
+        for index, spec in enumerate(a.move or []):
+            start, end, x, y, w, h = spec.split(',')
+            curve = measure(video, 'curve', tmp, folder / f'move-{index + 1}.json',
+                            ('--start', start, '--end', end, '--roi', f'{x},{y},{w},{h}'))
+            moves.append({'window': [float(start), float(end)], 'roi': [int(x), int(y), int(w), int(h)],
+                          'result': {k: v for k, v in curve.items() if k not in ('_meta', 'video')}})
+    record = {'schema_version': 1, 'name': name, 'source': str(video), 'sha256': digest(video), 'created_at': now(),
+              'frame': {key: probe.get(key) for key in ('width', 'height', 'fps', 'duration', 'audio')},
+              'numbers': numbers, 'moves': moves, 'note': a.note or ''}
+    destination = project / 'metadata/reference' / f'{name}.json'
+    save(destination, record)
+    print(json.dumps({'reference': str(destination.relative_to(project)), **record['frame'], **numbers}, ensure_ascii=False))
+
+
+def catalog(a):
+    """Search the engine catalog through cleantake's curated list: kept items by category, suppressed ones hidden."""
+    record = load(ROOT / 'references/catalog.json')
+    command = [engine(), 'catalog', '--json'] + (['--query', a.query] if a.query else [])
+    found = subprocess.run(command, env=dict(os.environ, DO_NOT_TRACK='1'), capture_output=True, text=True, check=True)
+    data = json.loads(found.stdout)
+    entries = {item['name']: item for item in (data if isinstance(data, list) else data.get('results', []))}
+    categories = {c: v for c, v in record['categories'].items() if not a.category or c == a.category}
+    if a.pack:
+        members = packs().get(a.pack)
+        if members is None:
+            raise ValueError(f'{a.pack}: unknown pack; choose from {", ".join(packs())}')
+        categories = {c: dict(v, keep=[n for n in v['keep'] if n in members]) for c, v in categories.items()}
+    if a.category and not categories:
+        raise ValueError(f'{a.category}: unknown category; choose from {", ".join(record["categories"])}')
+    portrait = record.get('portrait_counterparts', {})
+    reviewed = {n for v in record['categories'].values() for n in v['keep']} | set(record['suppressed']) | set(portrait.values())
+    home = {}
+    for key, value in categories.items():
+        for name in value['keep'] + ([portrait[n] for n in value['keep'] if n in portrait] if a.portrait else []):
+            home[name] = (key, value['label'])
+    order = list(entries) if a.query else list(home)
+    rows = [{'category': home[n][0], 'label': home[n][1], **entries[n]} for n in order if n in home and n in entries]
+    if a.all:
+        rows += [{'category': 'suppressed', 'label': f'Suppressed: {record["reasons"][reason]}', **entries[name]}
+                 for name, reason in record['suppressed'].items() if name in entries]
+    unreviewed = sorted(set(entries) - reviewed)
+    if a.json:
+        print(json.dumps({'items': rows, 'unreviewed': unreviewed}, indent=2, ensure_ascii=False))
+        return
+    label = None
+    for row in rows:
+        if a.query:
+            print(f"  {row['name']:<28} [{row['label']}] {row['description'][:100]}")
+            continue
+        if row['label'] != label:
+            label = row['label']
+            print(f'\n{label}')
+        print(f"  {row['name']:<28} {row['description'][:110]}")
+    if unreviewed:
+        print(f'\nNot yet reviewed (engine newer than references/catalog.json): {", ".join(unreviewed)}')
+
+
+def open_gallery(a):
+    """Build the packs gallery from references/catalog.json and references/packs.md, then open it."""
+    from gallery import gallery
+    gallery(a)
 
 
 def preferences(a):
@@ -678,6 +1044,8 @@ def main():
     p = subs.add_parser('init')
     p.add_argument('project', type=Path)
     p.add_argument('--brief', required=True)
+    p.add_argument('--repo-name', help='subject repository name; otherwise read from its Git remote')
+    p.add_argument('--video-type', default='product', help='filename category, such as pr-diff, product, walkthrough, or tutorial')
     p.add_argument('--brand', help='a pack name under assets/brands/; omit for the default look')
     p.add_argument('--brand-dir', type=Path, help='a brand pack outside the package')
     p.add_argument('--theme', choices=('light', 'dark'), default='light')
@@ -695,6 +1063,8 @@ def main():
     p.add_argument('--scope', choices=('video', 'scene'), default='video')
     p.add_argument('--scene-id')
     p.add_argument('--mode', choices=('variants', 'lucky'), help='override output count; request variants explicitly for four candidates')
+    p.add_argument('--picture-unchanged-from', metavar='BATCH',
+                   help='a technical revision (sound, metadata, packaging) whose picture must match this batch\'s render')
     p.set_defaults(function=seal)
     p = subs.add_parser('render')
     p.add_argument('project', type=Path)
@@ -732,8 +1102,32 @@ def main():
     p.add_argument('project', type=Path)
     p.add_argument('--batch', required=True)
     p.add_argument('--candidate', choices=CANDIDATES, required=True)
-    p.add_argument('--port', type=int, default=3002)
+    p.add_argument('--port', type=int, help='Studio port; omit to let the engine pick a free one')
+    p.add_argument('--no-open', dest='open', action='store_false', help='start Studio without opening the browser')
+    action = p.add_mutually_exclusive_group()
+    action.add_argument('--changes', action='store_true', help='list edits made in the Studio review copy')
+    action.add_argument('--stop', action='store_true', help='stop this review copy\'s Studio server')
     p.set_defaults(function=studio)
+    p = subs.add_parser('reference', help='measure a reference film into numbers for the brief')
+    p.add_argument('project', type=Path)
+    p.add_argument('video', type=Path)
+    p.add_argument('--name', help='short name for the reference; defaults to the file name')
+    p.add_argument('--move', action='append', metavar='START,END,X,Y,W,H',
+                   help='measure one move\'s timing and closest GSAP ease inside this window and region; repeatable')
+    p.add_argument('--note', help='what the user wants from this reference, in their words')
+    p.set_defaults(function=reference)
+    p = subs.add_parser('catalog', help='search the curated Hyperframes catalog')
+    p.add_argument('--query', help='words to search for, as `hyperframes catalog --query`')
+    p.add_argument('--category', help='one category from references/catalog.json')
+    p.add_argument('--pack', help='only the items of one pack from references/packs.md')
+    p.add_argument('--portrait', action='store_true', help='include portrait counterparts of kept items for 9:16 films')
+    p.add_argument('--all', action='store_true', help='also list suppressed items, only when the user asks for one')
+    p.add_argument('--json', action='store_true')
+    p.set_defaults(function=catalog)
+    p = subs.add_parser('gallery', help='render every kept catalog item and open the packs gallery in the browser')
+    p.add_argument('--refresh', action='store_true', help='re-render previews that are already cached')
+    p.add_argument('--no-open', dest='open', action='store_false', help='write the page without opening a browser')
+    p.set_defaults(function=open_gallery)
     p = subs.add_parser('preferences')
     p.add_argument('project', type=Path)
     p.set_defaults(function=preferences)
@@ -744,7 +1138,7 @@ def main():
     try:
         a.function(a)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
-        ap.error(f'{a.command} {a.project}: {e}')
+        ap.error(f'{a.command} {getattr(a, "project", "")}: {e}')
 
 
 if __name__ == '__main__':
