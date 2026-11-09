@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cleantake Packs</title>
+<style>
+:root{
+  --bg:#f2f2ef; --panel:#ffffff; --ink:#17191c; --muted:#5d6168; --line:#d9dad5; --frame:#1b1d21;
+  --accent:#c2410c; --accent-soft:#fbe6d8; --warn:#8a5a00; --warn-soft:#fff3d1;
+  --display:"Avenir Next","Segoe UI Variable Display","Helvetica Neue",system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121315; --panel:#1b1c1f; --ink:#ecebe7; --muted:#a3a49f; --line:#2e3034; --frame:#08090a;
+  --accent:#fb8a4c; --accent-soft:#3a2216; --warn:#f4c768; --warn-soft:#33290f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121315; --panel:#1b1c1f; --ink:#ecebe7; --muted:#a3a49f; --line:#2e3034; --frame:#08090a;
+  --accent:#fb8a4c; --accent-soft:#3a2216; --warn:#f4c768; --warn-soft:#33290f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:1240px;margin:0 auto}
+header{padding-block:40px 24px;display:grid;gap:10px}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font:700 clamp(36px,6vw,64px)/1 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font:700 28px/1.1 var(--display);letter-spacing:-.01em;margin:0;text-wrap:balance}
+h3{font:600 13px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.lede{max-width:66ch;color:var(--muted);margin:0;font-size:17px}
+.lede b{color:var(--ink);font-weight:600}
+nav.packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-block:8px 28px}
+nav.packs button{all:unset;cursor:pointer;display:grid;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+nav.packs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav.packs button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+nav.packs .name{font:700 22px/1.1 var(--display)}
+nav.packs .use{font-size:13px;color:var(--muted)}
+nav.packs .feel{font:500 12px/1.3 var(--mono);color:var(--accent)}
+.motion{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline;padding:14px 16px;background:var(--accent-soft);border-radius:10px;margin-bottom:28px}
+.motion .k{font:600 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.role{display:grid;gap:12px;margin-bottom:30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.tile{display:grid;grid-template-rows:auto 1fr;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;scroll-margin-top:24px}
+.tile.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+.screen{position:relative;aspect-ratio:16/9;max-width:100%;background:var(--frame)}
+.screen video,.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.missing{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;font:500 12px/1.4 var(--mono);color:#c9c9c4;overflow-wrap:anywhere}
+.meta{display:grid;gap:6px;padding:12px 14px 14px;align-content:start;min-width:0}
+.nm{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+.nm code{font:500 13px/1.2 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+.chip{font:500 10.5px/1 var(--mono);padding:3px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted);letter-spacing:.03em}
+.chip.snippet{border-color:var(--accent);color:var(--accent)}
+.desc{font-size:13px;color:var(--muted);margin:0}
+.note{font-size:12.5px;line-height:1.45;margin:2px 0 0;padding:7px 9px;border-radius:6px;background:var(--warn-soft);color:var(--warn)}
+.in{display:flex;flex-wrap:wrap;gap:4px}
+.in span{font:500 10.5px/1 var(--mono);padding:3px 6px;border-radius:4px;background:var(--bg);color:var(--muted)}
+.in span.on{background:var(--accent-soft);color:var(--accent)}
+section.block{border-top:1px solid var(--line);padding-top:32px;margin-top:40px;display:grid;gap:18px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{font:600 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td button{all:unset;cursor:pointer;font:500 12px/1 var(--mono);padding:4px 7px;margin:0 4px 4px 0;border-radius:4px;border:1px solid var(--line);display:inline-block}
+td button.off{opacity:.38}
+td button:hover,td button:focus-visible{border-color:var(--accent);color:var(--accent)}
+.recipe{display:grid;gap:14px;max-width:80ch}
+ol{margin:0;padding-left:20px;display:grid;gap:10px}
+pre{margin:0;padding:12px 14px;background:var(--frame);color:#e9e7e2;border-radius:8px;overflow-x:auto;font:12.5px/1.5 var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted)}
+.cat{display:grid;gap:12px;margin-bottom:30px}
+footer{margin-top:40px;color:var(--muted);font-size:13px;max-width:80ch}
+@media (prefers-reduced-motion:reduce){.tile.flash{animation:none}}
+</style>
+</head><body>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">cleantake · curated catalog · <span id="engine"></span></div>
+  <h1>Cleantake Packs</h1>
+  <p class="lede" id="lede"></p>
+</header>
+
+<nav class="packs" id="packnav" aria-label="Packs"></nav>
+<main id="view"></main>
+
+<section class="block" id="intents-sec">
+  <div><h3>Scene intents</h3><h2>What the scene must show decides the block</h2></div>
+  <p class="lede">The pack decides which of these fit. Faded names are outside the selected pack. Click a name to jump to its preview.</p>
+  <div class="scroll"><table><thead><tr><th>The scene must show</th><th>Reach for</th></tr></thead><tbody id="intents"></tbody></table></div>
+</section>
+
+<section class="block">
+  <div><h3>Recipe</h3><h2>Code becomes the feature</h2></div>
+  <div class="recipe">
+      <p class="desc" style="font-size:14px">The strongest beat in a change video: the viewer sees the line, then sees what it does.</p>
+      <ol>
+        <li><b>code-highlight</b> filled with the real line by <code>scripts/code_block.mjs</code>, with the real file path in the title bar.</li>
+        <li>A push through the line: scale toward it with an ease-in, and cut to the next shot at its fastest frame.</li>
+        <li><b>browser-device-stage</b> with a real capture, and <b>agent-cursor</b> clicking the control the code drives. The narration names the feature on the cut.</li>
+      </ol>
+      <pre>node "$SKILL/scripts/code_block.mjs" compositions/code-highlight.html \
+  --lang python --code excerpt.py --line 5 --duration 4.6 \
+  --title skills/cleantake/scripts/video_project.py</pre>
+  </div>
+</section>
+
+<footer>
+  <p id="method"></p>
+  <p>Amber notes are defects seen in these renders. Fix them in the film, or pick another block from the pack. <b>snippet</b> items are paste-in markup, not mountable compositions (<code>references/packs.md</code>).</p>
+</footer>
+</div>
+
+<script>
+const DATA = __DATA__;
+const $ = s => document.querySelector(s);
+const byName = {};
+DATA.cats.forEach(c => c.items.forEach(i => { byName[i.name] = { ...i, cat: c.label }; }));
+const PACKS = Object.keys(DATA.packs);
+let current = null;
+
+$('#engine').textContent = DATA.engine;
+$('#lede').innerHTML = `<b>${DATA.kept} of ${DATA.total}</b> engine catalog items are kept. Each pack is a set of them that share one motion language, so effects never clash. Pick one pack per film, then pick each scene's block by what the scene must show.`;
+$('#method').textContent = `${DATA.method} Curated ${DATA.reviewed} against ${DATA.engine}: up to ten kept per category, five for captions. Every pack item is a kept item.`;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+function tile(name) {
+  const i = byName[name];
+  const media = i.ready
+    ? `<video data-src="media/${i.name}.mp4" poster="posters/${i.name}.jpg" muted loop playsinline preload="none" aria-label="${i.name} preview"></video>`
+    : `<div class="missing">${esc(i.error || 'No preview yet. Run video_project.py gallery again.')}</div>`;
+  const packs = PACKS.map(p => `<span class="${i.packs.includes(p) ? 'on' : ''}">${p}</span>`).join('');
+  return `<article class="tile" id="t-${i.name}">
+    <div class="screen">${media}</div>
+    <div class="meta">
+      <div class="nm"><code>${i.name}</code>${i.kind === 'snippet' ? '<span class="chip snippet">snippet</span>' : `<span class="chip">${i.kind}</span>`}</div>
+      <p class="desc">${esc(i.desc)}</p>
+      ${i.note ? `<p class="note">${esc(i.note)}</p>` : ''}
+      <div class="in" aria-label="In packs">${packs}</div>
+    </div></article>`;
+}
+
+function renderNav() {
+  const btns = DATA.choose.map(c => `<button type="button" data-pack="${c.pack}" aria-pressed="${c.pack === current}">
+      <span class="name">${c.pack}</span><span class="use">${esc(c.use)}</span><span class="feel">${esc(c.feel)}</span></button>`);
+  btns.push(`<button type="button" data-pack="all" aria-pressed="${current === 'all'}"><span class="name">All kept</span><span class="use">Every kept item by category, with the packs it belongs to</span><span class="feel">${DATA.kept} items · 12 categories</span></button>`);
+  $('#packnav').innerHTML = btns.join('');
+}
+
+function renderView() {
+  let html;
+  if (current === 'all') {
+    html = DATA.cats.map(c => `<div class="cat"><h3>${esc(c.label)} · ${c.items.length}</h3><div class="grid">${c.items.map(i => tile(i.name)).join('')}</div></div>`).join('');
+  } else {
+    const p = DATA.packs[current];
+    const choose = DATA.choose.find(c => c.pack === current);
+    const count = p.roles.reduce((n, r) => n + r.items.length, 0);
+    html = `<div class="motion"><span class="k">Motion</span><span>${esc(p.motion).replace(/`([^`]+)`/g, '<code>$1</code>')}</span><span class="k">Use for</span><span>${esc(choose.use)} · default for ${esc(choose.default.toLowerCase())} · ${count} blocks</span></div>`
+      + p.roles.map(r => `<div class="role"><h3>${esc(r.role)} · ${r.items.length}</h3><div class="grid">${r.items.map(tile).join('')}</div></div>`).join('');
+  }
+  $('#view').innerHTML = html;
+  renderIntents();
+  observe();
+}
+
+function renderIntents() {
+  const inPack = n => current === 'all' || byName[n].packs.includes(current);
+  $('#intents').innerHTML = DATA.intents.map(t => `<tr><td>${esc(t.show)}</td><td>${t.items.map(n => `<button type="button" data-jump="${n}" class="${inPack(n) ? '' : 'off'}">${n}</button>`).join('')}</td></tr>`).join('');
+}
+
+let io;
+function observe() {
+  if (io) io.disconnect();
+  if (!('IntersectionObserver' in window)) return;
+  io = new IntersectionObserver(entries => entries.forEach(e => {
+    const v = e.target;
+    if (e.isIntersecting) {
+      if (!v.src && v.dataset.src) v.src = v.dataset.src;
+      v.play().catch(() => {});
+    } else v.pause();
+  }), { rootMargin: '200px 0px' });
+  document.querySelectorAll('video[data-src]').forEach(v => io.observe(v));
+}
+
+function select(pack) {
+  current = PACKS.includes(pack) || pack === 'all' ? pack : 'developer';
+  renderNav();
+  renderView();
+}
+
+$('#packnav').addEventListener('click', e => {
+  const b = e.target.closest('button[data-pack]');
+  if (!b) return;
+  try { history.replaceState(null, '', '#' + b.dataset.pack); } catch (_) {}
+  select(b.dataset.pack);
+});
+
+$('#intents').addEventListener('click', e => {
+  const b = e.target.closest('button[data-jump]');
+  if (!b) return;
+  const name = b.dataset.jump;
+  if (current !== 'all' && !byName[name].packs.includes(current)) select('all');
+  const t = document.getElementById('t-' + name);
+  if (!t) return;
+  t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+});
+
+window.addEventListener('hashchange', () => select(location.hash.slice(1)));
+select(location.hash.slice(1));
+</script>
+</body></html>

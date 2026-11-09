@@ -78,6 +78,10 @@ From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-numbe
 It produces one 60-second, light, 1080p draft with Jan's private ElevenLabs voice and no music.
 The ChatGPT step receives bounded patches with tools disabled; trusted templates and Cleantake's
 existing `init`, `seal`, `render`, and `thumbnail` commands create the actual film.
+Each scene's shot follows its evidence: a removed or added patch line becomes a diff (the old line is struck
+through, the new one appears), a single quoted line gets a highlight, and a scene without code is a large
+statement whose words ink in with the narration. `candidates/a.motion.json` lets `check` assert that each
+title and panel arrives in time and stays in frame.
 The narration key is loaded from `ELEVENLABS_API_KEY` or that one value in the repository `.env`.
 No other voice is substituted. Paid MP3s, the film plan, frozen batches, and packaged outputs are retained
 under `.cleantake/pr-<repository>-<number>-<head>/`; retries reuse completed work.

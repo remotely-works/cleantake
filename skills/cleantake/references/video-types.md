@@ -48,7 +48,7 @@ Arc (times for ~60 s):
 3. **Three key things** (14–48 s) — exactly three, each a cause → effect the viewer sees happen in the real
    UI. Each one carries into the next (the result of one is the input of the next). ~10 s each, but vary it.
 4. **The proof** (48–55 s) — one real number or real output, held still.
-5. **End card** (55–60 s) — name, one line, where to get it.
+5. **End card** (55–60 s) — name, one line, and the call to action with its real command or URL (`cta.md`).
 
 The three things come from the brief (the skill proposes them from the README and code; the user confirms).
 
@@ -76,14 +76,15 @@ Arc (times for ~30 s):
    same scale. Changing the framing between states hides the comparison instead of making it.
 4. **The number** (22–27 s) — what the change actually bought. One measurement, held still. Skip it rather
    than invent it.
-5. **End card** (27–30 s) — what shipped and where.
+5. **End card** (27–30 s) — what shipped, and the call to action to get it (`cta.md`).
 
-The engine ships blocks for both modes. Search before hand-authoring: `hyperframes catalog --query "..."`,
-then `hyperframes add <name>`.
+The engine ships blocks for both modes. Search the curated catalog before hand-authoring:
+`$PY "$SKILL/scripts/video_project.py" catalog --query "..."`,
+then `"$HF" add <name> --dir "$PROJECT" --no-clipboard`.
 
 | Mode | Reach for |
 |---|---|
-| Visual | `before-after-wipe`, `comparison-split`, `iris-reveal`, `grade-split-reveal` |
+| Visual | `before-after-wipe`, `comparison-split`, `iris-reveal` |
 | Diff | `code-diff`, `code-morph`, `code-highlight`, `code-scroll` |
 | A command as the proof | `code-terminal-run`, `terminal-simulator` |
 

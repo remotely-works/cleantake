@@ -6,7 +6,7 @@
 
 <!-- registry-items: allow=data-duration,number-lockup,dark-plus,light-plus,dark-modern,light-modern,dark-2026,light-2026,solarized-light,visual-studio-dark,visual-studio-light,high-contrast,high-contrast-light,clear-dark,clear-light,man-page,red-sands,silver-aerogel,solid-colors -->
 
-**The live search is the source of truth for what the registry has.** The table(s) below are a hand-maintained sample and under-cover by design: run `npx hyperframes catalog --query "<what you want>" --json` — it needs nothing installed — before concluding the registry lacks something. Item names here are checked against `registry/registry.json` by `bun run lint:skills`.
+**Search through cleantake's curated catalog:** `$PY "$SKILL/scripts/video_project.py" catalog --query "<what you want>"`. It hides blocks cleantake suppresses (`catalog.json`); `--all` lists them only when the user asks for one. The table(s) below are a hand-maintained sample. Item names here are checked against `registry/registry.json` by `bun run lint:skills`.
 
 Code-change videos run on two kinds of moving picture: **code** (the lines that changed) and **behavior** (what the change _does_ at runtime). This file is the vocabulary for both — the `code-*` blocks for code beats, and the **mechanism beat** (an invented animated diagram, or a `flowchart` / `data-chart`) for behavior beats. A video that is _all_ code reads flat; **alternate the two** (story-design plans the rhythm; see "Showing behavior" below).
 
@@ -20,7 +20,7 @@ For code beats the registry ships purpose-built **code animation blocks** that r
 Every block installs the same way (confirmed `packages/cli/src/commands/add.ts`):
 
 ```bash
-npx hyperframes add <block-name>     # writes compositions/<block-name>.html
+"$HF" add <block-name> --dir "$PROJECT" --no-clipboard   # writes compositions/<block-name>.html
 ```
 
 It is a self-contained sub-composition (inlined engine; a paused GSAP timeline the engine seeks per frame). Mount it in the frame as a sub-composition clip:
@@ -37,7 +37,7 @@ It is a self-contained sub-composition (inlined engine; a paused GSAP timeline t
 ></div>
 ```
 
-**Customize by editing two globals** in the installed HTML's inline `<script>`:
+**Fill it with `scripts/code_block.mjs`**, which bakes pinned Shiki tokens from verbatim files, matches keys across states for `code-diff` and `code-morph`, and replaces the demo file name: `node "$SKILL/scripts/code_block.mjs" "$PROJECT/compositions/code-diff.html" --lang ts --code before.ts --code after.ts --title src/api.ts`. For a change whose code drives something visible, follow `packs.md` § Code becomes the feature. The script edits these two globals in the installed HTML's inline `<script>`:
 
 - `window.__TOKENS` — the code content, baked as Shiki tokens: `{ <seq>: { lang, theme, bg, fg, states: [ { code, tokens:[ {key, content, color, fontStyle} ] } ] } }`. Replace `code`/`tokens` with the PR's real snippet(s). `fontStyle` is a bitmask (`&1` italic, `&2` bold). The blocks bake `theme: "github-dark"` independently of the `code-snippet-*` themes below.
 - `window.__BLOCK` — selects the effect + timing: 2D `{ id, effect, seq, line?, duration }`; WebGL `{ id, effect, seq, duration, seed }`.
@@ -53,9 +53,9 @@ The timeline registers synchronously at `window.__timelines[id]`. All blocks are
 | **`code-typing`**            | Per-character typewriter reveal with a gliding caret. (5s)                                                        | single state in `__TOKENS.feature.states[0]`.                                                         | A new function / file **written on screen** ("here's what we added").                     |
 | **`code-highlight`**         | A blue band sweeps one line; the rest dim. (5s)                                                                   | `__BLOCK.line` = target line, **0-based here**. single state.                                         | "This one line is the change" — spotlight a changed/important line. Quick callout.        |
 | **`code-scroll`**            | "Camera" scrolls a long file to center a target line, dims the rest. (6s)                                         | `__BLOCK.line` = target, **1-based here**. one long state.                                            | Locating the change in a large file. The only block built for long files.                 |
-| **`code-3d-extrude`**        | Code on a lit, beveled 3D slab that rotates and settles. (8s, WebGL)                                              | single state; `__BLOCK.seed`. `<canvas id="gl">`.                                                     | A hero / title code moment ("the feature"). Style over density — not for reading a diff.  |
+| ~~`code-3d-extrude`~~ (suppressed) | Code on a lit, beveled 3D slab that rotates and settles. (8s, WebGL)                                              | single state; `__BLOCK.seed`. `<canvas id="gl">`.                                                     | A hero / title code moment ("the feature"). Style over density — not for reading a diff.  |
 | **`code-particle-assemble`** | GPU particles scatter, then fly to the exact glyph pixels and resolve to syntax color. (8s, WebGL)                | single state; `__BLOCK.seed`.                                                                         | A dramatic climax reveal of a key snippet. Flashiest; not for line-by-line reading.       |
-| **`code-shader-dissolve`**   | Code "compiles into existence" out of seeded noise with a moving dissolve front + edge glow. (7s, WebGL)          | single state; `__BLOCK.seed`.                                                                         | A "compiles / builds / works now" beat, or a polished snippet reveal.                     |
+| ~~`code-shader-dissolve`~~ (suppressed) | Code "compiles into existence" out of seeded noise with a moving dissolve front + edge glow. (7s, WebGL)          | single state; `__BLOCK.seed`.                                                                         | A "compiles / builds / works now" beat, or a polished snippet reveal.                     |
 
 **Gotchas (call out so the worker doesn't trip):**
 
@@ -83,7 +83,7 @@ A mechanism beat is **not** a registry `code-*` block. It is one of:
 - a **`flowchart` / `flowchart-vertical`** registry block — a process / pipeline / state flow; **or**
 - a **`data-chart`** registry block — a perf / metric comparison (two bars or timelines racing).
 
-`flowchart`, `flowchart-vertical`, and `data-chart` install exactly like a code block (`npx hyperframes add <name>`) and mount as a sub-composition — so when a `mechanism` frame names one in its `scene`, Step 5 pre-installs it alongside the `code-*` blocks. An invented SVG/GSAP diagram needs no install (the worker hand-builds it).
+`flowchart`, `flowchart-vertical`, and `data-chart` install exactly like a code block (`"$HF" add <name> --dir "$PROJECT" --no-clipboard`) and mount as a sub-composition — so when a `mechanism` frame names one in its `scene`, Step 5 pre-installs it alongside the `code-*` blocks. An invented SVG/GSAP diagram needs no install (the worker hand-builds it).
 
 **What to animate, by what the change touches** (the menu story-design plans from):
 
@@ -109,9 +109,7 @@ Unlike a `code-*` block (which owns its own animation), the diagram's motion is 
 | New function / file typed on                             | `code-typing`                                                                                                                                                    |
 | Spotlight one changed line                               | `code-highlight`                                                                                                                                                 |
 | Walk / scroll a long changed file                        | `code-scroll`                                                                                                                                                    |
-| Hero / title code moment ("the feature")                 | `code-3d-extrude`                                                                                                                                                |
-| "Compiles / builds / works now" reveal                   | `code-shader-dissolve`                                                                                                                                           |
 | Big dramatic snippet reveal / climax                     | `code-particle-assemble`                                                                                                                                         |
 | A benchmark / metric / count-up                          | **Not a `code-*` block** — use code-editorial's `number-lockup` (Number/Impact treatment) or the `data-chart` registry block                                     |
-| **What the change DOES at runtime** (behavior, not code) | **Not a `code-*` block** — a `mechanism` beat: an invented SVG/GSAP diagram, or `flowchart` / `flowchart-vertical` / `data-chart`. See "Showing behavior" above. |
+| **What the change DOES at runtime** (behavior, not code) | **Not a `code-*` block** — a `mechanism` beat: an invented SVG/GSAP diagram, or `flowchart` (`flowchart-vertical` for 9:16) / `data-chart`. See "Showing behavior" above. |
 | Show the change in a realistic IDE / terminal (ambient)  | a `code-snippet-*` VS Code theme (editor) or Apple Terminal profile (CLI run)                                                                                    |
