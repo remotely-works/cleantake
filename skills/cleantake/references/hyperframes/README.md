@@ -16,5 +16,10 @@ Only the three cleantake actually uses are here. The upstream repo ships seven. 
 Read the relevant one before authoring composition HTML or using an unfamiliar command. The renderer itself is
 the pinned `hyperframes` npm package, installed by `scripts/setup.sh`; these files are docs, not code.
 
-To refresh, copy the directories from the upstream release tag that matches the pinned `hyperframes` version,
-then recompute the hashes in `skills-lock.json`.
+cleantake's overrides of these docs (telemetry, update notices, HeyGen, cloud, music defaults) are in
+`../engine.md` § Overrides. Read that table before following any vendored instruction that installs, signs in,
+uploads, or sends data.
+
+To refresh after changing the pinned `hyperframes` version, copy `node_modules/hyperframes/dist/skills/<skill>/`
+for each skill above over its folder here, keep `media-use/.gitignore`, recompute each `computedHash` with the
+method recorded in `skills-lock.json`, and diff the docs for new instructions that need an override row.
