@@ -5,7 +5,7 @@ import { cache, operator, profile, python, root, run, saveJSON, skill } from "./
 import { collectPR, sourceLines } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
 import { narration } from "./narration.mjs";
-import { compose, coverHTML, sourcePlaceholder } from "./composition.mjs";
+import { callToAction, compose, coverHTML, sceneShot } from "./composition.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
@@ -21,7 +21,7 @@ async function checkProse(files) {
 
 async function checkCopy(project, context) {
   await run(python, [join(root, "github-app/scripts/extract-copy.py"), project]);
-  const literals = new Set([sourcePlaceholder, ...context.files.flatMap(file => [file.path, ...sourceLines(file).map(line => line.trim())])]);
+  const literals = new Set([...callToAction(context).commands, ...context.files.flatMap(file => [file.path, ...sourceLines(file).map(line => line.trim())])]);
   const quoted = JSON.parse(await readFile(join(project, "metadata/code-copy.json"), "utf8"));
   if (quoted.some(text => !literals.has(text.trim()))) throw new Error("An authored source quote or identifier is absent from the pinned PR. Inspect metadata/code-copy.json.");
   await checkProse([join(project, "metadata/copy.json"), join(project, "audio/a/lines.txt")]);
@@ -43,7 +43,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     const voices = join(cache, `voices-${randomUUID()}.json`);
     await saveJSON(voices, { host: profile.voice });
     try {
-      await projectCommand(["init", project, "--brief", `One-minute light English draft explaining only ${repository} PR #${number}, pinned at ${context.headSha}. Jan narrates; no music. Evidence is the supplied GitHub patch, not a runtime test.`, "--mode", "lucky", "--theme", "light", "--brand", "remotely", "--speaker-count", "1", "--voice-direction", "conversational", "--voices", voices]);
+      await projectCommand(["init", project, "--brief", `One-minute light English draft explaining only ${repository} PR #${number}, pinned at ${context.headSha}. Jan narrates; no music. Evidence is the supplied GitHub patch, not a runtime test.`, "--repo-name", repository.split("/")[1], "--video-type", "pr-diff", "--mode", "lucky", "--theme", "light", "--brand", "remotely", "--speaker-count", "1", "--voice-direction", "conversational", "--voices", voices]);
     } finally { await rm(voices, { force: true }); }
   }
   await saveJSON(join(project, "metadata/pr-context.json"), context);
@@ -56,7 +56,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     await saveJSON(planPath, plan);
   }
   const prose = join(project, "metadata/prose-plan.json");
-  await saveJSON(prose, [sourcePlaceholder, plan.title, plan.subtitle, ...plan.scenes.flatMap(scene => [scene.headline, scene.message, scene.narration])]);
+  await saveJSON(prose, [plan.title, plan.subtitle, ...plan.scenes.flatMap(scene => [scene.headline, scene.message, scene.narration])]);
   await checkProse([prose]);
   await progress("Generating Jan's narration");
   const clips = await narration(project, plan.scenes);
@@ -66,7 +66,10 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     a: {
       title: plan.title,
       approach: "Outcome-first explanation with the prior state, changed behavior, exact source evidence, and a clear boundary.",
-      honest_read: "The opening is readable from frame zero. Source excerpts reveal before the corresponding explanation ends. Five distinct evidence scenes fit the requested minute.",
+      pack: "developer",
+      shots: plan.scenes.map(sceneShot),
+      cta: (({ kind, line, commands, evidence }) => ({ kind, line, target: commands.join("\n"), evidence }))(callToAction(context)),
+      honest_read: `Shots follow the evidence: ${plan.scenes.map(sceneShot).join(", ")}. Each panel arrives once with its contents; the strike, added line, highlight, or word ink-in lands as the narration reaches it. The empty placeholder card is gone. The opening is readable from frame zero. The film ends on a 4 s ${callToAction(context).kind} end card.`,
       casting: { direction: "conversational", speakers: { host: profile.voice } },
     },
   });
