@@ -18,9 +18,10 @@ greeting. [Operations](operations.md) covers the queue, private storage, Mac ser
 - GitHub App: [Cleantake PR](https://github.com/apps/cleantake-pr), owned by `jcllobet`
 - App ID: `5594172`
 - Installation ID on `remotely-works`: `178162671`
+- Cloudflare account: `Jan.carbonell@remotely.works's Account` (`a850c332c7edd3359c4f5ba836f67f50`)
 - Worker: `cleantake-github-app`
-- Health: <https://cleantake-github-app.missedcall-agent-jcarbs.workers.dev/health>
-- Webhook: `https://cleantake-github-app.missedcall-agent-jcarbs.workers.dev/webhooks/github`
+- Health: <https://cleantake-github-app.jan-carbonell.workers.dev/health>
+- Webhook: `https://cleantake-github-app.jan-carbonell.workers.dev/webhooks/github`
 - Allowed repository: `remotely-works/cleantake`
 
 ## Installation and permissions
@@ -59,7 +60,9 @@ Confirm that login is your intended ChatGPT account; the GitHub operator check d
 both providers represent the same person. The runner checks `gh api user` against Jan's configured ID.
 
 The analysis command accepts private, same-repository PRs, at most 60 files and 24 KB of eligible patch context.
-It omits known credential filenames, lock files, binaries, and unavailable patches. Codex receives only
+It omits known credential filenames, lock files, binaries, and unavailable patches.
+When the remaining patches exceed the context budget, it retains complete patches, prioritizes
+source files, and records every omission for the plan’s limitations. Codex receives only
 that context, with command execution, plugins, hooks, child agents, and web search disabled. User config
 and project instructions are excluded. API-key environment variables are not passed to Codex.
 
@@ -75,7 +78,7 @@ See [Codex's private CI authentication guide](https://learn.chatgpt.com/codex/au
 ## Manual PR video
 
 From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>`.
-It produces one 60-second, light, 1080p draft with Jan's private ElevenLabs voice and no music.
+It produces one 60-second, light, 1080p draft with the default ElevenLabs River voice and no music.
 The ChatGPT step receives bounded patches with tools disabled; trusted templates and Cleantake's
 existing `init`, `seal`, `render`, and `thumbnail` commands create the actual film.
 Each scene's shot follows its evidence: a removed or added patch line becomes a diff (the old line is struck
@@ -87,6 +90,55 @@ No other voice is substituted. Paid MP3s, the film plan, frozen batches, and pac
 under `.cleantake/pr-<repository>-<number>-<head>/`; retries reuse completed work.
 The command verifies duration, 1920×1080 dimensions, an audio stream, and artifact hashes.
 It does not publish by itself. The automatic runner calls the same producer for queued webhook jobs.
+
+## Private Codex bridge
+
+The app can call [AI API Sub Bridge](https://github.com/remotely-works/ai-api-sub-bridge), a separate
+host service. Only that host runs Codex and signs into ChatGPT. Repository installers
+and CleanTake's hosted app do not sign in with ChatGPT.
+
+**AI Bridge owns:** installation, host configuration, login, Codex execution, generic
+HTTP authentication/client, service lifecycle, and stable connection documentation.
+**CleanTake owns:** GitHub installation and allowlists, PR evidence, film prompts and
+schema validation, rendering, narration, storage, and bot publication.
+
+CleanTake imports `@remotely-works/ai-bridge/client` from a full commit pinned in
+`package.json` and the lockfile. `npm ci` requires GitHub access to that private repo.
+There is no sibling-checkout dependency and no local path to the bridge's code.
+Set up the host using the bridge repo's instructions; configure a stable HTTPS origin
+using its [networking guide](https://github.com/remotely-works/ai-api-sub-bridge/blob/main/docs/networking.md).
+A cloud app cannot reach the host through `127.0.0.1`.
+
+Choose one server-side configuration:
+
+- **Direct bridge:** set `CODEX_BRIDGE_URL` (origin, without `/ask`) and
+  `CODEX_BRIDGE_TOKEN` on the renderer process. The existing PR planning step calls
+  the bridge without a local Codex installation or ChatGPT login.
+- **Hosted app relay:** set those two secrets on the Cloudflare Worker. Its private
+  `POST /api/plan` route accepts bounded PR context for already allowed repositories,
+  builds the app's film prompt/schema, calls the bridge, and validates the result.
+  Set `CLEANTAKE_PLANNER_URL` (app origin) and `CLEANTAKE_PLANNER_TOKEN` (the existing
+  private `RUNNER_TOKEN`) on the renderer to use the relay in the PR workflow.
+
+Use `npx wrangler secret put CODEX_BRIDGE_URL` and
+`npx wrangler secret put CODEX_BRIDGE_TOKEN` to configure the relay, then deploy normally.
+No ChatGPT token, bridge config file, or tunnel credential is uploaded to the app.
+Keep bearer tokens in server secrets, never browser code. Partially configured or
+failed remote requests do not fall back to local Codex or API billing. Without remote
+settings, the existing Mac-local pilot retains its behavior.
+
+PR events still enter the durable queue. The renderer leases a job, collects bounded
+patches, obtains the plan over HTTP, and performs its existing rendering/publishing.
+This integration adds remote planning, not remote rendering. Private-repository and
+installation allowlists are unchanged. Installing on another repo does not enable it.
+
+`npm test` covers app authentication, allowlists, and film validation. `npm run check`
+builds the Worker. To verify against a running bridge, provide `CODEX_BRIDGE_URL` and
+`CODEX_BRIDGE_TOKEN`, then run `npm run prove-bridge`. This consumes real subscription
+usage. The actual renderer entry point calls the actual Worker handler in a separate
+local HTTP process; both callers have no Codex on PATH or OpenAI credentials supplied.
+The PR patch is explicitly synthetic, so this is not proof of a deployed webhook or
+rendered video. Private receipts go to `.cleantake/bridge-proof/` in the repo root.
 
 ## Local sign-in page
 
@@ -164,3 +216,13 @@ and installation tokens are not logged by the app.
 - [GitHub's webhook app tutorial](https://docs.github.com/en/apps/creating-github-apps/writing-code-for-a-github-app/building-a-github-app-that-responds-to-webhook-events)
 - [Webhook delivery guidance](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks)
 - [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+PR comments contain a link to the Cloudflare Worker’s `/watch/<job-id>` page.
+The MP4 and thumbnail stay in private Supabase storage and play through signed URLs;
+they are never attached to the GitHub comment. GitHub attachment size limits therefore
+do not apply. Storage retains its separate 49 MB artifact limit.
+
+After a successful run, the bot marks its earlier failed attempts on that PR as
+superseded and links to the successful video. Original errors stay in collapsed
+details for diagnosis. Each manual request still has its own reply; GitHub shows
+that reply's creation time even when the bot later updates it with the result.

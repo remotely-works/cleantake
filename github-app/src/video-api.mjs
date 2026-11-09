@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer";
 import { jobStore } from "./jobs.mjs";
 import { github, installationToken, publishJob } from "./github.mjs";
 import { publicFailure } from "../failure.mjs";
+import { profile, filmVersion } from "../profile.mjs";
 
 const escaped = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 export const videoEnabled = (repository, env) => (env.VIDEO_REPOSITORIES ?? "").split(",").map(value => value.trim().toLowerCase()).includes(repository.toLowerCase());
@@ -13,8 +14,8 @@ export async function enqueueVideo(input, env, retry = false) {
   if (!Number.isSafeInteger(input.number) || input.number < 1 || !/^[a-f0-9]{40}$/.test(input.headSha) || !Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.installationId)) throw new Error("Invalid PR video context.");
   if (input.trigger && (!Number.isSafeInteger(input.trigger.id) || input.trigger.id < 1)) throw new Error("Invalid manual trigger identity.");
   const revision = input.trigger ? `comment-${input.trigger.id}` : input.headSha;
-  const id = createHash("sha256").update(`${input.repository}:${input.number}:${revision}:jan-60-light-v1`).digest("hex");
-  return jobStore(env, "/enqueue", { ...input, id, retry });
+  const id = createHash("sha256").update(`${input.repository}:${input.number}:${revision}:${JSON.stringify(profile)}:${filmVersion}`).digest("hex");
+  return jobStore(env, "/enqueue", { ...input, profile: { ...profile }, id, retry });
 }
 
 export async function notifyJob(job, env) {
@@ -40,7 +41,7 @@ async function page(request, env, id) {
   if (!token || !job.watchToken || !equal(token, job.watchToken)) return new Response("Video not found", { status: 404 });
   if (!job.result || job.status !== "ready") return new Response("Video not ready", { status: 404 });
   if (job.result.expiresAt <= Date.now()) return new Response("This viewing link expired. Jan can generate a new link from the control page.", { status: 410 });
-  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escaped(job.title)} · Cleantake</title><style>body{margin:0;background:#fff;color:#1f2328;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1120px;margin:auto;padding:40px 24px}h1{font-size:32px;line-height:1.15;letter-spacing:-.8px;margin:12px 0 16px}p{color:#59636e}video{width:100%;aspect-ratio:16/9;background:#f6f8fa;border-radius:8px}a{color:#0969da}.meta{font-size:13px}</style></head><body><main><p>cleantake · PR video draft</p><h1>${escaped(job.title)}</h1><p class="meta">${escaped(job.repository)} #${job.number} · Source ${job.headSha.slice(0, 12)} · Jan narration</p><video controls playsinline preload="metadata" poster="${escaped(job.result.thumbnailUrl)}" src="${escaped(job.result.videoUrl)}"></video><p><a href="${escaped(job.result.videoUrl)}">Download MP4</a> · <a href="${escaped(job.result.thumbnailUrl)}">Download thumbnail</a></p><p class="meta">This signed link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding it can view until expiry.</p></main></body></html>`;
+  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escaped(job.title)} · Cleantake</title><style>body{margin:0;background:#fff;color:#1f2328;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1120px;margin:auto;padding:40px 24px}h1{font-size:32px;line-height:1.15;letter-spacing:-.8px;margin:12px 0 16px}p{color:#59636e}video{width:100%;aspect-ratio:16/9;background:#f6f8fa;border-radius:8px}a{color:#0969da}.meta{font-size:13px}</style></head><body><main><p>cleantake · PR video draft</p><h1>${escaped(job.title)}</h1><p class="meta">${escaped(job.repository)} #${job.number} · Source ${job.headSha.slice(0, 12)} · ${escaped(job.profile?.narrator ?? "Voiceover")} narration</p><video controls playsinline preload="metadata" poster="${escaped(job.result.thumbnailUrl)}" src="${escaped(job.result.videoUrl)}"></video><p><a href="${escaped(job.result.videoUrl)}">Download MP4</a> · <a href="${escaped(job.result.thumbnailUrl)}">Download thumbnail</a></p><p class="meta">This signed link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding it can view until expiry.</p></main></body></html>`;
   return new Response(body, { headers: {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow",
     "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",

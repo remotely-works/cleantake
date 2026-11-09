@@ -40,7 +40,16 @@ export function videoComment(job) {
     `narrator: ${profile.narrator}`, `music: ${profile.music}`,
     `planning_model: ${planning.model}`, `reasoning_effort: ${planning.reasoningEffort}`,
   ].join("\n");
-  return `${marker(job)}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate Jan's narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.${request}`;
+  return `${marker(job)}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate ${profile.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.${request}`;
+}
+
+export function supersededFailure(comment, job, appId, latestUrl) {
+  if (job.status !== "ready" || job.error || !Number.isFinite(job.createdAt) || comment.performed_via_github_app?.id !== Number(appId)
+    || !Number.isFinite(Date.parse(comment.created_at)) || Date.parse(comment.created_at) > job.createdAt) return null;
+  const original = comment.body?.match(/<!-- cleantake:original-failure -->\n([\s\S]*)\n<!-- \/cleantake:original-failure -->/)?.[1] ?? comment.body;
+  if (!/^<!-- cleantake:video(?::request-\d+)? -->\n### Video generation failed\n/.test(original ?? "")
+    || original.startsWith(`${marker(job)}\n`)) return null;
+  return `### Earlier attempt — superseded by a successful video\n[Watch the latest video](${job.watchUrl}) · [Successful request](${latestUrl})\n\nSource: \`${job.headSha.slice(0, 12)}\` · ${profile.narrator} narration. The failure below belongs to an earlier attempt.\n\n<details>\n<summary>Earlier failure details</summary>\n\n<!-- cleantake:original-failure -->\n${original}\n<!-- /cleantake:original-failure -->\n</details>`;
 }
 
 async function graphql(query, variables, token, signal) {
@@ -72,17 +81,27 @@ export async function publishJob(job, env) {
   if (!job.error && pr.head.sha !== job.headSha) throw new Error("The PR head changed before publication. Do not present this draft as the latest change.");
   const body = videoComment(job);
   const path = `/repos/${job.repository}/issues/${job.number}/comments`;
-  let comment;
+  const history = [];
   for (let page = 1; ; page += 1) {
     const comments = await github(`${path}?per_page=100&page=${page}`, token, signal);
-    const previous = comments.find(comment => comment.performed_via_github_app?.id === Number(env.GITHUB_APP_ID) && comment.body?.includes(marker(job)));
-    if (previous) {
-      comment = await github(`/repos/${job.repository}/issues/comments/${previous.id}`, token, signal, { body }, "PATCH");
-      break;
-    }
+    history.push(...comments);
     if (comments.length < 100) break;
   }
-  comment ??= await github(path, token, signal, { body });
+  const previous = history.find(comment => comment.performed_via_github_app?.id === Number(env.GITHUB_APP_ID) && comment.body?.includes(marker(job)));
+  const comment = previous
+    ? await github(`/repos/${job.repository}/issues/comments/${previous.id}`, token, signal, { body }, "PATCH")
+    : await github(path, token, signal, { body });
   if (pr.state === "open" && pr.head.sha === job.headSha) await setVideoReaction(job, pr, token, signal);
+  for (const older of history) {
+    if (older.id === comment.id) continue;
+    const replacement = supersededFailure(older, job, env.GITHUB_APP_ID, comment.html_url);
+    if (!replacement || replacement === older.body) continue;
+    try {
+      await github(`/repos/${job.repository}/issues/comments/${older.id}`, token, signal, { body: replacement }, "PATCH");
+    } catch {
+      // History cleanup must not turn a published video into a failed generation.
+      console.warn("Cleantake could not mark an earlier failure as superseded.");
+    }
+  }
   return comment;
 }

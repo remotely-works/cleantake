@@ -1,4 +1,5 @@
 import { github, operator, requireOperator } from "./runtime.mjs";
+import { boundContext } from "../src/pr-evidence.mjs";
 
 const excluded = /(^|\/)(\.env(?:\..*)?|\.dev\.vars(?:\..*)?|auth\.json|credentials(?:\.json)?|secrets?\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|uv\.lock|poetry\.lock|Cargo\.lock|Gemfile\.lock|[^/]*\.(?:pem|key|p12|pfx))$/i;
 
@@ -27,14 +28,7 @@ export async function collectPR(repository, number, expectedSha, maxBytes = 6000
     repository, number: pr.number, title: pr.title, url: pr.html_url,
     repositoryId: pr.base.repo.id, baseSha: pr.base.sha, headSha: pr.head.sha, files, skipped,
   };
-  if (Buffer.byteLength(JSON.stringify(context)) > maxBytes) throw new Error(`The PR exceeds this pilot's ${maxBytes / 1000} KB patch budget.`);
-  return context;
+  return boundContext(context, maxBytes);
 }
 
-export function sourceLines(file) {
-  return file.patch.split("\n").filter(line => /^[ +\-]/.test(line) && !/^(---|\+\+\+)/.test(line)).map(line => line.slice(1));
-}
-
-export function changedLines(file, sign) {
-  return file.patch.split("\n").filter(line => line.startsWith(sign) && !line.startsWith(sign.repeat(3))).map(line => line.slice(1));
-}
+export { sourceLines, changedLines } from "../src/pr-evidence.mjs";

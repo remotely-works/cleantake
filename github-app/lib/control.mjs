@@ -45,6 +45,7 @@ export async function startControl({ port = 8790, jobs = async () => [], submit,
       }
       if (url.pathname === "/api/jobs" && request.method === "GET") return json(await jobs());
       if (url.pathname === "/api/login" && request.method === "POST") {
+        if (process.env.CODEX_BRIDGE_URL || process.env.CODEX_BRIDGE_TOKEN || process.env.CLEANTAKE_PLANNER_URL || process.env.CLEANTAKE_PLANNER_TOKEN) return json({ error: "ChatGPT is managed on the private bridge machine. No app sign-in is needed." }, 409);
         if (runnerStatus().running || activity.production) return json({ error: "Wait for the production job to finish before reconnecting ChatGPT." }, 409);
         activity.login = true;
         if (loginChild) {

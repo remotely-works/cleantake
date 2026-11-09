@@ -3,13 +3,16 @@
 ## Active pilot
 
 Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates this Mac.
-The profile is fixed: one 60-second, 1920×1080 light-theme draft, English, Jan's private ElevenLabs
+The profile is fixed: one 60-second, 1920×1080 light-theme draft, English, the default ElevenLabs River
 voice, no music, and one thumbnail. This is a separate app, not a plugin hook or GitHub Action.
 
 The app needs Pull requests write, metadata read, and Issues read for comment webhooks.
 Posting tokens still request only Pull requests write. Jan's local `gh` session reads the private PR
 patches; the GitHub App does not need Contents permission. The renderer never checks out the PR.
 Patch context is bounded to 60 changed files and 60 KB for videos; this is not a complete secret scanner.
+When all eligible patches do not fit, whole patch files are selected within that limit,
+with source files first. Every omitted file is listed in the planning context so the film
+can disclose its limits; patches are never truncated into misleading partial lines.
 Only approved repositories may send their eligible patch text to Jan's ChatGPT account.
 
 ## Setup on this Mac
@@ -19,7 +22,8 @@ Jan must be signed into GitHub and the intended ChatGPT account. From `github-ap
 
 ```sh
 npm ci
-node scripts/setup-storage.mjs serjjaqhulmwznjbwdek
+CLEANTAKE_WORKER_URL=https://cleantake-github-app.jan-carbonell.workers.dev \
+CLEANTAKE_USE_HOSTED_PLANNER=1 node scripts/setup-storage.mjs serjjaqhulmwznjbwdek
 node scripts/connect-runner.mjs
 ```
 
@@ -27,6 +31,11 @@ Storage setup uses the Supabase CLI's saved login. It verifies or creates privat
 `cleantake-pr-videos`; it changes no Supabase database tables. The service-role key has broad project
 access and stays only in `~/.cache/cleantake/operator-runner/connection.json`, mode `0600`.
 Do not put this file, the key, or signed viewing links into Git, logs, or public diagnostics.
+
+The hosted planner option saves the app origin in the private runner configuration.
+Connection setup puts the planner URL and dedicated runner token in the mode-0600
+LaunchAgent so planning continues through AI Bridge after a restart. Configure the
+Worker's `CODEX_BRIDGE_URL` and `CODEX_BRIDGE_TOKEN` before connecting the runner.
 
 Connection setup uploads only the dedicated `RUNNER_TOKEN` to the Worker, deploys the Worker and its
 SQLite Durable Object migration, verifies the private job API, and installs the user LaunchAgent
@@ -64,7 +73,7 @@ Do not run `npm start` on the same port while the managed service is running.
 3. The Mac checks every ten seconds and leases one job. Its local lock also prevents simultaneous
    analysis or production commands. It verifies Jan's GitHub identity and the expected head again.
 4. Tool-disabled Codex plans five evidence-backed scenes. Exact source quotes, trusted escaped HTML,
-   Jan narration, and the existing Cleantake project commands produce and verify actual media.
+   River narration, and the existing Cleantake project commands produce and verify actual media.
    The model selects verbatim quotes from file-specific options. Authored prose passes its tone check
    before paid narration; rendered source code and file identifiers must match pinned patch literals,
    rather than being rewritten to satisfy prose punctuation rules.
@@ -121,3 +130,21 @@ then confirms the bot comment, source SHA, hosted poster, 60-second playback wit
 The authenticated `/api/jobs` routes are internal to the Mac runner. The local page proxies status and
 submission with Host, Origin, and per-process control-session checks. Only the capability-protected
 `/watch/<job-id>` page exposes hosted videos; no model credentials, admin storage key, or runner key reach it.
+
+## Moving the hosted app between accounts
+
+The Worker runs in Jan's personal `jan.carbonell@remotely.works` Cloudflare account,
+with origin `https://cleantake-github-app.jan-carbonell.workers.dev`. The account ID
+is pinned in `wrangler.json`; the GitHub App remains owned by `jcllobet`.
+
+Before switching the GitHub App webhook, provision `GITHUB_APP_ID`,
+`GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `RUNNER_TOKEN`,
+`CODEX_BRIDGE_URL`, and `CODEX_BRIDGE_TOKEN` on the new Worker. Verify an authenticated
+plan with real, allowed PR evidence, then connect the renderer and test publication.
+Update the existing app's webhook URL and matching webhook secret only after the
+new instance is ready. No installation transfer or broader repository access is needed.
+
+A new account creates a separate Durable Object namespace. Queue records and watch
+capabilities do not move with the code. Inspect and drain old jobs before cutover;
+retain the old deployment for existing viewing links. Keep the same private Supabase
+bucket rather than moving video files solely for a Worker-account change.

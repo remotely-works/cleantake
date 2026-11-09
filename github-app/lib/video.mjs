@@ -6,6 +6,7 @@ import { collectPR, sourceLines } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
 import { narration } from "./narration.mjs";
 import { callToAction, compose, coverHTML, sceneShot } from "./composition.mjs";
+import { filmVersion } from "../profile.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
@@ -30,7 +31,8 @@ async function checkCopy(project, context) {
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}) {
   await progress("Reading the pinned PR changes");
   const context = await collectPR(repository, number, expectedSha);
-  const project = join(root, ".cleantake", `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}`);
+  const profileHash = createHash("sha256").update(JSON.stringify({ profile, filmVersion })).digest("hex").slice(0, 12);
+  const project = join(root, ".cleantake", `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
   const receiptPath = join(project, "out/operator-video.json");
   if (await exists(receiptPath)) {
     const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
@@ -43,7 +45,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     const voices = join(cache, `voices-${randomUUID()}.json`);
     await saveJSON(voices, { host: profile.voice });
     try {
-      await projectCommand(["init", project, "--brief", `One-minute light English draft explaining only ${repository} PR #${number}, pinned at ${context.headSha}. Jan narrates; no music. Evidence is the supplied GitHub patch, not a runtime test.`, "--repo-name", repository.split("/")[1], "--video-type", "pr-diff", "--mode", "lucky", "--theme", "light", "--brand", "remotely", "--speaker-count", "1", "--voice-direction", "conversational", "--voices", voices]);
+      await projectCommand(["init", project, "--brief", `One-minute light English draft explaining only ${repository} PR #${number}, pinned at ${context.headSha}. ${profile.narrator} narrates; no music. Evidence is the supplied GitHub patch, not a runtime test.`, "--repo-name", repository.split("/")[1], "--video-type", "pr-diff", "--mode", "lucky", "--theme", "light", "--brand", "remotely", "--speaker-count", "1", "--voice-direction", "conversational", "--voices", voices]);
     } finally { await rm(voices, { force: true }); }
   }
   await saveJSON(join(project, "metadata/pr-context.json"), context);
@@ -58,7 +60,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const prose = join(project, "metadata/prose-plan.json");
   await saveJSON(prose, [plan.title, plan.subtitle, ...plan.scenes.flatMap(scene => [scene.headline, scene.message, scene.narration])]);
   await checkProse([prose]);
-  await progress("Generating Jan's narration");
+  await progress(`Generating ${profile.narrator}'s narration`);
   const clips = await narration(project, plan.scenes);
   await copyFile(join(root, "assets/app-icons/play.svg"), join(project, "assets/cleantake.svg"));
   await compose(project, context, plan, clips);
@@ -74,6 +76,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     },
   });
   await checkCopy(project, context);
+  await progress("Freezing the film and validating its shots and end card");
   let batch;
   const state = JSON.parse(await readFile(join(project, "project.json"), "utf8"));
   const latest = state.batches.at(-1);
@@ -83,7 +86,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     const unchanged = await Promise.all(sources.map(async ([path, hash]) => await exists(join(project, path)) && await digest(join(project, path)) === hash));
     if (unchanged.every(Boolean)) batch = latest;
   }
-  if (!batch) batch = (await projectCommand(["seal", project, "--request", `Automatically produce the single one-minute draft of ${repository} PR #${number}, at ${context.headSha}; light, Jan narration, no music.`, "--concepts", join(project, "metadata/concepts.json")])).stdout.trim();
+  if (!batch) batch = (await projectCommand(["seal", project, "--request", `Automatically produce the single one-minute draft of ${repository} PR #${number}, at ${context.headSha}; light, ${profile.narrator} narration, no music.`, "--concepts", join(project, "metadata/concepts.json")])).stdout.trim();
   await progress("Checking and rendering the frozen Cleantake composition");
   await projectCommand(["render", project, "--batch", batch, "--quality", "draft", "--fps", "30"], { timeout: 1200000 });
   const cover = join(project, "thumbnails/a");

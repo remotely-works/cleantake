@@ -21,7 +21,7 @@ export async function narration(project, scenes) {
         body: JSON.stringify({ text: scene.narration, model_id: "eleven_v4", language_code: "en" }),
         signal: AbortSignal.timeout(120000),
       });
-      if (!response.ok) throw new Error(`Jan narration failed: ElevenLabs HTTP ${response.status}. No alternate voice will be used.`);
+      if (!response.ok) throw new Error(`${profile.narrator} narration failed: ElevenLabs HTTP ${response.status}. No alternate voice will be used.`);
       await writeFile(raw, Buffer.from(await response.arrayBuffer()), { flag: "wx" });
     }
     const info = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-of", "json", raw])).stdout);

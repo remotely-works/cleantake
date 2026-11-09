@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cleantake-github-app",
-  "account_id": "750563ee768fc77bdc33a0a89df74945",
+  "account_id": "a850c332c7edd3359c4f5ba836f67f50",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-03",
   "compatibility_flags": ["nodejs_compat"],

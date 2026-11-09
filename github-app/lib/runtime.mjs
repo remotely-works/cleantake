@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { planning } from "../profile.mjs";
+import { requestCodexJSON } from "../src/codex-bridge.mjs";
 export { profile } from "../profile.mjs";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -60,6 +61,12 @@ export async function requireOperator() {
 }
 
 export async function chatgptStatus() {
+  if (process.env.CLEANTAKE_PLANNER_URL || process.env.CLEANTAKE_PLANNER_TOKEN) {
+    return { connected: Boolean(process.env.CLEANTAKE_PLANNER_URL && process.env.CLEANTAKE_PLANNER_TOKEN), provider: "Hosted CleanTake planner", remote: true };
+  }
+  if (process.env.CODEX_BRIDGE_URL || process.env.CODEX_BRIDGE_TOKEN) {
+    return { connected: Boolean(process.env.CODEX_BRIDGE_URL && process.env.CODEX_BRIDGE_TOKEN), provider: "Private Codex bridge", remote: true };
+  }
   const result = await run("codex", ["login", "status"], { allowFailure: true });
   return { connected: result.code === 0 && /logged in using chatgpt/i.test(result.stdout + result.stderr), provider: "Codex ChatGPT login" };
 }
@@ -77,7 +84,7 @@ export async function voiceKey() {
   if (process.env.ELEVENLABS_API_KEY) return process.env.ELEVENLABS_API_KEY;
   const contents = await readFile(join(root, ".env"), "utf8");
   const value = contents.match(/^\s*(?:export\s+)?ELEVENLABS_API_KEY\s*=\s*(.*?)\s*$/m)?.[1]?.replace(/^(["'])(.*)\1$/, "$2");
-  if (!value) throw new Error("Set ELEVENLABS_API_KEY in the project .env with Jan's private voice access.");
+  if (!value) throw new Error("Set ELEVENLABS_API_KEY in the project .env with access to the configured narration voice.");
   return value;
 }
 
@@ -94,6 +101,13 @@ export async function serial(operation) {
 }
 
 export async function codexJSON(prompt, schema) {
+  if (process.env.CODEX_BRIDGE_URL || process.env.CODEX_BRIDGE_TOKEN) {
+    // Fail closed when either setting is missing; never silently spend another account.
+    return requestCodexJSON(prompt, schema, {
+      url: process.env.CODEX_BRIDGE_URL, token: process.env.CODEX_BRIDGE_TOKEN,
+      reasoningEffort: planning.reasoningEffort,
+    });
+  }
   const status = await chatgptStatus();
   if (!status.connected) throw new Error("Connect ChatGPT on the local control page. API fallback is disabled.");
   const env = await environment();
