@@ -16,7 +16,7 @@ test('missing bridge settings cannot launch an installed local Codex', async () 
   const folder = await mkdtemp(join(tmpdir(), 'cleantake-no-local-auth-'));
   const marker = join(folder, 'codex-started');
   try {
-    await writeFile(join(folder, 'codex'), `#!/bin/sh\ntouch '${marker}'\nexit 0\n`);
+    await writeFile(join(folder, 'codex'), `#!/bin/sh\nprintf started > '${marker}'\nexit 0\n`);
     await chmod(join(folder, 'codex'), 0o700);
     const module = new URL('../lib/film-plan.mjs', import.meta.url).href;
     const code = `const {planFilm}=await import(${JSON.stringify(module)});try{await planFilm({});process.exit(2)}catch(e){if(!e.message.includes('not configured'))throw e;console.log(e.message)}`;
