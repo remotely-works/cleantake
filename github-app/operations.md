@@ -19,7 +19,8 @@ Jan must be signed into GitHub and the intended ChatGPT account. From `github-ap
 
 ```sh
 npm ci
-node scripts/setup-storage.mjs serjjaqhulmwznjbwdek
+CLEANTAKE_WORKER_URL=https://cleantake-github-app.jan-carbonell.workers.dev \
+CLEANTAKE_USE_HOSTED_PLANNER=1 node scripts/setup-storage.mjs serjjaqhulmwznjbwdek
 node scripts/connect-runner.mjs
 ```
 
@@ -27,6 +28,11 @@ Storage setup uses the Supabase CLI's saved login. It verifies or creates privat
 `cleantake-pr-videos`; it changes no Supabase database tables. The service-role key has broad project
 access and stays only in `~/.cache/cleantake/operator-runner/connection.json`, mode `0600`.
 Do not put this file, the key, or signed viewing links into Git, logs, or public diagnostics.
+
+The hosted planner option saves the app origin in the private runner configuration.
+Connection setup puts the planner URL and dedicated runner token in the mode-0600
+LaunchAgent so planning continues through AI Bridge after a restart. Configure the
+Worker's `CODEX_BRIDGE_URL` and `CODEX_BRIDGE_TOKEN` before connecting the runner.
 
 Connection setup uploads only the dedicated `RUNNER_TOKEN` to the Worker, deploys the Worker and its
 SQLite Durable Object migration, verifies the private job API, and installs the user LaunchAgent
@@ -121,3 +127,21 @@ then confirms the bot comment, source SHA, hosted poster, 60-second playback wit
 The authenticated `/api/jobs` routes are internal to the Mac runner. The local page proxies status and
 submission with Host, Origin, and per-process control-session checks. Only the capability-protected
 `/watch/<job-id>` page exposes hosted videos; no model credentials, admin storage key, or runner key reach it.
+
+## Moving the hosted app between accounts
+
+The Worker runs in Jan's personal `jan.carbonell@remotely.works` Cloudflare account,
+with origin `https://cleantake-github-app.jan-carbonell.workers.dev`. The account ID
+is pinned in `wrangler.json`; the GitHub App remains owned by `jcllobet`.
+
+Before switching the GitHub App webhook, provision `GITHUB_APP_ID`,
+`GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `RUNNER_TOKEN`,
+`CODEX_BRIDGE_URL`, and `CODEX_BRIDGE_TOKEN` on the new Worker. Verify an authenticated
+plan with real, allowed PR evidence, then connect the renderer and test publication.
+Update the existing app's webhook URL and matching webhook secret only after the
+new instance is ready. No installation transfer or broader repository access is needed.
+
+A new account creates a separate Durable Object namespace. Queue records and watch
+capabilities do not move with the code. Inspect and drain old jobs before cutover;
+retain the old deployment for existing viewing links. Keep the same private Supabase
+bucket rather than moving video files solely for a Worker-account change.

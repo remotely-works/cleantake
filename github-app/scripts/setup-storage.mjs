@@ -14,11 +14,15 @@ try {
   const key = JSON.parse(result.stdout).find(item => item.name === "service_role")?.api_key;
   if (!key) throw new Error("The selected project has no accessible server-side service-role key.");
   const previous = await connection();
+  const workerUrl = process.env.CLEANTAKE_WORKER_URL ?? previous?.workerUrl ?? "https://cleantake-github-app.jan-carbonell.workers.dev";
+  const endpoint = new URL(workerUrl);
+  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== "/") throw new Error("CLEANTAKE_WORKER_URL must be an HTTPS origin.");
   const config = {
-    workerUrl: "https://cleantake-github-app.missedcall-agent-jcarbs.workers.dev",
+    workerUrl: endpoint.origin,
     runnerToken: previous?.runnerToken ?? randomBytes(32).toString("hex"),
     supabaseUrl: `https://${project}.supabase.co`, supabaseServiceKey: key, bucket: "cleantake-pr-videos",
   };
+  if (process.env.CLEANTAKE_USE_HOSTED_PLANNER === "1" || previous?.plannerUrl) config.plannerUrl = endpoint.origin;
   const response = await storageRequest(config, `/bucket/${config.bucket}`);
   let bucket;
   if (response.ok) bucket = await response.json();

@@ -30,11 +30,17 @@ export async function plannerAPI(request, env) {
   if (!Number.isSafeInteger(context.number) || context.number < 1 || typeof context.title !== 'string'
     || !Array.isArray(context.skipped) || !Array.isArray(context.files) || !context.files.length || context.files.length > 60
     || context.files.some(file => typeof file?.path !== 'string' || typeof file.patch !== 'string')) return json({ error: 'Invalid PR context.' }, 400);
+  let stage = 'request';
   try {
     const { prompt, schema } = filmRequest(context);
+    stage = 'bridge';
     const result = await requestCodexJSON(prompt, schema, { url: env.CODEX_BRIDGE_URL, token: env.CODEX_BRIDGE_TOKEN });
+    stage = 'validation';
     return json({ plan: validateFilm(context, result.value), usage: result.usage, authentication: result.authentication, model: result.model, requestId: result.requestId });
-  } catch {
+  } catch (error) {
+    const detail = stage === 'bridge' && /^Codex bridge (failed \(HTTP \d+, [a-z_]+\)|returned invalid JSON \(HTTP \d+\)|returned an invalid subscription receipt)\./.test(error?.message ?? '')
+      ? error.message : 'Request could not complete.';
+    console.warn(JSON.stringify({ event: 'planner_failed', stage, detail }));
     // No upstream bodies, prompts, machine paths, or secrets in public errors.
     return json({ error: 'Private Codex planning failed. Check bridge availability, login, usage limits, and the PR evidence.' }, 502);
   }

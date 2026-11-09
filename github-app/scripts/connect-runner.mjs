@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { cache, chatgptStatus, connection, requireOperator, root, run } from "../lib/runtime.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character]);
@@ -17,9 +17,9 @@ async function waitFor(check, timeout = 30000) {
 
 try {
   await requireOperator();
-  if (!(await chatgptStatus()).connected) throw new Error("Complete ChatGPT sign-in on the local control page first.");
   const config = await connection();
   if (!config?.supabaseServiceKey || !config.runnerToken) throw new Error("Run setup-storage.mjs first.");
+  if (!config.plannerUrl && !(await chatgptStatus()).connected) throw new Error("Complete ChatGPT sign-in on the local control page first.");
   const app = join(root, "github-app");
   const wrangler = join(app, "node_modules/.bin/wrangler");
   await run(wrangler, ["secret", "put", "RUNNER_TOKEN"], { cwd: app, input: config.runnerToken, timeout: 120000 });
@@ -47,7 +47,12 @@ try {
   await mkdir(cache, { recursive: true, mode: 0o700 });
   const node = spawnSync("which", ["node"], { encoding: "utf8" }).stdout.trim();
   if (!node) throw new Error("Node is not installed on this Mac.");
-  const environment = { HOME: homedir(), USER: process.env.USER, PATH: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" };
+  const environment = { HOME: homedir(), USER: process.env.USER,
+    PATH: [dirname(process.execPath), join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":") };
+  if (config.plannerUrl) {
+    environment.CLEANTAKE_PLANNER_URL = config.plannerUrl;
+    environment.CLEANTAKE_PLANNER_TOKEN = config.runnerToken;
+  }
   if (process.env.CODEX_HOME) environment.CODEX_HOME = process.env.CODEX_HOME;
   const variables = Object.entries(environment).map(([key, value]) => `<key>${key}</key><string>${escape(value)}</string>`).join("");
   const plist = join(agents, "works.remotely.cleantake.plist");

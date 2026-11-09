@@ -18,9 +18,10 @@ greeting. [Operations](operations.md) covers the queue, private storage, Mac ser
 - GitHub App: [Cleantake PR](https://github.com/apps/cleantake-pr), owned by `jcllobet`
 - App ID: `5594172`
 - Installation ID on `remotely-works`: `178162671`
+- Cloudflare account: `Jan.carbonell@remotely.works's Account` (`a850c332c7edd3359c4f5ba836f67f50`)
 - Worker: `cleantake-github-app`
-- Health: <https://cleantake-github-app.missedcall-agent-jcarbs.workers.dev/health>
-- Webhook: `https://cleantake-github-app.missedcall-agent-jcarbs.workers.dev/webhooks/github`
+- Health: <https://cleantake-github-app.jan-carbonell.workers.dev/health>
+- Webhook: `https://cleantake-github-app.jan-carbonell.workers.dev/webhooks/github`
 - Allowed repository: `remotely-works/cleantake`
 
 ## Installation and permissions

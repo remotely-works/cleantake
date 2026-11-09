@@ -8,7 +8,7 @@ export async function requestFilmPlan(context, { url, token, signal, fetcher = f
     || (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)))) throw new Error('Use an HTTPS CleanTake planner URL.');
   endpoint.pathname = `${endpoint.pathname.replace(/\/$/, '')}/api/plan`;
   const response = await fetcher(endpoint, {
-    method: 'POST', redirect: 'error', signal: signal ?? AbortSignal.timeout(270000),
+    method: 'POST', redirect: 'manual', signal: signal ?? AbortSignal.timeout(270000),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(context),
   });
   if (!response.ok) throw new Error(`CleanTake planning failed (HTTP ${response.status}). No local or API fallback was attempted.`);
