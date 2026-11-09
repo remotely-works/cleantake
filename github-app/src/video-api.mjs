@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer";
 import { jobStore } from "./jobs.mjs";
 import { github, installationToken, publishJob } from "./github.mjs";
 import { publicFailure } from "../failure.mjs";
-import { profile } from "../profile.mjs";
+import { profile, filmVersion } from "../profile.mjs";
 
 const escaped = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 export const videoEnabled = (repository, env) => (env.VIDEO_REPOSITORIES ?? "").split(",").map(value => value.trim().toLowerCase()).includes(repository.toLowerCase());
@@ -14,7 +14,7 @@ export async function enqueueVideo(input, env, retry = false) {
   if (!Number.isSafeInteger(input.number) || input.number < 1 || !/^[a-f0-9]{40}$/.test(input.headSha) || !Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.installationId)) throw new Error("Invalid PR video context.");
   if (input.trigger && (!Number.isSafeInteger(input.trigger.id) || input.trigger.id < 1)) throw new Error("Invalid manual trigger identity.");
   const revision = input.trigger ? `comment-${input.trigger.id}` : input.headSha;
-  const id = createHash("sha256").update(`${input.repository}:${input.number}:${revision}:${JSON.stringify(profile)}:v2`).digest("hex");
+  const id = createHash("sha256").update(`${input.repository}:${input.number}:${revision}:${JSON.stringify(profile)}:${filmVersion}`).digest("hex");
   return jobStore(env, "/enqueue", { ...input, profile: { ...profile }, id, retry });
 }
 

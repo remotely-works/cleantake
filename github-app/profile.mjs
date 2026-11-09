@@ -4,3 +4,6 @@ export const profile = {
 };
 
 export const planning = { model: "gpt-6.1-sol", reasoningEffort: "medium" };
+
+// Invalidate pre-shot plans and videos when the rendering contract changes.
+export const filmVersion = "shots-cta-v2";

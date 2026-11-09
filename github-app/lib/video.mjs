@@ -6,6 +6,7 @@ import { collectPR, sourceLines } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
 import { narration } from "./narration.mjs";
 import { callToAction, compose, coverHTML, sceneShot } from "./composition.mjs";
+import { filmVersion } from "../profile.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
@@ -30,7 +31,7 @@ async function checkCopy(project, context) {
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}) {
   await progress("Reading the pinned PR changes");
   const context = await collectPR(repository, number, expectedSha);
-  const profileHash = createHash("sha256").update(JSON.stringify(profile)).digest("hex").slice(0, 12);
+  const profileHash = createHash("sha256").update(JSON.stringify({ profile, filmVersion })).digest("hex").slice(0, 12);
   const project = join(root, ".cleantake", `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
   const receiptPath = join(project, "out/operator-video.json");
   if (await exists(receiptPath)) {
