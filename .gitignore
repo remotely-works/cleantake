@@ -33,3 +33,6 @@ projects/
 .flask-editor/
 
 evidence/clone/
+
+/research/
+/prototypes/agent-editor/

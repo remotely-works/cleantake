@@ -26,7 +26,7 @@ A user can also ask Clippy to generate a video from outside clean_video. Clippy 
 - [x] D03 — HyperFrames 0.9.23 provides modular Studio/player components, element selection, a read-only timeline, and switches for hiding keyframes and audio effects.
 - [x] D04 — Clippy currently opens a complete Studio in a separate working copy and detects changed files before another sealed version. The integrated implementation now observes the shared project and presents live changes in clean_video.
 - [x] D05 — The inspected HyperFrames “Describe a change” flow creates a contextual prompt and copies it to the clipboard. Persistent in-product agent chat and job execution still need integration.
-- [x] D06 — The clickable [editor prototype](../prototypes/agent-editor/index.html) preserves the earlier design exploration. The working application in `clean_video_editor/` now implements live editing and the project-wide busy state; the prototype is not the implementation.
+- [x] D06 — The working application in `clean_video_editor/` implements live editing and the project-wide busy state.
 
 Evidence: [CleanTake manifest](/Users/jcarbs/Code/cleantake/skills/cleantake/package.json), [curated catalog](/Users/jcarbs/Code/cleantake/skills/cleantake/references/catalog.json), [CleanTake Studio integration](/Users/jcarbs/Code/cleantake/skills/cleantake/scripts/video_project.py:857), [Studio exports](/Users/jcarbs/Code/hyperframes/packages/studio/src/index.ts), [timeline options](/Users/jcarbs/Code/hyperframes/packages/studio/src/player/components/TimelineTypes.ts).
 
