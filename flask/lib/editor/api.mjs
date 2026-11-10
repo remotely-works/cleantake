@@ -1,4 +1,5 @@
 import { projectWorkflows, saveWorkflows } from "./workflows.mjs";
+import { briefTemplates, allBriefTemplates, saveBriefTemplate, templateFile } from "./brief-templates.mjs";
 import { transcriptQuotes } from "./transcripts.mjs";
 import { compareVersions } from "./comparisons.mjs";
 import { readFile, writeFile, mkdir, stat, cp } from "node:fs/promises";
@@ -27,19 +28,23 @@ import {
   checkpoints,
   checkpoint,
   recordExport,
+  signature,
   catalog,
   safeFile,
   busy,
 } from "./storage.mjs";
 import { refresh, assetList, bridge, checkpointPreview } from "./preview.mjs";
 import { startRun, cancelRun, steer, recover, restore } from "./runs.mjs";
-import { thumbnail } from "./thumbnails.mjs";
+import { thumbnail, versionScrubSheet } from "./thumbnails.mjs";
+import { suggestFeedbackLabels } from "./feedback-labels.mjs";
 import { transcribe } from "./speech.mjs";
 import { editTimeline } from "./timeline.mjs";
 import { projectBrief, saveBrief } from "./brief.mjs";
 import { setSubtitleVisibility } from "./subtitles.mjs";
 import { versionDiff } from "./version-diff.mjs";
 import { chatHistory, undoChatTurn, redoChatTurn } from "./chat-history.mjs";
+import { layerNames, generateLayerNames, renameLayer } from "./layer-names.mjs";
+import { resolveReferences } from "./references.mjs";
 const reply = (value, status = 200) => Response.json(value, { status });
 const clean = (s) =>
   String(s).replace(
@@ -63,6 +68,7 @@ export async function state(project) {
     workflows: await projectWorkflows(project),
     transcripts: await transcriptQuotes(project, preview),
     preview,
+    layerNames: await layerNames(project),
     run,
     busy: await busy(project),
     messages: await messages(project),
@@ -71,6 +77,7 @@ export async function state(project) {
     current: await json(meta(project, "current.json")),
     assets: await assetList(project),
     brief: await projectBrief(project),
+    templates: await briefTemplates(project),
     export: await json(meta(project, "export.json")),
   };
 }
@@ -129,6 +136,9 @@ export async function serveFile(file, request) {
       ".svg": "image/svg+xml",
       ".woff2": "font/woff2",
       ".ttf": "font/ttf",
+      ".otf": "font/otf",
+      ".woff": "font/woff",
+      ".md": "text/plain; charset=utf-8",
     }[ext] || "application/octet-stream";
   const headers = {
     "Content-Type": type,
@@ -172,6 +182,8 @@ async function annotate(project, input) {
     text: String(input.text || ""),
     selection: input.selection || null,
     strokes: input.strokes || [],
+    drawing: input.drawing || null,
+    references: await resolveReferences(project, input.references),
     recording: input.recording || null,
     recordingMedia: input.recordingMedia || null,
     visuals: input.visuals || [],
@@ -232,10 +244,18 @@ export async function api(request) {
       }
     }
     if (bits[0] === "shares") return shareApi(bits.slice(1), request, input);
+    if (bits[0] === "templates" && method === "GET") return reply(await allBriefTemplates());
     if (bits[0] !== "projects" || !bits[1])
       return reply({ error: "Not found" }, 404);
     const project = await getProject(bits[1]);
     const action = bits[2];
+    if (action === "templates" && bits[3] && method === "GET") return serveFile(await templateFile(project, bits[3], bits.slice(4).join("/")), request);
+    if (action === "templates" && method === "POST") return reply(await saveBriefTemplate(project, input), 201);
+    if (action === "feedback-labels" && method === "POST") return reply(await suggestFeedbackLabels(input.text, { signal: request.signal }));
+    if (action === "layer-names" && method === "POST") {
+      if (input.action && input.action !== "rename") return reply({ error: "Unknown layer name action" }, 400);
+      return reply(input.action === "rename" ? await renameLayer(project, input) : await generateLayerNames(project));
+    }
     if (action === "workflows" && method === "POST") return reply(await saveWorkflows(project, input));
     if (action === "compare" && method === "POST") return reply(await compareVersions(project, input));
     if (action === "subtitle-visibility" && method === "POST") return reply(await setSubtitleVisibility(project, input));
@@ -255,6 +275,14 @@ export async function api(request) {
       await atomic(meta(project, "read.json"), { at: now() });
       return reply({ read: true });
     }
+    if (action === "scrub-sheet") {
+      const checkpointId = url.searchParams.get("checkpoint");
+      if (!checkpointId) return reply({ error: "Version required" }, 400);
+      const { info } = await checkpointPreview(project, checkpointId);
+      const response = await serveFile(await versionScrubSheet(project, info, url.origin, checkpointId), request);
+      response.headers.set("Cache-Control", "private, max-age=31536000, immutable");
+      return response;
+    }
     if (action === "thumbnail") {
       const checkpointId = url.searchParams.get("checkpoint");
       const preview = checkpointId ? (await checkpointPreview(project, checkpointId)).info : await refresh(project);
@@ -265,6 +293,7 @@ export async function api(request) {
           Number(url.searchParams.get("start")) || 0,
           url.origin,
           checkpointId,
+          url.searchParams.get("exact") === "1",
         ),
         request,
       );
@@ -412,8 +441,9 @@ export async function api(request) {
     if (action === "download") {
       const output = await json(meta(project, "export.json"));
       if (!output) throw new Error("Export a video first");
+      const current = await json(meta(project, "current.json"));
       if (
-        output.checkpointId !== (await json(meta(project, "current.json")))?.id
+        output.checkpointId !== current?.id || current?.signature !== await signature(project)
       )
         throw new Error("The project changed. Export this version first.");
       const response = await serveFile(output.file, request);
@@ -427,8 +457,9 @@ export async function api(request) {
       await requireIdle(project);
       const output = await json(meta(project, "export.json"));
       if (!output) throw new Error("Export a video first");
+      const current = await json(meta(project, "current.json"));
       if (
-        output.checkpointId !== (await json(meta(project, "current.json")))?.id
+        output.checkpointId !== current?.id || current?.signature !== await signature(project)
       )
         throw new Error("The project changed. Export this version first.");
       await new Promise((resolve, reject) => {
@@ -448,13 +479,17 @@ export async function api(request) {
     if (action === "shares" && method === "POST") {
       await requireIdle(project);
       const current = await json(meta(project, "current.json"));
+      const pinnedId = input.pinned ? input.checkpointId || current.id : null;
+      if (pinnedId && !(await checkpoints(project)).some((version) => version.id === pinnedId)) throw new Error("The selected version is no longer available.");
+      const expiration = input.expiresAt ? new Date(input.expiresAt) : null;
+      if (expiration && (!Number.isFinite(expiration.getTime()) || expiration.getTime() <= Date.now())) throw new Error("Choose an expiration in the future.");
       const id = randomBytes(24).toString("hex");
       const links = await json(meta(project, "shares.json"), []);
       const link = {
         id,
-        checkpointId: input.pinned ? current.id : null,
+        checkpointId: pinnedId,
         access: input.access === "view" ? "view" : "comment",
-        expiresAt: input.expiresAt || null,
+        expiresAt: expiration?.toISOString() || null,
         passwordHash: input.password
           ? scryptSync(String(input.password), id, 32).toString("hex")
           : null,

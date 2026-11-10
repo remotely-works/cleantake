@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright-core";
+import { createProject } from "../lib/editor/api.mjs";
+import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+import { renameLayer } from "../lib/editor/layer-names.mjs";
+
+const project = await createProject("Feedback permissions test");
+await renameLayer(project, { id: "1:text", name: "Headline" });
+await renameLayer(project, { id: "2:text", name: "Tagline" });
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+let share;
+try {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  await context.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Permission denied by user", "NotAllowedError"); };
+    navigator.mediaDevices.getDisplayMedia = async () => { throw new DOMException("Permission denied by user", "NotAllowedError"); };
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
+  await page.getByRole("button", { name: "Feedback (0)", exact: true }).click();
+  const panel = page.locator(".editor-feedback-docked");
+  const editor = panel.getByRole("textbox", { name: "Comment Editor", exact: true });
+  await editor.fill("My comment is still allowed.");
+  await panel.getByRole("button", { name: "Record Feedback", exact: true }).click();
+  await page.getByText(/^Microphone access was not allowed\. You can still type comments and attach drawings\./).waitFor();
+  assert.equal(await editor.textContent(), "My comment is still allowed.");
+  assert(await panel.getByRole("button", { name: "Submit Feedback", exact: true }).isEnabled());
+  await panel.getByRole("button", { name: "Record Screen to Show References", exact: true }).click();
+  await page.getByText(/^Screen sharing access was not allowed\. You can still type comments and attach drawings\./).waitFor();
+  await editor.click();
+  assert.equal(await page.locator(".editor-feedback-notice").count(), 0);
+  const submitted = page.waitForResponse((response) => response.url().endsWith("/comments") && response.request().method() === "POST");
+  await panel.getByRole("button", { name: "Submit Feedback", exact: true }).click();
+  const saved = await submitted;
+  assert.equal(saved.status(), 201);
+  assert.equal((await saved.json()).text, "My comment is still allowed.");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  assert.equal(await page.getByLabel("Access", { exact: true }).inputValue(), "comment");
+  const response = await context.request.post(`http://127.0.0.1:5292/api/editor/projects/${project.id}/shares`, { data: {} });
+  assert.equal(response.status(), 200);
+  share = await response.json();
+  const guest = await browser.newContext({ userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const state = await guest.request.get(`http://127.0.0.1:5292/api/editor/shares/${share.id}`);
+  assert.equal((await state.json()).access, "comment");
+  const comment = await guest.request.post(`http://127.0.0.1:5292/api/editor/shares/${share.id}/comments`, { data: { text: "Guest comments work by default." } });
+  assert.equal(comment.status(), 200);
+  assert.equal((await comment.json()).author, "Guest");
+  assert.deepEqual(errors, []);
+  console.log("PASS microphone/screen denial preserves text comments, clear recording-only errors, stale notice clears on typing, default sharing accepts anonymous guest comments");
+} finally {
+  await browser.close();
+  if (share?.id) await rm(path.join(registry, `share-${share.id}.json`), { force: true });
+  await rm(project.directory, { recursive: true, force: true });
+  await atomic(path.join(registry, "projects.json"), (await listProjects()).filter((item) => item.id !== project.id));
+}

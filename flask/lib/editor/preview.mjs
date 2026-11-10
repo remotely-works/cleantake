@@ -2,6 +2,8 @@ import { captionQuotes } from "./transcripts.mjs";
 import { selectionBridge } from "./selection-bridge.mjs";
 import { versionReviewBridge } from "./version-review-bridge.mjs";
 import { viewContextBridge } from "./view-context-bridge.mjs";
+import { getLayerType } from "./layer-types.mjs";
+import { layerVisibilityBridge } from "./layer-visibility-bridge.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -94,6 +96,7 @@ function describe(html) {
           el.id ||
           tag,
         tag,
+        layerType: getLayerType({ tag, name: el.getAttribute("data-name") || el.id, subtitles: Boolean(el.closest('[data-track-kind="captions"]')) }),
         sourceId: el.id || null,
         sceneId: comp?.getAttribute("data-composition-id"),
         start: absoluteTime(el, root),
@@ -133,7 +136,7 @@ export async function build(project) {
   const hash = await signature(project);
   const old = await json(meta(project, "preview.json"));
   if (
-    old?.schema === 7 &&
+    old?.schema === 8 &&
     (old?.sourceHash === hash || old?.failedHash === hash)
   )
     return old;
@@ -168,7 +171,7 @@ export async function build(project) {
       '<script src="/api/editor/bridge.js"></script></body>',
     );
     const info = {
-      schema: 7,
+      schema: 8,
       sourceHash: hash,
       revision: hash.slice(0, 12),
       duration,
@@ -187,7 +190,7 @@ export async function build(project) {
   } catch (error) {
     const failed = {
       ...old,
-      schema: 7,
+      schema: 8,
       failedHash: hash,
       error: String(error.message),
       at: now(),
@@ -208,11 +211,11 @@ async function buildCheckpointPreview(project, id) {
   const saved = await json(path.join(directory, "checkpoint.json"));
   if (!saved) throw new Error("Version not found");
   const cached = await json(path.join(directory, "preview.json"));
-  if (cached?.schema === 7) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
+  if (cached?.schema === 8) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
   let html = await bundleToSingleHtml(path.join(directory, "source"), {
     runtime: "inline", inlineAssets: false, stampHfIds: true, staticGuard: true,
   });
-  const info = { schema: 7, revision: saved.signature.slice(0, 12), ...describe(html) };
+  const info = { schema: 8, revision: saved.signature.slice(0, 12), ...describe(html) };
   const base = `/api/editor/projects/${project.id}/checkpoints/${id}/files/`;
   html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + base + '">');
   html = html.replace(/<\/body>/i, '<script src="/api/editor/bridge.js"></script></body>');
@@ -236,4 +239,4 @@ export async function assetList(project) {
           : "image",
     }));
 }
-export const bridge = String.raw`(()=>{function fit(){const root=document.querySelector('[data-composition-id]');if(root){const width=Number(root.dataset.width)||1920,height=Number(root.dataset.height)||1080;root.style.transformOrigin='top left';root.style.transform='scale('+Math.min(innerWidth/width,innerHeight/height)+')';document.body.style.margin='0';document.body.style.overflow='hidden'}}addEventListener('resize',fit);addEventListener('load',()=>{fit();for(const timeline of Object.values(window.__timelines||{}))if(timeline&&typeof timeline.seek==='function')timeline.pause().seek(0,false);parent.postMessage({flask:true,type:'ready'},location.origin)})})();` + viewContextBridge + versionReviewBridge + selectionBridge;
+export const bridge = String.raw`(()=>{function fit(){const root=document.querySelector('[data-composition-id]');if(root){const width=Number(root.dataset.width)||1920,height=Number(root.dataset.height)||1080;root.style.transformOrigin='top left';root.style.transform='scale('+Math.min(innerWidth/width,innerHeight/height)+')';document.body.style.margin='0';document.body.style.overflow='hidden'}}addEventListener('resize',fit);addEventListener('load',()=>{fit();for(const timeline of Object.values(window.__timelines||{}))if(timeline&&typeof timeline.seek==='function')timeline.pause().seek(0,false);parent.postMessage({flask:true,type:'ready'},location.origin)})})();` + viewContextBridge + versionReviewBridge + selectionBridge + layerVisibilityBridge;

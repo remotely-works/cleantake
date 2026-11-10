@@ -3,6 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppNavigation } from "../AppNavigation";
+import { TemplateLibrary } from "./TemplateLibrary";
+import type { BriefTemplate } from "./types";
 import "./editor.css";
 type Project = {
   id: string;
@@ -12,7 +14,7 @@ type Project = {
   lastUpdate?: string;
   folder?: { id: string; name: string };
 };
-export function Library({ projects, folderId }: { projects: Project[]; folderId?: string }) {
+export function Library({ projects, folderId, templates = [] }: { projects: Project[]; folderId?: string; templates?: BriefTemplate[] }) {
   const folders = [...new Map(projects.filter((project) => project.folder).map((project) => [project.folder!.id, project.folder!])).values()];
   const folder = folders.find((item) => item.id === folderId);
   const visibleProjects = folderId ? projects.filter((project) => project.folder?.id === folderId) : projects;
@@ -94,6 +96,7 @@ export function Library({ projects, folderId }: { projects: Project[]; folderId?
             {folderId ? "No videos in this folder." : "Create a video, or open a project from the CleanTake CLI."}
           </p>
         )}
+        <TemplateLibrary templates={folderId ? templates.filter((template) => template.folder.id === folderId) : templates} />
       </div>
       </div>
     </main>

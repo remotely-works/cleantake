@@ -4,6 +4,7 @@ import { Workspace } from "@/components/product/Workspace";
 import { Marketing } from "@/components/product/Marketing";
 import marketingContent from "@/lib/product/marketing-content.json";
 import { state } from "@/lib/product/repository";
+import { allBriefTemplates } from "@/lib/editor/brief-templates.mjs";
 export const dynamic = "force-dynamic";
 export default async function Page({
   params,
@@ -37,7 +38,7 @@ export default async function Page({
     ["/home", "/assets", "/activity", "/inbox"].includes(path) ||
     ["a", "f"].includes(segments[0])
   )
-    return <Workspace key={path} initial={await state()} path={path} />;
+    return <Workspace key={path} initial={await state()} path={path} templates={path === "/assets" ? await allBriefTemplates() : []} />;
   return (
     <div className="not-found">
       <h1>404</h1>

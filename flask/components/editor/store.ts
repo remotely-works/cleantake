@@ -1,4 +1,5 @@
 import type { EditorState, Selection, Stroke, ViewSnapshot, VersionDiff } from "./types";
+import { getLayerType, groupLayers, layerKey } from "@/lib/editor/layer-types.mjs";
 export class EditorStore {
   data: EditorState;
   listeners = new Set<() => void>();
@@ -54,28 +55,22 @@ export class EditorStore {
   }
   selection: Selection | null = null;
   selectionRange: { start: number; end: number } | null = null;
-  inlineEditing = false;
   hoveredId: string | null = null;
   configureSelection() {
-    const elements = (this.preview.elements || []).map((item) => ({ ...item, kind: "layer" }));
+    this.syncLayerVisibility();
+    const elements = (this.preview.elements || []).filter((item) => !this.hiddenLayers.has(layerKey(item))).map((item) => ({ ...item, kind: "layer" }));
     const scenes = (this.preview.scenes || []).map((item) => ({ ...item, kind: "scene", id: `scene:${item.id}`, sceneId: item.id, selector: `[data-composition-id="${item.id}"]` }));
     this.command("selection-context", { candidates: [...scenes, ...elements], enabled: !this.data.busy && !this.review });
   }
   setRange(start: number, end: number) {
     this.selectionRange = { start, end };
-    this.inlineEditing = true;
     this.seek(start);
   }
-  clearRange() { this.selectionRange = null; if (!this.selection) this.inlineEditing = false; this.emit(); }
+  clearRange() { this.selectionRange = null; this.emit(); }
   restoreRequest(selection: Selection | null) {
-    this.inlineEditing = false;
     this.selection = selection;
     this.selectionRange = selection?.end !== undefined ? { start: selection.time || 0, end: selection.end } : null;
     this.seek(selection?.time || 0);
-  }
-  closeInline() {
-    this.inlineEditing = false;
-    this.setSelection(null);
   }
   viewSnapshot: ViewSnapshot | null = null;
   private inspectionId = 0;
@@ -90,7 +85,7 @@ export class EditorStore {
     this.inspectedAt = now;
     const requestId = ++this.inspectionId;
     this.command("inspect-view", { requestId, revision: this.preview.revision, time: this.time,
-      candidates: (this.preview.elements || []).map(({ id, selector, tag, start, duration }) => ({ id, selector, tag, start, duration })) });
+      candidates: (this.preview.elements || []).filter((item) => !this.hiddenLayers.has(layerKey(item))).map(({ id, selector, tag, start, duration }) => ({ id, selector, tag, start, duration })) });
     return requestId;
   }
   readViewContext(): Promise<ViewSnapshot> {
@@ -121,7 +116,6 @@ export class EditorStore {
       this.viewedCheckpoint = id;
       this.viewedPreview = preview;
       this.selection = null;
-      this.inlineEditing = false;
       this.selectionRange = null;
       this.time = Math.min(options?.time || 0, Math.max(0, (this.preview.duration || 0) - 1 / 30));
       this.pendingViewTime = this.time;
@@ -138,7 +132,38 @@ export class EditorStore {
   mode: "edit" | "feedback" = "edit";
   error = "";
   version = 0;
-  pending = false;
+  private refreshRequest: Promise<void> | null = null;
+  hiddenLayers = new Set<string>();
+  private layerVisibilityLoaded = false;
+  private namingPending = false;
+  private namingAttempt = "";
+  private syncLayerVisibility() {
+    this.command("layer-visibility", { selectors: (this.preview.elements || []).filter((item) => this.hiddenLayers.has(layerKey(item))).map((item) => item.selector).filter(Boolean) });
+  }
+  toggleLayer(id: string) {
+    if (this.hiddenLayers.has(id)) this.hiddenLayers.delete(id);
+    else this.hiddenLayers.add(id);
+    try { localStorage.setItem(`clean-video:hidden-layers:${this.data.project.id}`, JSON.stringify([...this.hiddenLayers])); } catch {}
+    this.configureSelection();
+    this.inspectView(true);
+    this.emit();
+  }
+  private async ensureLayerNames() {
+    const missing = groupLayers(this.data.preview.elements).filter((group) => !this.data.layerNames?.items[group.id]).map((group) => group.id).join(",");
+    if (!missing || this.data.busy || this.namingPending || this.namingAttempt === missing) return;
+    this.namingAttempt = missing;
+    this.namingPending = true;
+    try {
+      const response = await fetch(`/api/editor/projects/${this.data.project.id}/layer-names`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const result = await response.json();
+      if (response.status === 423) { this.namingAttempt = ""; return; }
+      if (!response.ok) throw new Error(result.error || "Clippy could not name these layers.");
+      this.data = { ...this.data, layerNames: result };
+      this.namingAttempt = groupLayers(this.data.preview.elements).some((group) => !result.items[group.id]) ? missing : "";
+      this.emit();
+    } catch (error) { this.setError(error instanceof Error ? error.message : "Could not name the layers."); }
+    finally { this.namingPending = false; }
+  }
   constructor(initial: EditorState) {
     this.data = initial;
   }
@@ -155,7 +180,7 @@ export class EditorStore {
   }
   setSelection(value: Selection | null) {
     this.selection = value;
-    if (!value) { this.inlineEditing = false; this.selectionRange = null; }
+    if (!value) this.selectionRange = null;
     this.command("select", { selector: value?.selector || null });
     this.emit();
   }
@@ -191,9 +216,18 @@ export class EditorStore {
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     if (this.listeners.size === 1) {
+      if (!this.layerVisibilityLoaded) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(`clean-video:hidden-layers:${this.data.project.id}`) || "[]");
+          if (Array.isArray(saved)) this.hiddenLayers = new Set(saved.filter((id) => typeof id === "string"));
+        } catch {}
+        this.layerVisibilityLoaded = true;
+        this.emit();
+      }
       this.timer = setInterval(() => void this.refresh(), 1200);
       window.addEventListener("message", this.onMessage);
       void this.act("read");
+      void this.ensureLayerNames();
     }
     return () => {
       this.listeners.delete(listener);
@@ -257,6 +291,7 @@ export class EditorStore {
               name: original?.name || c.label,
               selector: original?.selector || "#" + CSS.escape(c.id),
               tag: c.tagName,
+              layerType: original?.layerType || getLayerType({ tag: c.tagName, name: c.label, subtitles: base.subtitles?.some((item) => item.id === c.parentCompositionId) }),
               start: c.start,
               duration: c.duration,
               track: c.track,
@@ -272,6 +307,7 @@ export class EditorStore {
       }
       this.inspectView(true);
       this.configureSelection();
+      void this.ensureLayerNames();
       this.emit();
       return;
     }
@@ -308,7 +344,6 @@ export class EditorStore {
       if (this.data.busy || this.review) return;
       this.selection = event.data.selection;
       this.selectionRange = null;
-      this.inlineEditing = Boolean(this.selection && event.data.user && !this.viewedCheckpoint && this.mode === "edit");
       this.command("pause");
       this.playing = false;
       this.emit();
@@ -360,11 +395,10 @@ export class EditorStore {
     this.command("seek", { time });
     this.emit();
   }
-  select(selection: Selection, inline = false) {
+  select(selection: Selection, keepTime = false) {
     this.selectionRange = null;
-    this.inlineEditing = inline;
-    if (selection.start !== undefined && (!inline || this.time < selection.start || this.time >= selection.start + (selection.duration || 0)))
-      this.seek(selection.start + (inline ? Math.min(.1, (selection.duration || 0) / 2) : 0));
+    if (selection.start !== undefined && (!keepTime || this.time < selection.start || this.time >= selection.start + (selection.duration || 0)))
+      this.seek(selection.start + (keepTime ? Math.min(.1, (selection.duration || 0) / 2) : 0));
     this.selection = { ...selection, time: this.time };
     this.command("pause");
     this.playing = false;
@@ -372,9 +406,12 @@ export class EditorStore {
     this.command("select", { selector: selection.selector });
     this.emit();
   }
-  async refresh() {
-    if (this.pending) return;
-    this.pending = true;
+  refresh(afterMutation = false): Promise<void> {
+    if (this.refreshRequest) return afterMutation ? this.refreshRequest.then(() => this.refresh()) : this.refreshRequest;
+    this.refreshRequest = this.readState().finally(() => { this.refreshRequest = null; });
+    return this.refreshRequest;
+  }
+  private async readState() {
     try {
       const response = await fetch(
         "/api/editor/projects/" + this.data.project.id,
@@ -388,12 +425,11 @@ export class EditorStore {
       )
         this.data = { ...this.data, preview: this.resolvedPreview };
       this.configureSelection();
+      void this.ensureLayerNames();
       this.emit();
     } catch (error) {
       this.error = String(error);
       this.emit();
-    } finally {
-      this.pending = false;
     }
   }
   async act(action: string, body: unknown = {}) {
@@ -409,7 +445,7 @@ export class EditorStore {
       );
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Action failed");
-      await this.refresh();
+      await this.refresh(true);
       return result;
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
@@ -429,7 +465,7 @@ export class EditorStore {
     );
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
-    await this.refresh();
+    await this.refresh(true);
     return result as { path: string; transcript?: string; warning?: string };
   }
 }

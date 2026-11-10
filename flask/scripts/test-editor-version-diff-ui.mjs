@@ -45,7 +45,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "Select Closing note", exact: true }).getAttribute("data-diff-status"), "added");
   assert.equal(await frame.locator('[data-flask-review-highlight="true"]').evaluate((node) => getComputedStyle(node).borderTopColor), "rgb(230, 182, 91)");
   await page.waitForFunction(() => document.querySelector('[aria-label="Current video time"]')?.textContent?.startsWith("00:00.3"));
-  assert.equal(await page.locator(".editor-feedback-overlay").getAttribute("hidden"), "");
+  assert.equal(await page.locator(".editor-feedback-overlay").count(), 0);
   await page.waitForFunction((id) => document.querySelector(`[data-version-id="${id}"] .editor-version-thumbnail img`)?.naturalWidth > 0, version.id);
   for (const name of ["Video", "Opening", "Closing"]) {
     const row = latest.getByRole("button", { name: `Review changed: ${name}`, exact: true });

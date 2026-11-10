@@ -1,6 +1,6 @@
 import { acquire, release, json, atomic, meta, uid, now } from "./storage.mjs";
 
-export const builtinCommands = ["trim", "compare", "workflows"];
+export const builtinCommands = ["trim", "compare", "workflows", "subtitles", "brief", "brand"];
 export async function projectWorkflows(project) {
   return await json(meta(project, "workflows.json"), { revision: null, items: [] });
 }

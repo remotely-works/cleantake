@@ -25,6 +25,23 @@ try {
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   await page.getByRole("button", { name: "Brief & choices", exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Brief and protected choices", exact: true });
+  await panel.getByRole("button", { name: "Edit brand attributes", exact: true }).click();
+  const brand = "Calm and precise. Use warm neutrals, lilac accents, Inter, and real product screens.";
+  await panel.getByRole("textbox", { name: "Brand attributes", exact: true }).fill(brand);
+  await panel.getByRole("button", { name: "Save brand", exact: true }).click();
+  await panel.getByRole("textbox", { name: "Brand attributes", exact: true }).waitFor({ state: "detached" });
+  await panel.getByText(brand, { exact: true }).waitFor();
+  assert.equal((await projectBrief(project)).brand, brand);
+  await page.reload();
+  await page.getByRole("button", { name: "Brief & choices", exact: true }).click();
+  await panel.getByText(brand, { exact: true }).waitFor();
+  await panel.getByRole("button", { name: "Clear brand attributes", exact: true }).click();
+  await panel.getByText("Describe the visual style and voice Clippy should follow.", { exact: true }).waitFor();
+  assert.equal((await projectBrief(project)).brand, "");
+  await panel.getByRole("button", { name: "Edit brand attributes", exact: true }).click();
+  await panel.getByRole("textbox", { name: "Brand attributes", exact: true }).fill(brand);
+  await panel.getByRole("button", { name: "Save brand", exact: true }).click();
+  await panel.getByText(brand, { exact: true }).waitFor();
   const rows = panel.locator(".editor-protected-choices");
   assert.equal(await rows.locator("small,output").count(), 0);
   for (const row of await rows.locator(".editor-protected-choice").all()) assert((await row.boundingBox()).height < 45);
@@ -65,7 +82,7 @@ try {
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await dialog.waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
-  console.log("PASS compact choice rows, modal scope/property/value, focus and Escape, saved edits, source-lock preservation, add/delete and conflict-to-dialog routing");
+  console.log("PASS editable brand description, saved/reloaded/cleared brand, compact choice rows, modal scope/property/value, focus and Escape, source-lock preservation, add/delete and conflict-to-dialog routing");
 } finally {
   await browser.close();
   await rm(project.directory, { recursive: true, force: true });

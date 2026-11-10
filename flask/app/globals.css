@@ -553,18 +553,6 @@ small,
   color: #56416b;
   vertical-align: middle;
 }
-.avatar-eyes {
-  font-size: 0.8em;
-  letter-spacing: -1px;
-  position: absolute;
-  top: 22%;
-}
-.avatar-mouth {
-  font-size: 0.8em;
-  position: absolute;
-  top: 45%;
-  left: 42%;
-}
 .team-icon {
   width: 17px;
   height: 17px;

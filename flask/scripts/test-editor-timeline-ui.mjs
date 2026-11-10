@@ -54,7 +54,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 48, box.y + box.height / 2 + 35, { steps: 5 });
   await page.locator(".editor-timeline-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });
-  const target = await page.locator(".editor-new-track .editor-track-lane").boundingBox();
+  const target = await page.locator('[data-drop-track="2"][data-layer-type="text"]').boundingBox();
   await page.mouse.move(box.x + box.width / 2 + 48, target.y + target.height / 2, { steps: 12 });
   const moved = page.waitForResponse((response) => response.url().endsWith("/timeline") && response.request().method() === "POST");
   await page.mouse.up();
@@ -65,13 +65,13 @@ try {
   await clip.waitFor();
   const result = await (await fetch(`${origin}/api/editor/projects/${project.id}`, { headers: { "User-Agent": userAgent } })).json();
   const edited = result.preview.elements.find((element) => element.name === "Main title");
-  assert(edited.start > 0 && edited.duration < 7 && edited.track === 5, JSON.stringify(edited));
+  assert(edited.start > 0 && edited.duration < 7 && edited.track === 2, JSON.stringify(edited));
   await page.getByLabel("Timeline zoom", { exact: true }).fill("75");
   assert(await page.locator(".editor-timeline-scroll").evaluate((node) => node.scrollWidth > node.clientWidth));
   await page.getByLabel("Timeline zoom", { exact: true }).fill("25");
   await page.screenshot({ path: "/tmp/cleantake-editor-timeline.png" });
   assert.deepEqual(errors, []);
-  console.log("PASS sidebar switching, collapse, waveform, effects, trim, move, layer drop, reload persistence, timeline zoom");
+  console.log("PASS sidebar switching, collapse, waveform, effects, trim, move between existing layers, reload persistence, timeline zoom");
 } finally {
   await browser.close();
   await rm(project.directory, { recursive: true, force: true });

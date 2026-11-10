@@ -1,7 +1,8 @@
 "use client";
-import { Check, ChevronDown, Clock3, Code2, MessageSquareMore } from "lucide-react";
+import { Check, ChevronDown, Clock3, Code2 } from "lucide-react";
 import { Menu, MenuItem } from "../product/ui";
 import { VersionChanges } from "./VersionChanges";
+import { VersionThumbnail } from "./VersionThumbnail";
 import type { Checkpoint, Entry, VersionDiff } from "./types";
 
 type Props = {
@@ -20,7 +21,6 @@ type Props = {
   onChatCompare: (id: string) => void;
   onRestore: (id: string) => void;
 };
-const duration = (value = 0) => `${Math.floor(value / 60).toString().padStart(2, "0")}:${Math.floor(value % 60).toString().padStart(2, "0")}`;
 function age(value: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
   if (!minutes) return "Just now";
@@ -58,11 +58,8 @@ export function VersionHistory({ projectId, versions, messages, currentId, selec
                   {current && <span className="editor-version-current">Current</span>}
                   <time dateTime={version.at} title={new Date(version.at).toLocaleString()}><Clock3 size={12} />{age(version.at)}</time>
                 </div>
-                <button className="editor-version-thumbnail" aria-label={`View version ${number}`} aria-pressed={selected} onClick={() => onSelect(current ? null : version.id)}>
-                  <img src={`/api/editor/projects/${projectId}/thumbnail?checkpoint=${version.id}`} alt={`Version ${number} preview`} loading="lazy" />
-                  <span className="editor-version-duration">{duration(version.duration)}</span>
-                  {comments > 0 && <span className="editor-version-comments"><MessageSquareMore size={12} />{comments}</span>}
-                </button>
+                <VersionThumbnail projectId={projectId} versionId={version.id} number={number} duration={version.duration || 0}
+                  selected={selected} comments={comments} onSelect={() => onSelect(current ? null : version.id)} />
                 <VersionChanges versionId={version.id} previousNumber={number - 1} initialOpen={current}
                   diff={diffs.get(version.id)} loading={loading.has(version.id)} activeId={review?.versionId === version.id ? review.changeId : undefined}
                   onLoad={onLoadChanges} onReview={onCompare} />

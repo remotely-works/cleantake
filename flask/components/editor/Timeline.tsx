@@ -1,11 +1,13 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
-import { AudioLines, Layers, Maximize2, Move, Type, Video, X } from "lucide-react";
-import type { EditorState, ElementInfo } from "./types";
+import { AudioLines, Captions, Image, Shapes, Maximize2, Type, Video, X } from "lucide-react";
+import type { EditorState, ElementInfo, LayerType, LayerNames } from "./types";
+import { canPlaceInLayer, getLayerType, layerLabels } from "@/lib/editor/layer-types.mjs";
+import { LayerHeader } from "./LayerHeader";
 
 type Scene = NonNullable<EditorState["preview"]["scenes"]>[number];
-type Change = { start: number; duration: number; track: number; operation?: "move" | "trim" };
+type Change = { start: number; duration: number; track: number; layerType: LayerType; operation?: "move" | "trim" };
 type Props = {
   projectId: string;
   checkpointId?: string | null;
@@ -19,6 +21,11 @@ type Props = {
   rangeEnd?: number;
   hoveredId?: string | null;
   busy: boolean;
+  layerNames?: LayerNames;
+  hiddenLayers: Set<string>;
+  onRenameLayer: (id: string, name: string) => Promise<void>;
+  onToggleLayer: (id: string) => void;
+  onNewLayer: () => void;
   onSeek: (time: number) => void;
   onRange: (start: number, end: number) => void;
   onClearRange: () => void;
@@ -30,18 +37,15 @@ type Gesture = {
   element: ElementInfo;
   mode: "move" | "start" | "end";
   x: number;
+  y: number;
   width: number;
   change: Change;
   moved: boolean;
+  allowed: boolean;
 };
 const stamp = (time: number) =>
   `${Math.floor(time / 60)}:${Math.floor(time % 60).toString().padStart(2, "0")}`;
-const kind = (element: ElementInfo) =>
-  element.tag === "audio" ? "audio" :
-  ["img", "video"].includes(element.tag) ? "visual" :
-  ["h1", "h2", "h3", "p", "span"].includes(element.tag) ? "text" :
-  /zoom|focus|blur/i.test(element.name) ? "effect" : "layer";
-const icons = { audio: AudioLines, effect: Maximize2, visual: Video, text: Type, layer: Layers };
+const icons = { audio: AudioLines, image: Image, video: Video, subtitles: Captions, effect: Maximize2, text: Type, graphic: Shapes };
 
 export function Timeline(props: Props) {
   const [rangeAnchor, setRangeAnchor] = useState<number | null>(null);
@@ -51,19 +55,23 @@ export function Timeline(props: Props) {
   }, [props.selectedId]);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
-  const [draft, setDraft] = useState<{ id: string; change: Change } | null>(null);
+  const [draft, setDraft] = useState<{ id: string; change: Change; allowed: boolean; target?: string } | null>(null);
+  const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const duration = props.preview.duration || 1;
   const extent = Math.max(duration, props.visibleSeconds);
   const scenes = props.preview.scenes || [];
-  const elements = (props.preview.elements || []).filter((element) => element.duration > 0);
-  const tracks = new Map<number, ElementInfo[]>();
+  const allElements = props.preview.elements || [];
+  const elements = allElements.filter((element) => element.duration > 0);
+  const tracks = new Map<string, { track: number; type: LayerType; clips: ElementInfo[] }>();
   for (const element of elements) {
-    const clips = tracks.get(element.track) || [];
-    clips.push(element);
-    tracks.set(element.track, clips);
+    const type = getLayerType(element);
+    const key = `${element.track}:${type}`;
+    const group = tracks.get(key) || { track: element.track, type, clips: [] };
+    group.clips.push(element);
+    tracks.set(key, group);
   }
-  const rows = [...tracks.entries()].sort(([a], [b]) => a - b).flatMap(([track, clips]) => {
+  const rows = [...tracks.values()].sort((a, b) => a.track - b.track || a.type.localeCompare(b.type)).flatMap(({ track, type, clips }) => {
     const lanes: ElementInfo[][] = [];
     for (const clip of clips.sort((a, b) => a.start - b.start)) {
       const lane = lanes.find((items) => items.every((item) =>
@@ -72,9 +80,8 @@ export function Timeline(props: Props) {
       if (lane) lane.push(clip);
       else lanes.push([clip]);
     }
-    return lanes.map((items, lane) => ({ track, lane, clips: items }));
+    return lanes.map((items, lane) => ({ track, type, lane, clips: items }));
   });
-  const nextTrack = Math.max(-1, ...tracks.keys()) + 1;
   const blocked = props.busy || saving;
   const difference = (kind: string, id: string) => props.changes?.find((change) => change.kind === kind && change.id === id);
   function position(at: number, length: number): CSSProperties {
@@ -90,13 +97,14 @@ export function Timeline(props: Props) {
   }
   function begin(event: PointerEvent<HTMLElement>, element: ElementInfo, mode: Gesture["mode"]) {
     if (blocked || event.button !== 0) return;
+    setNotice("");
     event.stopPropagation();
     const lane = event.currentTarget.closest(".editor-track-lane")!;
     const button = event.currentTarget.closest("button")!;
     button.setPointerCapture(event.pointerId);
     gesture.current = {
-      element, mode, x: event.clientX, width: lane.getBoundingClientRect().width,
-      change: { start: element.start, duration: element.duration, track: element.track }, moved: false,
+      element, mode, x: event.clientX, y: event.clientY, width: lane.getBoundingClientRect().width,
+      change: { start: element.start, duration: element.duration, track: element.track, layerType: getLayerType(element) }, moved: false, allowed: true,
     };
   }
   function move(event: PointerEvent<HTMLButtonElement>) {
@@ -109,7 +117,7 @@ export function Timeline(props: Props) {
       else if (event.clientY < bounds.top + 28) scroll.scrollTop -= 16;
     }
     const delta = (event.clientX - active.x) / active.width * extent;
-    if (Math.abs(event.clientX - active.x) > 3) active.moved = true;
+    if (Math.abs(event.clientX - active.x) > 3 || Math.abs(event.clientY - active.y) > 3) active.moved = true;
     const { element, mode } = active;
     const scene = scenes.find((item) => item.id === element.sceneId);
     const lower = scene?.start || 0;
@@ -122,17 +130,23 @@ export function Timeline(props: Props) {
     let start = element.start;
     let end = element.start + element.duration;
     let track = element.track;
+    let targetKey;
+    active.allowed = true;
     if (mode === "start") start = Math.max(lower, Math.min(end - 1 / 30, snap(start + delta)));
     else if (mode === "end") end = Math.min(upper, Math.max(start + 1 / 30, snap(end + delta)));
     else {
       start = Math.max(lower, Math.min(upper - element.duration, snap(start + delta)));
       end = start + element.duration;
       const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-drop-track]");
-      if (target) track = Number(target.dataset.dropTrack);
+      if (target) {
+        track = Number(target.dataset.dropTrack);
+        targetKey = `${track}:${target.dataset.layerType}`;
+        active.allowed = canPlaceInLayer(allElements, element, track, target.dataset.layerType);
+      } else active.allowed = false;
       if (track !== element.track) active.moved = true;
     }
-    active.change = { start, duration: end - start, track, operation: mode === "move" ? "move" : "trim" };
-    setDraft({ id: element.id!, change: active.change });
+    active.change = { start, duration: end - start, track, layerType: getLayerType(element), operation: mode === "move" ? "move" : "trim" };
+    setDraft({ id: element.id!, change: active.change, allowed: active.allowed, target: targetKey });
   }
   async function finish() {
     const active = gesture.current;
@@ -140,6 +154,11 @@ export function Timeline(props: Props) {
     if (!active) return;
     suppressClick.current = active.moved;
     if (!active.moved || blocked) { setDraft(null); return; }
+    if (!active.allowed) {
+      setNotice("Move this clip to a matching layer, or ask Clippy to create one.");
+      setDraft(null);
+      return;
+    }
     setSaving(true);
     try { await props.onEdit(active.element, active.change); }
     finally { setDraft(null); setSaving(false); }
@@ -217,16 +236,22 @@ export function Timeline(props: Props) {
                 ))}
               </div>
             </div>
-            {rows.map(({ track, lane, clips }) => (
-              <div className="editor-track" key={`${track}:${lane}`} data-selected={clips.some((item) => item.id === props.selectedId)}>
-                <div className="editor-track-name" title={`Layer ${track + 1}`}><Layers size={14} /> Layer {track + 1}</div>
-                <div className="editor-track-lane" data-drop-track={track} data-drop-active={draft?.change.track === track}>
+            {rows.map(({ track, type, lane, clips }) => {
+              const LayerIcon = icons[type];
+              const id = `${track}:${type}`;
+              const hidden = props.hiddenLayers.has(id);
+              return <div className="editor-track" key={`${track}:${type}:${lane}`} data-layer-type={type} data-layer-id={id} data-layer-hidden={hidden} data-selected={clips.some((item) => item.id === props.selectedId)}>
+                <LayerHeader name={props.layerNames?.items[id]?.name} typeLabel={layerLabels[type]} hidden={hidden} disabled={blocked}
+                  icon={<LayerIcon size={14} />} onRename={(name) => props.onRenameLayer(id, name)} onToggle={() => props.onToggleLayer(id)} />
+                <div className="editor-track-lane" data-drop-track={track} data-layer-type={type}
+                  data-drop-active={draft?.allowed && draft.change.track === track && draft.change.layerType === type}
+                  data-drop-rejected={draft && !draft.allowed && draft.target === `${track}:${type}`}>
                   {clips.map((element) => {
-                    const type = kind(element);
-                    const Icon = icons[type];
+                    const type = getLayerType(element);
                     const change = draft && draft.id === element.id ? draft.change : element;
                     return (
                       <button key={element.id} className={`editor-clip editor-clip-${type} ${props.selectedId === element.id ? "selected" : ""} ${draft?.id === element.id ? "dragging" : ""}`}
+                        data-drop-invalid={Boolean(draft && draft.id === element.id && !draft.allowed)}
                         ref={element.id === props.selectedId ? revealSelection : undefined}
                         data-inline-selected={props.selectedId === element.id} data-hovered={props.hoveredId === element.id}
                         data-diff-status={difference("layer", element.id!)?.status} data-diff-active={difference("layer", element.id!)?.active}
@@ -243,8 +268,13 @@ export function Timeline(props: Props) {
                           const change = {
                             start: horizontal ? Math.max(lower, Math.min(upper - element.duration, element.start + direction * (event.shiftKey ? 1 : 1 / 30))) : element.start,
                             duration: element.duration,
-                            track: horizontal ? element.track : Math.max(0, element.track + direction),
+                            track: horizontal ? element.track : ([...new Set(rows.filter((row) => row.type === type).map((row) => row.track))]
+                              .filter((track) => direction < 0 ? track < element.track : track > element.track)
+                              .sort((a, b) => direction < 0 ? b - a : a - b)[0] ?? element.track),
+                            layerType: type,
                           };
+                          if (change.start === element.start && change.track === element.track) return;
+                          setNotice("");
                           setSaving(true);
                           try { await props.onEdit(element, change); }
                           finally { setSaving(false); }
@@ -258,19 +288,15 @@ export function Timeline(props: Props) {
                           props.onElement(element);
                         }}>
                         {type === "audio" && element.source && <img className="editor-waveform" alt="" draggable={false} src={`/api/editor/projects/${props.projectId}/waveform?asset=${encodeURIComponent(element.source)}&start=${element.mediaStart || 0}&duration=${element.duration * (element.playbackRate || 1)}${props.checkpointId ? "&checkpoint=" + props.checkpointId : ""}`} />}
-                        <span className="editor-clip-label"><Icon size={13} /><span>{element.name}</span><small>{Number(change.duration.toFixed(1))}s</small></span>
+                        <span className="editor-clip-label"><span>{element.name}</span><small>{Number(change.duration.toFixed(1))}s</small></span>
                         <span className="editor-trim-handle start" aria-label={`Trim start of ${element.name}`} onPointerDown={(event) => begin(event, element, "start")} />
                         <span className="editor-trim-handle end" aria-label={`Trim end of ${element.name}`} onPointerDown={(event) => begin(event, element, "end")} />
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            ))}
-            <div className={`editor-track editor-new-track ${draft ? "active" : ""}`}>
-              <div className="editor-track-name"><Move size={14} /> New layer</div>
-              <div className="editor-track-lane" data-drop-track={nextTrack} data-drop-active={draft?.change.track === nextTrack}>Drop a clip here</div>
-            </div>
+              </div>;
+            })}
             <div className="editor-timeline-overlay" aria-hidden="true">
               {props.rangeEnd !== undefined && props.rangeEnd > (props.rangeStart ?? props.time) && <div className="editor-time-range" style={position(props.rangeStart ?? props.time, props.rangeEnd - (props.rangeStart ?? props.time))} />}
               <div className="editor-playhead" style={{ left: `${Math.min(100, props.time / extent * 100)}%` }} />
@@ -278,6 +304,11 @@ export function Timeline(props: Props) {
           </div>
         </div>
       </div>
+            <div className="editor-layer-request">
+              <button type="button" disabled={blocked} onClick={props.onNewLayer} title="Describe what the layer should contain and when it should appear. Clippy will create it."><span aria-hidden="true">✨</span> Ask Clippy for a new layer</button>
+              <span>Describe what you need.</span>
+            </div>
+      {notice && <div className="editor-timeline-status" role="status">{notice}</div>}
     </section>
   );
 }

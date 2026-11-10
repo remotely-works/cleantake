@@ -21,7 +21,7 @@ export function EditorBreadcrumbs({ project, siblings }: Props) {
         if (event.key === "Escape") setOpen(false);
       }}>
       <div className="editor-crumb editor-video-crumb">
-        <button aria-label={`Choose video: ${project.name}`} title={project.name} aria-expanded={open} aria-controls="editor-video-menu"
+        <button aria-label={`Choose video: ${project.name}`} data-nav-label="Switch video" data-nav-description={`Browse videos in ${folder?.name || "this folder"}. Current: ${project.name}.`} aria-expanded={open} aria-controls="editor-video-menu"
           onClick={() => setOpen(!open)}>
           <Clapperboard size={21} strokeWidth={1.6} />
         </button>

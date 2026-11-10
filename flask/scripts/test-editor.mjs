@@ -49,7 +49,10 @@ try {
   pass("shared pinned project and real compiled scene/layer metadata");
   const original = await readFile(path.join(p.directory, "index.html"), "utf8");
   const title = initial.preview.elements.find((element) => element.name === "Main title");
-  const change = { id: title.id, revision: initial.preview.revision, start: 1, duration: 6, track: 3 };
+  const change = { id: title.id, revision: initial.preview.revision, start: 1, duration: 6, track: 2 };
+  const rejectedLayer = await request(p, "timeline", { ...change, track: 99 });
+  assert.equal(rejectedLayer.status, 400);
+  assert.match(rejectedLayer.data.error, /Ask Clippy/);
   const moved = await request(p, "timeline", change);
   assert.equal(moved.status, 200, JSON.stringify(moved.data));
   const afterMove = await state(p);
@@ -57,7 +60,7 @@ try {
   assert.equal(edited.id, title.id);
   assert.equal(edited.start, 1);
   assert.equal(edited.duration, 6);
-  assert.equal(edited.track, 3);
+  assert.equal(edited.track, 2);
   const editedHtml = await readFile(path.join(p.directory, "index.html"), "utf8");
   const animations = [...editedHtml.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].flatMap((match) => parseGsapScriptAcorn(match[1]).animations);
   assert.equal(animations.find((animation) => animation.targetSelector === "#main-title").position, 1);
@@ -197,7 +200,7 @@ try {
   const trimmedState = await state(p);
   const trimmedAudio = trimmedState.preview.elements.find((element) => element.sourceId === "test-audio");
   assert.equal(trimmedAudio.mediaStart, 0.25);
-  const movedAudio = await request(p, "timeline", { id: trimmedAudio.id, revision: trimmedState.preview.revision, start: 0.5, duration: 0.5, track: 4, operation: "move" });
+  const movedAudio = await request(p, "timeline", { id: trimmedAudio.id, revision: trimmedState.preview.revision, start: 0.5, duration: 0.5, track: 3, operation: "move" });
   assert.equal(movedAudio.status, 200);
   assert.equal((await state(p)).preview.elements.find((element) => element.sourceId === "test-audio").mediaStart, 0.25);
   pass("audio trimming sets the source in-point and moving preserves it");
@@ -249,6 +252,9 @@ try {
   const download = await api(new Request("http://localhost/api/editor/projects/" + p.id + "/download"));
   assert.equal(download.status, 200);
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), await readFile(rendered));
+  await writeFile(path.join(p.directory, "index.html"), original.replace("Select something.", "Changed after export."));
+  assert.equal((await request(p, "download")).status, 400);
+  assert.equal((await request(p, "clipboard", {})).status, 400);
   await checkpoint(p, "Later version");
   assert.equal((await request(p, "download")).status, 400);
   pass("external project updates checkpoint and attach a completed render without stale downloads");

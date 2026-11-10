@@ -6,6 +6,7 @@ import { shiftPositionsInScript } from "@hyperframes/parsers/gsap-writer-acorn";
 import { readMediaOffsetSeconds, readPlaybackRate } from "@hyperframes/parsers/media-duration";
 import { acquire, release, atomic, checkpoint, sourceFiles, safeFile, uid, now, meta } from "./storage.mjs";
 import { refresh } from "./preview.mjs";
+import { canPlaceInLayer, getLayerType, layerLabels } from "./layer-types.mjs";
 
 function failure(message, status = 400) {
   return Object.assign(new Error(message), { status });
@@ -26,6 +27,10 @@ export async function editTimeline(project, input) {
       throw failure("The project changed. Try the timeline edit again.", 409);
     const element = preview.elements?.find((item) => item.id === input.id);
     if (!element) throw failure("This clip is no longer in the project.", 409);
+    if (!preview.elements.some((item) => item.track === track && getLayerType(item) === getLayerType(element)))
+      throw failure("Ask Clippy to create a new layer. Describe what it should contain and when it should appear.");
+    if (!canPlaceInLayer(preview.elements, element, track, input.layerType))
+      throw failure(`Cannot move ${layerLabels[getLayerType(element)].toLowerCase()} into a different layer type.`);
     const scene = preview.scenes.find((item) => item.id === element.sceneId);
     const lower = scene?.start || 0;
     const upper = scene ? Math.min(preview.duration, scene.start + scene.duration) : preview.duration;

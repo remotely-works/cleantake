@@ -1,5 +1,5 @@
 "use client";
-import type { RefObject } from "react";
+import { useCallback, type RefObject } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -14,6 +14,7 @@ export function RichEditor({
   onSubmit,
   onEscape,
   onMenuKey,
+  onEditor,
 }: {
   editorRef: RefObject<Editor | null>;
   label: string;
@@ -23,6 +24,7 @@ export function RichEditor({
   onSubmit: () => void;
   onEscape: () => void;
   onMenuKey: (event: KeyboardEvent) => boolean;
+  onEditor?: (editor: Editor | null) => void;
 }) {
   const editor = useEditor({
     immediatelyRender: false,
@@ -52,14 +54,14 @@ export function RichEditor({
     },
     onUpdate: ({ editor }) => onChange(editor.getMarkdown()),
   });
+  const bind = useCallback((node: HTMLDivElement | null) => {
+    editorRef.current = node ? editor : null;
+    onEditor?.(node ? editor : null);
+    if (node && editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
+  }, [editor, editorRef, onEditor]);
   return (
     <div
-      ref={(node) => {
-        editorRef.current = node ? editor : null;
-        if (node && editor && !editor.isDestroyed) {
-          editor.view.dispatch(editor.state.tr);
-        }
-      }}
+      ref={bind}
       className="rich-editor"
       data-placeholder={placeholder}
       onKeyDownCapture={(event) => {

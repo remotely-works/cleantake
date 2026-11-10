@@ -29,7 +29,7 @@ try {
   assert(speedBox.x > timelineBox.x + timelineBox.width && speedBox.x - timelineBox.x - timelineBox.width < 15);
   const rail = page.getByRole("navigation", { name: "Editor panels" });
   const railLabels = await rail.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
-  assert.deepEqual(railLabels.slice(0, 6), ["Clippy", "Version history", "Feedback (0)", "Annotations", "Brief & choices", "Subtitles"]);
+  assert.deepEqual(railLabels.slice(0, 6), ["Brief & choices", "Version history", "Clippy", "Feedback (0)", "Subtitles", "Share"]);
   assert.equal(await page.locator(".app-navigation-actions").getByRole("button", { name: "Version history" }).count(), 0);
   assert.equal(await page.getByRole("toolbar").getByRole("button", { name: "Cut at playhead" }).count(), 0);
   await rail.getByRole("button", { name: "Version history", exact: true }).click();

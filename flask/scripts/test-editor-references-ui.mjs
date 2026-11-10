@@ -34,14 +34,31 @@ try {
   await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   assert.equal(await page.getByRole("button", { name: "Assets", exact: true }).count(), 0);
+  const staleState = await state(project);
+  let releaseStale;
+  let pollStarted;
+  let holdPoll = true;
+  const held = new Promise((resolve) => { releaseStale = resolve; });
+  const startedPoll = new Promise((resolve) => { pollStarted = resolve; });
+  await page.route(`${origin}/api/editor/projects/${project.id}`, async (route) => {
+    if (!holdPoll) return route.continue();
+    holdPoll = false; pollStarted(); await held;
+    await route.fulfill({ json: staleState });
+  });
+  await startedPoll;
+  const uploaded = page.waitForResponse((response) => response.url().includes(`/${project.id}/upload`) && response.request().method() === "PUT");
   await page.getByLabel("Upload chat assets", { exact: true }).setInputFiles(logo);
+  await uploaded;
+  releaseStale();
   const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   await page.getByRole("button", { name: "Remove reference: logo.svg", exact: true }).waitFor();
+  const currentPreview = (await state(project)).preview.revision;
+  await page.waitForFunction((revision) => document.querySelector('iframe[title="Live video preview"]')?.src.includes(`v=${revision}`), currentPreview);
   assert((await input.inputValue()).includes("@logo.svg"));
   await page.getByRole("button", { name: "Remove reference: logo.svg", exact: true }).click();
   await input.fill("@");
   const menu = page.getByRole("listbox", { name: "Project references", exact: true });
-  assert.deepEqual(await menu.locator(":scope > div > small").allTextContents(), ["In view", "Agent", "Assets", "Annotations", "Versions", "Scenes", "Layers"]);
+  assert.deepEqual(await menu.getByRole("option").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label"))), ["In view", "Video: Entire video", "Brief", "Brand", "Assets", "Scenes", "Layers", "Comments", "Versions", "Agent: Clippy"]);
   await input.press("Escape");
   assert.equal(await menu.count(), 0);
   await input.fill("Apply ");
@@ -50,7 +67,7 @@ try {
     await page.getByRole("option", { name, exact: true }).click();
     await input.fill(await input.inputValue() + suffix);
   }
-  await mention("annotation", `Annotations: ${annotation.text.slice(0, 80)}`, "to ");
+  await mention("comment", "Comments: Jan Carbonell · Main title · 0:00", "to ");
   await mention("main", "Layers: Main title", "in ");
   await mention("opening", "Scenes: Opening", ". Use ");
   await mention("v1", "Versions: v1", "only as reference. Keep ");
@@ -60,7 +77,7 @@ try {
   const started = page.waitForResponse((response) => response.url().endsWith("/run") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send to Clippy", exact: true }).click();
   const result = await started;
-  assert.equal(result.status(), 202);
+  assert.equal(result.status(), 202, `${await result.text()} ${JSON.stringify({ sent: result.request().postDataJSON().viewContext?.revision, current: (await state(project)).preview.revision })}`);
   const job = await result.json();
   assert.equal(job.references.length, 5);
   assert.equal(job.references.find((reference) => reference.kind === "annotation").annotation.text, annotation.text);

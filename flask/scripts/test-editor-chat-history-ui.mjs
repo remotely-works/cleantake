@@ -27,6 +27,7 @@ try {
   const first = await turn("@Opening Use the first title", "First title");
   const second = await turn("@Opening Use the second title", "Second title");
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://127.0.0.1:5292" });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -35,6 +36,11 @@ try {
   await frame.locator("#main-title").filter({ hasText: "Second title" }).waitFor();
   const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   const scroller = page.locator(".editor-messages");
+  const lastResponse = page.locator(".editor-message.assistant").filter({ hasText: "Changed to Second title" });
+  assert(await lastResponse.getByRole("button", { name: "Undo this turn", exact: true }).isVisible());
+  await lastResponse.getByRole("button", { name: "Copy response", exact: true }).click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "Changed to Second title");
+  assert.equal(await page.locator(".editor-message.user").getByRole("button", { name: "Undo this turn", exact: true }).count(), 0);
   await page.waitForFunction(() => { const node = document.querySelector('.editor-messages'); return node.scrollHeight - node.clientHeight - node.scrollTop < 4; });
   await scroller.evaluate((node) => { node.scrollTop = 100; });
   await page.getByRole("button", { name: "Jump to latest", exact: true }).waitFor();
@@ -54,7 +60,7 @@ try {
   await message(project, { role: "assistant", text: "Follow the next update." });
   await page.getByText("Follow the next update.", { exact: true }).waitFor();
   await page.waitForFunction(() => { const node = document.querySelector('.editor-messages'); return node.scrollHeight - node.clientHeight - node.scrollTop < 4; });
-  await page.locator(".editor-message.user").filter({ hasText: first.text }).getByRole("button", { name: "Undo this turn", exact: true }).click();
+  await page.locator(".editor-message.assistant").filter({ hasText: "Changed to First title" }).getByRole("button", { name: "Undo this turn", exact: true }).click();
   await page.waitForFunction((text) => document.querySelector('textarea[aria-label="Message Clippy"]')?.value === text, first.text);
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Message Clippy');
   await frame.locator("#main-title").filter({ hasText: "Chat scrolling" }).waitFor();

@@ -21,7 +21,7 @@ import {
 } from "./storage.mjs";
 
 const commandText = (text) => String(text).trimStart().replace(/^@clippy\b\s*/i, "");
-export const requestCommand = (text) => commandText(text).match(/^\/(trim|subtitles)(?:\s|$)/i)?.[1]?.toLowerCase() || null;
+export const requestCommand = (text) => commandText(text).match(/^\/(trim|subtitles|brief|brand)(?:\s|$)/i)?.[1]?.toLowerCase() || null;
 
 export async function startRun(project, input) {
   if (!String(input.text || "").trim())
@@ -29,7 +29,14 @@ export async function startRun(project, input) {
   if (input.mode !== undefined && !["ask", "edit"].includes(input.mode)) throw new Error("Invalid chat mode");
   const name = commandText(input.text).match(/^\/([a-z][a-z0-9-]*)\b/i)?.[1]?.toLowerCase();
   const workflow = (await projectWorkflows(project)).items.find((item) => item.name === name);
-  if (name && !["trim", "subtitles"].includes(name) && !workflow) throw new Error("Unknown workflow. Use /workflows to create one.");
+  if (name && !["trim", "subtitles", "brief", "brand"].includes(name) && !workflow) throw new Error("Unknown workflow. Use /workflows to create one.");
+  const feedbackId = input.feedbackId || input.replyTo || null;
+  const inputReferences = [...(input.references || [])];
+  if (feedbackId && !inputReferences.some((reference) => reference.kind === "annotation" && reference.id === feedbackId))
+    inputReferences.push({ kind: "annotation", id: feedbackId, token: `@comment-${feedbackId}` });
+  const references = await resolveReferences(project, inputReferences);
+  const feedback = references.find((reference) => reference.kind === "annotation" && reference.id === feedbackId);
+  const selection = input.selection || feedback?.selection;
   const run = {
     agent: "clippy",
     mode: input.mode || "edit",
@@ -39,16 +46,17 @@ export async function startRun(project, input) {
     kind: input.kind || "edit",
     text: String(input.text).slice(0, 16000),
     command: requestCommand(input.text),
-    selection: input.selection
+    selection: selection
       ? {
-          ...input.selection,
+          ...selection,
           strokes: input.strokes || [],
+          drawing: input.drawing || null,
           recording: input.recording || null,
         }
       : null,
-    references: await resolveReferences(project, input.references),
+    references,
     viewContext: await resolveViewContext(project, input.viewContext),
-    feedbackId: input.feedbackId || input.replyTo || null,
+    feedbackId,
     at: now(),
     pid: null,
   };

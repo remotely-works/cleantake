@@ -314,28 +314,30 @@ export function Toggle({
     </button>
   );
 }
+export const avatarInitials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map((part, index, parts) => index === 0 || index === parts.length - 1 ? part[0] : "").join("").toUpperCase().slice(0, 2);
 export function Avatar({
   name = "John Doe",
-  color = "#b09acf",
+  color,
   size = 23,
 }: {
   name?: string;
   color?: string;
   size?: number;
 }) {
+  const initials = avatarInitials(name);
+  const hue = (Array.from(initials).reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619), 2166136261) >>> 0) % 360;
   return (
     <span
       className="avatar"
       style={{
-        background: color,
+        background: color || `hsl(${hue} 38% 68%)`,
         width: size,
         height: size,
         fontSize: size * 0.36,
       }}
       title={name}
     >
-      <span className="avatar-eyes">● ●</span>
-      <span className="avatar-mouth">●</span>
+      {initials}
     </span>
   );
 }

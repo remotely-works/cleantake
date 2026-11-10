@@ -1,15 +1,18 @@
 "use client";
 import { useRef, useState } from "react";
 import { LockKeyhole, Pencil, Plus, X } from "lucide-react";
-import type { ChoiceScope, EditorState, ProjectBrief, ProtectedChoice } from "./types";
+import type { ChoiceScope, EditorState, ProjectBrief, ProtectedChoice, TemplateInput } from "./types";
+import { GuidanceTemplates } from "./GuidanceTemplates";
 
 type Draft = { id?: string; text: string; scope: ChoiceScope; property: ProtectedChoice["property"] };
-type Props = { brief: ProjectBrief; preview: EditorState["preview"]; disabled: boolean; initialChoiceId?: string; onSave: (input: Record<string, unknown>) => Promise<boolean> };
+type Props = { brief: ProjectBrief; preview: EditorState["preview"]; templates?: EditorState["templates"]; onSaveTemplate?: (input: TemplateInput) => Promise<boolean>; disabled: boolean; initialChoiceId?: string; onSave: (input: Record<string, unknown>) => Promise<boolean> };
 const propertyNames = { instruction: "Instruction", aspectRatio: "Aspect ratio", text: "Text", mediaSource: "Media source" };
-export function BriefPanel({ brief, preview, disabled, initialChoiceId, onSave }: Props) {
+export function BriefPanel({ brief, preview, templates = [], onSaveTemplate, disabled, initialChoiceId, onSave }: Props) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   const [editingBrief, setEditingBrief] = useState(false);
   const [briefText, setBriefText] = useState(brief.text);
+  const [editingBrand, setEditingBrand] = useState(false);
+  const [brandText, setBrandText] = useState(brief.brand || "");
   const [draft, setDraft] = useState<Draft | null>(() => brief.choices.find((choice) => choice.id === initialChoiceId) || null);
   const [saving, setSaving] = useState(false);
   const blocked = disabled || saving;
@@ -31,6 +34,7 @@ export function BriefPanel({ brief, preview, disabled, initialChoiceId, onSave }
     <div className="editor-panel-title"><strong>Brief & choices</strong><p>Project</p></div>
     <div className="editor-brief-content">
       <div className="editor-brief-heading"><h3>Brief</h3><div>
+        {onSaveTemplate && <GuidanceTemplates kind="brief" text={brief.text} templates={templates} disabled={blocked} onCreate={onSaveTemplate} onUse={(template) => save({ action: "brief", text: template.text })} />}
         <button aria-label="Edit brief" title="Edit brief" disabled={blocked} onClick={() => { setBriefText(brief.text); setEditingBrief(true); }}><Pencil size={13} /></button>
         {brief.text && <button aria-label="Clear brief" title="Clear brief" disabled={blocked} onClick={() => void save({ action: "brief", text: "" })}><X size={14} /></button>}
       </div></div>
@@ -38,6 +42,16 @@ export function BriefPanel({ brief, preview, disabled, initialChoiceId, onSave }
         <textarea aria-label="Project brief" value={briefText} onChange={(event) => setBriefText(event.target.value)} placeholder="What are we making, and for whom?" rows={4} disabled={blocked} maxLength={8000} />
         <div className="editor-brief-form-actions"><button type="submit" disabled={blocked}>Save brief</button><button type="button" disabled={saving} onClick={() => setEditingBrief(false)}>Cancel</button></div>
       </form> : <p className="editor-brief-copy">{brief.text || "Describe the audience, purpose, and tone."}</p>}
+      <div className="editor-brief-heading"><h3>Brand attributes</h3><div>
+        {onSaveTemplate && <GuidanceTemplates kind="brand" sourceTemplateId={brief.brandTemplateId} text={brief.brand || ""} templates={templates} disabled={blocked} onCreate={onSaveTemplate} onUse={(template) => save({ action: "brand", text: template.text, templateId: template.id })} />}
+        <button aria-label="Edit brand attributes" title="Edit brand attributes" disabled={blocked} onClick={() => { setBrandText(brief.brand || ""); setEditingBrand(true); }}><Pencil size={13} /></button>
+        {brief.brand && <button aria-label="Clear brand attributes" title="Clear brand attributes" disabled={blocked} onClick={() => void save({ action: "brand", text: "" })}><X size={14} /></button>}
+      </div></div>
+      {editingBrand ? <form className="editor-brief-form" onSubmit={async (event) => { event.preventDefault(); if (await save({ action: "brand", text: brandText })) setEditingBrand(false); }}>
+        <textarea aria-label="Brand attributes" value={brandText} onChange={(event) => setBrandText(event.target.value)} placeholder="Describe the brand’s personality, colors, typography, visual style, and voice." rows={5} disabled={blocked} maxLength={32000} />
+        <div className="editor-brief-form-actions"><button type="submit" disabled={blocked}>Save brand</button><button type="button" disabled={saving} onClick={() => setEditingBrand(false)}>Cancel</button></div>
+      </form> : <p className="editor-brief-copy">{brief.brand || "Describe the visual style and voice Clippy should follow."}</p>}
+      {brief.brandPackage && <p className="editor-brand-package">From {brief.brandPackage.name} · {brief.brandPackage.files?.length || 0} files <a href={`/projects?folder=${brief.brandPackage.folder.id}#templates`}>View package</a></p>}
       <div className="editor-brief-heading"><h3>Protected choices</h3><small>Always included</small></div>
       <div className="editor-protected-choices">
         {brief.choices.map((choice) => <div key={choice.id} className={`editor-protected-choice ${draft?.id === choice.id ? "editing" : ""}`} data-choice-id={choice.id}>
@@ -69,7 +83,7 @@ export function BriefPanel({ brief, preview, disabled, initialChoiceId, onSave }
         <div className="editor-brief-form-actions"><button type="submit" disabled={blocked || !draft.text.trim()}>Save choice</button><button type="button" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</button></div>
         </form>
       </dialog>}
-      <p className="editor-brief-help">The brief guides edits. Protected choices require your approval to change.</p>
+      <p className="editor-brief-help">The brief and brand guide edits. Protected choices require your approval to change.</p>
       {disabled && <p className="editor-brief-help">{preview ? "Choices can be edited on the current version when the agent is idle." : "Choices are unavailable."}</p>}
     </div>
   </aside>;

@@ -24,11 +24,9 @@ try {
   await page.waitForTimeout(1000);
   await frame.locator("#main-title").click();
   await page.waitForTimeout(200);
-  assert(
-    (
-      await page.locator(".editor-composer .context-chip").textContent()
-    ).includes("Main title"),
-  );
+  await page.getByRole("button", { name: "Add Main title to context", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Add Main title to context", exact: true }).click();
+  assert((await page.getByLabel("Message Clippy").inputValue()).includes("Main title"));
   await page.getByRole("button", { name: "Feedback (0)" }).click();
   await page.getByRole("textbox", { name: "Comment Editor", exact: true }).fill("Make this title clearer.");
   await page.getByRole("button", { name: "Submit Feedback", exact: true }).click();
@@ -38,22 +36,19 @@ try {
       "Make this title clearer.",
     ),
   );
-  await page.getByRole("button", { name: "✦ Try a fix" }).click();
-  assert.equal(
-    await page.getByLabel("Message Clippy").inputValue(),
-    "Make this title clearer.",
-  );
+  await page.getByRole("button", { name: "Try a fix", exact: true }).click();
+  assert((await page.getByLabel("Message Clippy").inputValue()).includes("Make this title clearer."));
   await page
     .getByLabel("Message Clippy")
     .fill(
-      'Replace the selected main title text with "Made together, live." Keep all other content and timing unchanged.',
+      (await page.getByLabel("Message Clippy").inputValue()) + ' Replace the main title text with "Made together, live." Keep all other content and timing unchanged.',
     );
   await page
     .getByRole("button", { name: "Send to Clippy", exact: true })
     .click();
   await page.locator(".editor-busy").waitFor();
   assert(
-    await page.getByRole("button", { name: "Share", exact: true }).isDisabled(),
+    await page.getByRole("button", { name: "Ask Clippy for a new layer", exact: true }).isDisabled(),
   );
   const blocked = await fetch(
     origin + "/api/editor/projects/" + p.id + "/comments",
@@ -86,7 +81,7 @@ try {
   await page.getByRole("button", { name: "Create review link" }).click();
   const link = await page.getByLabel("Review link").inputValue();
   assert(link.includes("/review/"));
-  await page.locator(".editor-modal header button").click();
+  await page.getByRole("button", { name: "Clippy", exact: true }).click();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForTimeout(1200);
   assert(

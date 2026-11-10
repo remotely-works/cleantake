@@ -23,13 +23,17 @@ import { Review } from "./review";
 import { SettingsDialog, ShareDialog } from "./settings";
 import { ReviewInbox } from "./review-workflow";
 import { AppNavigation } from "../AppNavigation";
+import type { BriefTemplate } from "../editor/types";
+import "../editor/editor.css";
 
 export function Workspace({
   initial,
   path,
+  templates = [],
 }: {
   initial: WorkspaceState;
   path: string;
+  templates?: BriefTemplate[];
 }) {
   const [store] = useState(() => createWorkspaceStore(initial));
   const data = useSyncExternalStore(
@@ -183,12 +187,12 @@ export function Workspace({
     <Context value={context}>
       <div className="app-navigation-layout">
       <AppNavigation active={path === "/home" ? "home" : "assets"} actions={<>
-        <button aria-label="Upload media" title="Upload media" onClick={() => openUpload(folderId)}><Icon name="Upload" size={20} /></button>
-        <button aria-label="Settings" title="Settings" onClick={() => context.openSettings("general")}><Icon name="Settings" size={20} /></button>
+        <button aria-label="Upload media" data-nav-label="Upload media" data-nav-description="Add a video, image, or audio file from your device." onClick={() => openUpload(folderId)}><Icon name="Upload" size={20} /></button>
+        <button aria-label="Settings" data-nav-label="Settings" data-nav-description="Manage your workspace, profile, and preferences." onClick={() => context.openSettings("general")}><Icon name="Settings" size={20} /></button>
       </>}>
         <div className="app-navigation-context">
-          <button aria-label="Search assets" title="Search assets" onClick={() => setSearchOpen(true)}><Icon name="Search" size={20} /></button>
-          <button aria-label="Workspace menu" title="Workspace menu" aria-pressed={sidebar} onClick={() => setSidebar(!sidebar)}><Icon name="PanelLeft" size={20} /></button>
+          <button aria-label="Search assets" data-nav-label="Search" data-nav-description="Find assets, folders, and feedback." onClick={() => setSearchOpen(true)}><Icon name="Search" size={20} /></button>
+          <button aria-label="Workspace menu" data-nav-label="Workspace menu" data-nav-description="Open recent assets, updates, and workspace options." aria-pressed={sidebar} onClick={() => setSidebar(!sidebar)}><Icon name="PanelLeft" size={20} /></button>
         </div>
       </AppNavigation>
       <div
@@ -436,6 +440,7 @@ export function Workspace({
             </div>
           ) : (
             <Library
+              templates={path === "/assets" ? templates : []}
               folderId={folderId}
               activity={path === "/activity"}
               createFolder={createFolder}

@@ -1,5 +1,5 @@
 export type ChatReference = {
-  kind: "asset" | "annotation" | "version" | "scene" | "layer" | "transcript" | "agent";
+  kind: "video" | "asset" | "annotation" | "version" | "scene" | "layer" | "transcript" | "agent" | "brief" | "brand" | "template";
   id: string;
   label: string;
   token: string;
@@ -20,8 +20,10 @@ export type Selection = {
   box?: { x: number; y: number; width: number; height: number } | null;
   strokes?: Stroke[];
   recording?: string | null;
+  drawing?: DrawingContext | null;
 };
 export type Stroke = { points: { x: number; y: number }[]; color: string };
+export type DrawingContext = { time: number; sceneId?: string; sceneName: string; revision?: string; checkpointId?: string | null; width: number; height: number };
 export type ViewSnapshot = {
   revision: string;
   time: number;
@@ -38,6 +40,7 @@ export type Entry = {
   text?: string;
   selection?: Selection;
   strokes?: Stroke[];
+  drawing?: DrawingContext | null;
   recording?: string;
   recordingMedia?: MediaFile;
   visuals?: Feedback["visuals"];
@@ -51,6 +54,9 @@ export type Entry = {
   commentId?: string;
   resolved?: boolean;
   author?: string;
+  demo?: boolean;
+  guidanceProposal?: { kind: "brief" | "brand"; text: string; choices: { text: string; property: "instruction" | "aspectRatio" }[]; revision: string | null };
+  appliedProposalId?: string;
   question?: boolean;
   progress?: boolean;
   feedbackId?: string;
@@ -61,12 +67,15 @@ export type Entry = {
   conflicts?: { choiceId: string; text: string; reason: string }[];
   retryText?: string;
 };
+export type LayerType = keyof typeof import("@/lib/editor/layer-types.mjs").layerLabels;
+export type LayerNames = { revision: string | null; items: Record<string, { name: string; origin: "ai" | "user" }> };
 export type ElementInfo = Selection & {
   tag: string;
   sourceId?: string;
   start: number;
   duration: number;
   track: number;
+  layerType?: LayerType;
   source?: string;
   mediaStart?: number;
   playbackRate?: number;
@@ -79,6 +88,8 @@ export type Checkpoint = {
 export type Workflows = { revision: string | null; items: { name: string; instructions: string }[] };
 export type TranscriptQuote = { id: string; text: string; start: number | null; end: number | null; sceneId?: string; sceneName?: string; source: string };
 export type EditorState = {
+  templates?: BriefTemplate[];
+  layerNames?: LayerNames;
   workflows?: Workflows;
   transcripts?: TranscriptQuote[];
   brief?: ProjectBrief;
@@ -94,12 +105,12 @@ export type EditorState = {
     error?: string;
     subtitles?: { id: string; name: string; enabled: boolean; style: string }[];
   };
-  run?: { id: string; status: string; text: string; error?: string };
+  run?: { id: string; status: string; text: string; kind?: string; error?: string };
   busy: boolean;
   messages: Entry[];
   chatHistory?: { undoableTurns: string[]; redo: { request: Entry } | null };
   checkpoints: Checkpoint[];
-  current?: { id: string };
+  current?: { id: string; signature?: string };
   assets: { path: string; name: string; type: string }[];
   export?: { at: string; checkpointId: string };
 };
@@ -147,4 +158,7 @@ export type ProtectedChoice = {
   property: "instruction" | "aspectRatio" | "text" | "mediaSource";
   value: string | { source: string; hash: string | null } | null;
 };
-export type ProjectBrief = { revision: string | null; text: string; choices: ProtectedChoice[] };
+export type ProjectBrief = { revision: string | null; text: string; brand?: string; brandTemplateId?: string | null; brandPackage?: BriefTemplate | null; choices: ProtectedChoice[] };
+export type BriefTemplate = { schema: number; id: string; kind: "brief" | "brand"; name: string; text: string; projectId: string; file?: string; entry?: string; directory?: string; files?: { path: string; size: number }[]; folder: { id: string; name: string } };
+
+export type TemplateInput = { kind: "brief" | "brand"; name: string; text: string; sourceTemplateId?: string; entry?: string; files?: { path: string; content: string }[] };

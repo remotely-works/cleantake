@@ -74,6 +74,11 @@ export type RecordingServices = {
   transcribe: (file: MediaFile) => Promise<{ transcript: string; organized: string; segments: { text: string; start: number; end: number }[] }>;
   notify: (message: string) => void;
 };
+function recordingError(error: unknown, source: string) {
+  if (error instanceof Error && ["NotAllowedError", "SecurityError"].includes(error.name))
+    return `${source} access was not allowed. You can still type comments and attach drawings. To record, allow access in your browser or system settings.`;
+  return error instanceof Error ? error.message : "Could not start recording";
+}
 export function Recorder({
   onRecorded,
   onStateChange,
@@ -187,9 +192,7 @@ export function Recorder({
             });
       beginVisual(stream, kind);
     } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Could not open video source",
-      );
+      notify(recordingError(error, kind === "screen" ? "Screen sharing" : "Camera"));
     }
   }
   async function finish(blob: Blob, recordedClips: Clip[]) {
@@ -296,6 +299,7 @@ export function Recorder({
     chunks.current = [];
     reviewMoments.current = [];
     clips.current = [];
+    let permissionSource = selected === "screen" ? "Screen sharing" : "Microphone";
     try {
       let screen: MediaStream | undefined;
       if (selected === "screen") {
@@ -305,6 +309,7 @@ export function Recorder({
         });
         streams.current.push(screen);
       }
+      permissionSource = selected === "camera" ? "Camera and microphone" : "Microphone";
       const user = await navigator.mediaDevices.getUserMedia({
         audio: microphone ? { deviceId: { exact: microphone } } : true,
         video:
@@ -352,9 +357,7 @@ export function Recorder({
       release();
       setPhase("idle");
       onStateChange?.(false);
-      notify(
-        error instanceof Error ? error.message : "Could not start recording",
-      );
+      notify(recordingError(error, permissionSource));
     }
   }
   useImperativeHandle(startRef, () => start);

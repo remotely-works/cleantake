@@ -1,14 +1,18 @@
 "use client";
 import { transferAttachment } from "@/lib/product/upload";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/react";
 import { RichEditor } from "./rich-editor";
 import { useProduct, Icon, IconButton, Menu, MenuItem, Avatar } from "./ui";
 import { Recorder, transcribeBlob, type RecordingServices } from "./recorder";
 import { timestamp, type Feedback, type MediaFile, type Stroke, type Label } from "@/lib/product/types";
+import { FeedbackTiming, type FeedbackAnchor, formatFeedbackTime } from "./FeedbackTiming";
+import { FeedbackFormatting } from "./FeedbackFormatting";
+import { useFeedbackLabels, type SuggestLabels } from "./use-feedback-labels";
 
-export type FeedbackDraft = Omit<Feedback, "id" | "createdAt" | "updatedAt" | "authorId">;
+export type FeedbackContext = { kind: string; id: string; label: string; token?: string; description?: string; start: number; end?: number };
+export type FeedbackDraft = Omit<Feedback, "id" | "createdAt" | "updatedAt" | "authorId"> & { references?: FeedbackContext[] };
 export type ComposerProps = {
   versionId: string;
   time: number;
@@ -21,6 +25,9 @@ export type ComposerProps = {
   onActivate?: () => void;
   anchorTarget?: HTMLElement | null;
   disabled?: boolean;
+  drawingPreview?: ReactNode;
+  contextChoices?: FeedbackContext[];
+  duration?: number;
 };
 export type ComposerServices = {
   data: {
@@ -32,6 +39,7 @@ export type ComposerServices = {
   upload: RecordingServices["upload"];
   recording: RecordingServices;
   submit: (draft: FeedbackDraft) => Promise<unknown>;
+  suggestLabels?: SuggestLabels;
 };
 export function Composer(props: ComposerProps) {
   const { data, store, notify } = useProduct();
@@ -59,16 +67,25 @@ export function ComposerCore({
   anchorTarget,
   services,
   disabled = false,
+  drawingPreview,
+  contextChoices,
+  duration = 3600,
 }: ComposerProps & { services: ComposerServices }) {
   const { data, notify } = services;
+  const commentLabels = data.labels.filter((label) => label.id !== "done");
   const [body, setBody] = useState("");
 
   const [busy, setBusy] = useState(false);
-  const [tags, setTags] = useState<string[]>([]);
+  const labels = useFeedbackLabels(replyTo ? undefined : services.suggestLabels);
+  const { tags, toggleTag } = labels;
   const [anchor, setAnchor] = useState<"time" | "range" | "general">("time");
   const [end, setEnd] = useState(time + 5);
   const [draftTime, setDraftTime] = useState<number | null>(null);
-  const anchorTime = draftTime ?? strokes[0]?.startTimestamp ?? time;
+  const [timingEdited, setTimingEdited] = useState(false);
+  const anchorTime = timingEdited ? draftTime ?? time : strokes[0]?.startTimestamp ?? draftTime ?? time;
+  const [contexts, setContexts] = useState<FeedbackContext[]>([]);
+  const [richEditor, setRichEditor] = useState<Editor | null>(null);
+  const inlineTools = contextChoices !== undefined;
   const [recording, setRecording] = useState<MediaFile | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [reviewMoments, setReviewMoments] = useState<Feedback["reviewMoments"]>(
@@ -85,6 +102,7 @@ export function ComposerCore({
   const [active, setActive] = useState(false);
   const [slash, setSlash] = useState(false);
   const [mention, setMention] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState("");
   const [uploadStatus, setUploadStatus] = useState("");
   const editor = useRef<Editor | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -101,6 +119,7 @@ export function ComposerCore({
     !isRecording &&
     !busy &&
     !uploadStatus &&
+    (!inlineTools || anchor !== "range" || end > anchorTime && end <= duration) &&
     Boolean(body.trim() || recording || attachments.length || strokes.length);
   function setDraft(value: string) {
     setBody(value);
@@ -113,11 +132,24 @@ export function ComposerCore({
     const value = editor.current;
     if (!value) return;
     const position = value.state.selection.from;
-    if (
-      position > 0 &&
-      /[/@]/.test(value.state.doc.textBetween(position - 1, position))
-    )
-      value.commands.deleteRange({ from: position - 1, to: position });
+    const length = mention ? mentionQuery.length + 1 : 1;
+    if (position >= length && /^[/@]/.test(value.state.doc.textBetween(position - length, position)))
+      value.commands.deleteRange({ from: position - length, to: position });
+  }
+  function changeTiming(kind: FeedbackAnchor, start: number, finish: number) {
+    setAnchor(kind); setDraftTime(start); setEnd(finish); setTimingEdited(true);
+  }
+  function contextTiming(items: FeedbackContext[]) {
+    if (!items.length) return;
+    const start = Math.min(...items.map((item) => item.start));
+    const finish = Math.max(...items.map((item) => item.end ?? item.start));
+    changeTiming(finish > start ? "range" : "time", start, finish);
+  }
+  function attachContext(item: FeedbackContext) {
+    removeTrigger();
+    const next = [...contexts.filter((entry) => entry.kind !== item.kind || entry.id !== item.id), item];
+    setContexts(next); contextTiming(next); setMention(false); setMentionQuery("");
+    editor.current?.commands.focus();
   }
   function handleInsertText(value: string) {
     removeTrigger();
@@ -136,13 +168,6 @@ export function ComposerCore({
     if (kind === "bullet") chain?.toggleBulletList().run();
     if (kind === "ordered") chain?.toggleOrderedList().run();
     setSlash(false);
-  }
-  function toggleTag(id: string) {
-    setTags((current) =>
-      current.includes(id)
-        ? current.filter((value) => value !== id)
-        : [...current, id],
-    );
   }
   function activate() {
     setDraftTime((current) => current ?? strokes[0]?.startTimestamp ?? time);
@@ -195,16 +220,20 @@ export function ComposerCore({
         timestamp:
           replyTo || anchor === "general"
             ? 0
-            : (reviewMoments?.[0]?.videoTime ?? anchorTime),
+            : (timingEdited ? anchorTime : reviewMoments?.[0]?.videoTime ?? anchorTime),
         endTimestamp: anchor === "range" ? end : undefined,
         tags: replyTo ? [] : tags,
         replyTo: replyTo || null,
         strokes: replyTo ? [] : strokes,
         recording: recording || undefined,
         attachments,
+        references: contexts,
       });
       setDraft("");
       setDraftTime(null);
+      setTimingEdited(false);
+      setContexts([]);
+      if (inlineTools) setAnchor("time");
       setTranscript("");
       setRecording(null);
       setVisuals([]);
@@ -213,7 +242,7 @@ export function ComposerCore({
       setRecordingDuration(0);
       setReviewMoments([]);
       setAttachments([]);
-      setTags([]);
+      labels.reset();
       setActive(false);
       onDockChange?.(false);
       onSubmitted();
@@ -253,29 +282,41 @@ export function ComposerCore({
   );
   return (
     <div
-      className={`composer ${replyTo ? "reply-composer" : ""} ${active ? "active" : ""} ${hasDraft ? "has-draft" : ""} ${tags.length ? "has-labels" : ""} ${docked ? "docked" : ""} ${isRecording ? "recording" : ""}`}
+      ref={labels.bind}
+      className={`composer ${inlineTools ? "with-tools" : ""} ${replyTo ? "reply-composer" : ""} ${active ? "active" : ""} ${hasDraft ? "has-draft" : ""} ${tags.length ? "has-labels" : ""} ${docked ? "docked" : ""} ${isRecording ? "recording" : ""}`}
     >
       <div className="composer-author">
         <span>
           <Avatar name={data.members[0]?.name} size={24} />
-          {data.members[0]?.name || "You"}
+          <span className="composer-author-name">{data.members[0]?.name || "You"}</span>
         </span>
-        {anchorMenu}
+        {inlineTools && <FeedbackFormatting editor={richEditor} disabled={disabled || busy || isRecording}
+          onAttach={() => fileInput.current?.click()} onContext={() => {
+            editor.current?.chain().focus().insertContent("@").run(); setMention(true); setMentionQuery("");
+          }} />}
+        {inlineTools && !replyTo ? <FeedbackTiming anchor={anchor} start={anchorTime} end={end} duration={duration} disabled={disabled || busy || isRecording}
+          onChange={changeTiming} onError={notify} /> : anchorMenu}
       </div>
       <div className="composer-input-area">
+        {contexts.length > 0 && <div className="feedback-contexts">{contexts.map((item) => <span key={`${item.kind}:${item.id}`} title={item.description}>
+          <span>{item.label}</span><button type="button" aria-label={`Remove context: ${item.label}`} disabled={disabled || busy} onClick={() => {
+            const next = contexts.filter((entry) => entry !== item); setContexts(next); contextTiming(next);
+          }}><Icon name="X" size={10} /></button></span>)}</div>}
         <RichEditor
           editorRef={editor}
+          onEditor={inlineTools ? setRichEditor : undefined}
           label={replyTo ? "Reply Editor" : "Comment Editor"}
           placeholder={
             replyTo
               ? "Write a reply..."
               : active || docked
-                ? "Press / for commands"
+                ? inlineTools ? "Write feedback…" : "Press / for commands"
                 : "Leave Feedback.."
           }
           onFocus={activate}
           onChange={(value) => {
             setBody(value);
+            labels.updateText([value, transcript].filter(Boolean).join("\n"));
             const plain =
               editor.current?.state.doc.textBetween(
                 0,
@@ -283,7 +324,9 @@ export function ComposerCore({
                 "\n",
               ) || "";
             setSlash(/(?:^|\s)\/$/.test(plain));
-            setMention(/(?:^|\s)@$/.test(plain));
+            const query = plain.match(/(?:^|\s)@([^@\n]*)$/);
+            setMention(Boolean(query));
+            setMentionQuery(query?.[1] || "");
           }}
           onSubmit={() => {
             if (canSubmit) void submit();
@@ -342,7 +385,14 @@ export function ComposerCore({
             role="listbox"
             aria-label="Command Menu"
           >
-            {mention ? (
+            {mention && contextChoices ? <>
+              <div className="menu-caption">Context</div>
+              {contextChoices.filter((item) => `${item.label} ${item.description || ""} ${item.kind}`.toLowerCase().includes(mentionQuery.toLowerCase())).slice(0, 12).map((item) => <button
+                key={`${item.kind}:${item.id}`} role="option" aria-selected={contexts.some((entry) => entry.kind === item.kind && entry.id === item.id)}
+                aria-label={`${item.kind}: ${item.label}`} onMouseDown={(event) => event.preventDefault()} onClick={() => attachContext(item)}>
+                <span>{item.label}</span><small>{formatFeedbackTime(item.start)}{item.end !== undefined && item.end > item.start ? `–${formatFeedbackTime(item.end)}` : ""}</small>
+              </button>)}
+            </> : mention ? (
               [
                 ...data.members.map((value) => ({
                   name: value.name,
@@ -370,7 +420,7 @@ export function ComposerCore({
             ) : (
               <>
                 <div className="menu-caption">Labels</div>
-                {data.labels.map((label) => (
+                {commentLabels.map((label) => (
                   <button
                     role="option"
                     aria-selected={tags.includes(label.id)}
@@ -476,7 +526,7 @@ export function ComposerCore({
             ))}
           </div>
         )}
-        {strokes.length > 0 && !replyTo && (
+        {strokes.length > 0 && !replyTo && (drawingPreview ||
           <span className="drawing-attached">
             <Icon name="Pencil" size={12} />
             {strokes.length} drawing{" "}
@@ -485,8 +535,14 @@ export function ComposerCore({
         )}
       </div>
       <div className="composer-labels">
-        <span>Labels</span>
-        {tags.map((id) => {
+        {!inlineTools && <span>Labels</span>}
+        {inlineTools ? <>
+          {commentLabels.map((label) => <button key={label.id} type="button" className="label label-toggle" aria-label={label.name} title={label.name} aria-pressed={tags.includes(label.id)}
+            onClick={() => toggleTag(label.id)} disabled={disabled || busy}>
+            <span className="color-dot" style={{ background: label.color }} />{label.name}
+          </button>)}
+
+        </> : <>{tags.map((id) => {
           const label = data.labels.find((value) => value.id === id);
           return (
             label && (
@@ -502,7 +558,7 @@ export function ComposerCore({
           );
         })}
         <Menu label="" icon="Plus" title="Add Label">
-          {data.labels.map((label) => (
+          {commentLabels.map((label) => (
             <MenuItem key={label.id} onClick={() => toggleTag(label.id)}>
               <span className="color-dot" style={{ background: label.color }} />
               {tags.includes(label.id) ? "✓ " : ""}
@@ -510,6 +566,7 @@ export function ComposerCore({
             </MenuItem>
           ))}
         </Menu>
+        </>}
       </div>
       {!replyTo && (
         <div className="composer-media">
@@ -521,6 +578,7 @@ export function ComposerCore({
               onRecording?.(value);
             }}
             onRecorded={(value) => {
+              labels.updateText([body, value.transcript].filter(Boolean).join("\n"));
               setRecording(value.file);
               setReviewMoments(value.reviewMoments || []);
               setTranscript(value.transcript);
@@ -570,6 +628,9 @@ export function ComposerCore({
         <small className="composer-status" role="status">
           {uploadStatus}
         </small>
+        {inlineTools && services.suggestLabels && <span className="label-auto-status" role="status" aria-label={labels.mode === "manual" ? "Manual labels" : labels.status === "unavailable" ? "Automatic labels unavailable" : "Automatic labels"} title={labels.mode === "manual" ? "You control the labels for this comment. Automatic labeling resumes on the next comment." : labels.status === "unavailable" ? "Automatic labels unavailable. Select labels manually." : "Jev suggests labels from your comment. Changing a label switches to manual."}>
+            {labels.mode}{labels.status === "loading" && <Icon name="LoaderCircle" size={10} />}
+          </span>}
         {(active || hasDraft || docked || replyTo) && (
           <IconButton
             icon="Plus"

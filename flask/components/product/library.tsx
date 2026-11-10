@@ -1,6 +1,8 @@
 "use client";
 import { useStoredString } from "@/lib/product/preferences";
 import { useState } from "react";
+import { TemplateLibrary } from "../editor/TemplateLibrary";
+import type { BriefTemplate } from "../editor/types";
 import { useSearchParams } from "next/navigation";
 import {
   useProduct,
@@ -36,11 +38,13 @@ type Item = {
 };
 export function Library({
   folderId,
+  templates = [],
   activity,
   createFolder,
   share,
 }: {
   folderId?: string;
+  templates?: BriefTemplate[];
   activity: boolean;
   createFolder: (id?: string) => Promise<void>;
   share: (id: string, kind?: "assets" | "folders") => void;
@@ -525,6 +529,7 @@ export function Library({
         </div>
       ) : (
         <div className={`library-content ${view}`}>
+          <TemplateLibrary templates={templates} />
           {Object.entries(groups).map(([name, rows]) => (
             <section className="item-group" key={name}>
               <button
