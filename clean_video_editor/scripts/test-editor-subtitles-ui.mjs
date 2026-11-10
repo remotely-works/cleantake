@@ -34,8 +34,8 @@ try {
   assert.equal(initial.preview.subtitles.length, 1);
   assert(!initial.preview.scenes.some((scene) => scene.id === "captions"));
   const toggle = panel.getByRole("checkbox", { name: "Show subtitles", exact: true });
-  async function settled() {
-    await page.locator(".editor-busy").waitFor();
+  async function settled(deterministic = false) {
+    if (!deterministic) await page.locator(".editor-busy").waitFor();
     await page.waitForFunction(() => !document.querySelector(".editor-busy"), null, { timeout: 240000 });
     const result = await state(project);
     assert.equal(result.run.status, "completed", result.run.error);
@@ -44,8 +44,10 @@ try {
     return result;
   }
   assert(await toggle.isChecked());
+  const hidden = page.waitForResponse((response) => response.url().endsWith("/command") && response.request().method() === "POST");
   await toggle.click();
-  await settled();
+  await hidden;
+  await settled(true);
   assert(await page.getByRole("textbox", { name: "Message Clippy", exact: true }).isVisible());
   await page.waitForFunction(() => document.querySelector('iframe[title="Live video preview"]')?.contentDocument?.querySelector('#captions')?.hasAttribute('data-hidden'));
   await frame.locator("#captions").waitFor({ state: "hidden" });
@@ -53,8 +55,10 @@ try {
   await page.reload();
   await page.getByRole("button", { name: "Subtitles", exact: true }).click();
   assert.equal(await toggle.isChecked(), false);
+  const shown = page.waitForResponse((response) => response.url().endsWith("/command") && response.request().method() === "POST");
   await toggle.click();
-  await settled();
+  await shown;
+  await settled(true);
   await page.waitForFunction(() => {
     const node = document.querySelector('iframe[title="Live video preview"]')?.contentDocument?.querySelector('#captions');
     return node && !node.hasAttribute('data-hidden') && getComputedStyle(node).visibility !== 'hidden';

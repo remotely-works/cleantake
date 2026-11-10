@@ -1,5 +1,5 @@
 import type { EditorState, Selection, Stroke, ViewSnapshot, VersionDiff } from "./types";
-import { getLayerType, groupLayers, layerKey } from "@/lib/editor/layer-types.mjs";
+import { groupLayers, layerKey } from "@/lib/editor/layer-types.mjs";
 export class EditorStore {
   data: EditorState;
   listeners = new Set<() => void>();
@@ -128,7 +128,6 @@ export class EditorStore {
   playbackRate = 1;
   reviewRecording = false;
   reviewStrokes: Stroke[] = [];
-  resolvedPreview: EditorState["preview"] | null = null;
   mode: "edit" | "feedback" = "edit";
   error = "";
   version = 0;
@@ -166,6 +165,7 @@ export class EditorStore {
   }
   constructor(initial: EditorState) {
     this.data = initial;
+    if (initial.initialView) { this.viewedCheckpoint = initial.initialView.checkpointId; this.viewedPreview = initial.initialView.preview; }
   }
   setFrame(node: HTMLIFrameElement | null) {
     this.iframe = node;
@@ -245,72 +245,6 @@ export class EditorStore {
       return;
     const frameUrl = new URL(this.iframe!.contentWindow!.location.href);
     if (this.viewedCheckpoint ? frameUrl.searchParams.get("checkpoint") !== this.viewedCheckpoint : frameUrl.searchParams.get("v") !== this.data.preview.revision) return;
-    if (
-      event.data?.source === "hf-preview" &&
-      event.data?.type === "timeline"
-    ) {
-      const packet = event.data;
-      const base = this.preview;
-      const clips = (packet.clips || []) as {
-        kind: string;
-        id: string;
-        tagName: string;
-        label: string;
-        start: number;
-        duration: number;
-        track: number;
-        parentCompositionId: string;
-        assetUrl?: string;
-      }[];
-      const resolved = {
-        ...base,
-        duration: packet.durationSeconds,
-        width: packet.compositionWidth,
-        height: packet.compositionHeight,
-        scenes: (packet.scenes || []).map(
-          (scene: {
-            id: string;
-            label: string;
-            start: number;
-            duration: number;
-          }) => ({
-            ...scene,
-            name:
-              base.scenes?.find((s) => s.id === scene.id)?.name || scene.label,
-          }),
-        ),
-        elements: clips
-          .filter((c) => c.kind !== "composition")
-          .map((c) => {
-            const original = base.elements?.find(
-              (e) => e.sourceId === c.id || e.id === c.id,
-            );
-            return {
-              ...original,
-              id: original?.id || c.id,
-              name: original?.name || c.label,
-              selector: original?.selector || "#" + CSS.escape(c.id),
-              tag: c.tagName,
-              layerType: original?.layerType || getLayerType({ tag: c.tagName, name: c.label, subtitles: base.subtitles?.some((item) => item.id === c.parentCompositionId) }),
-              start: c.start,
-              duration: c.duration,
-              track: c.track,
-              sceneId: c.parentCompositionId,
-              source: original?.source || c.assetUrl,
-            };
-          }),
-      };
-      if (this.viewedCheckpoint) this.viewedPreview = resolved;
-      else {
-        this.resolvedPreview = resolved;
-        this.data = { ...this.data, preview: resolved };
-      }
-      this.inspectView(true);
-      this.configureSelection();
-      void this.ensureLayerNames();
-      this.emit();
-      return;
-    }
     if (event.data?.source === "hf-preview" && event.data?.type === "state") {
       if (this.pendingViewTime !== null) {
         if (Math.abs(event.data.currentTime - this.pendingViewTime) > 1 / 30) return;
@@ -407,17 +341,17 @@ export class EditorStore {
   }
   private async readState() {
     try {
+      const status = await fetch(`/api/editor/projects/${this.data.project.id}/status`, { cache: "no-store" });
+      if (!status.ok) throw new Error("Could not read project status");
+      const { revision } = await status.json();
+      if (revision && revision === this.data.stateRevision) return;
       const response = await fetch(
         "/api/editor/projects/" + this.data.project.id,
         { cache: "no-store" },
       );
       if (!response.ok) throw new Error("Could not refresh this project");
       this.data = await response.json();
-      if (
-        this.resolvedPreview &&
-        this.resolvedPreview.revision === this.data.preview.revision
-      )
-        this.data = { ...this.data, preview: this.resolvedPreview };
+
       this.configureSelection();
       void this.ensureLayerNames();
       this.emit();

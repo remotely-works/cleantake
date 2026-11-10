@@ -30,6 +30,7 @@ export type Folder = {
 };
 export type Asset = {
   id: string;
+  projectId?: string;
   name: string;
   folderId: string | null;
   versionIds: string[];

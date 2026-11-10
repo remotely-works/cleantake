@@ -12,9 +12,6 @@ export function createWorkspaceStore(initial: WorkspaceState) {
       if (response.ok) {
         snapshot = await response.json();
         listeners.forEach((listener) => listener());
-        void import("./frame-client")
-          .then(({ processFrameJobs }) => processFrameJobs(snapshot))
-          .catch(() => {});
       }
     } finally {
       refreshing = false;

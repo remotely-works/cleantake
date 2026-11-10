@@ -4,7 +4,7 @@ import { ArrowDown } from "lucide-react";
 
 export type ChatScroll = { followLatest: () => void };
 
-export function ChatMessages({ children, controller, enabled }: { children: ReactNode; controller: RefObject<ChatScroll | null>; enabled: boolean }) {
+export function ChatMessages({ children, controller: controllerRef, enabled }: { children: ReactNode; controller: RefObject<ChatScroll | null>; enabled: boolean }) {
   const following = useRef(true);
   const [reading, setReading] = useState(false);
   const bind = useCallback((node: HTMLDivElement | null) => {
@@ -14,7 +14,7 @@ export function ChatMessages({ children, controller, enabled }: { children: Reac
       setReading(false);
       node.scrollTop = node.scrollHeight;
     };
-    controller.current = { followLatest };
+    controllerRef.current = { followLatest };
     const observer = new ResizeObserver(() => {
       if (enabled && following.current && node.clientHeight) node.scrollTop = node.scrollHeight;
     });
@@ -22,9 +22,9 @@ export function ChatMessages({ children, controller, enabled }: { children: Reac
     if (node.firstElementChild) observer.observe(node.firstElementChild);
     return () => {
       observer.disconnect();
-      controller.current = null;
+      controllerRef.current = null;
     };
-  }, [controller, enabled]);
+  }, [controllerRef, enabled]);
   return <div className="editor-thread">
     <div className="editor-messages" ref={bind} onScroll={(event) => {
       const node = event.currentTarget;
@@ -33,6 +33,6 @@ export function ChatMessages({ children, controller, enabled }: { children: Reac
       following.current = atBottom;
       setReading(!atBottom);
     }}><div className="editor-message-list">{children}</div></div>
-    {enabled && reading && <button type="button" className="editor-jump-latest" onClick={() => controller.current?.followLatest()}><ArrowDown size={12} />Jump to latest</button>}
+    {enabled && reading && <button type="button" className="editor-jump-latest" onClick={() => controllerRef.current?.followLatest()}><ArrowDown size={12} />Jump to latest</button>}
   </div>;
 }

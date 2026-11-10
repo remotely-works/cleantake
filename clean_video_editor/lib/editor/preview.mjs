@@ -1,8 +1,9 @@
-import { captionQuotes } from "./transcripts.mjs";
+import { publishState } from "./project-state.mjs";
+import { sourceDescription } from "./source-description.mjs";
+import { transcriptQuotes } from "./transcripts.mjs";
 import { selectionBridge } from "./selection-bridge.mjs";
 import { versionReviewBridge } from "./version-review-bridge.mjs";
 import { viewContextBridge } from "./view-context-bridge.mjs";
-import { getLayerType } from "./layer-types.mjs";
 import { layerVisibilityBridge } from "./layer-visibility-bridge.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -11,7 +12,6 @@ import {
   validateHyperframeHtmlContract,
 } from "@hyperframes/core/compiler";
 import { parseHTML } from "linkedom";
-import { readMediaOffsetSeconds, readPlaybackRate } from "@hyperframes/parsers/media-duration";
 import {
   atomic,
   meta,
@@ -27,116 +27,16 @@ export function refresh(project) {
   if (!inflight.has(project.id))
     inflight.set(
       project.id,
-      build(project).finally(() => inflight.delete(project.id)),
+      build(project).then(async (info) => { await publishState(project); return info; }).finally(() => inflight.delete(project.id)),
     );
   return inflight.get(project.id);
-}
-function number(node, key, fallback = 0) {
-  const value = Number(node?.getAttribute(key));
-  return Number.isFinite(value) ? value : fallback;
-}
-function absoluteTime(node, root) {
-  let value = 0;
-  for (let el = node; el && el !== root; el = el.parentElement)
-    value += number(el, "data-start");
-  return value;
-}
-function describe(html) {
-  const { document } = parseHTML(html);
-  const root = document.querySelector("[data-composition-id]");
-  if (!root) throw new Error("No composition found");
-  const duration = number(root, "data-duration", 30);
-  const width = number(root, "data-width", 1920);
-  const height = number(root, "data-height", 1080);
-  const compositions = [
-    ...document.querySelectorAll("[data-composition-id]"),
-  ].filter((el) => el !== root);
-  const scenes = compositions
-    .filter(
-      (el) => el.getAttribute("data-track-kind") !== "captions" && (
-        !el.parentElement?.closest("[data-composition-id]") ||
-        el.parentElement.closest("[data-composition-id]") === root),
-    )
-    .map((el, i) => ({
-      id: el.getAttribute("data-composition-id"),
-      name:
-        el.getAttribute("data-name") ||
-        el.getAttribute("aria-label") ||
-        el.getAttribute("data-composition-id") ||
-        "Scene " + (i + 1),
-      start: absoluteTime(el, root),
-      duration: number(el, "data-duration", duration),
-      selector:
-        '[data-composition-id="' +
-        el.getAttribute("data-composition-id") +
-        '"]',
-    }));
-  const elements = [
-    ...document.querySelectorAll(
-      "h1,h2,h3,video,audio,img,[data-track-index]",
-    ),
-  ]
-    .filter(
-      (el) =>
-        el !== root &&
-        !el.hasAttribute("data-composition-id") &&
-        !["SCRIPT", "STYLE"].includes(el.tagName),
-    )
-    .map((el, i) => {
-      const comp = el.closest("[data-composition-id]");
-      const tag = el.tagName.toLowerCase();
-      return {
-        id: el.getAttribute("data-hf-id") || el.id || "element-" + i,
-        name:
-          el.getAttribute("data-name") ||
-          el.getAttribute("aria-label") ||
-          (tag === "audio"
-            ? el.getAttribute("data-audio-group") || "Audio"
-            : el.textContent?.trim().slice(0, 65)) ||
-          el.id ||
-          tag,
-        tag,
-        layerType: getLayerType({ tag, name: el.getAttribute("data-name") || el.id, subtitles: Boolean(el.closest('[data-track-kind="captions"]')) }),
-        sourceId: el.id || null,
-        sceneId: comp?.getAttribute("data-composition-id"),
-        start: absoluteTime(el, root),
-        duration: number(
-          el,
-          "data-duration",
-          number(comp, "data-duration", duration),
-        ),
-        track: number(el, "data-track-index"),
-        source: el.getAttribute("src"),
-        mediaStart: readMediaOffsetSeconds((key) => el.getAttribute(key)),
-        playbackRate: readPlaybackRate((key) => el.getAttribute(key)),
-        text: ["h1", "h2", "h3", "p"].includes(tag)
-          ? el.textContent.trim()
-          : null,
-        selector: el.getAttribute("data-hf-id")
-          ? '[data-hf-id="' + el.getAttribute("data-hf-id") + '"]'
-          : el.id
-            ? "#" + el.id
-            : tag,
-      };
-    });
-  return {
-    duration, width, height, elements,
-    transcripts: captionQuotes(document, root, scenes, absoluteTime),
-    subtitles: [...document.querySelectorAll('[data-track-kind="captions"]')].filter((node) => !node.parentElement?.closest('[data-track-kind="captions"]')).map((node) => ({
-      id: node.getAttribute("data-hf-id") || node.id || node.getAttribute("data-composition-id"),
-      name: node.getAttribute("data-name") || "Subtitles",
-      enabled: !node.hasAttribute("data-hidden"),
-      style: node.getAttribute("data-flask-subtitle-style") || "custom",
-    })),
-    scenes: scenes.length ? scenes : [{ id: root.getAttribute("data-composition-id"), name: "Video", start: 0, duration }],
-  };
 }
 
 export async function build(project) {
   const hash = await signature(project);
   const old = await json(meta(project, "preview.json"));
   if (
-    old?.schema === 8 &&
+    old?.schema === 10 &&
     (old?.sourceHash === hash || old?.failedHash === hash)
   )
     return old;
@@ -163,7 +63,7 @@ export async function build(project) {
           decodeURIComponent(source.split(/[?#]/)[0]),
         );
     }
-    const { duration, width, height, scenes, elements, subtitles, transcripts } = describe(html);
+    const { duration, width, height, scenes, elements, subtitles, transcripts } = await sourceDescription(project.directory, html);
     const base = "/api/editor/projects/" + project.id + "/files/";
     html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + base + '">');
     html = html.replace(
@@ -171,7 +71,7 @@ export async function build(project) {
       '<script src="/api/editor/bridge.js"></script></body>',
     );
     const info = {
-      schema: 8,
+      schema: 10,
       sourceHash: hash,
       revision: hash.slice(0, 12),
       duration,
@@ -184,13 +84,15 @@ export async function build(project) {
       at: now(),
       error: null,
     };
+    info.assets = await assetList(project);
+    info.transcripts = await transcriptQuotes(project, info);
     await atomic(meta(project, "preview.html"), html);
     await atomic(meta(project, "preview.json"), info);
     return info;
   } catch (error) {
     const failed = {
       ...old,
-      schema: 8,
+      schema: 10,
       failedHash: hash,
       error: String(error.message),
       at: now(),
@@ -211,11 +113,11 @@ async function buildCheckpointPreview(project, id) {
   const saved = await json(path.join(directory, "checkpoint.json"));
   if (!saved) throw new Error("Version not found");
   const cached = await json(path.join(directory, "preview.json"));
-  if (cached?.schema === 8) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
+  if (cached?.schema === 10) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
   let html = await bundleToSingleHtml(path.join(directory, "source"), {
     runtime: "inline", inlineAssets: false, stampHfIds: true, staticGuard: true,
   });
-  const info = { schema: 8, revision: saved.signature.slice(0, 12), ...describe(html) };
+  const info = { schema: 10, revision: saved.signature.slice(0, 12), ...await sourceDescription(path.join(directory, "source"), html) };
   const base = `/api/editor/projects/${project.id}/checkpoints/${id}/files/`;
   html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + base + '">');
   html = html.replace(/<\/body>/i, '<script src="/api/editor/bridge.js"></script></body>');

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { parseHTML } from "linkedom";
-import { acquire, release, atomic, json, meta, now, uid, safeFile, messages, message } from "./storage.mjs";
+import { atomic, json, meta, now, uid, safeFile, messages, message } from "./storage.mjs";
 import { briefTemplates } from "./brief-templates.mjs";
+import { applyChange } from "./changes.mjs";
 import { refresh } from "./preview.mjs";
 
 const empty = () => ({ revision: null, text: "", brand: "", choices: [] });
@@ -62,9 +63,7 @@ async function sourceScope(project, input) {
   throw fail("Choose a video, scene, or layer.");
 }
 export async function saveBrief(project, input) {
-  const run = { id: uid(), kind: "brief", status: "working", at: now(), pid: process.pid };
-  await acquire(project, run);
-  try {
+  return applyChange(project, { kind: "brief", text: `/brief ${input.action === "brand" ? "brand" : input.action} ${input.text || input.choice?.text || input.id || ""}` }, async () => {
     const current = await projectBrief(project);
     if (input.revision !== current.revision) throw fail("The brief changed. Review the latest version and try again.", 409);
     const updated = { ...current, choices: [...current.choices], revision: uid(), at: now() };
@@ -114,12 +113,8 @@ export async function saveBrief(project, input) {
     await atomic(meta(project, `brief-history/${updated.revision}.json`), updated);
     await atomic(meta(project, "brief.json"), updated);
     if (input.action === "proposal") await message(project, { role: "guidance-applied", appliedProposalId: input.proposalId, revision: updated.revision });
-    await release(project, { ...run, status: "completed", endedAt: now() });
     return updated;
-  } catch (error) {
-    await release(project, { ...run, status: "failed", endedAt: now(), error: error.message });
-    throw error;
-  }
+  }, { protect: false });
 }
 export async function validateChoices(project, brief) {
   const conflicts = [];

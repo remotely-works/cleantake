@@ -1,9 +1,4 @@
-import { SharedReview } from "@/components/product/shared-review";
-
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  return <SharedReview id={(await params).id} />;
+import { redirect } from "next/navigation";
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  redirect(`/review/${(await params).id}`);
 }

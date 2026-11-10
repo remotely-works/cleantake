@@ -1,3 +1,5 @@
+import { OpenMediaProject } from "@/components/product/OpenMediaProject";
+import { listProjects } from "@/lib/editor/storage.mjs";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Workspace } from "@/components/product/Workspace";
@@ -13,6 +15,15 @@ export default async function Page({
 }) {
   const { path: segments } = await params;
   const path = "/" + segments.join("/");
+  if (segments[0] === "a" && segments[1]) {
+    const id = segments[1];
+    const project = (await listProjects()).find((item: { id: string; assetId?: string; mediaVersions?: Record<string, unknown> }) => item.assetId === id || item.mediaVersions?.[id]);
+    if (project) {
+      const version = project.mediaVersions?.[id] as { checkpointId?: string } | undefined;
+      redirect(`/projects/${project.id}${version?.checkpointId ? `?version=${version.checkpointId}` : ""}`);
+    }
+    return <OpenMediaProject id={id} />;
+  }
   const settings: Record<string, string> = {
     "team-settings": "general",
     members: "members",
@@ -38,7 +49,7 @@ export default async function Page({
     return <Marketing page={segments.join("/")} />;
   if (
     ["/home", "/assets", "/activity", "/inbox"].includes(path) ||
-    ["a", "f"].includes(segments[0])
+    segments[0] === "f"
   )
     return <Workspace key={path} initial={await state()} path={path} templates={path === "/assets" ? await allBriefTemplates() : []} />;
   return (

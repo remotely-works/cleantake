@@ -76,8 +76,7 @@ export function ComposerCore({
   const [body, setBody] = useState("");
 
   const [busy, setBusy] = useState(false);
-  const labels = useFeedbackLabels(replyTo ? undefined : services.suggestLabels);
-  const { tags, toggleTag } = labels;
+  const { tags, toggleTag, reset: resetLabels, bind: bindLabels, updateText: updateLabelText, mode: labelMode, status: labelStatus } = useFeedbackLabels(replyTo ? undefined : services.suggestLabels);
   const [anchor, setAnchor] = useState<"time" | "range" | "general">("time");
   const [end, setEnd] = useState(time + 5);
   const [draftTime, setDraftTime] = useState<number | null>(null);
@@ -244,7 +243,7 @@ export function ComposerCore({
       setRecordingDuration(0);
       setReviewMoments([]);
       setAttachments([]);
-      labels.reset();
+      resetLabels();
       setActive(false);
       onDockChange?.(false);
       onSubmitted();
@@ -284,7 +283,7 @@ export function ComposerCore({
   );
   return (
     <div
-      ref={labels.bind}
+      ref={bindLabels}
       className={`composer ${inlineTools ? "with-tools" : ""} ${replyTo ? "reply-composer" : ""} ${active ? "active" : ""} ${hasDraft ? "has-draft" : ""} ${tags.length ? "has-labels" : ""} ${docked ? "docked" : ""} ${isRecording ? "recording" : ""}`}
     >
       <div className="composer-author">
@@ -318,7 +317,7 @@ export function ComposerCore({
           onFocus={activate}
           onChange={(value) => {
             setBody(value);
-            labels.updateText([value, transcript].filter(Boolean).join("\n"));
+            updateLabelText([value, transcript].filter(Boolean).join("\n"));
             const plain =
               editor.current?.state.doc.textBetween(
                 0,
@@ -580,7 +579,7 @@ export function ComposerCore({
               onRecording?.(value);
             }}
             onRecorded={(value) => {
-              labels.updateText([body, value.transcript].filter(Boolean).join("\n"));
+              updateLabelText([body, value.transcript].filter(Boolean).join("\n"));
               setRecording(value.file);
               setReviewMoments(value.reviewMoments || []);
               setTranscript(value.transcript);
@@ -630,8 +629,8 @@ export function ComposerCore({
         <small className="composer-status" role="status">
           {uploadStatus}
         </small>
-        {inlineTools && services.suggestLabels && <span className="label-auto-status" role="status" aria-label={labels.mode === "manual" ? "Manual labels" : labels.status === "unavailable" ? "Automatic labels unavailable" : "Automatic labels"} title={labels.mode === "manual" ? "You control the labels for this comment. Automatic labeling resumes on the next comment." : labels.status === "unavailable" ? "Automatic labels unavailable. Select labels manually." : "Jev suggests labels from your comment. Changing a label switches to manual."}>
-            {labels.mode}{labels.status === "loading" && <Icon name="LoaderCircle" size={10} />}
+        {inlineTools && services.suggestLabels && <span className="label-auto-status" role="status" aria-label={labelMode === "manual" ? "Manual labels" : labelStatus === "unavailable" ? "Automatic labels unavailable" : "Automatic labels"} title={labelMode === "manual" ? "You control the labels for this comment. Automatic labeling resumes on the next comment." : labelStatus === "unavailable" ? "Automatic labels unavailable. Select labels manually." : "Jev suggests labels from your comment. Changing a label switches to manual."}>
+            {labelMode}{labelStatus === "loading" && <Icon name="LoaderCircle" size={10} />}
           </span>}
         {(active || hasDraft || docked || replyTo) && (
           <IconButton

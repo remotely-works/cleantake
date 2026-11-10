@@ -1,13 +1,12 @@
-import { acquire, release, json, atomic, meta, uid, now } from "./storage.mjs";
+import { applyChange } from "./changes.mjs";
+import { json, atomic, meta, uid } from "./storage.mjs";
 
 export const builtinCommands = ["trim", "compare", "workflows", "subtitles", "brief", "brand"];
 export async function projectWorkflows(project) {
   return await json(meta(project, "workflows.json"), { revision: null, items: [] });
 }
 export async function saveWorkflows(project, input) {
-  const run = { id: uid(), kind: "workflows", status: "working", at: now(), pid: process.pid };
-  await acquire(project, run);
-  try {
+  return applyChange(project, { kind: "workflows", text: "/workflows update saved workflows" }, async () => {
     const current = await projectWorkflows(project);
     if (input.revision !== current.revision) throw new Error("Workflows changed. Reopen them and try again.");
     if (!Array.isArray(input.items) || input.items.length > 50) throw new Error("Invalid workflows");
@@ -22,10 +21,6 @@ export async function saveWorkflows(project, input) {
     });
     const saved = { revision: uid(), items };
     await atomic(meta(project, "workflows.json"), saved);
-    await release(project, { ...run, status: "completed", endedAt: now() });
     return saved;
-  } catch (error) {
-    await release(project, { ...run, status: "failed", endedAt: now() });
-    throw error;
-  }
+  });
 }

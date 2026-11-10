@@ -2,9 +2,11 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { acquire, release, atomic, json, meta, now, uid } from "./storage.mjs";
+import { atomic, json, meta, uid } from "./storage.mjs";
 import { refresh } from "./preview.mjs";
 import { groupLayers, validLayerName } from "./layer-types.mjs";
+
+import { applyChange } from "./changes.mjs";
 
 const jobs = new Map();
 const empty = () => ({ revision: null, items: {} });
@@ -58,10 +60,7 @@ async function generate(project) {
   const groups = groupLayers(preview.elements).filter((group) => !current.items[group.id]);
   if (!groups.length) return current;
   const names = await suggestNames(groups, Object.values(current.items).map((item) => item.name));
-  const run = { id: uid(), kind: "layer-names", status: "working", at: now(), pid: process.pid };
-  await acquire(project, run);
-  let errorMessage;
-  try {
+  return applyChange(project, { kind: "layer-names", text: "Name video layers" }, async () => {
     const latest = await layerNames(project);
     const active = new Set(groupLayers((await refresh(project)).elements).map((group) => group.id));
     const used = new Set(Object.values(latest.items).map((item) => item.name.toLocaleLowerCase()));
@@ -73,17 +72,13 @@ async function generate(project) {
     latest.revision = uid();
     await atomic(meta(project, "layer-names.json"), latest);
     return latest;
-  } catch (error) { errorMessage = error.message; throw error; }
-  finally { await release(project, { ...run, status: errorMessage ? "failed" : "completed", error: errorMessage, endedAt: now() }); }
+  }, { record: false });
 }
 
 export async function renameLayer(project, input) {
   const name = typeof input.name === "string" ? input.name.trim().normalize("NFC") : "";
   if (!validLayerName(name)) throw failure("Use one word of up to 24 letters.");
-  const run = { id: uid(), kind: "layer-name", status: "working", at: now(), pid: process.pid };
-  await acquire(project, run);
-  let errorMessage;
-  try {
+  return applyChange(project, { kind: "layer-name", text: `Rename layer to ${name}` }, async () => {
     const preview = await refresh(project);
     if (!groupLayers(preview.elements).some((group) => group.id === input.id)) throw failure("This layer no longer exists.", 409);
     const current = await layerNames(project);
@@ -92,6 +87,5 @@ export async function renameLayer(project, input) {
     const updated = { revision: uid(), items: { ...current.items, [input.id]: { name, origin: "user" } } };
     await atomic(meta(project, "layer-names.json"), updated);
     return updated;
-  } catch (error) { errorMessage = error.message; throw error; }
-  finally { await release(project, { ...run, status: errorMessage ? "failed" : "completed", error: errorMessage, endedAt: now() }); }
+  });
 }

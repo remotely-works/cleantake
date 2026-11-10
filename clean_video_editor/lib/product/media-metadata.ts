@@ -15,6 +15,11 @@ export async function inspectVideoFile(
     >
   >
 > {
+  if (file.mime.startsWith("image/")) {
+    const { default: sharp } = await import("sharp");
+    const dimensions = await sharp(path.join(mediaStoragePath, "objects", file.key)).metadata();
+    return { width: dimensions.width, height: dimensions.height };
+  }
   if (
     (!file.mime.startsWith("video/") && !file.mime.startsWith("audio/")) ||
     file.mime === "video/youtube"

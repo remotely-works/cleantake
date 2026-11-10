@@ -742,14 +742,7 @@ export async function callTool(
         status: job.status,
         url: job.frame ? new URL(job.frame.url, origin).href : null,
         clean_url: clean.frame ? new URL(clean.frame.url, origin).href : null,
-        exact_frame_available: job.status === "ready",
-        error: job.error,
-        ...(job.status === "pending"
-          ? {
-              next_step:
-                "Open the workspace in a browser to decode the frame, then call again.",
-            }
-          : {}),
+        exact_frame_available: true,
       };
     }
     case "version_notes_get": {

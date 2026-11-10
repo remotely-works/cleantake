@@ -11,7 +11,7 @@ import {
   rm,
   cp,
 } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, createReadStream } from "node:fs";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { fileURLToPath } from "node:url";
@@ -45,7 +45,7 @@ export async function atomic(file, value) {
   const temporary = file + "." + uid() + ".tmp";
   await writeFile(
     temporary,
-    typeof value === "string" ? value : JSON.stringify(value, null, 2),
+    Buffer.isBuffer(value) || typeof value === "string" ? value : JSON.stringify(value, null, 2),
   );
   await rename(temporary, file);
 }
@@ -77,10 +77,10 @@ export function meta(project, name = "") {
   return path.join(project.directory, ".flask", name);
 }
 export async function listProjects() {
-  await mkdir(registry, { recursive: true });
   return await json(path.join(registry, "projects.json"), []);
 }
 export function projectFolder(project) {
+  if (project.folder) return project.folder;
   const directory = path.dirname(project.directory);
   return {
     id: createHash("sha256").update(directory).digest("hex").slice(0, 16),
@@ -89,7 +89,7 @@ export function projectFolder(project) {
 }
 export async function getProject(id) {
   const project = (await listProjects()).find((p) => p.id === id);
-  if (!project) throw new Error("Project not found");
+  if (!project || project.deletedAt) throw Object.assign(new Error("Project not found"), { status: 404 });
   if (project.engineVersion !== engineVersion)
     throw new Error(
       `Project requires HyperFrames ${project.engineVersion}; this workspace provides ${engineVersion}.`,
@@ -106,30 +106,48 @@ export async function registerProject(directory, name) {
     throw new Error("Project must be inside the configured workspace");
   if (!existsSync(path.join(directory, "index.html")))
     throw new Error("Project needs index.html");
-  const all = await listProjects();
-  const existing = all.find((p) => p.directory === directory);
-  if (existing) {
-    await getProject(existing.id);
-    if (!(await busy(existing))) {
+  return updateRegistry(async (all) => {
+    const existing = all.find((p) => p.directory === directory);
+    if (existing) {
       const current = await json(meta(existing, "current.json"));
-      if (current?.signature !== (await signature(existing)))
-        await checkpoint(existing, "Updated by Clippy");
+      if (!await busy(existing) && current?.signature !== await signature(existing)) {
+        const { beginChange, completeChange } = await import("./changes.mjs");
+        const run = await beginChange(existing, { kind: "external", text: "Updated outside editor", checkpointId: current?.id }, { protect: false });
+        try { await completeChange(existing, run); }
+        catch (error) { await release(existing, { ...run, status: "failed", error: error.message }); throw error; }
+      }
+      return { projects: all, result: existing };
     }
-    return existing;
-  }
-  const project = {
-    id: uid(),
-    name: name || path.basename(directory),
-    directory,
-    engineVersion,
-    catalogRevision: (await catalog()).revision,
-    createdAt: now(),
-  };
-  await atomic(meta(project, "project.json"), project);
-  await atomic(path.join(registry, "projects.json"), [project, ...all]);
-  await checkpoint(project, "Initial version");
-  return project;
+    const project = { id: uid(), name: name || path.basename(directory), directory, engineVersion, catalogRevision: (await catalog()).revision, createdAt: now() };
+    await atomic(meta(project, "project.json"), project);
+    await checkpoint(project, "Initial version");
+    return { projects: [project, ...all], result: project };
+  });
 }
+async function updateRegistry(update) {
+  await mkdir(registry, { recursive: true });
+  const lock = path.join(registry, "registry.lock");
+  const deadline = Date.now() + 10000;
+  while (true) {
+    try { await mkdir(lock); break; }
+    catch (error) { if (error.code !== "EEXIST" || Date.now() > deadline) throw error; await new Promise((resolve) => setTimeout(resolve, 20)); }
+  }
+  try {
+    const { projects, result } = await update(await listProjects());
+    await atomic(path.join(registry, "projects.json"), projects);
+    return result;
+  } finally { await rm(lock, { recursive: true, force: true }); }
+}
+export async function updateProject(id, patch) {
+  return updateRegistry(async (projects) => {
+    const current = projects.find((item) => item.id === id);
+    if (!current) throw new Error("Project not found");
+    const result = { ...current, ...patch, id };
+    await atomic(meta(result, "project.json"), result);
+    return { projects: projects.map((item) => item.id === id ? result : item), result };
+  });
+}
+
 export async function sourceFiles(directory) {
   const result = [];
   async function walk(dir) {
@@ -155,24 +173,32 @@ export async function sourceFiles(directory) {
   await walk(directory);
   return result.sort();
 }
+const digests = new Map();
 export async function signature(project) {
   const hash = createHash("sha256");
   for (const relative of await sourceFiles(project.directory)) {
     const file = path.join(project.directory, relative);
     const info = await stat(file);
-    hash.update(relative + " " + info.size + " " + info.mtimeMs);
-    if (/\.(html|css|js|json)$/.test(relative))
-      hash.update(await readFile(file));
+    const stamp = `${info.size}:${info.mtimeMs}:${info.ctimeMs}`;
+    let cached = digests.get(file);
+    if (cached?.stamp !== stamp) {
+      const content = createHash("sha256");
+      for await (const bytes of createReadStream(file)) content.update(bytes);
+      cached = { stamp, digest: content.digest("hex") };
+      digests.set(file, cached);
+    }
+    hash.update(relative + "\0" + cached.digest);
   }
   return hash.digest("hex");
 }
+
 export async function allMessages(project) {
   try {
-    return (await readFile(meta(project, "messages.jsonl"), "utf8"))
-      .trim()
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
+    const entries = (await readFile(meta(project, "messages.jsonl"), "utf8")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    const updates = new Map();
+    const deleted = new Set(entries.filter((entry) => entry.role === "comment-delete").map((entry) => entry.commentId));
+    for (const entry of entries) if (entry.role === "comment-update") updates.set(entry.commentId, entry.patch);
+    return entries.filter((entry) => entry.role !== "comment-update" && !deleted.has(entry.id)).map((entry) => updates.has(entry.id) ? { ...entry, ...updates.get(entry.id) } : entry);
   } catch (e) {
     if (e.code === "ENOENT") return [];
     throw e;
@@ -193,6 +219,8 @@ export async function message(project, body) {
     meta(project, "messages.jsonl"),
     JSON.stringify(entry) + "\n",
   );
+  const { publishState } = await import("./project-state.mjs");
+  await publishState(project, true);
   return entry;
 }
 export async function runState(project) {
@@ -234,6 +262,8 @@ export async function acquire(project, run) {
 export async function release(project, run) {
   await atomic(meta(project, "run.json"), run);
   await rm(meta(project, "writer.lock"), { recursive: true, force: true });
+  const { refresh } = await import("./preview.mjs");
+  await refresh(project);
 }
 async function versionDimensions(directory) {
   const { document } = parseHTML(await readFile(path.join(directory, "index.html"), "utf8"));
@@ -250,7 +280,7 @@ export async function checkpoints(project) {
   const result = [];
   for (const name of await readdir(directory)) {
     const entry = await json(path.join(directory, name, "checkpoint.json"));
-    if (entry) result.push(entry.duration !== undefined ? entry : { ...entry, ...await versionDimensions(path.join(directory, name, "source")) });
+    if (entry && !entry.provisional) result.push(entry.duration !== undefined ? entry : { ...entry, ...await versionDimensions(path.join(directory, name, "source")) });
   }
   return result.sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -262,20 +292,23 @@ export async function recordExport(project, file, checkpointId) {
   const versionFile = meta(project, "checkpoints/" + checkpointId + "/checkpoint.json");
   await atomic(versionFile, { ...(await json(versionFile)), render });
   await atomic(meta(project, "export.json"), render);
+  const { publishState } = await import("./project-state.mjs");
+  await publishState(project, true);
   return render;
 }
-export async function checkpoint(project, label, runId = null) {
+export async function checkpoint(project, label, runId = null, { provisional = false } = {}) {
   const id = uid(),
     directory = meta(project, "checkpoints/" + id);
   await mkdir(path.join(directory, "source"), { recursive: true });
   for (const relative of await sourceFiles(project.directory)) {
     const dest = path.join(directory, "source", relative);
     await mkdir(path.dirname(dest), { recursive: true });
-    await cp(path.join(project.directory, relative), dest);
+    await cp(path.join(project.directory, relative), dest, { preserveTimestamps: true });
   }
   const entry = {
     id,
     label,
+    ...(provisional ? { provisional: true } : {}),
     runId,
     at: now(),
     signature: await signature(project),
@@ -283,9 +316,10 @@ export async function checkpoint(project, label, runId = null) {
     catalogRevision: project.catalogRevision,
     ...await versionDimensions(project.directory),
     brief: await json(meta(project, "brief.json"), { revision: null, text: "", choices: [] }),
+    projectState: Object.fromEntries(await Promise.all(["brief.json", "workflows.json", "layer-names.json"].map(async (name) => [name, await json(meta(project, name))]))),
   };
   await atomic(path.join(directory, "checkpoint.json"), entry);
-  await atomic(meta(project, "current.json"), entry);
+  if (!provisional) await atomic(meta(project, "current.json"), entry);
   return entry;
 }
 export async function restoreSource(project, id) {
@@ -294,7 +328,13 @@ export async function restoreSource(project, id) {
   if (!existsSync(directory)) throw new Error("Checkpoint not found");
   for (const relative of await sourceFiles(project.directory))
     await rm(path.join(project.directory, relative));
-  await cp(directory, project.directory, { recursive: true });
+  await cp(directory, project.directory, { recursive: true, preserveTimestamps: true });
+  const saved = await json(meta(project, "checkpoints/" + id + "/checkpoint.json"));
+  if (saved?.projectState) for (const [name, value] of Object.entries(saved.projectState)) {
+    if (!["brief.json", "workflows.json", "layer-names.json"].includes(name)) continue;
+    if (value === null) await rm(meta(project, name), { force: true });
+    else await atomic(meta(project, name), value);
+  }
 }
 export async function catalog() {
   const value = await json(path.join(skill, "references/catalog.json"));

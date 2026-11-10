@@ -1,174 +1,34 @@
-import {
-  createHmac,
-  randomBytes,
-  scryptSync,
-  timingSafeEqual,
-} from "node:crypto";
-import { get, list, ProductError, save } from "./repository";
+import { get, list, ProductError } from "./repository";
 import { postFeedback } from "./service";
-import type { Asset, Feedback, MediaFile, ShareLink, Version } from "./types";
-
-type StoredLink = ShareLink & {
-  passwordHash: string | null;
-  sessionKey: string;
-};
-
-function passwordHash(
-  password: string,
-  salt = randomBytes(16).toString("hex"),
-) {
-  return `${salt}:${scryptSync(password, salt, 32).toString("hex")}`;
-}
-
-function matches(left: string, right: string) {
-  const a = Buffer.from(left);
-  const b = Buffer.from(right);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-function publicLink(link: StoredLink): ShareLink {
-  return Object.fromEntries(
-    Object.entries(link).filter(
-      ([key]) => key !== "passwordHash" && key !== "sessionKey",
-    ),
-  ) as ShareLink;
-}
-
-function expiry(value: unknown) {
-  if (!value) return null;
-  const result = new Date(String(value));
-  if (!Number.isFinite(result.getTime()))
-    throw new ProductError("Choose a valid expiration date");
-  return result.toISOString();
-}
-
+import type { Asset, Feedback, MediaFile, Version } from "./types";
+import { activeShare as activeProjectShare, saveShare, publicShare, checkShareSession, shareCookie, unlockShare as unlockProjectShare } from "../editor/shares.mjs";
+import { openMediaProject } from "./media-projects";
+export { shareCookie, checkShareSession };
+const publicLink = publicShare;
 export async function createShare(input: Record<string, unknown>) {
   const asset = await get<Asset>("assets", String(input.assetId || ""));
-  if (asset.deletedAt) throw new ProductError("Asset not found", 404);
+  const project = await openMediaProject(asset.id);
+  if (!project) throw new ProductError("Media project is unavailable");
   const versionId = input.versionId ? String(input.versionId) : null;
-  if (versionId && !asset.versionIds.includes(versionId))
-    throw new ProductError("Version does not belong to this asset");
-  const password = String(input.password || "");
-  const link: StoredLink = {
-    id: randomBytes(24).toString("hex"),
-    assetId: asset.id,
-    name: String(input.name || "Review link").trim(),
-    versionId,
-    allowComments: input.allowComments !== false,
-    allowDownload: input.allowDownload === true,
-    expiresAt: expiry(input.expiresAt),
-    revokedAt: null,
-    passwordProtected: Boolean(password),
-    passwordHash: password ? passwordHash(password) : null,
-    sessionKey: randomBytes(32).toString("hex"),
-    createdAt: new Date().toISOString(),
-  };
-  await save("shareLinks", link);
-  return publicLink(link);
+  if (versionId && !asset.versionIds.includes(versionId)) throw new ProductError("Version does not belong to this asset");
+  return publicShare(await saveShare(project, { assetId: asset.id, versionId, checkpointId: versionId ? project.mediaVersions[versionId].checkpointId : null, name: String(input.name || "Review link"), access: input.allowComments === false ? "view" : "comment", allowComments: input.allowComments !== false, allowDownload: input.allowDownload === true, password: input.password || "", expiresAt: input.expiresAt || null }));
 }
-
 export async function updateShare(id: string, input: Record<string, unknown>) {
-  const current = await get<StoredLink>("shareLinks", id);
-  const asset = await get<Asset>("assets", current.assetId);
-  const versionId =
-    "versionId" in input
-      ? input.versionId
-        ? String(input.versionId)
-        : null
-      : current.versionId;
-  if (versionId && !asset.versionIds.includes(versionId))
-    throw new ProductError("Version does not belong to this asset");
-  const link: StoredLink = {
-    ...current,
-    versionId,
-    name:
-      "name" in input
-        ? String(input.name).trim() || current.name
-        : current.name,
-    allowComments:
-      "allowComments" in input
-        ? input.allowComments === true
-        : current.allowComments,
-    allowDownload:
-      "allowDownload" in input
-        ? input.allowDownload === true
-        : current.allowDownload,
-    expiresAt:
-      "expiresAt" in input ? expiry(input.expiresAt) : current.expiresAt,
-    revokedAt:
-      input.revoked === true ? new Date().toISOString() : current.revokedAt,
-  };
-  if ("password" in input) {
-    const password = String(input.password || "");
-    link.passwordProtected = Boolean(password);
-    link.passwordHash = password ? passwordHash(password) : null;
-    link.sessionKey = randomBytes(32).toString("hex");
-  }
-  await save("shareLinks", link);
-  return publicLink(link);
+  const { project, link } = await activeProjectShare(id);
+  const versionId = "versionId" in input ? input.versionId : link.versionId;
+  if (versionId && !project.mediaVersions[versionId as string]) throw new ProductError("Version does not belong to this asset");
+  return publicShare(await saveShare(project, { ...link, ...input, id, versionId, checkpointId: versionId ? project.mediaVersions[versionId as string].checkpointId : null, ...("allowComments" in input ? { access: input.allowComments ? "comment" : "view" } : {}), ...(input.revoked ? { revokedAt: new Date().toISOString() } : {}) }));
 }
-
 export async function activeShare(id: string) {
-  const link = await get<StoredLink>("shareLinks", id);
-  if (
-    link.revokedAt ||
-    (link.expiresAt && Date.parse(link.expiresAt) <= Date.now())
-  )
-    throw new ProductError("This review link has expired or been revoked", 410);
+  const { link } = await activeProjectShare(id);
   const asset = await get<Asset>("assets", link.assetId);
   if (asset.deletedAt) throw new ProductError("Asset not available", 404);
-  const version = await get<Version>(
-    "versions",
-    link.versionId || asset.versionIds[0],
-  );
-  if (
-    version.deletedAt ||
-    version.assetId !== asset.id ||
-    !asset.versionIds.includes(version.id)
-  )
-    throw new ProductError("Version not available", 404);
+  const version = await get<Version>("versions", link.versionId || asset.versionIds[0]);
+  if (version.deletedAt || version.assetId !== asset.id || !asset.versionIds.includes(version.id)) throw new ProductError("Version not available", 404);
   return { link, asset, version };
 }
-
-export const shareCookie = (id: string) => `flask_share_${id}`;
-
-function signature(link: StoredLink, value: string) {
-  return createHmac("sha256", link.sessionKey).update(value).digest("hex");
-}
-
-export function checkShareSession(link: StoredLink, request: Request) {
-  if (!link.passwordHash) return;
-  const cookie =
-    request.headers
-      .get("cookie")
-      ?.split(";")
-      .map((value) => value.trim())
-      .find((value) => value.startsWith(shareCookie(link.id) + "="))
-      ?.split("=")[1] || "";
-  const [expires, hash] = cookie.split(".");
-  if (
-    !expires ||
-    Number(expires) <= Date.now() ||
-    !hash ||
-    !matches(hash, signature(link, expires))
-  )
-    throw new ProductError("Enter the passphrase to view this review", 401);
-}
-
 export async function unlockShare(id: string, password: string) {
-  const { link } = await activeShare(id);
-  if (link.passwordHash) {
-    const salt = link.passwordHash.split(":")[0];
-    if (!matches(passwordHash(password, salt), link.passwordHash))
-      throw new ProductError("Incorrect passphrase", 401);
-  }
-  const expires = String(
-    Math.min(
-      Date.now() + 8 * 3600_000,
-      link.expiresAt ? Date.parse(link.expiresAt) : Infinity,
-    ),
-  );
-  return `${expires}.${signature(link, expires)}`;
+  return unlockProjectShare((await activeShare(id)).link, password);
 }
 
 export async function sharedView(id: string, request: Request) {

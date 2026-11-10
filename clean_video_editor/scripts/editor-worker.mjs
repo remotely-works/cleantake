@@ -1,3 +1,4 @@
+import { captureChange, completeChange, abortChange } from "../lib/editor/changes.mjs";
 import { spawn } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import {
@@ -5,12 +6,10 @@ import {
   meta,
   runState,
   atomic,
-  checkpoint,
+  json,
   recordExport,
-  release,
   message,
   messages,
-  now,
   uid,
   engine,
   skill,
@@ -33,7 +32,6 @@ async function stop() {
 }
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
-const previewTimer = setInterval(() => refresh(project).catch(() => {}), 1200);
 function command(binary, args, input, activityLabel = null) {
   const invocation = uid();
   let events = Promise.resolve();
@@ -109,21 +107,18 @@ async function reportConflicts(conflicts, request) {
   await message(project, { role: "assistant", text: "This request conflicts with protected choices. Keep them, or edit the named choices before retrying.", conflicts, retryText: request, question: true, runId: run.id });
   run.status = "awaiting_input";
 }
+let shouldCommit = false;
 try {
   let base = null;
   async function ensureCheckpoint() {
-    if (!base) {
-      base = await checkpoint(project, run.kind === "export" ? "Before export" : "Before: " + run.text.slice(0, 65), run.id);
-      run.checkpointId = base.id;
-      await atomic(meta(project, "run.json"), run);
-    }
+    if (!base) base = { id: await captureChange(project, run) };
     return base;
   }
   run = { ...run, status: "working", pid: process.pid };
   await atomic(meta(project, "run.json"), run);
 
   if (run.kind === "export") {
-    await ensureCheckpoint();
+    base = await json(meta(project, "current.json"));
     const output = meta(project, "export.mp4");
     await command(engine, [
       "render",
@@ -264,21 +259,13 @@ try {
       const result = await refresh(project);
       if (result.error) throw new Error(result.error);
       await command(engine, ["check", project.directory, "--json"], undefined, "Verify video");
-      const saved = await checkpoint(project, run.text.slice(0, 90), run.id);
-      run.completedCheckpoint = saved.id;
+      shouldCommit = true;
     }
   }
   if (cancelled) throw new Error("Cancelled");
-  await release(project, {
-    ...run,
-    status: run.status === "awaiting_input" ? "awaiting_input" : "completed",
-    endedAt: now(),
-  });
+  await completeChange(project, run, { commit: shouldCommit });
 } catch (error) {
-  if (run.brief) await atomic(meta(project, "brief.json"), run.brief).catch(() => {});
-  if (run.checkpointId)
-    await restoreSource(project, run.checkpointId).catch(() => {});
-  await refresh(project).catch(() => {});
+  await abortChange(project, run, error, cancelled ? "cancelled" : "failed");
   await message(project, {
     role: "assistant",
     text: cancelled
@@ -286,13 +273,6 @@ try {
       : `The run could not finish. ${run.checkpointId ? "The starting checkpoint is restored." : "No edit was applied."} ${String(error.message).slice(-700)}`,
     runId: run.id,
   });
-  await release(project, {
-    ...run,
-    status: cancelled ? "cancelled" : "failed",
-    error: String(error.message).slice(-1000),
-    endedAt: now(),
-  });
 } finally {
-  clearInterval(previewTimer);
   await rm(meta(project, "cancel"), { force: true });
 }

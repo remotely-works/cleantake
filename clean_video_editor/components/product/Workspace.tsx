@@ -18,7 +18,6 @@ import {
   type ProductContext,
 } from "./ui";
 import { Library } from "./library";
-import { Review } from "./review";
 import { SettingsDialog, ShareDialog } from "./settings";
 import { ReviewInbox } from "./review-workflow";
 import { AppNavigation } from "../AppNavigation";
@@ -180,7 +179,6 @@ export function Workspace({
       })),
   ];
   const settings = search.get("settings");
-  const isReview = path.startsWith("/a/");
   const folderId = path.startsWith("/f/") ? path.split("/")[2] : undefined;
   return (
     <Context value={context}>
@@ -398,15 +396,8 @@ export function Workspace({
             </div>
           </aside>
         )}
-        <main className={`app-panel ${isReview ? "review-panel" : ""}`}>
-          {isReview ? (
-            <Review
-              path={path}
-              showSidebar={() => setSidebar((value) => !value)}
-              sidebar={sidebar}
-              share={(id) => setShare({ id, kind: "assets" })}
-            />
-          ) : path === "/inbox" ? (
+        <main className="app-panel">
+          {path === "/inbox" ? (
             <ReviewInbox />
           ) : path === "/home" ? (
             <div className="home-workspace dot-field">

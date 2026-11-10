@@ -1,13 +1,15 @@
-import { projectWorkflows, saveWorkflows } from "./workflows.mjs";
-import { briefTemplates, allBriefTemplates, saveBriefTemplate, templateFile } from "./brief-templates.mjs";
-import { transcriptQuotes } from "./transcripts.mjs";
+import { state, publishState, stateRevision } from "./project-state.mjs";
+import { saveShare, activeShare, checkShareSession, unlockShare, shareCookie } from "./shares.mjs";
+import { applyCommand } from "./commands.mjs";
+import { saveWorkflows } from "./workflows.mjs";
+import { allBriefTemplates, saveBriefTemplate, templateFile } from "./brief-templates.mjs";
 import { compareVersions } from "./comparisons.mjs";
 import { readFile, writeFile, mkdir, stat, cp } from "node:fs/promises";
 import { createReadStream, existsSync } from "node:fs";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { createHash, randomBytes, scryptSync } from "node:crypto";
+import { createHash } from "node:crypto";
 import {
   root,
   projectsRoot,
@@ -26,23 +28,21 @@ import {
   message,
   messages,
   checkpoints,
-  checkpoint,
   recordExport,
   signature,
   catalog,
   safeFile,
-  busy,
 } from "./storage.mjs";
-import { refresh, assetList, bridge, checkpointPreview } from "./preview.mjs";
-import { startRun, cancelRun, steer, recover, restore } from "./runs.mjs";
+import { refresh, bridge, checkpointPreview } from "./preview.mjs";
+import { startRun, cancelRun, steer, restore } from "./runs.mjs";
 import { thumbnail, versionScrubSheet } from "./thumbnails.mjs";
 import { suggestFeedbackLabels } from "./feedback-labels.mjs";
 import { transcribe } from "./speech.mjs";
 import { editTimeline } from "./timeline.mjs";
-import { projectBrief, saveBrief } from "./brief.mjs";
+import { saveBrief } from "./brief.mjs";
 import { versionDiff } from "./version-diff.mjs";
-import { chatHistory, undoChatTurn, redoChatTurn } from "./chat-history.mjs";
-import { layerNames, generateLayerNames, renameLayer } from "./layer-names.mjs";
+import { undoChatTurn, redoChatTurn } from "./chat-history.mjs";
+import { generateLayerNames, renameLayer } from "./layer-names.mjs";
 import { resolveReferences } from "./references.mjs";
 const reply = (value, status = 200) => Response.json(value, { status });
 const clean = (s) =>
@@ -53,35 +53,9 @@ const clean = (s) =>
         c
       ],
   );
-export async function state(project) {
-  const run = await recover(project);
-  const preview = await refresh(project);
-  const folder = projectFolder(project);
-  const siblings = (await listProjects())
-    .filter((item) => projectFolder(item).id === folder.id)
-    .map((item) => ({ id: item.id, name: item.name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  return {
-    project: { id: project.id, name: project.name, engineVersion, folder },
-    siblings,
-    workflows: await projectWorkflows(project),
-    transcripts: await transcriptQuotes(project, preview),
-    preview,
-    layerNames: await layerNames(project),
-    run,
-    busy: await busy(project),
-    messages: await messages(project),
-    chatHistory: await chatHistory(project),
-    checkpoints: await checkpoints(project),
-    current: await json(meta(project, "current.json")),
-    assets: await assetList(project),
-    brief: await projectBrief(project),
-    templates: await briefTemplates(project),
-    export: await json(meta(project, "export.json")),
-  };
-}
+export { state } from "./project-state.mjs";
 export async function summaries() {
-  const projects = await listProjects();
+  const projects = (await listProjects()).filter((project) => !project.deletedAt);
   return Promise.all(
     projects.map(async (p) => {
       const read = await json(meta(p, "read.json"), { at: "" });
@@ -198,7 +172,7 @@ async function annotate(project, input) {
     resolved: false,
   });
 }
-export async function api(request) {
+async function dispatch(request) {
   try {
     const url = new URL(request.url);
     const bits = decodeURIComponent(url.pathname)
@@ -241,7 +215,7 @@ export async function api(request) {
         return reply(project, 201);
       }
     }
-    if (bits[0] === "shares") return shareApi(bits.slice(1), request, input);
+    if (bits[0] === "shares") return await shareApi(bits.slice(1), request, input);
     if (bits[0] === "templates" && method === "GET") return reply(await allBriefTemplates());
     if (bits[0] !== "projects" || !bits[1])
       return reply({ error: "Not found" }, 404);
@@ -268,6 +242,7 @@ export async function api(request) {
       );
     if (action === "checkpoints" && bits.length === 4) return reply((await checkpointPreview(project, bits[3])).info);
     if (!action) return reply(await state(project));
+    if (action === "status") return reply({ revision: (await stateRevision(project)).revision });
     if (action === "read" && method === "POST") {
       await atomic(meta(project, "read.json"), { at: now() });
       return reply({ read: true });
@@ -323,6 +298,7 @@ export async function api(request) {
         request,
       );
     }
+    if (action === "command" && method === "POST") return reply(await applyCommand(project, input));
     if (action === "timeline" && method === "POST")
       return reply(await editTimeline(project, input));
     if (action === "run" && method === "POST")
@@ -480,33 +456,15 @@ export async function api(request) {
       if (pinnedId && !(await checkpoints(project)).some((version) => version.id === pinnedId)) throw new Error("The selected version is no longer available.");
       const expiration = input.expiresAt ? new Date(input.expiresAt) : null;
       if (expiration && (!Number.isFinite(expiration.getTime()) || expiration.getTime() <= Date.now())) throw new Error("Choose an expiration in the future.");
-      const id = randomBytes(24).toString("hex");
-      const links = await json(meta(project, "shares.json"), []);
-      const link = {
-        id,
-        checkpointId: pinnedId,
-        access: input.access === "view" ? "view" : "comment",
-        expiresAt: expiration?.toISOString() || null,
-        passwordHash: input.password
-          ? scryptSync(String(input.password), id, 32).toString("hex")
-          : null,
-        at: now(),
-      };
-      await atomic(meta(project, "shares.json"), [...links, link]);
-      await atomic(path.join(root, ".flask-editor/share-" + id + ".json"), {
-        projectId: project.id,
-      });
+      const link = await saveShare(project, { checkpointId: pinnedId, access: input.access === "view" ? "view" : "comment", expiresAt: expiration?.toISOString() || null, password: input.password || "" });
+      const id = link.id;
       return reply({ id, url: "/review/" + id });
     }
     if (action === "revoke" && method === "POST") {
       await requireIdle(project);
-      const links = await json(meta(project, "shares.json"), []);
-      await atomic(
-        meta(project, "shares.json"),
-        links.map((link) =>
-          link.id === input.id ? { ...link, revoked: true } : link,
-        ),
-      );
+      const current = await activeShare(input.id);
+      if (current.project.id !== project.id) throw new Error("Link does not belong to this project");
+      await saveShare(project, { ...current.link, revokedAt: now() });
       return reply({ revoked: true });
     }
     return reply({ error: "Not found" }, 404);
@@ -516,43 +474,13 @@ export async function api(request) {
 }
 async function shareApi(bits, request, input) {
   const id = bits[0];
-  if (!/^[a-f0-9]{48}$/.test(id || ""))
-    return reply({ error: "Link not found" }, 404);
-  const record = await json(
-    path.join(root, ".flask-editor/share-" + id + ".json"),
-  );
-  if (!record) return reply({ error: "Link not found" }, 404);
-  const project = await getProject(record.projectId);
-  const link = (await json(meta(project, "shares.json"), [])).find(
-    (link) => link.id === id,
-  );
-  if (
-    !link ||
-    link.revoked ||
-    (link.expiresAt && Date.parse(link.expiresAt) < Date.now())
-  )
-    return reply({ error: "Link expired or revoked" }, 410);
-  const session = createHash("sha256")
-    .update(id + link.passwordHash)
-    .digest("hex");
+  const { project, link } = await activeShare(id);
   if (bits[1] === "unlock") {
-    if (
-      scryptSync(String(input.password), id, 32).toString("hex") !==
-      link.passwordHash
-    )
-      return reply({ error: "Incorrect passphrase" }, 401);
-    return new Response("{}", {
-      headers: {
-        "Content-Type": "application/json",
-        "Set-Cookie": `share_${id}=${session}; HttpOnly; SameSite=Strict; Path=/api/editor/shares/${id}; Max-Age=28800`,
-      },
-    });
+    const session = unlockShare(link, input.password);
+    return new Response("{}", { headers: { "Content-Type": "application/json", "Set-Cookie": `${shareCookie(id)}=${session}; HttpOnly; SameSite=Strict; Path=/api/; Max-Age=28800` } });
   }
-  if (
-    link.passwordHash &&
-    !request.headers.get("cookie")?.includes(`share_${id}=${session}`)
-  )
-    return reply({ error: "Enter the passphrase", locked: true }, 401);
+  try { checkShareSession(link, request); }
+  catch (error) { return reply({ error: error.message, locked: true }, error.status); }
   const current = await json(meta(project, "current.json"));
   const checkpointId = link.checkpointId || current.id;
   if (bits[1] === "preview") {
@@ -585,26 +513,23 @@ async function shareApi(bits, request, input) {
     if (link.access !== "comment")
       return reply({ error: "This link is view-only" }, 403);
     await requireIdle(project);
-    return reply(
-      await message(project, {
-        role: "comment",
-        author: "Guest",
-        text: String(input.text || ""),
-        selection: input.selection || null,
-        revision: checkpointId,
-      }),
-    );
+    const text = String(input.text || "").trim();
+    const time = Number(input.timestamp || 0);
+    const end = input.endTimestamp === undefined ? undefined : Number(input.endTimestamp);
+    const info = (await checkpointPreview(project, checkpointId)).info;
+    if (!text) throw new Error("Write feedback first");
+    if (!Number.isFinite(time) || time < 0 || time > info.duration || end !== undefined && (!Number.isFinite(end) || end < time || end > info.duration)) throw new Error("Choose a valid feedback range");
+    const parent = input.replyTo && (await messages(project)).find((entry) => entry.id === input.replyTo && entry.role === "comment");
+    if (input.replyTo && !parent) throw new Error("Reply target not found");
+    return reply(await message(project, { role: "comment", author: String(input.author || "Guest").slice(0, 80), text,
+      selection: parent?.selection || input.selection || { name: project.name, time, ...(end === undefined ? {} : { end }) },
+      replyTo: parent?.id || null, revision: checkpointId }));
   }
-  const source = await readFile(
-    meta(project, "checkpoints/" + checkpointId + "/source/index.html"),
-    "utf8",
-  );
-  const duration =
-    Number(source.match(/data-duration=["']([\d.]+)/)?.[1]) || 30;
+  const { info } = await checkpointPreview(project, checkpointId);
   return reply({
     project: { name: project.name, id: project.id },
     checkpointId,
-    duration,
+    duration: info.duration, width: info.width, height: info.height,
     access: link.access,
     messages: (await messages(project)).filter(
       (m) =>
@@ -613,4 +538,13 @@ async function shareApi(bits, request, input) {
           m.revision === current.signature?.slice(0, 12)),
     ),
   });
+}
+
+export async function api(request) {
+  const response = await dispatch(request);
+  if (["POST", "PATCH", "PUT", "DELETE"].includes(request.method) && response.ok) {
+    const id = new URL(request.url).pathname.match(/\/api\/editor\/projects\/([a-f0-9]{16})(?:\/|$)/)?.[1];
+    if (id) await publishState(await getProject(id), true);
+  }
+  return response;
 }

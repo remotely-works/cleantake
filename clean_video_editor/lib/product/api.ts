@@ -1,14 +1,15 @@
+import { syncAssetProject } from "../editor/media-projects.mjs";
+import { openMediaProject } from "./media-projects";
 import { mcp } from "./mcp";
-import type { FrameJob } from "./frames";
 import { mediaEngineUrl } from "./config";
 import * as service from "./service";
 import {
   bucket,
+  initializeWorkspace,
   get,
   list,
   ProductError,
   remove,
-  save,
   state,
 } from "./repository";
 import type { Feedback, MediaFile, Version } from "./types";
@@ -29,6 +30,7 @@ export async function api(request: Request): Promise<Response> {
       .filter(Boolean);
     const [kind, id] = segments;
     const method = request.method;
+    if (kind === "initialize" && method === "POST") { await initializeWorkspace(); return json({ initialized: true }); }
     if (kind === "shares" && id) {
       if (segments[2] === "view" && method === "GET")
         return json(await shares.sharedView(id, request));
@@ -65,36 +67,15 @@ export async function api(request: Request): Promise<Response> {
       throw new ProductError("Not found", 404);
     }
     if (kind === "mcp") return mcp(request, segments.includes("readonly"));
-    if (kind === "jobs") {
-      if (method === "GET")
-        return json(
-          (await list<{ status: string; createdAt: string }>("jobs")).filter(
-            (job) =>
-              job.status === "pending" ||
-              (job.status === "working" &&
-                Date.now() - Date.parse(job.createdAt) > 30000),
-          ),
-        );
-      if (method === "POST" && id) {
-        const job = await get<FrameJob>("jobs", id);
-        if (
-          job.status !== "pending" &&
-          Date.now() - Date.parse(job.createdAt) < 30000
-        )
-          return json({ claimed: false }, 409);
-        await save("jobs", {
-          ...job,
-          status: "working",
-          createdAt: new Date().toISOString(),
-        });
-        return json({ claimed: true });
+    if (kind === "projects" && method === "POST") {
+      if (id) return json(await openMediaProject(id));
+      const imported = [];
+      for (const asset of await list<{ id: string; deletedAt?: string }>("assets")) {
+        if (asset.deletedAt) { await syncAssetProject(asset); continue; }
+        try { const project = await openMediaProject(asset.id); imported.push({ assetId: asset.id, projectId: project?.id || null }); }
+        catch (error) { imported.push({ assetId: asset.id, error: error instanceof Error ? error.message : String(error) }); }
       }
-      if (method === "PATCH" && id) {
-        const job = await get<FrameJob>("jobs", id);
-        const input = (await request.json()) as object;
-        await save("jobs", { ...job, ...input, id });
-        return json({ saved: true });
-      }
+      return json({ imported });
     }
     if (kind === "state") return json(await state());
     if (kind === "health")
@@ -280,7 +261,7 @@ export async function api(request: Request): Promise<Response> {
   } catch (error) {
     return json(
       { error: error instanceof Error ? error.message : "The request failed" },
-      error instanceof ProductError ? error.status : 500,
+      error instanceof Error && "status" in error && typeof error.status === "number" ? error.status : 500,
     );
   }
 }

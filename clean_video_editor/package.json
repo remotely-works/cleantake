@@ -21,7 +21,9 @@
     "test:parity": "node scripts/test-parity.mjs",
     "db:migrate": "node scripts/setup-local.mjs",
     "db:import:legacy": "node scripts/migrate-legacy.mjs",
-    "test:feedback-ui": "node scripts/test-editor-feedback-ui.mjs"
+    "test:feedback-ui": "node scripts/test-editor-feedback-ui.mjs",
+    "test:native-frames": "node scripts/test-native-frames.mjs",
+    "migrate:workspace": "node scripts/migrate-video-workspace.mjs"
   },
   "dependencies": {
     "@hyperframes/core": "0.9.23",

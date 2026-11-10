@@ -169,6 +169,8 @@ export function Editor({ initial }: { initial: EditorState }) {
   async function subtitleCommand(text: string) {
     openPanel("chat");
     setChatMode("edit");
+    const visibility = /^\/subtitles (show|hide)\b/.exec(text);
+    if (visibility) return store.act("command", { type: "subtitles.visibility", enabled: visibility[1] === "show" });
     const ids = new Set(preview.subtitles?.map((track) => track.id));
     return submit(text, choices.filter((choice) => choice.kind === "layer" && ids.has(choice.id)));
   }

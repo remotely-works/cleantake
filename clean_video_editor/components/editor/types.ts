@@ -71,6 +71,8 @@ export type LayerType = keyof typeof import("@/lib/editor/layer-types.mjs").laye
 export type LayerNames = { revision: string | null; items: Record<string, { name: string; origin: "ai" | "user" }> };
 export type ElementInfo = Selection & {
   tag: string;
+  hidden?: boolean;
+  sourceLocation?: { file: string; line: number };
   sourceId?: string;
   start: number;
   duration: number;
@@ -88,6 +90,8 @@ export type Checkpoint = {
 export type Workflows = { revision: string | null; items: { name: string; instructions: string }[] };
 export type TranscriptQuote = { id: string; text: string; start: number | null; end: number | null; sceneId?: string; sceneName?: string; source: string };
 export type EditorState = {
+  stateRevision?: string;
+  initialView?: { checkpointId: string; preview: EditorState["preview"] };
   templates?: BriefTemplate[];
   layerNames?: LayerNames;
   workflows?: Workflows;

@@ -1,6 +1,6 @@
 import { mediaEngineUrl } from "./config";
 import { uploadFile } from "./service";
-import { get, list, save } from "./repository";
+import { get, list, save, ProductError } from "./repository";
 import { identifier, type MediaFile, type Stroke, type Version } from "./types";
 export type FrameJob = {
   id: string;
@@ -9,11 +9,11 @@ export type FrameJob = {
   timestamp: number;
   strokes: Stroke[];
   sourceFile?: MediaFile;
-  status: "pending" | "working" | "ready" | "failed";
-  frame?: MediaFile;
-  error?: string;
+  status: "ready";
+  frame: MediaFile;
   createdAt: string;
 };
+const pending = new Map<string, Promise<FrameJob>>();
 export async function frameJob(
   versionId: string,
   timestamp: number,
@@ -21,6 +21,7 @@ export async function frameJob(
   origin?: string,
   sourceFile?: MediaFile,
 ) {
+  if (!Number.isFinite(timestamp) || timestamp < 0) throw new ProductError("Choose a valid frame time");
   const version = await get<Version>("versions", versionId);
   const time = sourceFile
     ? Math.max(0, timestamp)
@@ -32,62 +33,36 @@ export async function frameJob(
       job.sourceFile?.key === sourceFile?.key &&
       Math.abs(job.timestamp - time) < 0.01 &&
       JSON.stringify(job.strokes) === JSON.stringify(strokes) &&
-      job.status === "ready",
+      job.status === "ready" && Boolean(job.frame),
   );
   if (cached) return cached;
-  const engine = mediaEngineUrl;
-  if (engine && origin) {
+  const key = JSON.stringify([versionId, sourceFile?.key, time, strokes]);
+  if (pending.has(key)) return pending.get(key)!;
+  const request = (async (): Promise<FrameJob> => {
+    if (!mediaEngineUrl || !origin) throw new ProductError("Native frame extraction is unavailable", 503);
+    let response: Response;
     try {
-      const response = await fetch(engine + "/frame", {
+      response = await fetch(mediaEngineUrl + "/frame", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(30000),
         body: JSON.stringify({
-          url: new URL(
-            (sourceFile || version.proxyFile || version.file).url,
-            origin,
-          ).href,
+          url: new URL((sourceFile || version.proxyFile || version.file).url, origin).href,
           timestamp: time,
           strokes,
         }),
       });
-      if (!response.ok) throw new Error("Native frame extraction failed");
-      const file = await uploadFile(
-        await response.blob(),
-        `frame-${time.toFixed(3)}.png`,
-        "image/png",
-      );
-      const completed: FrameJob = {
-        id: identifier(),
-        type: "frame" as const,
-        versionId,
-        timestamp: time,
-        strokes,
-        sourceFile,
-        status: "ready" as const,
-        frame: file,
-        createdAt: new Date().toISOString(),
-      };
-      await save("jobs", completed);
-      return completed;
-    } catch {}
-  }
-  const job: FrameJob = {
-    id: identifier(),
-    type: "frame",
-    versionId,
-    sourceFile,
-    timestamp: time,
-    strokes,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  };
-  await save("jobs", job);
-  const deadline = Date.now() + 25000;
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    const current = await get<FrameJob>("jobs", job.id);
-    if (current.status === "ready" || current.status === "failed")
-      return current;
-  }
-  return job;
+    } catch {
+      throw new ProductError("Native frame extraction is unavailable. Check the media service.", 503);
+    }
+    if (!response.ok) throw new ProductError("Native frame extraction failed", 502);
+    const file = await uploadFile(await response.blob(), `frame-${time.toFixed(3)}.png`, "image/png");
+    return save("jobs", {
+      id: identifier(), type: "frame", versionId, timestamp: time, strokes, sourceFile,
+      status: "ready", frame: file, createdAt: new Date().toISOString(),
+    } satisfies FrameJob);
+  })();
+  pending.set(key, request);
+  try { return await request; }
+  finally { pending.delete(key); }
 }

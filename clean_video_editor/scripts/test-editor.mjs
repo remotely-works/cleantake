@@ -17,6 +17,7 @@ import {
   listProjects,
   safeFile,
 } from "../lib/editor/storage.mjs";
+import { recover } from "../lib/editor/runs.mjs";
 import { refresh } from "../lib/editor/preview.mjs";
 const made = [];
 let checks = 0;
@@ -193,6 +194,7 @@ try {
   assert.equal(audio.status, 0);
   const beforeAudio = await readFile(path.join(p.directory, "index.html"), "utf8");
   await writeFile(path.join(p.directory, "index.html"), beforeAudio.replace("</main>", '<audio id="test-audio" src="assets/wave.wav" data-start="0" data-duration="1" data-track-index="3"></audio></main>'));
+  await refresh(p);
   const withAudio = await state(p);
   const audioClip = withAudio.preview.elements.find((element) => element.sourceId === "test-audio");
   const trimmed = await request(p, "timeline", { id: audioClip.id, revision: withAudio.preview.revision, start: 0.25, duration: 0.5, track: 3, operation: "trim" });
@@ -216,6 +218,7 @@ try {
   pass("waveform generated from actual audio");
   await acquire(p, { ...run, pid: 999999, at: "2000-01-01T00:00:00Z" });
   await writeFile(path.join(p.directory, "index.html"), "broken");
+  await recover(p);
   const recovered = await state(p);
   assert.equal(recovered.busy, false);
   assert.equal(recovered.run.status, "interrupted");

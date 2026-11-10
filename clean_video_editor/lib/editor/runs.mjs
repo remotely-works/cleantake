@@ -1,5 +1,5 @@
+import { beginChange, applyChange } from "./changes.mjs";
 import { projectWorkflows } from "./workflows.mjs";
-import { projectBrief } from "./brief.mjs";
 import { resolveReferences, resolveViewContext } from "./references.mjs";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -11,13 +11,10 @@ import {
   uid,
   atomic,
   message,
-  acquire,
   release,
   runState,
   alive,
-  requireIdle,
   restoreSource,
-  checkpoint,
 } from "./storage.mjs";
 
 const commandText = (text) => String(text).trimStart().replace(/^@clippy\b\s*/i, "");
@@ -60,9 +57,9 @@ export async function startRun(project, input) {
     at: now(),
     pid: null,
   };
-  await acquire(project, run);
+  const change = await beginChange(project, run);
+  Object.assign(run, change);
   try {
-  run.brief = await projectBrief(project);
   await atomic(meta(project, "run.json"), run);
   await message(project, {
     role: "user",
@@ -151,27 +148,7 @@ export async function steer(project, text, references = [], viewContext = null) 
   return entry;
 }
 export async function restore(project, id) {
-  await requireIdle(project);
-  const run = {
-    id: uid(),
-    status: "working",
-    kind: "restore",
-    at: now(),
-    pid: process.pid,
-  };
-  await acquire(project, run);
-  try {
+  return applyChange(project, { kind: "restore", text: "Restore selected version" }, async () => {
     await restoreSource(project, id);
-    const saved = await checkpoint(project, "Restored earlier version", run.id);
-    await message(project, {
-      role: "assistant",
-      text: "Restored the selected version. All later checkpoints remain in history.",
-      runId: run.id,
-    });
-    await release(project, { ...run, status: "completed", endedAt: now() });
-    return saved;
-  } catch (e) {
-    await release(project, { ...run, status: "failed", error: e.message });
-    throw e;
-  }
+  }, { protect: false });
 }

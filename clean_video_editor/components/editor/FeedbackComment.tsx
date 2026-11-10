@@ -18,10 +18,10 @@ export function feedbackAvatarColors(entries: Entry[]) {
   return colors;
 }
 export function FeedbackComment({ entry, projectId, color, disabled, hasRequestedEdit, onInspect, onReference, onFix, onAddToChat, onReply, onDone, onViewEdit }: {
-  entry: Entry; projectId: string; color?: string; disabled: boolean; hasRequestedEdit: boolean;
-  onInspect: () => void; onReference: (reference: ChatReference) => void; onFix: () => void;
-  onReply: () => void; onDone: () => void; onViewEdit: () => void;
-  onAddToChat: () => void;
+  entry: Entry; projectId: string; color?: string; disabled?: boolean; hasRequestedEdit?: boolean;
+  onInspect?: () => void; onReference?: (reference: ChatReference) => void; onFix?: () => void;
+  onReply?: () => void; onDone?: () => void; onViewEdit?: () => void;
+  onAddToChat?: () => void;
 }) {
   const author = !entry.author || entry.author === "You" ? "Jan Carbonell" : entry.author;
   const selection = entry.selection;
@@ -45,15 +45,15 @@ export function FeedbackComment({ entry, projectId, color, disabled, hasRequeste
       {entry.replyTo && <button type="button" className="editor-comment-context" aria-label="Add reply to chat" title="Add this reply to chat" disabled={disabled} onClick={onAddToChat}><MessageSquarePlus size={12} /></button>}
     </header>
     <Markdown text={text} />
-    {entry.recording && <audio controls aria-label={`Voice note from ${author}${entry.demo ? " (AI-generated demo)" : ""}`} src={`/api/editor/projects/${projectId}/recordings/${entry.recording}`} />}
+    {(entry.recording || entry.recordingMedia) && <audio controls aria-label={`Voice note from ${author}${entry.demo ? " (AI-generated demo)" : ""}`} src={entry.recordingMedia?.url || `/api/editor/projects/${projectId}/recordings/${entry.recording}`} />}
     {entry.visuals?.map((visual) => <video key={visual.file.key} className="editor-feedback-video" controls src={visual.file.url} />)}
     {entry.attachments?.map((file) => <a key={file.key} href={file.url} target="_blank" rel="noreferrer">{file.name}</a>)}
-    {!!references.length && <div className="editor-message-references">{references.map((reference) => <button type="button" key={`${reference.kind}:${reference.id}`} title={`${referenceNames[reference.kind]}: ${reference.label}`} onClick={() => onReference(reference)}>{reference.kind === "transcript" ? `“${reference.label}”` : reference.label}</button>)}</div>}
-    {!entry.replyTo && <div className="editor-comment-actions">
-      <button type="button" disabled={disabled} onClick={onReply}>Reply</button>
-      <button type="button" disabled={disabled} onClick={onDone}><Check size={11} />Done</button>
-      <button type="button" disabled={disabled} onClick={onFix} title="Ask Clippy to address this feedback"><Sparkles size={11} />Try a fix</button>
-      <button type="button" disabled={disabled} onClick={onAddToChat} title="Reference this comment in Clippy"><MessageSquarePlus size={11} />Add to chat</button>
+    {!!references.length && <div className="editor-message-references">{references.map((reference) => <button type="button" key={`${reference.kind}:${reference.id}`} title={`${referenceNames[reference.kind]}: ${reference.label}`} onClick={() => onReference?.(reference)}>{reference.kind === "transcript" ? `“${reference.label}”` : reference.label}</button>)}</div>}
+    {!entry.replyTo && (onReply || onDone || onFix || onAddToChat) && <div className="editor-comment-actions">
+      {onReply && <button type="button" disabled={disabled} onClick={onReply}>Reply</button>}
+      {onDone && <button type="button" disabled={disabled} onClick={onDone}><Check size={11} />Done</button>}
+      {onFix && <button type="button" disabled={disabled} onClick={onFix} title="Ask Clippy to address this feedback"><Sparkles size={11} />Try a fix</button>}
+      {onAddToChat && <button type="button" disabled={disabled} onClick={onAddToChat} title="Reference this comment in Clippy"><MessageSquarePlus size={11} />Add to chat</button>}
       {hasRequestedEdit && <button type="button" onClick={onViewEdit}>View edit</button>}
     </div>}
   </div>;

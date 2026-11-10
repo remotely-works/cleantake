@@ -4,7 +4,8 @@ import { stampHfIdsInPlace, walkCompositionDescendants } from "@hyperframes/pars
 import { scanHtmlOpeningTags, decodeAuthoredAttribute } from "@hyperframes/parsers/html-attribute-spans";
 import { shiftPositionsInScript } from "@hyperframes/parsers/gsap-writer-acorn";
 import { readMediaOffsetSeconds, readPlaybackRate } from "@hyperframes/parsers/media-duration";
-import { acquire, release, atomic, checkpoint, sourceFiles, safeFile, uid, now, meta } from "./storage.mjs";
+import { atomic, safeFile } from "./storage.mjs";
+import { applyChange } from "./changes.mjs";
 import { refresh } from "./preview.mjs";
 import { canPlaceInLayer, getLayerType, layerLabels } from "./layer-types.mjs";
 
@@ -17,11 +18,7 @@ export async function editTimeline(project, input) {
   if (input.operation && !["move", "trim"].includes(input.operation)) throw failure("Unknown timeline operation.");
   if (!Number.isFinite(start) || start < 0 || !Number.isFinite(duration) || duration < 1 / 30 - 0.000001 || !Number.isInteger(track) || track < 0)
     throw failure("Use a valid start, duration and layer.");
-  const run = { id: uid(), status: "working", kind: "timeline", at: now(), pid: process.pid };
-  await acquire(project, run);
-  let previous;
-  let changedFile;
-  try {
+  return applyChange(project, { kind: "timeline", text: `/${input.operation || "move"} clip ${input.id} to ${start}s for ${duration}s on layer ${track}`, selection: { id: input.id, name: input.id, time: start, end: start + duration } }, async () => {
     const preview = await refresh(project);
     if (preview.error || preview.revision !== input.revision)
       throw failure("The project changed. Try the timeline edit again.", 409);
@@ -37,7 +34,8 @@ export async function editTimeline(project, input) {
     if (start < lower - 0.0001 || start + duration > upper + 0.0001)
       throw failure("Keep the clip within its scene.");
     const matches = [];
-    for (const relative of await sourceFiles(project.directory)) {
+    if (!element.sourceLocation?.file) throw failure("This clip has no unique source location. Ask Clippy to edit it.");
+    for (const relative of [element.sourceLocation.file]) {
       if (!relative.endsWith(".html")) continue;
       const file = await safeFile(project.directory, relative);
       const original = await readFile(file, "utf8");
@@ -54,7 +52,7 @@ export async function editTimeline(project, input) {
       });
     }
     if (matches.length !== 1) throw failure("This clip cannot be edited directly. Select it and ask Clippy to change its timing.");
-    const { file, original, html, node } = matches[0];
+    const { file, html, node } = matches[0];
     if (node.hasAttribute("data-link")) throw failure("This clip is linked. Ask Clippy to edit the linked clips together.");
     const document = node.ownerDocument;
     const authoredStart = node.getAttribute("data-start");
@@ -92,22 +90,6 @@ export async function editTimeline(project, input) {
     let result = html;
     for (const edit of edits.sort((a, b) => b.start - a.start))
       result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
-    run.checkpointId = (await checkpoint(project, "Before timeline edit", run.id)).id;
-    await atomic(meta(project, "run.json"), run);
-    previous = original;
-    changedFile = file;
     await atomic(file, result);
-    const updated = await refresh(project);
-    if (updated.error) throw failure(updated.error);
-    const saved = await checkpoint(project, `Adjusted ${element.name}`, run.id);
-    await release(project, { ...run, status: "completed", endedAt: now() });
-    return saved;
-  } catch (error) {
-    if (changedFile) {
-      await atomic(changedFile, previous);
-      await refresh(project);
-    }
-    await release(project, { ...run, status: "failed", error: error.message, endedAt: now() });
-    throw error;
-  }
+  });
 }

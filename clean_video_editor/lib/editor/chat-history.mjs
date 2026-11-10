@@ -1,5 +1,5 @@
-import { acquire, release, allMessages, messages, checkpoints, checkpoint, restoreSource, json, atomic, meta, uid, now } from "./storage.mjs";
-import { refresh } from "./preview.mjs";
+import { allMessages, messages, checkpoints, restoreSource, json, atomic, meta } from "./storage.mjs";
+import { beginChange, captureChange, completeChange, abortChange } from "./changes.mjs";
 
 const empty = () => ({ hiddenIds: [], redo: [] });
 const chatRole = (entry) => ["user", "assistant", "activity"].includes(entry.role);
@@ -11,7 +11,7 @@ function editedTurns(entries, versions) {
     if (entry.role !== "user" || !entry.runId || seen.has(entry.runId)) return false;
     seen.add(entry.runId);
     const saved = versions.filter((version) => version.runId === entry.runId);
-    return saved.length > 1 && saved[0].signature !== saved.at(-1).signature;
+    return saved.length > 1 && (saved[0].signature !== saved.at(-1).signature || JSON.stringify(saved[0].projectState) !== JSON.stringify(saved.at(-1).projectState));
   });
 }
 
@@ -26,10 +26,8 @@ export async function chatHistory(project) {
 }
 
 async function restoreChat(project, kind, turnId) {
-  const run = { id: uid(), kind, status: "working", at: now(), pid: process.pid };
-  await acquire(project, run);
-  let backup, history, errorMessage;
-  let status = "failed";
+  const run = await beginChange(project, { kind }, { protect: false });
+  let backup, history;
   try {
     history = await json(meta(project, "chat-history.json"), empty());
     const current = await json(meta(project, "current.json"));
@@ -50,27 +48,18 @@ async function restoreChat(project, kind, turnId) {
       request = pending.request;
       next = { hiddenIds: pending.hiddenIds, redo: history.redo.slice(0, -1) };
     }
-    backup = await checkpoint(project, `Before ${kind}`, run.id);
+    backup = await captureChange(project, run);
     await restoreSource(project, target);
-    const preview = await refresh(project);
-    if (preview.error) throw new Error(preview.error);
-    const saved = await checkpoint(project, kind === "undo" ? "Undid chat turn" : "Redid chat turn", run.id);
-    if (kind === "undo") next.redo.push({ request, checkpointId: backup.id, hiddenIds: history.hiddenIds, restoredCheckpointId: saved.id });
-    else if (next.redo.length) next.redo.at(-1).restoredCheckpointId = saved.id;
-    await atomic(meta(project, "chat-history.json"), next);
-    status = "completed";
+    await completeChange(project, run, { afterCheckpoint: async (saved) => {
+      if (kind === "undo") next.redo.push({ request, checkpointId: backup, hiddenIds: history.hiddenIds, restoredCheckpointId: saved.id });
+      else if (next.redo.length) next.redo.at(-1).restoredCheckpointId = saved.id;
+      await atomic(meta(project, "chat-history.json"), next);
+    } });
     return { request };
   } catch (error) {
-    errorMessage = error.message;
-    if (backup) {
-      await restoreSource(project, backup.id);
-      await refresh(project);
-      await atomic(meta(project, "current.json"), backup);
-      await atomic(meta(project, "chat-history.json"), history);
-    }
+    if (history) await atomic(meta(project, "chat-history.json"), history);
+    await abortChange(project, run, error);
     throw error;
-  } finally {
-    await release(project, { ...run, status, endedAt: now(), ...(errorMessage ? { error: errorMessage } : {}) });
   }
 }
 

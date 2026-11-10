@@ -7,7 +7,7 @@ import path from "node:path";
 import { parseHTML } from "linkedom";
 import postcss from "postcss";
 import { parseGsapScriptAcornForWrite, scriptShape } from "@hyperframes/parsers/gsap-parser-acorn";
-import { walkCompositionDescendants } from "@hyperframes/parsers/hf-ids";
+import { stampHfIdsInPlace } from "@hyperframes/parsers/hf-ids";
 import { atomic, checkpoints, json, meta, sourceFiles } from "./storage.mjs";
 import { checkpointPreview } from "./preview.mjs";
 
@@ -29,15 +29,6 @@ function localDocument(html) {
   return parseHTML(/^\s*(?:<!doctype|<html)/i.test(html) ? html : `<html><head></head><body>${html}</body></html>`).document;
 }
 function lineAt(text, position) { return text.slice(0, position).split("\n").length; }
-function sourcePosition(text, node) {
-  const identities = [node.hasAttribute("data-composition-id") && ["data-composition-id", node.getAttribute("data-composition-id")], node.id && ["id", node.id], node.hasAttribute("data-hf-id") && ["data-hf-id", node.getAttribute("data-hf-id")]].filter(Boolean);
-  for (const [name, value] of identities) {
-    const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const found = new RegExp(`\\b${name}\\s*=\\s*(["'])${escaped}\\1`).exec(text);
-    if (found) return lineAt(text, text.lastIndexOf("<", found.index));
-  }
-  return 1;
-}
 async function snapshot(project, id) {
   const directory = meta(project, `checkpoints/${id}/source`);
   const { info, html } = await checkpointPreview(project, id);
@@ -55,14 +46,16 @@ async function snapshot(project, id) {
     if (!/\.(html|css|js|mjs|json)$/i.test(source.file)) continue;
     source.text = await readFile(source.path, "utf8");
     if (!source.file.endsWith(".html")) continue;
-    source.document = localDocument(source.text);
-    walkCompositionDescendants(source.document, (node) => {
-      if (node.tagName === "TEMPLATE") return;
-      const composition = node.getAttribute("data-composition-id");
-      const parent = node.closest("[data-composition-id]")?.getAttribute("data-composition-id");
-      const target = targets.find((item) => composition ? item.kind !== "layer" && item.id === composition : item.kind === "layer" && (node.id && node.id === item.sourceId || node.getAttribute("data-hf-id") === item.id) && (!parent || parent === item.sceneId));
-      if (target) { target.authored = node; target.source = { file: source.file, line: sourcePosition(source.text, node) }; }
-    });
+    source.document = localDocument(stampHfIdsInPlace(source.text));
+  }
+  for (const target of targets) {
+    const location = target.sourceLocation || (target.kind === "composition" ? { file: "index.html", line: 1, selector: target.selector } : null);
+    if (!location) continue;
+    const source = files.get(location.file);
+    if (!source?.document) continue;
+    target.authored = source.document.querySelector(location.selector || target.selector);
+    target.source = { file: location.file, line: location.line };
+
   }
   return { id, info, directory, document, targets, files };
 }

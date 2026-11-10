@@ -1,3 +1,4 @@
+import { openMediaProject } from "./media-projects";
 import type { UploadedPart } from "./local-media";
 import { mediaEngineUrl } from "./config";
 import { inspectVideoFile } from "./media-metadata";
@@ -145,6 +146,7 @@ export async function createAsset(input: {
       }),
     },
   ]);
+  if (version.status === "ready") await openMediaProject(asset.id);
   return { asset, version };
 }
 export async function updateAsset(id: string, input: Partial<Asset>) {
@@ -195,6 +197,7 @@ export async function updateVersion(id: string, input: Partial<Version>) {
     );
   const next = { ...version, ...input, id, assetId: version.assetId };
   await save("versions", next);
+  if (next.status === "ready") await openMediaProject(next.assetId);
   return next;
 }
 export async function postFeedback(
@@ -321,6 +324,7 @@ export async function mergeVersions(targetId: string, sourceIds: string[]) {
     },
   });
   await saveAll(updates);
+  await openMediaProject(targetId);
   return get<Asset>("assets", targetId);
 }
 export async function splitVersion(versionId: string) {
@@ -347,6 +351,7 @@ export async function splitVersion(versionId: string) {
     { kind: "assets", value: asset },
     { kind: "versions", value: { ...version, assetId: asset.id } },
   ]);
+  await openMediaProject(asset.id);
   return asset;
 }
 export async function createLabel(input: Partial<Label>) {
@@ -457,8 +462,9 @@ export async function importUrl(
     throw new ProductError("Use a public video URL");
   const youtube = /(^|\.)(youtube\.com|youtu\.be)$/.test(url.hostname);
   const engine = mediaEngineUrl;
-  if (youtube)
-    return createAsset({
+  if (youtube) {
+    if (!engine || !origin) throw new ProductError("Native video import is unavailable", 503);
+    const created = await createAsset({
       ...input,
       sourceUrl: url.toString(),
       file: {
@@ -473,6 +479,8 @@ export async function importUrl(
       height: 1080,
       name: input.name || "YouTube video",
     });
+    return { ...created, version: await processVersion(created.version.id, origin, engine) };
+  }
   if (url.hostname === "drive.google.com") {
     const id =
       url.pathname.match(/\/d\/([^/]+)/)?.[1] || url.searchParams.get("id");
@@ -793,6 +801,7 @@ export async function moveVersions(targetId: string, versionIds: string[]) {
     },
   });
   await saveAll(updates);
+  await openMediaProject(targetId);
   return get<Asset>("assets", targetId);
 }
 
