@@ -12,13 +12,11 @@
 <body>
   <main>
     <header><a href="/" class="brand"><img src="/icon.svg" alt="" width="32" height="32">cleantake</a><span id="operator">Jan's production desk</span></header>
-    <section class="intro"><h1>Your pull request,<br>explained in a minute.</h1><p>Changes, evidence, and a clear before and after.<br>A clear voice. One focused video.</p></section>
+    <section class="intro"><h1>Your pull request,<br>explained in 30 seconds.</h1><p>Changes, evidence, and a clear before and after.<br>A clear voice. One focused video.</p></section>
     <section class="connection" aria-labelledby="connection-title">
-      <div><h2 id="connection-title">ChatGPT connection</h2><p id="auth-status" role="status">Checking the Codex login on this Mac…</p><p class="quiet">Uses your ChatGPT plan through Codex. No OpenAI API key. Tokens stay on this Mac.</p></div>
-      <button id="login" type="button">Sign in with ChatGPT</button>
+      <div><h2 id="connection-title">AI bridge connection</h2><p id="bridge-status" role="status">Checking ai-api-sub-bridge…</p><p class="quiet">Planning runs through ai-api-sub-bridge. Sign-in is managed only on the bridge host.</p></div>
+      <button id="check-bridge" type="button">Check connection</button>
     </section>
-    <div id="login-message" role="status" hidden></div>
-    <a id="login-link" target="_blank" rel="noopener noreferrer" hidden>Continue sign-in with OpenAI</a>
     <section class="production" aria-labelledby="production-title">
       <div class="section-heading"><h2 id="production-title">Make a PR video</h2><span id="runner-status">Connecting runner…</span></div>
       <form id="generate">
@@ -26,7 +24,7 @@
         <label>Pull request number<input id="pr-number" type="number" min="1" step="1" placeholder="5" required></label>
         <button id="submit" type="submit" disabled>Generate draft</button>
       </form>
-      <p class="quiet">One minute · Light theme · River narration · No music · Seven-day viewing links</p>
+      <p class="quiet">30 seconds · Light theme · River narration · No music · Seven-day viewing links</p>
       <p id="job-message" role="status"></p>
     </section>
     <section aria-labelledby="jobs-title"><div class="section-heading"><h2 id="jobs-title">Production jobs</h2><button id="refresh" class="subtle" type="button">Refresh</button></div><div id="jobs"><p class="quiet">No jobs loaded.</p></div></section>

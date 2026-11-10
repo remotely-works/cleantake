@@ -27,7 +27,7 @@ test('large PRs retain whole source patches within budget and disclose every omi
 });
 
 test('bridge plans retain removed and added evidence for PR shots and the update end card', () => {
-  const context = { repository: 'remotely-works/cleantake', files: [{ path: 'src/test.js', patch: '--- a/src/test.js\n+++ b/src/test.js\n-const ready = false;\n+const ready = true;' }] };
+  const context = { videoRequest: { duration: 60 }, repository: 'remotely-works/cleantake', files: [{ path: 'src/test.js', patch: '--- a/src/test.js\n+++ b/src/test.js\n-const ready = false;\n+const ready = true;' }] };
   const scene = { headline: 'Change', message: 'Ready', narration: Array(22).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: '', removedLine: 'const ready = false;', addedLine: 'const ready = true;' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
   const variant = filmSchema(context).properties.scenes.items.anyOf[0];
@@ -38,7 +38,7 @@ test('bridge plans retain removed and added evidence for PR shots and the update
   assert.equal(callToAction(context).kind, 'update');
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, removedLine: scene.addedLine })) }), /not removed/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: scene.removedLine })) }), /not added/);
-  assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(({ removedLine, ...s }) => s) }), /five-scene/);
+  assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(({ removedLine, ...s }) => s) }), /5-scene/);
 });
 
 test('hosted planner client never needs a ChatGPT credential', async () => {
@@ -53,10 +53,10 @@ test('hosted planner client never needs a ChatGPT credential', async () => {
 });
 
 test('remote film plans are validated before paid narration or rendering', () => {
-  const context = { files: [{ path: 'src/test.js', patch: '+const ready = true;' }] };
+  const context = { videoRequest: { duration: 60 }, files: [{ path: 'src/test.js', patch: '+const ready = true;' }] };
   const scene = { headline: 'Change', message: 'Ready', narration: Array(24).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: 'const ready = true;', removedLine: '', addedLine: '' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
   assert.equal(validateFilm(context, plan), plan);
-  assert.throws(() => validateFilm(context, { ...plan, scenes: [scene] }), /five-scene/);
+  assert.throws(() => validateFilm(context, { ...plan, scenes: [scene] }), /5-scene/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, evidencePath: 'unavailable.js' })) }), /PR patch/);
 });

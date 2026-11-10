@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer";
 import { appJwt, github } from "./github.mjs";
 import { enqueueVideo, notifyJob, videoAPI, videoEnabled } from "./video-api.mjs";
 import { triggerMention } from "./mentions.mjs";
-import { plannerAPI } from "./planner-api.mjs";
+import { bridgeStatusAPI, plannerAPI } from "./planner-api.mjs";
 export { VideoJobs } from "./jobs.mjs";
 
 const greeting = "hello world from cleantake";
@@ -59,6 +59,7 @@ export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if (path === "/api/plan") return plannerAPI(request, env);
+    if (path === "/api/bridge/status") return bridgeStatusAPI(request, env);
     if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env, ctx);
     if (path === "/health" && request.method === "GET") {
       return Response.json({ app: "cleantake", status: "ok" });

@@ -3,7 +3,7 @@
 This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
-A new private, same-repository PR in the Cleantake pilot queues a one-minute video on Jan's Mac.
+A new private, same-repository PR in the Cleantake pilot queues a 30-second video on Jan's Mac.
 The app updates its bot comment with a private, seven-day viewing link when the draft is ready.
 The Mac reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
@@ -51,34 +51,22 @@ The app uses **Play**: [1024px PNG](../assets/app-icons/play.png) and
 [SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 
-## Jan's local ChatGPT runner
+## Bridge-backed PR analysis
 
 `operator.json` binds this pilot to Jan Carbonell (`jcllobet`) and `remotely-works/cleantake`.
-From `github-app/`, run `npm run analyze-pr -- remotely-works/cleantake 4` for a **manual PR analysis**.
-This consumes ChatGPT/Codex usage through the Mac's existing `codex login`, not an OpenAI API key.
-Confirm that login is your intended ChatGPT account; the GitHub operator check does not prove that
-both providers represent the same person. The runner checks `gh api user` against Jan's configured ID.
+From `github-app/`, run `npm run analyze-pr -- remotely-works/cleantake <number>` for manual
+analysis. This command requires server-side `CODEX_BRIDGE_URL` and `CODEX_BRIDGE_TOKEN`.
+It sends bounded patches through ai-api-sub-bridge; it never starts Codex or signs into ChatGPT.
 
-The analysis command accepts private, same-repository PRs, at most 60 files and 24 KB of eligible patch context.
-It omits known credential filenames, lock files, binaries, and unavailable patches.
-When the remaining patches exceed the context budget, it retains complete patches, prioritizes
-source files, and records every omission for the plan’s limitations. Codex receives only
-that context, with command execution, plugins, hooks, child agents, and web search disabled. User config
-and project instructions are excluded. API-key environment variables are not passed to Codex.
-
-One local lock serializes runner jobs. Private analysis receipts go under
-`~/.cache/cleantake/operator-runner/`; Codex manages its own authentication and refreshes.
-After an interrupted run, inspect `active.lock/pid` there and confirm the process has stopped before
-removing a stale lock. Auth failures require `codex login`; usage limits stop the job without API fallback.
-
-The analysis command does **not** watch webhooks, generate videos, call ElevenLabs, or publish results.
-It changes no live Worker behavior.
-See [Codex's private CI authentication guide](https://learn.chatgpt.com/codex/auth/ci-cd-auth).
+The analysis command accepts private, same-repository PRs, at most 60 files and 24 KB of
+eligible patch context. It excludes credential files, lock files, binaries, and unavailable
+patches. Private receipts and the production lock stay under `~/.cache/cleantake/operator-runner/`.
+The command does not generate narration, render videos, or publish results.
 
 ## Manual PR video
 
 From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>`.
-It produces one 60-second, light, 1080p draft with the default ElevenLabs River voice and no music.
+It produces one 30-second, light, 1080p draft with the default ElevenLabs River voice and no music.
 The ChatGPT step receives bounded patches with tools disabled; trusted templates and Cleantake's
 existing `init`, `seal`, `render`, and `thumbnail` commands create the actual film.
 Each scene's shot follows its evidence: a removed or added patch line becomes a diff (the old line is struck
@@ -93,7 +81,7 @@ It does not publish by itself. The automatic runner calls the same producer for 
 
 ## Private Codex bridge
 
-The app can call [AI API Sub Bridge](https://github.com/remotely-works/ai-api-sub-bridge), a separate
+The app requires [AI API Sub Bridge](https://github.com/remotely-works/ai-api-sub-bridge), a separate
 host service. Only that host runs Codex and signs into ChatGPT. Repository installers
 and CleanTake's hosted app do not sign in with ChatGPT.
 
@@ -124,8 +112,8 @@ Use `npx wrangler secret put CODEX_BRIDGE_URL` and
 `npx wrangler secret put CODEX_BRIDGE_TOKEN` to configure the relay, then deploy normally.
 No ChatGPT token, bridge config file, or tunnel credential is uploaded to the app.
 Keep bearer tokens in server secrets, never browser code. Partially configured or
-failed remote requests do not fall back to local Codex or API billing. Without remote
-settings, the existing Mac-local pilot retains its behavior.
+failed remote requests do not fall back to local Codex or API billing. Missing remote
+settings are an error, even when this Mac has an existing ChatGPT login.
 
 PR events still enter the durable queue. The renderer leases a job, collects bounded
 patches, obtains the plan over HTTP, and performs its existing rendering/publishing.
@@ -140,16 +128,18 @@ local HTTP process; both callers have no Codex on PATH or OpenAI credentials sup
 The PR patch is explicitly synthetic, so this is not proof of a deployed webhook or
 rendered video. Private receipts go to `.cleantake/bridge-proof/` in the repo root.
 
-## Local sign-in page
+## Local control page
 
 Open <http://127.0.0.1:8790> on this Mac. The installed user LaunchAgent keeps it running.
 For foreground development, stop that service first and run `npm start` from `github-app/`.
-The ChatGPT button starts the official `codex login` flow. Finish authentication on OpenAI's page;
-Codex stores and refreshes its own credentials. The control page never receives ChatGPT tokens.
-An existing connection appears as **Connected through Codex on this Mac**.
-The page binds only to loopback and checks its origin and per-process session token before accepting
-control requests. The GitHub operator must still match `operator.json`. The page shows production jobs and can queue
-an existing PR through **Generate draft**. Reload the page after a server restart.
+The page shows the live ai-api-sub-bridge connection and production jobs. It contains no
+ChatGPT sign-in or reconnect flow; authentication belongs only to the separate bridge host.
+
+Missing configuration, connection failures, expired host login, and quota errors fail explicitly.
+Queued jobs publish bridge failures before narration or rendering. The page binds to loopback,
+checks its origin and session token, and still requires the GitHub operator in `operator.json`.
+The authenticated Worker `GET /api/bridge/status` relays a read-only bridge connection check.
+No inference is consumed by that check. Reload the page after a service restart.
 
 ## Setup and deployment
 

@@ -3,8 +3,9 @@
 ## Active pilot
 
 Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates this Mac.
-The profile is fixed: one 60-second, 1920×1080 light-theme draft, English, the default ElevenLabs River
-voice, no music, and one thumbnail. This is a separate app, not a plugin hook or GitHub Action.
+Automatic jobs default to one 30-second, 1920×1080 light-theme draft, English, the default ElevenLabs River
+voice, no music, and one thumbnail. Tagged requests can select 30 or 60 seconds, light or dark theme,
+a title, and editorial focus; see `manual-triggers.md`. This is a separate app, not a plugin hook or GitHub Action.
 
 The app needs Pull requests write, metadata read, and Issues read for comment webhooks.
 Posting tokens still request only Pull requests write. Jan's local `gh` session reads the private PR
@@ -18,7 +19,7 @@ Only approved repositories may send their eligible patch text to Jan's ChatGPT a
 ## Setup on this Mac
 
 Prerequisites: the plugin's setup, Node 22+, Python 3.12+, FFmpeg, Codex, `gh`, Supabase CLI, and Wrangler.
-Jan must be signed into GitHub and the intended ChatGPT account. From `github-app/`:
+Jan must be signed into GitHub, and ai-api-sub-bridge must be configured and reachable. ChatGPT authentication lives only on the bridge host. From `github-app/`:
 
 ```sh
 npm ci
@@ -44,7 +45,7 @@ Supabase service key is uploaded to Cloudflare. Worker storage origin and bucket
 configuration. Reconnect only while production is idle; another application on port 8790 is not stopped.
 Keep this checkout on a branch that contains the runner until the stacked changes merge.
 
-Open <http://127.0.0.1:8790>. The ChatGPT button starts official `codex login` on the Mac.
+Open <http://127.0.0.1:8790> to check the live bridge connection. There is no local ChatGPT sign-in.
 Finish OpenAI's flow in the browser; only Codex handles the resulting credentials and refreshes.
 The page receives connection status, not OAuth tokens. Do not reconnect during production.
 Planning is pinned to `gpt-6.1-sol` with `model_reasoning_effort="medium"`, not Codex's default.
@@ -69,7 +70,7 @@ Do not run `npm start` on the same port while the managed service is running.
 2. A repository/PR/head/profile identity deduplicates delivery. The app adds a real 👀 reaction to
    the author's original PR description. Its own comment describes the work and shows the video
    and planning settings as fenced YAML, sourced from `profile.mjs`.
-   Jobs remain queued while the Mac is offline or ChatGPT is disconnected.
+   Jobs remain queued while the Mac is offline. A leased job fails explicitly if the bridge is unavailable or its host login is disconnected.
 3. The Mac checks every ten seconds and leases one job. Its local lock also prevents simultaneous
    analysis or production commands. It verifies Jan's GitHub identity and the expected head again.
 4. Tool-disabled Codex plans five evidence-backed scenes. Exact source quotes, trusted escaped HTML,
@@ -124,7 +125,7 @@ for its working response. Closed and fork PR requests fail without making model 
 Run `npm run check` in `github-app/`; run `claude plugin validate . --strict` and `git diff --check`
 from the repository root.
 A real smoke check uses **Generate draft** for an existing PR. A full event check opens a fresh PR,
-then confirms the bot comment, source SHA, hosted poster, 60-second playback with audio, and download.
+then confirms the bot comment, source SHA, hosted poster, 30-second playback with audio, and download.
 `/health` alone proves none of those outcomes. Do not use fabricated media to claim production passed.
 
 The authenticated `/api/jobs` routes are internal to the Mac runner. The local page proxies status and

@@ -1,5 +1,6 @@
 import { github, installationToken } from "./github.mjs";
 import { enqueueVideo, notifyJob, videoEnabled } from "./video-api.mjs";
+import { parseVideoRequest } from "./video-request.mjs";
 
 export function mentionsCleantake(body) {
   let fence = null;
@@ -30,9 +31,13 @@ export async function triggerMention(payload, env, ctx) {
   if (!["admin", "maintain", "write"].includes(permission.permission)) return new Response("writer access required");
   const pr = await github(`/repos/${context.repository}/pulls/${issue.number}`, token, signal);
   if (!pr.base.repo.private || pr.base.repo.id !== repository.id) return new Response("private PR required");
-  const error = pr.state !== "open" ? "PR_CLOSED: Manual generation requires an open pull request."
+  let error = pr.state !== "open" ? "PR_CLOSED: Manual generation requires an open pull request."
     : pr.head.repo?.full_name !== repository.full_name ? "FORK_NOT_ENABLED: This pilot supports same-repository pull requests only." : null;
+  let request;
+  try { request = parseVideoRequest(comment.body); }
+  catch (cause) { error = `INVALID_VIDEO_REQUEST: ${cause.message}`; }
   const queued = await enqueueVideo({ ...context, headSha: pr.head.sha, baseSha: pr.base.sha, title: pr.title,
+    request,
     trigger: { id: comment.id, login: user.login, url: `https://github.com/${context.repository}/pull/${issue.number}#issuecomment-${comment.id}` },
     error, failureStage: error ? "Validating the manual request" : null,
   }, env);

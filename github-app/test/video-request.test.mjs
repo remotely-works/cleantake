@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { generateKeyPairSync } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { normalizeRequest, parseVideoRequest, requestProfile, videoTiming } from '../src/video-request.mjs';
+import { filmRequest, validateFilm } from '../src/film-plan.mjs';
+import { enqueueVideo, videoAPI } from '../src/video-api.mjs';
+import { compose, coverHTML } from '../lib/composition.mjs';
+import { triggerMention } from '../src/mentions.mjs';
+
+const context = { repository: 'remotely-works/cleantake', number: 1, title: 'Retry policy', files: [{ path: 'retry.mjs', patch: '-const attempts = 2;\n+const attempts = 3;' }] };
+const scene = { headline: 'Bound retry attempts', message: 'Stop after three attempts.', narration: 'The retry policy now allows three attempts before it reports a failed request to callers.', evidencePath: 'retry.mjs', codeQuote: '', removedLine: 'const attempts = 2;', addedLine: 'const attempts = 3;' };
+const plan = { title: 'Retry policy', subtitle: 'Bounded retries', limitations: ['Patch evidence only.'], scenes: Array.from({ length: 3 }, () => ({ ...scene })) };
+
+test('automatic requests default to 30s; manual prose and settings retain bounded preferences', () => {
+  assert.equal(normalizeRequest().duration, 30);
+  const request = parseVideoRequest('@cleantake\nDuration: 30s\nTheme: dark\nTitle: Retry policy\nFocus: Explain retry limits.');
+  assert.equal(request.theme, 'dark');
+  assert.equal(request.title, 'Retry policy');
+  assert.equal(request.focus, 'Explain retry limits.');
+  assert.equal(parseVideoRequest('@cleantake make it 60 seconds with a dark theme').duration, 60);
+  assert.equal(parseVideoRequest('@cleantake\n> Theme: dark\n```\nTheme: dark\n```').theme, 'light');
+  assert.throws(() => parseVideoRequest('@cleantake\nDuration: 45s'), /30 or 60/);
+  assert.throws(() => normalizeRequest({ voice: 'custom' }), /Unsupported/);
+  assert.throws(() => normalizeRequest({ instructions: 'x'.repeat(1601) }), /maximum/);
+});
+
+test('requested title and three-scene narration are validated before billing', () => {
+  const supplied = { ...context, videoRequest: { title: 'Retry policy', focus: 'Explain retry limits.', theme: 'dark' } };
+  const request = filmRequest(supplied);
+  assert.match(request.prompt, /30-second/);
+  assert.match(request.prompt, /Explain retry limits/);
+  assert.equal(request.schema.properties.scenes.minItems, 3);
+  assert.deepEqual(request.schema.properties.title.enum, ['Retry policy']);
+  assert.equal(validateFilm(supplied, plan), plan);
+  assert.throws(() => validateFilm(supplied, { ...plan, title: 'Ignored preference' }), /requested title/);
+  assert.throws(() => validateFilm(supplied, { ...plan, scenes: [...plan.scenes, scene] }), /3-scene/);
+});
+
+test('queue identity includes instructions and base revision; receipt cannot substitute a 60s film', async () => {
+  const captured = [];
+  const env = { VIDEO_REPOSITORIES: context.repository, RUNNER_TOKEN: 'fixture', VIDEO_JOBS: {
+    idFromName: value => value,
+    get: () => ({ fetch: async request => {
+      if (request.method === 'GET') return Response.json({ ...captured[0], id: 'a'.repeat(64) });
+      const value = await request.json(); captured.push(value); return Response.json(value);
+    } }),
+  } };
+  const input = { repository: context.repository, number: 1, repositoryId: 2, installationId: 3, headSha: 'b'.repeat(40), baseSha: 'c'.repeat(40) };
+  await enqueueVideo(input, env);
+  await enqueueVideo({ ...input, request: { theme: 'dark', focus: 'Retry limits' } }, env);
+  await enqueueVideo({ ...input, baseSha: 'd'.repeat(40) }, env);
+  assert.equal(captured[0].profile.duration, 30);
+  assert.equal(captured[1].request.focus, 'Retry limits');
+  assert.equal(new Set(captured.map(j => j.id)).size, 3);
+  const response = await videoAPI(new Request(`https://app.example/api/jobs/${'a'.repeat(64)}/complete`, { method: 'POST', headers: { Authorization: 'Bearer fixture' }, body: JSON.stringify({ result: { duration: 60, width: 1920, height: 1080, expiresAt: Date.now() + 10000 } }) }), env, {});
+  assert.equal(response.status, 400);
+});
+
+test('30s dark composition has a complete timeline and matching cover', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'cleantake-request-'));
+  try {
+    await mkdir(join(folder, 'candidates'));
+    const selected = requestProfile({ theme: 'dark' });
+    const quoted = { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: 'const color = "#fff";' })) };
+    await compose(folder, context, quoted, plan.scenes.map((_, i) => ({ src: `audio/${i}.wav`, duration: 5.8 })), selected);
+    const source = await readFile(join(folder, 'candidates/a.html'), 'utf8');
+    const last = await readFile(join(folder, 'compositions/shared/s3.html'), 'utf8');
+    assert.match(source, /data-duration="30"/);
+    assert.match(source, /data-start="26.000" data-duration="4"/);
+    assert.match(source, /background:#0d1117/);
+    assert.match(last, /background:#0d1117/);
+    assert.ok(last.includes('const color = &quot;#fff&quot;;'));
+    assert.match(coverHTML(context, plan, selected), /background:#0d1117/);
+    assert.ok(Math.abs(3 + videoTiming(30).sceneSeconds * 3 + 4 - 30) < 0.001);
+  } finally { await rm(folder, { recursive: true, force: true }); }
+});
+
+test('authorized mention passes requested changes through to the queued job', async t => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const queued = [];
+  const env = { GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: privateKey, VIDEO_REPOSITORIES: context.repository,
+    VIDEO_JOBS: { idFromName: x => x, get: () => ({ fetch: async request => { const job = await request.json(); queued.push(job); return Response.json(job); } }) } };
+  t.mock.method(globalThis, 'fetch', async url => {
+    const path = new URL(url).pathname;
+    if (path === '/app/installations/3/access_tokens') return Response.json({ token: 'fixture' });
+    if (path.endsWith('/collaborators/writer/permission')) return Response.json({ permission: 'write' });
+    if (path.endsWith('/pulls/1')) return Response.json({ state: 'open', title: 'Retry policy', base: { repo: { private: true, id: 2 }, sha: 'a'.repeat(40) }, head: { repo: { full_name: context.repository }, sha: 'b'.repeat(40) } });
+    throw new Error(`Unexpected path: ${path}`);
+  });
+  const response = await triggerMention({ issue: { number: 1, pull_request: {} }, repository: { full_name: context.repository, id: 2 }, installation: { id: 3 }, sender: { id: 4 },
+    comment: { id: 5, user: { id: 4, login: 'writer', type: 'User' }, body: '@cleantake\nDuration: 30s\nTheme: dark\nTitle: Retry policy\nFocus: Explain retry limits.' } }, env, {});
+  assert.equal(response.status, 200);
+  assert.equal(queued[0].request.title, 'Retry policy');
+  assert.equal(queued[0].request.focus, 'Explain retry limits.');
+  assert.equal(queued[0].profile.duration, 30);
+  assert.equal(queued[0].profile.theme, 'dark');
+});

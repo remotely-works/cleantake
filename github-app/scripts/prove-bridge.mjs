@@ -5,6 +5,7 @@ import { mkdir, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { videoTiming } from '../src/video-request.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bridgeURL = process.env.CODEX_BRIDGE_URL ?? 'http://127.0.0.1:8788';
@@ -58,7 +59,7 @@ try {
   const plan = rendererResult.hostedReceipt;
   assert.equal(rendererResult.httpStatus, 200, JSON.stringify(plan));
   assert.equal(plan.authentication, 'codex-chatgpt');
-  assert.equal(rendererResult.plan.scenes.length, 5);
+  assert.equal(rendererResult.plan.scenes.length, videoTiming().scenes);
   assert.deepEqual(rendererResult.plan.scenes, plan.plan.scenes);
   assert.ok(plan.usage.output_tokens > 0);
   const receipt = {
