@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/react";
 import { RichEditor } from "./rich-editor";
 import { useProduct, Icon, IconButton, Menu, MenuItem, Avatar } from "./ui";
-import { Recorder, transcribeBlob, type RecordingServices } from "./recorder";
+import { Recorder, type RecordingServices } from "./recorder";
 import { timestamp, type Feedback, type MediaFile, type Stroke, type Label } from "@/lib/product/types";
 import { FeedbackTiming, type FeedbackAnchor, formatFeedbackTime } from "./FeedbackTiming";
 import { FeedbackFormatting } from "./FeedbackFormatting";
@@ -186,9 +186,11 @@ export function ComposerCore({
         if (file.type.startsWith("audio/")) {
           setRecording(uploaded);
           try {
-            const text = await transcribeBlob(file, setUploadStatus);
-            setTranscript(text);
-            setDraft(text);
+            setUploadStatus("Transcribing feedback...");
+            const result = await services.recording.transcribe(uploaded);
+            setTranscript(result.transcript);
+            setSegments(result.segments);
+            setDraft(result.transcript);
           } catch (error) {
             notify(
               error instanceof Error

@@ -40,10 +40,11 @@ try {
   await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   const panel = page.locator(".editor-feedback-docked");
+  const clippy = page.locator('.editor-panel-rail button[aria-label="Clippy"]');
   const editor = panel.getByRole("textbox", { name: "Comment Editor", exact: true });
   assert.equal(await page.locator(".editor-feedback-overlay").count(), 0);
   assert.equal(await editor.isVisible(), false);
-  assert.equal(await page.getByRole("button", { name: "Clippy", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(await clippy.getAttribute("aria-pressed"), "true");
   await page.getByRole("button", { name: "Feedback (0)", exact: true }).click();
   await editor.waitFor();
   assert.equal(await panel.locator(".composer-author .avatar").textContent(), "JC");
@@ -60,7 +61,7 @@ try {
   assert(await panel.locator(".composer-labels").getByRole("button", { name: "Graphics", exact: true }).isVisible());
   assert.equal(await page.getByRole("button", { name: "Expand Feedback Editor", exact: true }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Float annotations", exact: true }).count(), 0);
-  await page.getByRole("button", { name: "Clippy", exact: true }).click();
+  await clippy.click();
   assert.equal(await editor.isVisible(), false);
   assert.equal(await page.getByRole("button", { name: "Annotations", exact: true }).count(), 0);
   await page.getByRole("button", { name: "Feedback (0)", exact: true }).click();
@@ -91,7 +92,7 @@ try {
     const attachment = panel.locator(".recording-attachment audio");
     await attachment.waitFor();
     const recordingUrl = await attachment.getAttribute("src");
-    await page.getByRole("button", { name: "Clippy", exact: true }).click();
+    await clippy.click();
     await page.getByRole("button", { name: /^Feedback \(/ }).click();
     assert.equal(await attachment.getAttribute("src"), recordingUrl);
     await editor.fill(screen ? "Look at this screen recording." : "Listen to this voice note.");
@@ -112,12 +113,21 @@ try {
   assert.equal(info.status, 0, info.stderr);
   assert(JSON.parse(info.stdout).streams.some((stream) => stream.codec_type === "video" && stream.width === 640));
   await page.locator(".editor-message .editor-feedback-video").waitFor();
+  await panel.getByLabel("Feedback Attachments", { exact: true }).setInputFiles(new URL("../public/demo/transcription-test.wav", import.meta.url).pathname);
+  await page.waitForFunction(() => {
+    const text = document.querySelector('.editor-feedback-docked [contenteditable="true"]')?.textContent?.toLowerCase();
+    return text?.includes("opening") && text.includes("colors");
+  }, null, { timeout: 180000 });
+  const uploadedAudio = await send();
+  assert(uploadedAudio.recordingMedia.mime.startsWith("audio/"));
+  assert.match(uploadedAudio.transcript, /opening/i);
+  assert.match(uploadedAudio.transcript, /colors/i);
   await page.reload();
-  await page.getByRole("button", { name: "Feedback (3)", exact: true }).click();
+  await page.getByRole("button", { name: "Feedback (4)", exact: true }).click();
   assert.equal(await page.locator(".editor-message .editor-feedback-video").count(), 1);
   assert(await page.locator(".editor-feedback-tags").getByText("Graphics", { exact: true }).isVisible());
   assert.deepEqual(errors, []);
-  console.log("PASS sidebar-only feedback, preserved drafts and recordings, labels-first slash menu, voice recording, real screen-video encoding, review timestamps, persisted attachments");
+  console.log("PASS sidebar-only feedback, preserved drafts and recordings, labels-first slash menu, voice recording, real screen-video encoding, native audio-attachment transcription, review timestamps, persisted attachments");
 } finally {
   await browser.close();
   await rm(project.directory, { recursive: true, force: true });

@@ -123,8 +123,7 @@ export function Editor({ initial }: { initial: EditorState }) {
   const undoableRuns = new Map(data.messages.filter((entry) => entry.runId && data.chatHistory?.undoableTurns.includes(entry.id)).map((entry) => [entry.runId!, entry.id]));
   const finalResponses = new Map(data.messages.filter((entry) => entry.role === "assistant" && entry.runId).map((entry) => [entry.runId!, entry.id]));
   async function submit(text = prompt, controlReferences?: ChatReference[]): Promise<boolean> {
-    const agent = edit || controlReferences !== undefined;
-    if ((agent && viewingHistory) || preparing || (!text.trim() && !recording)) return false;
+    if (viewingHistory || preparing || (!text.trim() && !recording)) return false;
     const actionText = text.trim().replace(/^@clippy\b\s*/i, "");
     const guidanceCommand = /^\/(brief|brand)(?:\s|$)/i.test(actionText);
     if (guidanceCommand && data.busy) { store.setError("Wait for the current edit to finish before updating project guidance."); return false; }
@@ -157,7 +156,7 @@ export function Editor({ initial }: { initial: EditorState }) {
         references: controlReferences ?? usedReferences,
       };
       chatScroll.current?.followLatest();
-      const result = await store.act(agent ? (data.busy ? "steer" : "run") : "comments", body);
+      const result = await store.act(data.busy ? "steer" : "run", body);
       if (result) {
         if (controlReferences === undefined) { setPrompt(""); setReferences([]); changeStrokes([]); setRecording(null); setReplyTo(null); setSuggestedContext(null); }
         else { store.setSelection(null); openPanel("chat"); }
@@ -655,9 +654,9 @@ export function Editor({ initial }: { initial: EditorState }) {
               </button>
               <button
                 className="primary editor-send-button"
-                aria-label={edit ? data.busy ? "Send direction" : "Send to Clippy" : "Add comment"}
-                title={edit ? data.busy ? "Send direction" : "Send to Clippy" : "Add comment"}
-                disabled={preparing || uploading || viewingHistory || (!prompt.trim() && !recording) || (data.busy && !edit)}
+                aria-label={data.busy ? "Send direction" : "Send to Clippy"}
+                title={data.busy ? "Send direction" : "Send to Clippy"}
+                disabled={preparing || uploading || viewingHistory || (!prompt.trim() && !recording)}
               ><ArrowUp size={18} /></button>
               </div>
             </div>

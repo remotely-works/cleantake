@@ -15,10 +15,9 @@ import {
   Pill,
   Modal,
   Avatar,
-  copyText,
   type ProductContext,
 } from "./ui";
-import { Library, ActivityFeed } from "./library";
+import { Library } from "./library";
 import { Review } from "./review";
 import { SettingsDialog, ShareDialog } from "./settings";
 import { ReviewInbox } from "./review-workflow";

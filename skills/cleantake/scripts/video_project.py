@@ -880,15 +880,15 @@ def studio(a):
                     project_record = json.load(response)
             except urllib.error.HTTPError:
                 raise
-            except (urllib.error.URLError, TimeoutError):
-                project_record = None
-            if project_record:
-                url = origin + '/projects/' + project_record['id']
-                if a.open:
-                    import webbrowser
-                    webbrowser.open(url)
-                print('clean_video: ' + url)
-                return
+            except (urllib.error.URLError, TimeoutError) as error:
+                raise ValueError('clean_video is unavailable. Start it with `npm run dev`, or explicitly use `--legacy-studio`.') from error
+            url = origin + '/projects/' + project_record['id']
+            if a.open:
+                import webbrowser
+                webbrowser.open(url)
+            print('clean_video: ' + url)
+            return
+        raise ValueError('Use `--legacy-studio` with `--changes` or `--stop`.')
     project = a.project.resolve()
     folder, record = batch(project, a.batch)
     if a.candidate not in record['candidates']:

@@ -1,7 +1,7 @@
 import type { UploadedPart } from "./local-media";
 import { mediaEngineUrl } from "./config";
 import { inspectVideoFile } from "./media-metadata";
-import { emptyReview, feedbackNotices } from "./workflow";
+import { feedbackNotices } from "./workflow";
 import {
   bucket,
   get,
@@ -14,7 +14,6 @@ import {
   type RecordKind,
 } from "./repository";
 import {
-  defaultPermissions,
   identifier,
   type Activity,
   type Asset,
@@ -131,7 +130,6 @@ export async function createAsset(input: {
     createdAt: now(),
     status: input.status || "ready",
     sourceUrl: input.sourceUrl,
-    review: emptyReview(),
   };
   asset.versionIds = [version.id, ...asset.versionIds];
   asset.updatedAt = now();
@@ -174,7 +172,7 @@ export async function updateAsset(id: string, input: Partial<Asset>) {
 }
 export async function updateVersion(id: string, input: Partial<Version>) {
   if ("review" in input)
-    throw new ProductError("Use the review endpoint to update approval");
+    throw new ProductError("Formal review approvals are retired. Use feedback and project history.");
   const version = await get<Version>("versions", id);
   if (
     version.status === "ready" &&

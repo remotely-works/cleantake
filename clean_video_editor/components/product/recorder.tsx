@@ -18,51 +18,6 @@ export type Recorded = {
   waveform?: number[];
   duration?: number;
 };
-export async function transcribeBlob(
-  blob: Blob,
-  onProgress: (text: string) => void,
-): Promise<string> {
-  const context = new AudioContext();
-  try {
-    const buffer = await context.decodeAudioData(await blob.arrayBuffer());
-    const offline = new OfflineAudioContext(
-      1,
-      Math.ceil(buffer.duration * 16000),
-      16000,
-    );
-    const source = offline.createBufferSource();
-    source.buffer = buffer;
-    source.connect(offline.destination);
-    source.start();
-    const audio = (await offline.startRendering()).getChannelData(0);
-    return await new Promise((resolve, reject) => {
-      const worker = new Worker("/transcription.worker.js", { type: "module" });
-      worker.onmessage = (event: MessageEvent) => {
-        if (event.data.type === "result") {
-          worker.terminate();
-          resolve(event.data.result.text || "");
-        } else if (event.data.type === "error") {
-          worker.terminate();
-          reject(new Error(event.data.message));
-        } else if (event.data.type === "progress") {
-          const progress = event.data.progress;
-          onProgress(
-            progress.status === "progress"
-              ? `Preparing transcription ${Math.round(progress.progress || 0)}%`
-              : "Transcribing feedback...",
-          );
-        }
-      };
-      worker.onerror = () => {
-        worker.terminate();
-        reject(new Error("The transcription engine could not start"));
-      };
-      worker.postMessage({ audio }, [audio.buffer]);
-    });
-  } finally {
-    await context.close();
-  }
-}
 type Clip = {
   blob: Blob;
   start: number;
@@ -223,14 +178,10 @@ export function Recorder({
       let organized = "";
       let segments: NonNullable<Recorded["segments"]> = [];
       try {
-        try {
-          const result = await services.transcribe(file);
-          transcript = result.transcript;
-          organized = result.organized;
-          segments = result.segments;
-        } catch {
-          transcript = await transcribeBlob(blob, setStatus);
-        }
+        const result = await services.transcribe(file);
+        transcript = result.transcript;
+        organized = result.organized;
+        segments = result.segments;
       } catch (error) {
         notify(
           error instanceof Error

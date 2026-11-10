@@ -356,11 +356,6 @@ export class EditorStore {
       this.hoveredId = event.data.id;
       this.emit();
     }
-    if (type === "time") {
-      this.time = event.data.time;
-      this.playing = event.data.playing;
-      this.emit();
-    }
     if (type === "ready") {
       this.command("seek", { time: Math.min(this.pendingViewTime ?? this.time, this.preview.duration || 0) });
       this.highlightReview();
@@ -368,26 +363,25 @@ export class EditorStore {
     }
   };
   command(type: string, extra: Record<string, unknown> = {}) {
-    for (const frame of [this.iframe])
-      frame?.contentWindow?.postMessage(
-        ["play", "pause", "seek", "set-playback-rate"].includes(type)
-          ? {
-              source: "hf-parent",
-              type: "control",
-              action: type,
-              timeSeconds: extra.time,
-              playbackRate: extra.playbackRate,
-              frame:
-                typeof extra.time === "number"
-                  ? Math.round(extra.time * 30)
-                  : undefined,
-              protocolVersion: 1,
-              capabilities: ["seconds-time", "rational-fps"],
-              fps: { numerator: 30, denominator: 1 },
-            }
-          : { flask: true, type, ...extra },
-        location.origin,
-      );
+    this.iframe?.contentWindow?.postMessage(
+      ["play", "pause", "seek", "set-playback-rate"].includes(type)
+        ? {
+            source: "hf-parent",
+            type: "control",
+            action: type,
+            timeSeconds: extra.time,
+            playbackRate: extra.playbackRate,
+            frame:
+              typeof extra.time === "number"
+                ? Math.round(extra.time * 30)
+                : undefined,
+            protocolVersion: 1,
+            capabilities: ["seconds-time", "rational-fps"],
+            fps: { numerator: 30, denominator: 1 },
+          }
+        : { flask: true, type, ...extra },
+      location.origin,
+    );
   }
   seek(time: number) {
     this.time = time;

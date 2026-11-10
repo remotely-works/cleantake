@@ -91,12 +91,7 @@ try {
     email: "workflow-reviewer@example.invalid",
     role: "Reviewer",
   });
-  const stranger = await api("/api/members", "POST", {
-    name: "Other Reviewer",
-    email: "workflow-other@example.invalid",
-    role: "Reviewer",
-  });
-  members.push(reviewer.id, stranger.id);
+  members.push(reviewer.id);
   const source = await upload();
   assert.equal(source.version.duration, 2);
   assert(source.version.audioWaveform?.url);
@@ -112,34 +107,8 @@ try {
   );
   pass("Audio upload probes duration and generates a real waveform PNG");
 
-  await api(`/api/versions/${source.version.id}/review`, "PATCH", {
-    reviewerId: reviewer.id,
-    dueAt: "2000-01-01T00:00:00Z",
-  });
-  await api(
-    `/api/versions/${source.version.id}/review`,
-    "PATCH",
-    { status: "approved" },
-    403,
-    {
-      "x-flask-member": stranger.id,
-    },
-  );
-  await api(
-    `/api/versions/${source.version.id}`,
-    "PATCH",
-    { review: { status: "approved" } },
-    400,
-  );
-  const approved = await api(
-    `/api/versions/${source.version.id}/review`,
-    "PATCH",
-    { status: "approved", note: "Audio checked" },
-    200,
-    { "x-flask-member": reviewer.id },
-  );
-  assert.equal(approved.review.history.length, 2);
-  assert.equal(approved.review.history[1].actorId, reviewer.id);
+  await api(`/api/versions/${source.version.id}/review`, "PATCH", { status: "approved" }, 410);
+  await api(`/api/versions/${source.version.id}`, "PATCH", { review: { status: "approved" } }, 400);
   const overwrite = await fetch(
     origin + `/api/files/${source.version.file.key}`,
     { method: "PUT", headers, body: audioFile() },
@@ -152,25 +121,9 @@ try {
     409,
   );
   const next = await upload(source.asset.id);
-  assert.equal(next.version.review.status, "needs_review");
-  assert.equal(next.version.review.reviewerId, reviewer.id);
-  const snapshot = await api("/api/state");
-  assert.equal(
-    snapshot.versions.find((value) => value.id === source.version.id).review
-      .status,
-    "approved",
-  );
-  assert(
-    snapshot.inbox.some(
-      (value) =>
-        value.memberId === reviewer.id &&
-        value.versionId === next.version.id &&
-        value.kind === "version",
-    ),
-  );
-  pass(
-    "Version approvals preserve history, enforce reviewer roles, and reset on new versions",
-  );
+  assert.equal(next.version.review, undefined);
+  assert.equal(source.version.review, undefined);
+  pass("Retired approval endpoints reject writes; new versions preserve reviewed media without approval state");
 
   const note = await api("/api/feedback", "POST", {
     versionId: next.version.id,
@@ -212,7 +165,7 @@ try {
   await api(`/api/inbox/${mention.id}`, "PATCH", { read: false }, 200, {
     "x-flask-member": reviewer.id,
   });
-  pass("Mentions, replies, new versions and per-member unread state persist");
+  pass("Mentions, replies and per-member unread state persist");
 
   const final = await upload(source.asset.id);
 
@@ -339,23 +292,6 @@ try {
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${origin}/a/${final.version.id}?pin=1`);
-      await page
-        .getByRole("button", { name: "Needs review", exact: true })
-        .click();
-      await page.getByLabel("Assigned reviewer").selectOption("john");
-      await page
-        .getByRole("button", { name: "Request review", exact: true })
-        .click();
-      await page
-        .getByRole("button", { name: "Approve this version", exact: true })
-        .click();
-      await page
-        .getByRole("button", { name: "Close", exact: true })
-        .last()
-        .click();
-      await page
-        .getByRole("button", { name: "Approved", exact: true })
-        .waitFor();
       await page.getByRole("button", { name: "Play", exact: true }).click();
       await page.waitForFunction(
         () => document.querySelector("audio")?.currentTime > 0.2,
@@ -363,8 +299,8 @@ try {
       await page.getByRole("slider", { name: "Audio waveform seek" }).fill("1");
       assert(await page.locator(".audio-waveform").isVisible());
       await page.goto(origin + "/inbox");
-      await page.getByLabel("Current reviewer").selectOption(reviewer.id);
-      await page.getByRole("button", { name: "Unread", exact: true }).click();
+      await page.evaluate((id) => localStorage.setItem("flask-active-member", id), reviewer.id);
+      await page.reload();
       await page
         .getByText("You were mentioned in feedback", { exact: true })
         .waitFor();
@@ -401,7 +337,7 @@ try {
       }
       assert.deepEqual(errors, []);
       pass(
-        "Browser: approval, audio playback/seek, inbox, zoom/pan/reset, shared review and desktop layout",
+        "Browser: audio playback/seek, inbox, zoom/pan/reset, shared review and desktop layout",
       );
     } finally {
       await browser.close();

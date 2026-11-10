@@ -874,15 +874,6 @@
 .editor-busy button {
   padding: 3px 10px;
 }
-.editor-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: #0009;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-}
 .editor-modal {
   background: var(--ed-panel);
   border: 1px solid var(--ed-line);
@@ -1029,7 +1020,6 @@
   color: var(--ed-muted);
 }
 
-.flask-editor .editor-icon-button,
 .flask-editor .editor-play-button {
   display: grid;
   place-items: center;

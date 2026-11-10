@@ -21,8 +21,7 @@
     "test:parity": "node scripts/test-parity.mjs",
     "db:migrate": "node scripts/setup-local.mjs",
     "db:import:legacy": "node scripts/migrate-legacy.mjs",
-    "test:review-ui": "node scripts/test-review-ui.mjs",
-    "test:recording-ui": "node scripts/test-review-recording.mjs"
+    "test:feedback-ui": "node scripts/test-editor-feedback-ui.mjs"
   },
   "dependencies": {
     "@hyperframes/core": "0.9.23",

@@ -11,7 +11,7 @@ import {
   save,
   state,
 } from "./repository";
-import type { Asset, Feedback, MediaFile, Version } from "./types";
+import type { Feedback, MediaFile, Version } from "./types";
 import { inspectVideoFile } from "./media-metadata";
 import * as workflow from "./workflow";
 import * as shares from "./shares";
@@ -146,7 +146,6 @@ export async function api(request: Request): Promise<Response> {
     if (kind === "transcribe" && method === "POST") {
       const body = (await request.json()) as {
         url?: string;
-        transcript?: string;
       };
       const engine = mediaEngineUrl;
       if (engine && body.url) {
@@ -156,23 +155,13 @@ export async function api(request: Request): Promise<Response> {
           body: JSON.stringify({ url: new URL(body.url, url.origin).href }),
         });
         const output = (await result.json()) as {
-          transcript?: string;
           error?: string;
         };
         if (!result.ok)
           throw new ProductError(output.error || "Transcription failed", 502);
         return json(output);
       }
-      if (body.transcript?.trim())
-        return json({
-          transcript: body.transcript,
-          organized: organizeTranscript(body.transcript),
-          provider: "browser-speech-recognition",
-        });
-      throw new ProductError(
-        "No speech transcript was captured. Enable live transcription before recording or add a transcript manually.",
-        422,
-      );
+      throw new ProductError("Supply a recording URL for native transcription.", 422);
     }
     const body = ["POST", "PATCH", "PUT"].includes(method)
       ? ((await request.json()) as Record<string, unknown>)
@@ -249,7 +238,6 @@ export async function api(request: Request): Promise<Response> {
       if (method === "POST" && segments[2] === "split")
         return json(await service.splitVersion(id));
       if (method === "POST" && segments[2] === "files") {
-        const version = await get<Version>("versions", id);
         return json(
           await service.updateVersion(id, {
             workingFile: body.file as MediaFile,
@@ -333,18 +321,4 @@ async function media(request: Request, key: string) {
   return new Response(request.method === "HEAD" ? null : object.body, {
     headers,
   });
-}
-export function organizeTranscript(text: string) {
-  const cleaned = text
-    .replace(/\b(um|uh|you know|like,|sort of)\b[,\s]*/gi, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const sentences = cleaned.match(/[^.!?]+[.!?]*/g) || [cleaned];
-  return sentences
-    .map((sentence) => sentence.trim())
-    .filter(Boolean)
-    .map(
-      (sentence) => `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`,
-    )
-    .join("\n\n");
 }

@@ -10,8 +10,7 @@ forks, updates, and reopened events do not start automatic videos. A human repos
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
 
-Other allowed repositories outside `VIDEO_REPOSITORIES` retain the legacy `hello world from cleantake`
-greeting. [Operations](operations.md) covers the queue, private storage, Mac service, and recovery.
+Repositories outside `VIDEO_REPOSITORIES` do not start production or post comments. [Operations](operations.md) covers the queue, private storage, Mac service, and recovery.
 
 ## Worker
 
@@ -199,8 +198,6 @@ payloads through a public webhook inspection service.
   publication checks the current PR head again and updates only this app's own marked comment.
 - A repository/PR/head/profile identity prevents duplicate video jobs; leasing selects one Mac worker.
   Failed jobs require an explicit retry and retain paid narration and completed media.
-- Legacy greetings stay on the request path with an eight-second GitHub API time budget. Sequential
-  redelivery is deduplicated; concurrent legacy greetings can still race.
 - GitHub does not automatically redeliver failed webhooks. After fixing a configuration, timeout,
   or API failure, redeliver it from the app's **Advanced > Recent deliveries** page.
 - `GET /health` reports that the Worker is reachable, not that GitHub credentials or installation

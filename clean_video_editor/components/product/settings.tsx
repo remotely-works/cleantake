@@ -31,7 +31,7 @@ export function SettingsDialog({
   tab: string;
   onClose: () => void;
 }) {
-  const { data, store, navigate, notify, openSettings } = useProduct();
+  const { data, store, notify, openSettings } = useProduct();
   const selected = tabs.some((v) => v[0] === tab) ? tab : "general";
   const [adding, setAdding] = useState<Label["category"] | null>(null);
   const [newLabel, setNewLabel] = useState("");
@@ -346,7 +346,7 @@ export function SettingsDialog({
                       {data.labels
                         .filter((v) => v.category === category)
                         .sort((a, b) => a.order - b.order)
-                        .map((label, index) => (
+                        .map((label) => (
                           <div className="label-setting" key={label.id}>
                             <Icon name="GripVertical" size={14} />
                             <input

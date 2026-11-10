@@ -1,6 +1,6 @@
 import { mediaEngineUrl } from "./config";
 import { uploadFile } from "./service";
-import { get, list, save, ProductError } from "./repository";
+import { get, list, save } from "./repository";
 import { identifier, type MediaFile, type Stroke, type Version } from "./types";
 export type FrameJob = {
   id: string;

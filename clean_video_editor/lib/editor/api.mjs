@@ -40,7 +40,6 @@ import { suggestFeedbackLabels } from "./feedback-labels.mjs";
 import { transcribe } from "./speech.mjs";
 import { editTimeline } from "./timeline.mjs";
 import { projectBrief, saveBrief } from "./brief.mjs";
-import { setSubtitleVisibility } from "./subtitles.mjs";
 import { versionDiff } from "./version-diff.mjs";
 import { chatHistory, undoChatTurn, redoChatTurn } from "./chat-history.mjs";
 import { layerNames, generateLayerNames, renameLayer } from "./layer-names.mjs";
@@ -108,7 +107,6 @@ export async function createProject(name) {
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>body{margin:0}#film{position:relative;width:1920px;height:1080px;overflow:hidden;background:#f3f0e9;color:#243a31;font-family:Arial,sans-serif}.scene{position:absolute;inset:0;padding:120px}h1{font-size:120px;line-height:1.05;letter-spacing:-5px;max-width:1300px}p{font-size:42px}.label{font-size:26px;letter-spacing:4px}#closing{background:#243a31;color:#f3f0e9}</style></head><body><main id="film" data-composition-id="film" data-duration="16" data-width="1920" data-height="1080"><section id="opening" class="scene clip" data-composition-id="opening" data-name="Opening" data-start="0" data-duration="8" data-track-index="0"><p class="label">CLEAN_VIDEO / CLIPPY</p><h1 id="main-title" class="clip" data-name="Main title" data-start="0" data-duration="8" data-track-index="1">${clean(name)}</h1><p id="subtitle" class="clip" data-name="Subtitle" data-start="0" data-duration="8" data-track-index="2">Select something. Tell Clippy what to change.</p></section><section id="closing" class="scene clip" data-composition-id="closing" data-name="Closing" data-start="8" data-duration="8" data-track-index="0"><p class="label">MADE TOGETHER</p><h1 id="closing-title" class="clip" data-name="Closing title" data-start="0" data-duration="8" data-track-index="1">From an idea<br>to the next cut.</h1></section></main><script>window.__timelines=window.__timelines||{};const tl=gsap.timeline({paused:true});tl.fromTo('#main-title',{y:40,opacity:1},{y:0,opacity:1,duration:.7},0);tl.to({}, {duration:16},0);window.__timelines.film=tl;</script></body></html>`,
   );
   const project = await registerProject(directory, name);
-  await checkpoint(project, "Created project");
   await refresh(project);
   return project;
 }
@@ -258,7 +256,6 @@ export async function api(request) {
     }
     if (action === "workflows" && method === "POST") return reply(await saveWorkflows(project, input));
     if (action === "compare" && method === "POST") return reply(await compareVersions(project, input));
-    if (action === "subtitle-visibility" && method === "POST") return reply(await setSubtitleVisibility(project, input));
     if (action === "brief" && method === "POST") return reply(await saveBrief(project, input));
     if (action === "checkpoints" && bits.length === 5 && bits[4] === "changes" && method === "GET") return reply(await versionDiff(project, bits[3]));
     if (action === "checkpoints" && bits[4] === "files")
