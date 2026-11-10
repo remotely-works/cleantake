@@ -67,6 +67,12 @@ export class EditorStore {
     this.seek(start);
   }
   clearRange() { this.selectionRange = null; if (!this.selection) this.inlineEditing = false; this.emit(); }
+  restoreRequest(selection: Selection | null) {
+    this.inlineEditing = false;
+    this.selection = selection;
+    this.selectionRange = selection?.end !== undefined ? { start: selection.time || 0, end: selection.end } : null;
+    this.seek(selection?.time || 0);
+  }
   closeInline() {
     this.inlineEditing = false;
     this.setSelection(null);

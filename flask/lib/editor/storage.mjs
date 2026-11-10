@@ -166,7 +166,7 @@ export async function signature(project) {
   }
   return hash.digest("hex");
 }
-export async function messages(project) {
+export async function allMessages(project) {
   try {
     return (await readFile(meta(project, "messages.jsonl"), "utf8"))
       .trim()
@@ -178,7 +178,15 @@ export async function messages(project) {
     throw e;
   }
 }
+export async function messages(project) {
+  const hidden = new Set((await json(meta(project, "chat-history.json"), { hiddenIds: [] })).hiddenIds);
+  return (await allMessages(project)).filter((entry) => !hidden.has(entry.id));
+}
 export async function message(project, body) {
+  if (body.role === "user") {
+    const history = await json(meta(project, "chat-history.json"));
+    if (history?.redo?.length) await atomic(meta(project, "chat-history.json"), { ...history, redo: [] });
+  }
   await mkdir(meta(project), { recursive: true });
   const entry = { id: uid(), at: now(), ...body };
   await appendFile(

@@ -39,6 +39,7 @@ import { editTimeline } from "./timeline.mjs";
 import { projectBrief, saveBrief } from "./brief.mjs";
 import { setSubtitleVisibility } from "./subtitles.mjs";
 import { versionDiff } from "./version-diff.mjs";
+import { chatHistory, undoChatTurn, redoChatTurn } from "./chat-history.mjs";
 const reply = (value, status = 200) => Response.json(value, { status });
 const clean = (s) =>
   String(s).replace(
@@ -65,6 +66,7 @@ export async function state(project) {
     run,
     busy: await busy(project),
     messages: await messages(project),
+    chatHistory: await chatHistory(project),
     checkpoints: await checkpoints(project),
     current: await json(meta(project, "current.json")),
     assets: await assetList(project),
@@ -317,6 +319,8 @@ export async function api(request) {
     }
     if (action === "restore" && method === "POST")
       return reply(await restore(project, input.id));
+    if (action === "chat-undo" && method === "POST") return reply(await undoChatTurn(project, input.id));
+    if (action === "chat-redo" && method === "POST") return reply(await redoChatTurn(project));
     if (action === "upload" && method === "PUT") {
       await requireIdle(project);
       const name = path.basename(url.searchParams.get("name") || "upload");

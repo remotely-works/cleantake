@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { File, History, Layers, MessageSquareMore, Scissors, AtSign, Video, X, Quote, Workflow, Columns2, Sparkles } from "lucide-react";
 import { referenceNames } from "./chat-references";
 import type { ChatReference, Workflows } from "./types";
@@ -7,6 +7,7 @@ import type { ChatReference, Workflows } from "./types";
 const icons = { asset: File, annotation: MessageSquareMore, version: History, scene: Video, layer: Layers, transcript: Quote, agent: Sparkles };
 type Option = { type: "reference"; reference: ChatReference; group: string } | { type: "command"; name: string; description: string; group: string };
 type Props = {
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
   value: string;
   workflows?: Workflows;
   onManageWorkflows: () => void;
@@ -20,8 +21,9 @@ type Props = {
   onReferencesChange: (references: ChatReference[]) => void;
   onSubmit: () => void;
 };
-export function ChatInput({ value, workflows, onManageWorkflows, onReference, references, choices, visibleReferences, disabled, placeholder, onChange, onReferencesChange, onSubmit }: Props) {
+export function ChatInput({ inputRef, value, workflows, onManageWorkflows, onReference, references, choices, visibleReferences, disabled, placeholder, onChange, onReferencesChange, onSubmit }: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
+  const bindInput = useCallback((node: HTMLTextAreaElement | null) => { input.current = node; if (inputRef) inputRef.current = node; }, [inputRef]);
   const menu = useRef<HTMLDivElement>(null);
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
@@ -46,6 +48,7 @@ export function ChatInput({ value, workflows, onManageWorkflows, onReference, re
   const actions = [
     { name: "trim", description: "Cut a tagged scene or transcript quote" },
     { name: "compare", description: "Compare two tagged versions in chat" },
+    { name: "subtitles", description: "Show, hide, or style spoken captions" },
     { name: "workflows", description: "Create or edit reusable instructions" },
   ];
   const options: Option[] = commands
@@ -76,7 +79,7 @@ export function ChatInput({ value, workflows, onManageWorkflows, onReference, re
   }
   return (
     <div className="editor-chat-input">
-      <textarea ref={input} aria-label="Message Clippy" value={value} placeholder={placeholder} disabled={disabled}
+      <textarea ref={bindInput} aria-label="Message Clippy" value={value} placeholder={placeholder} disabled={disabled}
         aria-autocomplete="list" aria-haspopup="listbox" aria-controls={open ? menuId : undefined}
         aria-activedescendant={open && options.length ? `editor-reference-${selected}` : undefined}
         onChange={(event) => { onChange(event.target.value); setCaret(event.target.selectionStart); setActive(0); setDismissed(null); }}

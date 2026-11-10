@@ -18,6 +18,8 @@ export type Selection = {
   start?: number;
   end?: number;
   box?: { x: number; y: number; width: number; height: number } | null;
+  strokes?: Stroke[];
+  recording?: string | null;
 };
 export type Stroke = { points: { x: number; y: number }[]; color: string };
 export type ViewSnapshot = {
@@ -52,6 +54,7 @@ export type Entry = {
   question?: boolean;
   progress?: boolean;
   feedbackId?: string;
+  steering?: boolean;
   references?: ChatReference[];
   viewContext?: ViewSnapshot & { sceneId?: string };
   options?: { id: string; label: string }[];
@@ -94,6 +97,7 @@ export type EditorState = {
   run?: { id: string; status: string; text: string; error?: string };
   busy: boolean;
   messages: Entry[];
+  chatHistory?: { undoableTurns: string[]; redo: { request: Entry } | null };
   checkpoints: Checkpoint[];
   current?: { id: string };
   assets: { path: string; name: string; type: string }[];

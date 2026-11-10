@@ -693,6 +693,12 @@
   overflow: auto;
   padding: 16px;
 }
+.editor-thread { position: relative; flex: 1; min-height: 150px; overflow: hidden; }
+.editor-thread .editor-messages { height: 100%; min-height: 0; box-sizing: border-box; }
+.editor-jump-latest { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 7px 11px; border: 1px solid #424247; border-radius: 18px; background: #242427; color: #ddd; font-size: 11px; box-shadow: 0 3px 12px #0005; }
+.editor-agent-activity > summary > .editor-turn-undo { margin-left: 0; color: #a1a1a7; }
+.editor-agent-activity > summary > .editor-turn-undo:hover { color: #eee; }
+.editor-compose-actions .editor-turn-redo { font-size: 11px; }
 .editor-empty {
   color: var(--ed-muted);
   font-size: 12px;
