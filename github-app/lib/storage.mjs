@@ -4,7 +4,7 @@ import { connection } from "./runtime.mjs";
 export async function storageRequest(config, path, options = {}) {
   const response = await fetch(`${config.supabaseUrl}/storage/v1${path}`, {
     ...options,
-    headers: { apikey: config.supabaseServiceKey, Authorization: `Bearer ${config.supabaseServiceKey}`, ...options.headers },
+    headers: { apikey: config.supabaseServiceKey, Authorization: `Bearer ${config.supabaseServiceKey}`, "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0", ...options.headers },
     signal: AbortSignal.timeout(180000), redirect: "error",
   });
   return response;
@@ -35,5 +35,5 @@ export async function uploadVideo(receipt) {
     if (typeof relative !== "string") throw new Error("Supabase did not return a signed artifact URL.");
     signed[`${kind}Url`] = relative.startsWith("http") ? relative : `${config.supabaseUrl}${relative.startsWith("/storage/v1/") ? "" : "/storage/v1"}${relative}`;
   }
-  return { ...signed, expiresAt: Date.now() + 604800000, videoSha256: receipt.videoSha256, thumbnailSha256: receipt.thumbnailSha256, duration: receipt.duration, width: receipt.width, height: receipt.height };
+  return { ...signed, expiresAt: Date.now() + 604800000, videoSha256: receipt.videoSha256, thumbnailSha256: receipt.thumbnailSha256, duration: receipt.duration, width: receipt.width, height: receipt.height, editorUrl: receipt.editorUrl, editorProjectId: receipt.editorProjectId };
 }

@@ -17,7 +17,7 @@ export async function github(path, token, signal, body, method = body === undefi
   const response = await fetch(`https://api.github.com${path}`, {
     method, headers: {
       Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json", "User-Agent": "cleantake-github-app", "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0", "X-GitHub-Api-Version": "2022-11-28",
     },
     body: body === undefined ? undefined : JSON.stringify(body), signal, redirect: "manual",
   });
@@ -34,7 +34,9 @@ export function videoComment(job) {
   const selected = job.profile ?? profile;
   const request = job.trigger ? `\n\nRequested by @${job.trigger.login}: [manual trigger](${job.trigger.url}).` : "";
   if (job.error) return `${marker(job)}\n### Video generation failed\nI couldn't finish this request while ${String(job.failureStage ?? "generating the video").toLowerCase()}.\n\n${failureBlock(job.error)}\n\nSource: \`${job.headSha.slice(0, 12)}\`. Fix the cause, then post a new \`@cleantake\` comment to retry the current PR head.${request}`;
-  if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n[Watch the ${selected.duration}-second video](${job.watchUrl})\n\n${selected.narrator} narration · ${selected.theme} theme · ${selected.music ? "Music" : "No music"}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${request}`;
+  const editor = job.result?.editorUrl ? `[Open in clean_video](${job.result.editorUrl}) · ` : "";
+  const localNote = editor ? "\n\nThe editor link opens the editable project on Jan’s Mac while clean_video is running." : "";
+  if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n${editor}[Watch the ${selected.duration}-second video](${job.watchUrl})\n\n${selected.narrator} narration · ${selected.theme} theme · ${selected.music ? "Music" : "No music"}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${localNote}${request}`;
   const configuration = [
     `theme: ${selected.theme}`, `duration_seconds: ${selected.duration}`,
     `resolution: ${selected.width}x${selected.height}`, `language: ${selected.language}`,

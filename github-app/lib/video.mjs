@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { cache, operator, python, root, run, saveJSON, skill } from "./runtime.mjs";
 import { collectPR, sourceLines } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
+import { connectEditor } from "./editor.mjs";
 import { narration } from "./narration.mjs";
 import { callToAction, compose, coverHTML, sceneShot } from "./composition.mjs";
 import { filmVersion } from "../profile.mjs";
@@ -41,7 +42,9 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   if (await exists(receiptPath)) {
     const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
     if (await digest(receipt.video) !== receipt.videoSha256 || await digest(receipt.thumbnail) !== receipt.thumbnailSha256) throw new Error("A retained video changed. Restore the original artifacts before retrying.");
-    return receipt;
+    const connected = await connectEditor(receipt);
+    await saveJSON(receiptPath, connected);
+    return connected;
   }
   await run("bash", [join(skill, "scripts/setup.sh")], { timeout: 180000 });
   await mkdir(cache, { recursive: true, mode: 0o700 });
@@ -116,7 +119,9 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
     generatedAt: new Date().toISOString(), limitations: plan.limitations,
   };
-  await saveJSON(receiptPath, receipt);
-  await progress("Video and thumbnail are ready");
-  return receipt;
+  await progress("Opening the editable project in clean_video");
+  const connected = await connectEditor(receipt);
+  await saveJSON(receiptPath, connected);
+  await progress("Video, thumbnail and editor are ready");
+  return connected;
 }

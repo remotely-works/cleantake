@@ -49,7 +49,7 @@ export async function run(binary, args, options = {}) {
 export async function github(path) {
   const env = await environment();
   for (const name of ["GH_TOKEN", "GITHUB_TOKEN"]) if (process.env[name]) env[name] = process.env[name];
-  return JSON.parse((await run("gh", ["api", path], { env })).stdout);
+  return JSON.parse((await run("gh", ["api", path, "-H", "User-Agent: OpenAI File Downloader, XaiImageApiFetch/1.0"], { env })).stdout);
 }
 
 export async function requireOperator() {

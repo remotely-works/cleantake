@@ -4,7 +4,7 @@ This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
 A new private, same-repository PR in the Cleantake pilot queues a 30-second video on Jan's Mac.
-The app updates its bot comment with a private, seven-day viewing link when the draft is ready.
+The app updates its bot comment with a private, seven-day viewing link and an **Open in clean_video** link when the draft is ready.
 The Mac reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
@@ -77,6 +77,14 @@ The narration key is loaded from `ELEVENLABS_API_KEY` or that one value in the r
 No other voice is substituted. Paid MP3s, the film plan, frozen batches, and packaged outputs are retained
 under `.cleantake/pr-<repository>-<number>-<head>/`; retries reuse completed work.
 The command verifies duration, 1920×1080 dimensions, an audio stream, and artifact hashes.
+It registers the same editable source directory in clean_video and attaches the completed MP4 to its
+initial version. The printed receipt includes `editorUrl` and `editorProjectId`; cached runs reuse the
+same project without overwriting subsequent human or Clippy edits. Registration works offline from the
+editor server; run `npm run dev` at the repository root to open the local link on port 5292.
+The automatic bridge carries that link through upload, job completion, the PR comment, and the watch
+page. A localhost link opens on the viewer's machine, so for now it is intended for Jan's Mac.
+`node scripts/test-editor-handoff.mjs` tests registration, retained renders, safe links, retries and
+Worker publication with a simulated GitHub endpoint.
 It does not publish by itself. The automatic runner calls the same producer for queued webhook jobs.
 
 ## Private Codex bridge

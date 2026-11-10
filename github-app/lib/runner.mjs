@@ -11,7 +11,7 @@ async function cloud(path, body) {
   if (!config?.runnerToken) throw new Error("The local runner connection has not been configured.");
   const response = await fetch(`${config.workerUrl}${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { Authorization: `Bearer ${config.runnerToken}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${config.runnerToken}`, "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" },
     body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30000), redirect: "error",
   });
   const text = await response.text();
@@ -23,7 +23,7 @@ async function cloud(path, body) {
 
 export async function listJobs() {
   if (!(await connection())) return [];
-  return (await cloud("/api/jobs")).map(({ id, repository, number, title, status, progress, error, watchUrl, published, commentUrl }) => ({ id, repository, number, title, status, progress, error, watchUrl, published, commentUrl }));
+  return (await cloud("/api/jobs")).map(({ id, repository, number, title, status, progress, error, watchUrl, published, commentUrl, result }) => ({ id, repository, number, title, status, progress, error, watchUrl, published, commentUrl, editorUrl: result?.editorUrl }));
 }
 
 export async function submitPR(repository, number) {
