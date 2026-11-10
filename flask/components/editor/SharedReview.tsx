@@ -59,7 +59,7 @@ export function SharedReview({
     <main className="flask-editor">
       <div className="editor-library">
         <header>
-          <span className="editor-brand">flask</span>
+          <span className="editor-brand">clean_video</span>
           <span>Shared review</span>
         </header>
         <h1>{data.project?.name || "Video review"}</h1>

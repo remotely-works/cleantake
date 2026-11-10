@@ -35,13 +35,13 @@ try {
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   assert.equal(await page.getByRole("button", { name: "Assets", exact: true }).count(), 0);
   await page.getByLabel("Upload chat assets", { exact: true }).setInputFiles(logo);
-  const input = page.getByRole("textbox", { name: "Message CleanTake", exact: true });
+  const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   await page.getByRole("button", { name: "Remove reference: logo.svg", exact: true }).waitFor();
   assert((await input.inputValue()).includes("@logo.svg"));
   await page.getByRole("button", { name: "Remove reference: logo.svg", exact: true }).click();
   await input.fill("@");
   const menu = page.getByRole("listbox", { name: "Project references", exact: true });
-  assert.deepEqual(await menu.locator(":scope > div > small").allTextContents(), ["In view", "Assets", "Annotations", "Versions", "Scenes", "Layers"]);
+  assert.deepEqual(await menu.locator(":scope > div > small").allTextContents(), ["In view", "Agent", "Assets", "Annotations", "Versions", "Scenes", "Layers"]);
   await input.press("Escape");
   assert.equal(await menu.count(), 0);
   await input.fill("Apply ");
@@ -58,7 +58,7 @@ try {
   assert.equal(await page.locator(".editor-reference-chip").count(), 5);
   await page.screenshot({ path: "/tmp/cleantake-chat-references.png" });
   const started = page.waitForResponse((response) => response.url().endsWith("/run") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Send to CleanTake", exact: true }).click();
+  await page.getByRole("button", { name: "Send to Clippy", exact: true }).click();
   const result = await started;
   assert.equal(result.status(), 202);
   const job = await result.json();

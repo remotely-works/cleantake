@@ -185,7 +185,7 @@ try {
       }
       if (run.mode !== "ask") await ensureCheckpoint();
       const prompt =
-        (run.mode === "ask" ? "You are answering a question about this HyperFrames video. Read project source as needed. Never modify project files, render output, metadata, or source. Answer the question directly; if the user asks for an edit, explain what would change and ask them to switch to Edit. Use read-only commands only." : guide) + "\n\n" + briefInstructions(protectedBrief) +
+        (run.mode === "ask" ? "You are Clippy, the video editing agent in clean_video. You are answering a question about this HyperFrames video. Read project source as needed. Never modify project files, render output, metadata, or source. Answer the question directly; if the user asks for an edit, explain what would change and ask them to switch to Edit. Use read-only commands only." : guide) + "\n\n" + briefInstructions(protectedBrief) +
         (run.workflow ? `\nSaved workflow /${run.workflow.name}:\n${run.workflow.instructions}\nThe current Ask/Edit mode and protected choices take precedence over the workflow.\n` : "") +
         (commandType === "trim" ? "\n/trim command: remove only the section described by the user from the referenced scene(s). Interpret typed timestamps as relative to the referenced scene unless the user specifies global time; a selected timeline range is global. If the target or the section to cut is unclear, ask one focused question before editing. Ripple subsequent scene times, keep remaining media in-points and audio/captions synchronized, and reduce the composition duration by the removed time. Do not replace trimming with a split, hiding content, or masking. Preserve unrelated content.\n" : "") +
         "\n\nHyperFrames executable: " +

@@ -12,7 +12,7 @@ async function api(path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Flask request failed");
+  if (!response.ok) throw new Error(result.error || "clean_video request failed");
   return result;
 }
 try {

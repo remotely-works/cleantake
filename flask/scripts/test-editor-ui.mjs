@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
 import { createProject } from "../lib/editor/api.mjs";
 const origin = "http://127.0.0.1:5292";
 const headers = {
@@ -37,16 +40,16 @@ try {
   );
   await page.getByRole("button", { name: "✦ Try a fix" }).click();
   assert.equal(
-    await page.getByLabel("Message CleanTake").inputValue(),
+    await page.getByLabel("Message Clippy").inputValue(),
     "Make this title clearer.",
   );
   await page
-    .getByLabel("Message CleanTake")
+    .getByLabel("Message Clippy")
     .fill(
       'Replace the selected main title text with "Made together, live." Keep all other content and timing unchanged.',
     );
   await page
-    .getByRole("button", { name: "Send to CleanTake", exact: true })
+    .getByRole("button", { name: "Send to Clippy", exact: true })
     .click();
   await page.locator(".editor-busy").waitFor();
   assert(
@@ -62,9 +65,7 @@ try {
   );
   assert.equal(blocked.status, 423);
   await page.screenshot({ path: "/tmp/cleantake-editor-working.png" });
-  await page.waitForFunction(() => !document.querySelector(".editor-busy"), {
-    timeout: 180000,
-  });
+  await page.waitForFunction(() => !document.querySelector(".editor-busy"), null, { timeout: 240000 });
   await page.waitForTimeout(1800);
   const result = await (
     await fetch(origin + "/api/editor/projects/" + p.id, { headers })
@@ -79,12 +80,8 @@ try {
     await page.getByRole("heading", { name: "Versions" }).isVisible(),
   );
   await page.getByLabel("Version 1 options", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "Compare", exact: true }).click();
-  await page
-    .frameLocator('iframe[title="Before version"]')
-    .locator("#main-title")
-    .waitFor();
-  await page.getByRole("button", { name: "Close comparison" }).click();
+  await page.getByRole("menuitem", { name: "Compare in chat", exact: true }).click();
+  await page.getByRole("region", { name: "Version comparison", exact: true }).waitFor();
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("button", { name: "Create review link" }).click();
   const link = await page.getByLabel("Review link").inputValue();
@@ -101,7 +98,7 @@ try {
     JSON.stringify(
       {
         passed:
-          "selection, feedback, real CleanTake edit, live preview, busy locks, history, comparison, sharing, playback",
+          "selection, feedback, real Clippy edit, live preview, busy locks, history, comparison, sharing, playback",
         projectId: p.id,
         url: origin + "/projects/" + p.id,
         errors,
@@ -112,4 +109,6 @@ try {
   );
 } finally {
   await browser.close();
+  await rm(p.directory, { recursive: true, force: true });
+  await atomic(path.join(registry, "projects.json"), (await listProjects()).filter((item) => item.id !== p.id));
 }

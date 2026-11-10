@@ -29,7 +29,7 @@ try {
   assert(speedBox.x > timelineBox.x + timelineBox.width && speedBox.x - timelineBox.x - timelineBox.width < 15);
   const rail = page.getByRole("navigation", { name: "Editor panels" });
   const railLabels = await rail.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
-  assert.deepEqual(railLabels.slice(0, 5), ["CleanTake", "Version history", "Feedback (0)", "Annotations", "Annotate"]);
+  assert.deepEqual(railLabels.slice(0, 6), ["Clippy", "Version history", "Feedback (0)", "Annotations", "Brief & choices", "Subtitles"]);
   assert.equal(await page.locator(".editor-top-actions").getByRole("button", { name: "Version history" }).count(), 0);
   assert.equal(await page.getByRole("toolbar").getByRole("button", { name: "Cut at playhead" }).count(), 0);
   await rail.getByRole("button", { name: "Version history", exact: true }).click();
@@ -38,11 +38,6 @@ try {
   assert(await historyPanel.isVisible());
   assert.equal(await page.locator(".editor-modal-backdrop").count(), 0);
   assert.equal(await page.locator(".editor-left:visible, .editor-right:visible").count(), 1);
-  await historyPanel.getByLabel("Version 1 options", { exact: true }).click();
-  await historyPanel.getByRole("menuitem", { name: "Compare", exact: true }).click();
-  await page.frameLocator('iframe[title="Before version"]').locator("#main-title").waitFor();
-  assert(await historyPanel.isVisible());
-  await page.getByRole("button", { name: "Close comparison", exact: true }).click();
   const restored = page.waitForResponse((response) => response.url().endsWith("/restore") && response.request().method() === "POST");
   await historyPanel.getByLabel("Version 1 options", { exact: true }).click();
   await historyPanel.getByRole("menuitem", { name: "Restore", exact: true }).click();
@@ -50,7 +45,7 @@ try {
   assert(await historyPanel.isVisible());
   await rail.getByRole("button", { name: "Version history", exact: true }).click();
   assert.equal(await page.locator(".editor-left:visible, .editor-right:visible").count(), 0);
-  await rail.getByRole("button", { name: "CleanTake", exact: true }).click();
+  await rail.getByRole("button", { name: "Clippy", exact: true }).click();
   assert.equal(await rail.getByRole("button", { name: "Cut at playhead", exact: true }).count(), 0);
   const sample = () => page.getByLabel("Current video time", { exact: true }).evaluate((node) => ({ time: Number(node.dataset.seconds), wall: performance.now() }));
   const checkRate = async (rate) => {

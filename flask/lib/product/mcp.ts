@@ -403,7 +403,7 @@ export async function callTool(
   switch (name) {
     case "get_guide":
       return {
-        product: "Flask Review",
+        product: "clean_video",
         workflow: [
           "Call contents to find the asset and current version. Read version_notes_get with include_contents to recover the editing context and source files.",
           "Upload a local render with upload_file_start, PUT the file to upload_url, and finish with upload_file_complete. Share review_url as soon as the upload starts.",
@@ -1006,7 +1006,7 @@ export async function mcp(request: Request, readOnly = false) {
           ? message.params?.protocolVersion
           : "2025-06-18",
         capabilities: { tools: {}, resources: {}, prompts: {} },
-        serverInfo: { name: "flask-review", version: "1.0.0" },
+        serverInfo: { name: "clean_video", version: "1.0.0" },
       };
     else if (message.method === "ping") result = {};
     else if (message.method === "tools/list")

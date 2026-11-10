@@ -27,7 +27,7 @@ try {
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   assert.equal(await page.getByRole("button", { name: "Cut at playhead", exact: true }).count(), 0);
   assert.equal(await page.getByLabel("Range end", { exact: true }).count(), 0);
-  const input = page.getByRole("textbox", { name: "Message CleanTake", exact: true });
+  const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   await input.fill("/tr");
   await page.getByRole("listbox", { name: "Chat commands", exact: true }).waitFor();
   await input.press("Enter");

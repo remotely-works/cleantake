@@ -25,7 +25,7 @@ export function EditorBreadcrumbs({ project, siblings, scenes, scene, onScene }:
       onKeyDown={(event) => {
         if (event.key === "Escape") setMenu(null);
       }}>
-      <Link href="/projects" className="editor-brand" aria-label="Home — media library" title="Home — media library">flask</Link>
+      <Link href="/projects" className="editor-brand" aria-label="Home — media library" title="Home — media library">clean_video</Link>
       <span className="editor-crumb-separator" aria-hidden="true">/</span>
       <Link className="editor-folder-crumb" href={folder ? `/projects?folder=${encodeURIComponent(folder.id)}` : "/projects"} title={`Browse ${folder?.name || "Assets"}`}>
         {folder?.name || "Assets"}

@@ -42,7 +42,7 @@ try {
   const overlay = page.locator(".editor-feedback-overlay");
   const editor = overlay.getByRole("textbox", { name: "Comment Editor", exact: true });
   await editor.waitFor();
-  assert.equal(await page.getByRole("button", { name: "CleanTake", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByRole("button", { name: "Clippy", exact: true }).getAttribute("aria-pressed"), "true");
   const stage = await page.locator(".editor-stage").boundingBox();
   const bounds = await overlay.boundingBox();
   assert(bounds.x >= stage.x && bounds.y >= stage.y && bounds.y + bounds.height <= stage.y + stage.height);
@@ -64,7 +64,7 @@ try {
   assert.equal(await editor.textContent(), "Give the title more space.");
   await page.getByRole("button", { name: "Annotations", exact: true }).click();
   assert(await overlay.getByRole("heading", { name: "Annotations", exact: true }).isVisible());
-  await page.getByRole("button", { name: "CleanTake", exact: true }).click();
+  await page.getByRole("button", { name: "Clippy", exact: true }).click();
   assert.equal(await editor.textContent(), "Give the title more space.");
   await page.screenshot({ path: "/tmp/cleantake-feedback-overlay.png" });
   const send = async () => {

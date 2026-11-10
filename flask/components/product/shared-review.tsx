@@ -113,7 +113,7 @@ export function SharedReview({ id }: { id: string }) {
   return (
     <div className="shared-review" ref={mounted}>
       <header>
-        <strong className="wordmark">flask</strong>
+        <strong className="wordmark clean-video-wordmark">clean_video</strong>
         <h2>{data?.assetName || "Shared review"}</h2>
       </header>
       {error && <p role="alert">{error}</p>}

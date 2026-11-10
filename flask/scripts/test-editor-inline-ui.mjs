@@ -65,7 +65,7 @@ try {
   await page.getByRole("button", { name: "First frame", exact: true }).click();
   await frame.locator("#title-word").click();
   await composer.waitFor();
-  const chat = page.getByRole("textbox", { name: "Message CleanTake", exact: true });
+  const chat = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   await chat.fill("Keep this unsent chat draft.");
   await composer.getByRole("textbox", { name: "Describe inline edit", exact: true }).fill('Change this headline to "Focused inline edit". Keep every other text, layout, style and timing unchanged.');
   const started = page.waitForResponse((response) => response.url().endsWith("/run") && response.request().method() === "POST");
@@ -83,7 +83,7 @@ try {
   const result = await state(project);
   assert.equal(result.run.status, "completed", result.run.error);
   assert.equal(result.preview.elements.find((item) => item.name === "Main title").text, "Focused inline edit");
-  assert.equal(result.preview.elements.find((item) => item.name === "Subtitle").text, "Select something. Tell CleanTake what to change.");
+  assert.equal(result.preview.elements.find((item) => item.name === "Subtitle").text, "Select something. Tell Clippy what to change.");
   assert.equal(result.preview.duration, 16);
   await page.getByRole("button", { name: "Select Main title", exact: true }).click();
   const rangeRuler = await page.getByLabel("Select a video time range", { exact: true }).boundingBox();
@@ -106,7 +106,19 @@ try {
         if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) < .01) return false;
       }
       return node.getBoundingClientRect().width > 0;
-    }).map((node) => node.textContent.trim()));
+    }).map((node) => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const parts = [];
+      while (walker.nextNode()) {
+        let visible = true;
+        for (let parent = walker.currentNode.parentElement; parent; parent = parent.parentElement) {
+          const style = getComputedStyle(parent);
+          if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) < .01) { visible = false; break; }
+        }
+        if (visible) parts.push(walker.currentNode.textContent);
+      }
+      return parts.join("").replace(/\s+/g, " ").trim();
+    }));
     assert(visibleText.includes(expected), JSON.stringify({ time, expected, visibleText }));
     assert(!visibleText.includes(expected === "A focused moment" ? "Focused inline edit" : "A focused moment"), JSON.stringify({ time, visibleText }));
   }

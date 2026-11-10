@@ -14,7 +14,10 @@ export async function resolveReferences(project, references = []) {
     if (!reference || typeof reference.id !== "string") throw new Error("Invalid chat reference");
     if (resolved.some((item) => item.kind === reference.kind && item.id === reference.id)) continue;
     let context;
-    if (reference.kind === "asset") {
+    if (reference.kind === "agent") {
+      if (reference.id !== "clippy") throw new Error("Unknown agent. Tag @clippy to edit this video.");
+      context = { label: "Clippy", agent: { id: "clippy", name: "Clippy" } };
+    } else if (reference.kind === "asset") {
       const asset = assets.find((item) => item.path === reference.id);
       if (!asset) throw new Error("Referenced asset no longer exists");
       context = { label: asset.name.replace(/^[a-f0-9]{16}-/, ""), asset, file: await safeFile(project.directory, asset.path) };

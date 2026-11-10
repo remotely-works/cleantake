@@ -20,16 +20,18 @@ import {
   checkpoint,
 } from "./storage.mjs";
 
-export const requestCommand = (text) => /^\/trim(?:\s|$)/i.test(String(text).trimStart()) ? "trim" : null;
+const commandText = (text) => String(text).trimStart().replace(/^@clippy\b\s*/i, "");
+export const requestCommand = (text) => /^\/trim(?:\s|$)/i.test(commandText(text)) ? "trim" : null;
 
 export async function startRun(project, input) {
   if (!String(input.text || "").trim())
     throw new Error("Write a request first");
   if (input.mode !== undefined && !["ask", "edit"].includes(input.mode)) throw new Error("Invalid chat mode");
-  const name = String(input.text).trimStart().match(/^\/([a-z][a-z0-9-]*)\b/i)?.[1]?.toLowerCase();
+  const name = commandText(input.text).match(/^\/([a-z][a-z0-9-]*)\b/i)?.[1]?.toLowerCase();
   const workflow = (await projectWorkflows(project)).items.find((item) => item.name === name);
   if (name && name !== "trim" && !workflow) throw new Error("Unknown workflow. Use /workflows to create one.");
   const run = {
+    agent: "clippy",
     mode: input.mode || "edit",
     workflow: workflow || null,
     id: uid(),

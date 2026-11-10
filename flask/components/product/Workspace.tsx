@@ -215,8 +215,8 @@ export function Workspace({
         {sidebar && (
           <aside className="sidebar">
             <div className="sidebar-logo">
-              <Link className="wordmark" href="/home">
-                flask
+              <Link className="wordmark clean-video-wordmark" href="/home">
+                clean_video
               </Link>
               <IconButton
                 icon="Search"

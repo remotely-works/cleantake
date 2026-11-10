@@ -58,7 +58,7 @@ try {
   await panel.getByRole("button", { name: "Delete choice: Temporary choice.", exact: true }).click();
   await panel.getByRole("button", { name: "Delete choice: Temporary choice.", exact: true }).waitFor({ state: "detached" });
   assert.equal((await projectBrief(project)).choices.length, 2);
-  await page.getByRole("button", { name: "CleanTake", exact: true }).click();
+  await page.getByRole("button", { name: "Clippy", exact: true }).click();
   await page.locator(".editor-choice-conflicts").getByRole("button", { name: "Edit choice", exact: true }).click();
   await dialog.waitFor();
   assert.equal(await dialog.getByRole("textbox", { name: "Protected choice", exact: true }).inputValue(), "Keep the opening wording.");

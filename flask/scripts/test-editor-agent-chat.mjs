@@ -5,11 +5,16 @@ import { createProject, state } from "../lib/editor/api.mjs";
 import { projectWorkflows, saveWorkflows } from "../lib/editor/workflows.mjs";
 import { transcriptQuotes } from "../lib/editor/transcripts.mjs";
 import { resolveReferences } from "../lib/editor/references.mjs";
+import { requestCommand } from "../lib/editor/runs.mjs";
 import { compareVersions } from "../lib/editor/comparisons.mjs";
 import { acquire, release, checkpoint, atomic, listProjects, registry, uid } from "../lib/editor/storage.mjs";
 const project = await createProject("Agent chat source test");
 try {
   assert.deepEqual((await projectWorkflows(project)).items, []);
+  assert.equal(requestCommand("@clippy /trim @scene:Opening"), "trim");
+  const agent = (await resolveReferences(project, [{ kind: "agent", id: "clippy", token: "@clippy" }]))[0];
+  assert.equal(agent.agent.name, "Clippy");
+  await assert.rejects(resolveReferences(project, [{ kind: "agent", id: "cleantake" }]), /Unknown agent/);
   const workflows = await saveWorkflows(project, { revision: null, items: [{ name: "tighten", instructions: "Keep all facts, shorten repeated pauses." }] });
   await assert.rejects(saveWorkflows(project, { revision: null, items: [] }), /changed/);
   await assert.rejects(saveWorkflows(project, { revision: workflows.revision, items: [{ name: "trim", instructions: "Override" }] }), /unique/);

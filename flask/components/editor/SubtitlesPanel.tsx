@@ -37,7 +37,7 @@ export function SubtitlesPanel({ preview, disabled, onVisibility, onAgentEdit }:
             <span>Make it clear.</span><small>{style.name}</small>
           </button>)}
         </div>
-        <p className="editor-subtitle-help">{enabled ? "CleanTake applies the style to your subtitles." : "Turn subtitles on to change their style."}</p>
+        <p className="editor-subtitle-help">{enabled ? "Clippy applies the style to your subtitles." : "Turn subtitles on to change their style."}</p>
       </> : <div className="editor-subtitles-empty"><Captions size={24} /><p>No subtitle track yet.</p><button disabled={blocked} onClick={() => void requestEdit('Add synchronized subtitles for the narration already in this video. Use the real speech and its timing; do not invent a transcript. Keep subtitle groups inside a HyperFrames host marked data-track-kind="captions". Preserve all existing visuals, speech and duration. If there is no narration or reliable timing, ask one focused question before changing anything.')}>Add subtitles with AI</button></div>}
     </div>
   </aside>;

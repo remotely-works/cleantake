@@ -1,5 +1,5 @@
 export type ChatReference = {
-  kind: "asset" | "annotation" | "version" | "scene" | "layer" | "transcript";
+  kind: "asset" | "annotation" | "version" | "scene" | "layer" | "transcript" | "agent";
   id: string;
   label: string;
   token: string;

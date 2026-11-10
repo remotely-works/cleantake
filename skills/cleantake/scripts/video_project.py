@@ -870,7 +870,7 @@ def studio(a):
             if rendered and source_matches:
                 movie = project / rendered['path']
                 if not movie.is_file() or digest(movie) != rendered['sha256']:
-                    raise ValueError('The completed render has changed; restore it before opening it in Flask')
+                    raise ValueError('The completed render has changed; restore it before opening it in clean_video')
                 thumbnails = verified_thumbnails(project, record, receipts, required=False)
                 registration['renderFile'] = thumbnails.get(a.candidate, {}).get('playback', {}).get('path', rendered['path'])
             payload = json.dumps(registration).encode()
@@ -887,7 +887,7 @@ def studio(a):
                 if a.open:
                     import webbrowser
                     webbrowser.open(url)
-                print('Flask: ' + url)
+                print('clean_video: ' + url)
                 return
     project = a.project.resolve()
     folder, record = batch(project, a.batch)
@@ -1133,7 +1133,7 @@ def main():
     p.add_argument('--resolution', choices=('landscape-4k', 'portrait-4k', 'square-4k'))
     p.set_defaults(function=final)
     p = subs.add_parser('studio')
-    p.add_argument('--legacy-studio', action='store_true', help='Use the original full HyperFrames Studio instead of Flask')
+    p.add_argument('--legacy-studio', action='store_true', help='Use the original full HyperFrames Studio instead of clean_video')
     p.add_argument('project', type=Path)
     p.add_argument('--batch', required=True)
     p.add_argument('--candidate', choices=CANDIDATES, required=True)

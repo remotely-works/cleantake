@@ -1,10 +1,10 @@
 "use client";
 import { useRef, useState } from "react";
-import { File, History, Layers, MessageSquareMore, Scissors, AtSign, Video, X, Quote, Workflow, Columns2 } from "lucide-react";
+import { File, History, Layers, MessageSquareMore, Scissors, AtSign, Video, X, Quote, Workflow, Columns2, Sparkles } from "lucide-react";
 import { referenceNames } from "./chat-references";
 import type { ChatReference, Workflows } from "./types";
 
-const icons = { asset: File, annotation: MessageSquareMore, version: History, scene: Video, layer: Layers, transcript: Quote };
+const icons = { asset: File, annotation: MessageSquareMore, version: History, scene: Video, layer: Layers, transcript: Quote, agent: Sparkles };
 type Option = { type: "reference"; reference: ChatReference; group: string } | { type: "command"; name: string; description: string; group: string };
 type Props = {
   value: string;
@@ -27,9 +27,10 @@ export function ChatInput({ value, workflows, onManageWorkflows, onReference, re
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const before = value.slice(0, caret);
-  const candidate = before.match(/(?:^|\s)(@)([^@\n]*)$/) || before.match(/(?:^|\s)(\/)([^\s/]*)$/);
-  const mention = candidate && before.slice(caret - candidate[2].length - 1);
-  const match = candidate?.[1] === "@" && references.some((ref) => mention?.startsWith(ref.token)) ? null : candidate;
+  const referenceMatch = before.match(/(?:^|\s)(@)([^@\n]*)$/);
+  const mention = referenceMatch && before.slice(caret - referenceMatch[2].length - 1);
+  const tagged = references.some((ref) => mention?.startsWith(ref.token)) || /^@clippy\s/i.test(mention || "");
+  const match = (tagged ? null : referenceMatch) || before.match(/(?:^|\s)(\/)([^\s/]*)$/);
   const query = match?.[2].toLowerCase() || "";
   const commands = match?.[1] === "/";
   const shown = choices.filter((choice) => `${choice.label} ${choice.description || ""} ${referenceNames[choice.kind]} ${choice.token}`.toLowerCase().includes(query));
@@ -75,7 +76,7 @@ export function ChatInput({ value, workflows, onManageWorkflows, onReference, re
   }
   return (
     <div className="editor-chat-input">
-      <textarea ref={input} aria-label="Message CleanTake" value={value} placeholder={placeholder} disabled={disabled}
+      <textarea ref={input} aria-label="Message Clippy" value={value} placeholder={placeholder} disabled={disabled}
         aria-autocomplete="list" aria-haspopup="listbox" aria-controls={open ? menuId : undefined}
         aria-activedescendant={open && options.length ? `editor-reference-${selected}` : undefined}
         onChange={(event) => { onChange(event.target.value); setCaret(event.target.selectionStart); setActive(0); setDismissed(null); }}

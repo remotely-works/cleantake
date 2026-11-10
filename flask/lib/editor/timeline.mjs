@@ -48,13 +48,13 @@ export async function editTimeline(project, input) {
         matches.push({ file, original, html, node });
       });
     }
-    if (matches.length !== 1) throw failure("This clip cannot be edited directly. Select it and ask CleanTake to change its timing.");
+    if (matches.length !== 1) throw failure("This clip cannot be edited directly. Select it and ask Clippy to change its timing.");
     const { file, original, html, node } = matches[0];
-    if (node.hasAttribute("data-link")) throw failure("This clip is linked. Ask CleanTake to edit the linked clips together.");
+    if (node.hasAttribute("data-link")) throw failure("This clip is linked. Ask Clippy to edit the linked clips together.");
     const document = node.ownerDocument;
     const authoredStart = node.getAttribute("data-start");
     if (authoredStart !== null && (!authoredStart.trim() || !Number.isFinite(Number(authoredStart))))
-      throw failure("This clip uses relative timing. Ask CleanTake to adjust it.");
+      throw failure("This clip uses relative timing. Ask Clippy to adjust it.");
     const localStart = start - element.start + Number(authoredStart || 0);
     if (localStart < -0.0001) throw failure("Keep the clip within its parent.");
     const tags = scanHtmlOpeningTags(html);
@@ -63,7 +63,7 @@ export async function editTimeline(project, input) {
     const attributes = { "data-start": Math.max(0, localStart), "data-duration": duration, "data-track-index": track };
     if (node.hasAttribute("data-end")) attributes["data-end"] = Math.max(0, localStart) + duration;
     if (input.operation === "trim" && ["audio", "video"].includes(element.tag)) {
-      if (node.hasAttribute("data-automation")) throw failure("Ask CleanTake to trim media with automated playback speed.");
+      if (node.hasAttribute("data-automation")) throw failure("Ask Clippy to trim media with automated playback speed.");
       const offset = readMediaOffsetSeconds((key) => node.getAttribute(key)) + (start - element.start) * readPlaybackRate((key) => node.getAttribute(key));
       if (offset < -0.0001) throw failure("The clip cannot extend before its source begins.");
       attributes["data-playback-start"] = Math.max(0, offset);

@@ -93,8 +93,9 @@ export function Editor({ initial }: { initial: EditorState }) {
     : unresolved;
   async function submit(text = prompt, inline = false): Promise<boolean> {
     if ((edit && viewingHistory) || preparing || (!text.trim() && !recording)) return false;
-    if (!inline && text.trim() === "/workflows") { setPrompt(""); setWorkflowsOpen(true); return true; }
-    if (!inline && /^\/compare(?:\s|$)/.test(text.trim())) {
+    const actionText = text.trim().replace(/^@clippy\b\s*/i, "");
+    if (!inline && actionText === "/workflows") { setPrompt(""); setWorkflowsOpen(true); return true; }
+    if (!inline && /^\/compare(?:\s|$)/.test(actionText)) {
       const result = await store.act("compare", { text, references: usedReferences });
       if (result) { setPrompt(""); setReferences([]); }
       return Boolean(result);
@@ -212,9 +213,9 @@ export function Editor({ initial }: { initial: EditorState }) {
         <div className="editor-top-actions">
           <span className="editor-save-status" role="status">
             {viewingHistory ? "Viewing saved version" : data.busy
-              ? "● CleanTake is working"
+              ? "● Clippy is working"
               : data.run?.status === "awaiting_input"
-                ? "CleanTake has a question"
+                ? "Clippy has a question"
                 : "● Saved"}{" "}
           </span>
           <button className="editor-share-button" disabled={data.busy || viewingHistory} onClick={() => setSharing(true)}>
@@ -245,7 +246,7 @@ export function Editor({ initial }: { initial: EditorState }) {
       {data.busy && (
         <div className="editor-busy">
           <span>
-            CleanTake is changing this project. Watch the preview or send a
+            Clippy is changing this project. Watch the preview or send a
             message below.
           </span>
           <button onClick={() => void store.act("cancel")}>Cancel work</button>
@@ -260,7 +261,7 @@ export function Editor({ initial }: { initial: EditorState }) {
       <div className={"editor-workspace " + (panel ? "" : "panel-collapsed")}>
         <nav className="editor-panel-rail" aria-label="Editor panels">
           {([
-            ["chat", "CleanTake", Sparkles],
+            ["chat", "Clippy", Sparkles],
             ["history", "Version history", History],
             ["feedback", `Feedback (${unresolved.length})`, MessageSquareMore],
             ["annotations", "Annotations", NotebookPen],
@@ -400,7 +401,7 @@ export function Editor({ initial }: { initial: EditorState }) {
         <aside className="editor-right" hidden={panel !== "chat" && panel !== "feedback"}>
           <div className="editor-panel-title">
             <strong>
-              {edit ? "CleanTake" : "Feedback"}
+              {edit ? "Clippy" : "Feedback"}
             </strong>
             <p>
               {data.busy
@@ -422,7 +423,7 @@ export function Editor({ initial }: { initial: EditorState }) {
                   <header>
                     {entry.author ||
                       (entry.role === "assistant"
-                        ? "✦ CleanTake"
+                        ? "✦ Clippy"
                         : entry.role === "comment"
                           ? "You"
                           : "You")}
@@ -583,7 +584,7 @@ export function Editor({ initial }: { initial: EditorState }) {
             <ChatInput onReference={(reference) => { const quote = data.transcripts?.find((item) => item.id === reference.id); if (reference.kind === "transcript" && quote?.start !== null && quote?.start !== undefined) { store.command("pause"); store.seek(quote.start); } }} workflows={data.workflows} onManageWorkflows={() => setWorkflowsOpen(true)} value={prompt} references={usedReferences} choices={choices} visibleReferences={visibleReferences}
               onChange={setPrompt} onReferencesChange={setReferences} onSubmit={() => void submit()}
               disabled={viewingHistory || uploading || preparing}
-              placeholder={viewingHistory ? "Return to the current version to edit…" : data.busy ? "Steer CleanTake… @ context · / actions" : chatMode === "ask" ? "Ask about the video… @ context · / actions" : "Describe an edit… @ context · / actions"} />
+              placeholder={viewingHistory ? "Return to the current version to edit…" : data.busy ? "Steer Clippy… @ context · / actions" : chatMode === "ask" ? "Ask about the video… @ context · / actions" : "Describe an edit… @ context · / actions"} />
             {range && <div className="context-chip"><Clock3 size={12} />{stamp(range.start)}–{stamp(range.end)}<button type="button" aria-label="Clear selected range" onClick={() => store.clearRange()}>×</button></div>}
             <div className="editor-compose-actions">
               <Menu label={chatMode === "edit" ? "Edit" : "Ask"} title="Chat mode" className="editor-chat-mode">
@@ -615,8 +616,8 @@ export function Editor({ initial }: { initial: EditorState }) {
               </button>
               <button
                 className="primary editor-send-button"
-                aria-label={edit ? data.busy ? "Send direction" : "Send to CleanTake" : "Add comment"}
-                title={edit ? data.busy ? "Send direction" : "Send to CleanTake" : "Add comment"}
+                aria-label={edit ? data.busy ? "Send direction" : "Send to Clippy" : "Add comment"}
+                title={edit ? data.busy ? "Send direction" : "Send to Clippy" : "Add comment"}
                 disabled={preparing || uploading || viewingHistory || (!prompt.trim() && !recording) || (data.busy && !edit)}
               ><ArrowUp size={18} /></button>
             </div>

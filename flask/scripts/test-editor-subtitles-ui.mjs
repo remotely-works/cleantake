@@ -30,7 +30,7 @@ try {
   await toggle.uncheck();
   await page.waitForFunction(() => document.querySelector('iframe[title="Live video preview"]')?.contentDocument?.querySelector('#captions')?.hasAttribute('data-hidden'));
   await frame.locator("#captions").waitFor({ state: "hidden" });
-  assert.equal(await frame.locator("#subtitle").textContent(), "Select something. Tell CleanTake what to change.");
+  assert.equal(await frame.locator("#subtitle").textContent(), "Select something. Tell Clippy what to change.");
   await page.reload();
   await page.getByRole("button", { name: "Subtitles", exact: true }).click();
   assert.equal(await toggle.isChecked(), false);
@@ -52,7 +52,7 @@ try {
     assert.equal(after.start, before.start);
     assert.equal(after.duration, before.duration);
   }
-  assert.equal(result.preview.elements.find((item) => item.name === "Subtitle").text, "Select something. Tell CleanTake what to change.");
+  assert.equal(result.preview.elements.find((item) => item.name === "Subtitle").text, "Select something. Tell Clippy what to change.");
   assert.equal(result.preview.duration, 16);
   await page.getByRole("button", { name: "Subtitles", exact: true }).click();
   assert.equal(await panel.getByRole("button", { name: "Boxed subtitles", exact: true }).getAttribute("aria-pressed"), "true");

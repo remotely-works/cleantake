@@ -3441,3 +3441,13 @@ small,
 .record-active {
   font-variant-numeric: tabular-nums;
 }
+
+.wordmark.clean-video-wordmark {
+  background: none;
+  width: auto;
+  height: auto;
+  font: 600 18px/1 var(--font-sans, Arial, sans-serif);
+  font-size: 18px !important;
+  letter-spacing: -0.8px;
+  color: inherit !important;
+}

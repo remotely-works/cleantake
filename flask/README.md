@@ -1,12 +1,8 @@
-# Flask in CleanTake
+# clean_video
 
-This editor lives alongside the CleanTake agent and shares its pinned HyperFrames runtime. Start with the [repository instructions](../README.md#local-flask-editor). The new project editor is at `/projects`; the inherited media review library is at `/assets`. Formal approval gates have been retired. Project chat, live updates, writer locking, checkpoint history, shared review, exports and clipboard delivery are implemented in `lib/editor` and `components/editor`. The header provides library/folder/video/scene navigation. The right sidebar switches between Assets, CleanTake and Feedback, with a compact annotation palette beside its pen button. Timeline clips can be moved between lanes and trimmed; these edits write the same source files under the project lock and preserve checkpoints.
+The local editor pairs with Clippy and shares the CleanTake plugin’s pinned HyperFrames runtime. Start with the [repository instructions](../README.md#local-clean_video-editor). The project editor is at `/projects`; the inherited media review library is at `/assets`. Chat supports `@clippy`, source references and transcript quotes, Ask/Edit modes, slash workflows, and independent version comparisons. The right sidebar also provides version history, annotations, protected choices and subtitles. All edits use the shared project source, writer lock and checkpoints.
 
-The rest of this document describes the inherited media-review functionality retained during integration.
-
-# Flask review clone
-
-A working reconstruction of the observed flask.do workspace, review player, settings, marketing pages and agent interface. Auth, billing, subscription quotas, upload retention and seat limits are omitted.
+The rest of this document describes inherited media-review functionality. It originated as a reconstruction of the observed flask.do workspace, review player, settings, marketing pages and agent interface. Auth, billing, subscription quotas, upload retention and seat limits are omitted.
 
 ## Run locally
 

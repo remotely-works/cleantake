@@ -11,7 +11,8 @@
     "build": "npm --workspace flask-review-clone run build",
     "start": "npm --workspace flask-review-clone run start",
     "test:editor": "node flask/scripts/test-editor.mjs",
-    "flask": "node skills/cleantake/scripts/flask.mjs"
+    "flask": "node skills/cleantake/scripts/flask.mjs",
+    "clean_video": "node skills/cleantake/scripts/flask.mjs"
   },
   "overrides": {
     "hyperframes": "0.9.23",

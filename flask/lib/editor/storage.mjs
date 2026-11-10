@@ -103,7 +103,7 @@ export async function registerProject(directory, name) {
     !inside(root, directory) &&
     !inside(await realpath(projectsRoot), directory)
   )
-    throw new Error("Project must be inside the CleanTake workspace");
+    throw new Error("Project must be inside the configured workspace");
   if (!existsSync(path.join(directory, "index.html")))
     throw new Error("Project needs index.html");
   const all = await listProjects();
@@ -113,7 +113,7 @@ export async function registerProject(directory, name) {
     if (!(await busy(existing))) {
       const current = await json(meta(existing, "current.json"));
       if (current?.signature !== (await signature(existing)))
-        await checkpoint(existing, "Updated by CleanTake");
+        await checkpoint(existing, "Updated by Clippy");
     }
     return existing;
   }
@@ -204,7 +204,7 @@ export async function busy(project) {
 export async function requireIdle(project) {
   if (await busy(project)) {
     const e = new Error(
-      "CleanTake is working. Send a message or cancel before changing this project.",
+      "Clippy is working. Send a message or cancel before changing this project.",
     );
     e.status = 423;
     throw e;
@@ -217,7 +217,7 @@ export async function acquire(project, run) {
   } catch (e) {
     if (e.code === "EEXIST") {
       e.status = 423;
-      e.message = "CleanTake is already working on this project";
+      e.message = "Clippy is already working on this project";
     }
     throw e;
   }

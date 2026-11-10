@@ -76,8 +76,8 @@
   background: #111;
 }
 .editor-brand {
-  font: bold italic 27px Georgia, serif;
-  letter-spacing: -1.8px;
+  font: 600 21px var(--font-sans, Arial, sans-serif);
+  letter-spacing: -1px;
   padding-right: 4px;
 }
 .flask-editor .editor-breadcrumbs {

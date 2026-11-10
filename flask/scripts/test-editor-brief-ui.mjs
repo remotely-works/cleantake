@@ -46,9 +46,9 @@ try {
   await panel.getByRole("button", { name: "Edit choice: Preserve the exact opening headline.", exact: true }).waitFor();
   await page.screenshot({ path: "/tmp/flask-brief-choices.png" });
   const checkpointCount = (await state(project)).checkpoints.length;
-  await page.getByRole("button", { name: "CleanTake", exact: true }).click();
-  await page.getByRole("textbox", { name: "Message CleanTake", exact: true }).fill('Change the Main title text to "A clearer opening". Keep all other text, design, timing and media unchanged.');
-  await page.getByRole("button", { name: "Send to CleanTake", exact: true }).click();
+  await page.getByRole("button", { name: "Clippy", exact: true }).click();
+  await page.getByRole("textbox", { name: "Message Clippy", exact: true }).fill('Change the Main title text to "A clearer opening". Keep all other text, design, timing and media unchanged.');
+  await page.getByRole("button", { name: "Send to Clippy", exact: true }).click();
   await page.locator(".editor-busy").waitFor();
   await page.waitForFunction(() => !document.querySelector(".editor-busy"), null, { timeout: 240000 });
   let result = await state(project);
@@ -63,9 +63,9 @@ try {
   await panel.getByRole("button", { name: "Close choice editor", exact: true }).click();
   await panel.getByRole("button", { name: "Delete choice: Preserve the exact opening headline.", exact: true }).click();
   await panel.getByRole("textbox", { name: "Protected choice", exact: true }).waitFor({ state: "detached" });
-  await page.getByRole("button", { name: "CleanTake", exact: true }).click();
+  await page.getByRole("button", { name: "Clippy", exact: true }).click();
   await page.getByRole("button", { name: "Retry request", exact: true }).click();
-  await page.getByRole("button", { name: "Send to CleanTake", exact: true }).click();
+  await page.getByRole("button", { name: "Send to Clippy", exact: true }).click();
   await page.locator(".editor-busy").waitFor();
   await page.waitForFunction(() => !document.querySelector(".editor-busy"), null, { timeout: 240000 });
   result = await state(project);

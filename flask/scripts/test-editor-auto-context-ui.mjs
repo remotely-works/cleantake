@@ -27,7 +27,7 @@ try {
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   assert.equal(await page.getByLabel("Automatic context", { exact: true }).count(), 0);
   assert.equal(await page.locator(".editor-reference-chip").count(), 0);
-  const input = page.getByRole("textbox", { name: "Message CleanTake", exact: true });
+  const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   const actions = page.getByRole("listbox", { name: "Chat commands", exact: true });
   const menu = page.getByRole("listbox", { name: "Project references", exact: true });
   await input.fill("/");
@@ -69,7 +69,7 @@ try {
   await input.fill(await input.inputValue() + 'to "Automatic context works". Keep every other text, layout, sound and timing unchanged.');
   await page.screenshot({ path: "/tmp/flask-slash-context-tagged.png" });
   const started = page.waitForResponse((response) => response.url().endsWith("/run") && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Send to CleanTake", exact: true }).click();
+  await page.getByRole("button", { name: "Send to Clippy", exact: true }).click();
   const response = await started;
   assert.equal(response.status(), 202, await response.text());
   const run = await response.json();

@@ -41,7 +41,7 @@ export function Library({ projects, folderId }: { projects: Project[]; folderId?
       <div className="editor-library">
         <header>
           <Link href="/projects" className="editor-brand">
-            flask
+            clean_video
           </Link>
           <Link href="/assets">Uploaded media</Link>
         </header>

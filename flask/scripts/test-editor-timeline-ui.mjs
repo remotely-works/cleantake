@@ -22,7 +22,7 @@ try {
   assert.equal(await page.locator(".editor-right:visible").count(), 1);
   assert.equal(await page.locator(".editor-left:visible").count(), 0);
   assert.equal(await page.locator(".editor-panel-rail").getByRole("button", { name: "Scenes", exact: true }).count(), 0);
-  for (const name of ["Feedback (0)", "CleanTake"]) {
+  for (const name of ["Feedback (0)", "Clippy"]) {
     await page.getByRole("button", { name, exact: true }).click();
     assert.equal(await page.locator(".editor-left:visible, .editor-right:visible").count(), 1);
   }

@@ -835,11 +835,11 @@ export function Review({
         <div className="breadcrumbs">
           {!sidebar && (
             <button
-              className="wordmark review-wordmark"
+              className="wordmark review-wordmark clean-video-wordmark"
               aria-label="Show Sidebar"
               onClick={showSidebar}
             >
-              flask
+              clean_video
             </button>
           )}
           <Icon name="ChevronRight" size={13} />

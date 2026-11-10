@@ -120,7 +120,7 @@ export function SettingsDialog({
           ))}
           <div className="settings-nav-bottom">
             <Link href="/">
-              Visit Flask
+              Visit clean_video
               <Icon name="ArrowRight" size={14} />
             </Link>
           </div>

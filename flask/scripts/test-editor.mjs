@@ -114,7 +114,7 @@ try {
   await writeFile(
     path.join(p.directory, "index.html"),
     original.replace(
-      "Select something. Tell CleanTake what to change.",
+      "Select something. Tell Clippy what to change.",
       "The live edit is visible now.",
     ),
   );
@@ -223,6 +223,9 @@ try {
   );
   const value = await caps.json();
   assert.equal(Object.values(value.catalog.categories).flat().length, 104);
+  assert.equal(value.editor, "clean_video");
+  assert.equal(value.agent, "Clippy");
+  assert.equal(value.agentId, "clippy");
   pass("curated catalog and runtime capabilities");
   const rendered = path.join(p.directory, "out/completed.mp4");
   await mkdir(path.dirname(rendered), { recursive: true });

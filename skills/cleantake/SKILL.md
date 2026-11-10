@@ -25,15 +25,15 @@ Use this mode only when `default-auto` is the first argument.
 Make the video about the requested PR, change, or product, or about the current repository if none is named.
 Continue an existing video only if it matches the request. Ask if you cannot tell which one the user means.
 
-## Local Flask editor
+## Local clean_video editor
 
-When the local Flask editor is running, use it to show and edit the actual working video project. The agent is CleanTake; Flask is the human-facing editor. Both use the same pinned HyperFrames runtime. Do not create another editable project copy merely to open the editor.
+When the local clean_video editor is running, use it to show and edit the actual working video project. The agent is Clippy; clean_video is the human-facing editor. Both use the same pinned HyperFrames runtime. Do not create another editable project copy merely to open the editor.
 
-Run `node "$SKILL/scripts/flask.mjs" capabilities` to verify the runtime, then `node "$SKILL/scripts/flask.mjs" open "$PROJECT"` to register/open the shared source directory. Flask watches coherent source changes and refreshes its live preview. Its right-hand chat runs CleanTake with selected scene/layer, frame, range, drawing and comment context. While a run is active, other project mutations are locked; chat can steer or cancel the run. Read `references/flask-editor.md` when running inside this edit flow.
+Run `node "$SKILL/scripts/flask.mjs" capabilities` to verify the runtime, then `node "$SKILL/scripts/flask.mjs" open "$PROJECT"` to register/open the shared source directory. clean_video watches coherent source changes and refreshes its live preview. Its right-hand chat runs Clippy with selected scene/layer, frame, range, drawing and comment context. While a run is active, other project mutations are locked; chat can steer or cancel the run. Read `references/flask-editor.md` when running inside this edit flow.
 
-To resume an already registered project from outside the editor, use `flask.mjs run <project-id> <instruction>`. This starts the same CleanTake runner and project lock as the chat. The runner can use HyperFrames and edit source files directly; generation before registering a project remains independent.
+To resume an already registered project from outside the editor, use `flask.mjs run <project-id> <instruction>`. This starts the same Clippy runner and project lock as the chat. The runner can use HyperFrames and edit source files directly; generation before registering a project remains independent.
 
-Prefer this editor for local review over the full HyperFrames Studio. `video_project.py studio` now opens Flask by default when available; pass `--legacy-studio` only for the original full Studio. Frozen batches and rendered deliverables still remain immutable. Direct clipboard delivery remains available without opening an editor.
+Prefer this editor for local review over the full HyperFrames Studio. `video_project.py studio` now opens clean_video by default when available; pass `--legacy-studio` only for the original full Studio. Frozen batches and rendered deliverables still remain immutable. Direct clipboard delivery remains available without opening an editor.
 
 ## 0 · Start from project state
 
