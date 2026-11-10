@@ -66,15 +66,8 @@
   outline: 2px solid var(--ed-accent);
   outline-offset: 2px;
 }
-.editor-topbar {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 56px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--ed-line);
-  background: #111;
-}
+.editor-content { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.editor-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .editor-brand {
   font: 600 21px var(--font-sans, Arial, sans-serif);
   letter-spacing: -1px;
@@ -82,53 +75,37 @@
 }
 .flask-editor .editor-breadcrumbs {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  flex: 1;
+  flex: 0 0 auto;
   min-width: 0;
-  gap: 12px;
+  gap: 9px;
   padding: 0;
   border: 0;
 }
-.editor-breadcrumbs .editor-brand { flex-shrink: 0; padding-right: 0; }
-.editor-crumb-separator { flex-shrink: 0; color: #555; font-size: 15px; line-height: 1; }
-.editor-folder-crumb {
-  color: var(--ed-muted) !important;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 160px;
-}
-.editor-crumb { position: relative; min-width: 0; }
-.editor-video-crumb { max-width: 350px; }
-.editor-scene-crumb { max-width: 180px; }
-.flask-editor .editor-breadcrumbs button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 6px 0;
+.editor-crumb { position: relative; width: 42px; }
+.flask-editor .app-navigation .editor-crumb > button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  padding: 0;
   background: transparent;
   border: 0;
-  border-radius: 7px;
-  color: var(--ed-ink);
-  font-size: 12px;
+  border-radius: 12px;
+  color: #969696;
 }
-.editor-crumb > button { max-width: 100%; }
-.editor-crumb button > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.editor-crumb button > svg { flex-shrink: 0; color: var(--ed-muted); }
-.flask-editor .editor-breadcrumbs button:hover { background: #ffffff09; }
+.flask-editor .app-navigation .editor-video-crumb > button { background: #ffffff0c; color: #eee; }
+.flask-editor .app-navigation .editor-crumb > button[aria-expanded="true"] { background: #ffffff16; color: #fff; }
 .editor-crumb-menu {
   position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
+  top: 0;
+  left: calc(100% + 12px);
   z-index: 20;
-  min-width: 240px;
-  max-width: 360px;
-  max-height: 320px;
+  width: 280px;
+  max-width: calc(100vw - 100px);
+  max-height: min(400px, 70dvh);
   overflow: auto;
   padding: 6px;
   border: 1px solid #ffffff1c;
@@ -136,7 +113,6 @@
   background: #202020;
   box-shadow: 0 12px 40px #0006;
 }
-.editor-scene-crumb .editor-crumb-menu { left: auto; right: 0; }
 .editor-crumb-menu > small {
   display: block;
   padding: 7px 8px;
@@ -158,24 +134,16 @@
 .flask-editor .editor-breadcrumbs .editor-crumb-menu > button:hover { background: #ffffff0a; }
 .editor-crumb-menu > a > span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .editor-crumb-menu > button > span { flex: 1; }
+.editor-crumb-menu > .editor-video-folder { font-size: 10px; color: var(--ed-muted); }
 .editor-crumb-menu time { color: var(--ed-muted); font-size: 10px; }
 .editor-save-status {
-  margin-right: 8px;
-  font-size: 10px;
-  color: var(--ed-muted);
-  white-space: nowrap;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 26px;
 }
-.editor-top-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  flex-shrink: 0;
-}
-.editor-top-actions > a {
-  padding: 5px;
-}
+.editor-save-status > span:first-child { width: 6px; height: 6px; border-radius: 50%; background: #999; }
+.editor-save-status.working > span:first-child { background: #baa4ee; }
 .editor-workspace {
   --timeline-label-width: 112px;
   display: grid;
@@ -245,10 +213,10 @@
   border: 1px solid #ffffff16;
   border-radius: 22px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   overflow: hidden;
 }
-.editor-shell > .editor-workspace {
+.editor-content > .editor-workspace {
   flex: 1;
   min-height: 0;
 }
@@ -1001,18 +969,6 @@
   background: #1c1c1c;
   color: #bcbcbc;
 }
-.flask-editor .editor-share-button {
-  background: linear-gradient(#e4e4e4, #aeaeae);
-  box-shadow: inset 0 1px 1px #ffffff70;
-  color: #181818;
-  border-color: #ffffff25;
-}
-.editor-top-actions > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
 .editor-drawing.is-drawing { cursor: crosshair; }
 .editor-annotation-tools {
   position: absolute;
@@ -1070,10 +1026,7 @@
 @media (max-width: 1100px) {
   .editor-workspace { grid-template-columns: minmax(0, 1fr) 50px 320px; }
   .editor-workspace.panel-collapsed { grid-template-columns: minmax(0, 1fr) 50px; }
-  .editor-top-actions { gap: 5px; }
-  .editor-top-actions > a { display: none; }
   .editor-stage { padding: 12px 18px; }
-  .editor-topbar { gap: 12px; padding: 10px 14px; }
 }
 .scene-mini {
   position: relative;

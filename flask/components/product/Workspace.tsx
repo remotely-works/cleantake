@@ -22,6 +22,7 @@ import { Library, ActivityFeed } from "./library";
 import { Review } from "./review";
 import { SettingsDialog, ShareDialog } from "./settings";
 import { ReviewInbox } from "./review-workflow";
+import { AppNavigation } from "../AppNavigation";
 
 export function Workspace({
   initial,
@@ -46,9 +47,7 @@ export function Workspace({
   const [query, setQuery] = useState("");
   const [storedPins, setStoredPins] = useStoredString("flask-pins", "[]");
   const pins: string[] = JSON.parse(storedPins);
-  const [sidebar, setSidebar] = useState(
-    () => !path.startsWith("/a/") && search.get("review") !== "1",
-  );
+  const [sidebar, setSidebar] = useState(false);
   const [importing, setImporting] = useState<{
     folderId?: string;
     versionOf?: string;
@@ -182,6 +181,16 @@ export function Workspace({
   const folderId = path.startsWith("/f/") ? path.split("/")[2] : undefined;
   return (
     <Context value={context}>
+      <div className="app-navigation-layout">
+      <AppNavigation active={path === "/home" ? "home" : "assets"} actions={<>
+        <button aria-label="Upload media" title="Upload media" onClick={() => openUpload(folderId)}><Icon name="Upload" size={20} /></button>
+        <button aria-label="Settings" title="Settings" onClick={() => context.openSettings("general")}><Icon name="Settings" size={20} /></button>
+      </>}>
+        <div className="app-navigation-context">
+          <button aria-label="Search assets" title="Search assets" onClick={() => setSearchOpen(true)}><Icon name="Search" size={20} /></button>
+          <button aria-label="Workspace menu" title="Workspace menu" aria-pressed={sidebar} onClick={() => setSidebar(!sidebar)}><Icon name="PanelLeft" size={20} /></button>
+        </div>
+      </AppNavigation>
       <div
         className="workspace"
         ref={lifecycle}
@@ -565,6 +574,7 @@ export function Workspace({
             />
           </div>
         )}
+      </div>
       </div>
     </Context>
   );

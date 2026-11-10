@@ -18,7 +18,7 @@ try {
   await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   assert(await page.getByRole("button", { name: "Choose scene: Opening", exact: true }).isVisible());
-  assert.equal(await page.locator(".editor-top-actions .editor-save-status").textContent().then((text) => text.trim()), "● Saved");
+  assert.equal(await page.locator(".app-navigation-actions .editor-save-status").getAttribute("aria-label"), "Saved");
   assert.equal(await page.locator(".editor-center .editor-canvas-tools").count(), 0);
   await page.getByRole("button", { name: "Feedback (0)", exact: true }).click();
   const rail = await page.locator(".editor-panel-rail").boundingBox();

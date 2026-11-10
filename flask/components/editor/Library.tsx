@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AppNavigation } from "../AppNavigation";
 import "./editor.css";
 type Project = {
   id: string;
@@ -37,14 +38,10 @@ export function Library({ projects, folderId }: { projects: Project[]; folderId?
     }
   }
   return (
-    <main className="flask-editor">
+    <main className="flask-editor app-navigation-layout">
+      <AppNavigation active="home" />
+      <div className="app-navigation-content">
       <div className="editor-library">
-        <header>
-          <Link href="/projects" className="editor-brand">
-            clean_video
-          </Link>
-          <Link href="/assets">Uploaded media</Link>
-        </header>
         <header>
           <div>
             {folderId && <Link href="/projects">← Media library</Link>}
@@ -97,6 +94,7 @@ export function Library({ projects, folderId }: { projects: Project[]; folderId?
             {folderId ? "No videos in this folder." : "Create a video, or open a project from the CleanTake CLI."}
           </p>
         )}
+      </div>
       </div>
     </main>
   );

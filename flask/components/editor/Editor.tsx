@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Clock3, Download, Paperclip, History, MessageSquareMore, NotebookPen, Captions, LockKeyhole, ShieldCheck, Sparkles, Mic, PanelRightClose, PanelRightOpen, Pencil, Redo2, Square, X } from "lucide-react";
+import { ArrowUp, Clock3, Copy, Download, FileVideo, Paperclip, History, MessageSquareMore, NotebookPen, Captions, LockKeyhole, ShieldCheck, Share2, Sparkles, Mic, PanelRightClose, PanelRightOpen, Pencil, Redo2, Square, X } from "lucide-react";
 import { Menu, MenuItem } from "../product/ui";
 import { AgentActivity } from "./AgentActivity";
 import { ComparisonPlayer } from "./ComparisonPlayer";
@@ -10,6 +10,7 @@ import { InlineEdit } from "./InlineEdit";
 import { BriefPanel } from "./BriefPanel";
 import { ChatInput } from "./ChatInput";
 import { ChatMessages, type ChatScroll } from "./ChatMessages";
+import { AppNavigation } from "../AppNavigation";
 import { referenceChoices, assetReference, referenceNames } from "./chat-references";
 import { EditorStore } from "./store";
 import { PlaybackToolbar } from "./PlaybackToolbar";
@@ -79,6 +80,7 @@ export function Editor({ initial }: { initial: EditorState }) {
     ? 40 * (Math.max(duration, 160) / 40) ** ((25 - timelineZoom) / 25)
     : 40 / 2 ** ((timelineZoom - 25) / 12.5);
   const edit = store.mode === "edit";
+  const saveStatus = viewingHistory ? "Viewing saved version" : data.busy ? "Clippy is working" : data.run?.status === "awaiting_input" ? "Clippy has a question" : "Saved";
   function openPanel(next: typeof panel) {
     setPanel(next);
     if (next === "history" && data.checkpoints[0]) void store.loadVersionDiff(data.checkpoints[0].id);
@@ -241,42 +243,36 @@ export function Editor({ initial }: { initial: EditorState }) {
   }
   return (
     <div className="flask-editor editor-shell">
-      <header className="editor-topbar">
-        <EditorBreadcrumbs project={data.project} siblings={data.siblings || []}
-          scenes={scenes} scene={scene} onScene={selectScene} />
-        <div className="editor-top-actions">
-          <span className="editor-save-status" role="status">
-            {viewingHistory ? "Viewing saved version" : data.busy
-              ? "● Clippy is working"
-              : data.run?.status === "awaiting_input"
-                ? "Clippy has a question"
-                : "● Saved"}{" "}
-          </span>
-          <button className="editor-share-button" disabled={data.busy || viewingHistory} onClick={() => setSharing(true)}>
-            Share
+      <AppNavigation project={data.project} actions={<>
+          <button aria-label="Share" title="Share" disabled={data.busy || viewingHistory} onClick={() => setSharing(true)}>
+            <Share2 size={20} strokeWidth={1.6} />
           </button>
           <button
-            className="editor-export-button"
+            aria-label="Export" title="Export video"
             disabled={data.busy || viewingHistory}
             onClick={() => void store.act("export")}
           >
-            <Download size={14} /> Export
+            <FileVideo size={21} strokeWidth={1.6} />
           </button>
           {data.export && (
             <>
-              <a href={"/api/editor/projects/" + data.project.id + "/download"}>
-                Download
+              <a aria-label="Download" title="Download video" href={"/api/editor/projects/" + data.project.id + "/download"}>
+                <Download size={20} strokeWidth={1.6} />
               </a>
               <button
                 disabled={data.busy}
+                aria-label="Copy video" title="Copy video"
                 onClick={() => void store.act("clipboard")}
               >
-                Copy video
+                <Copy size={20} strokeWidth={1.6} />
               </button>
             </>
           )}
-        </div>
-      </header>
+          <span className={`editor-save-status ${data.busy ? "working" : ""}`} role="status" aria-label={saveStatus} title={saveStatus}><span aria-hidden="true" /><span className="editor-visually-hidden">{saveStatus}</span></span>
+        </>}>
+        <EditorBreadcrumbs project={data.project} siblings={data.siblings || []} />
+      </AppNavigation>
+      <div className="editor-content">
       {data.busy && (
         <div className="editor-busy">
           <span>
@@ -652,6 +648,7 @@ export function Editor({ initial }: { initial: EditorState }) {
             </div>
           </form>}
         </aside>
+      </div>
       </div>
       {workflowsOpen && <WorkflowsDialog value={data.workflows || { revision: null, items: [] }} onClose={() => setWorkflowsOpen(false)} onSave={async (value) => Boolean(await store.act("workflows", value))} />}
       {sharing && (

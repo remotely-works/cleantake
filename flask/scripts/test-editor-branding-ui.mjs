@@ -37,7 +37,7 @@ try {
   await page.goto("http://127.0.0.1:5292/projects");
   assert.equal((await page.locator(".editor-brand").textContent()).trim(), "clean_video");
   await page.goto("http://127.0.0.1:5292/assets");
-  const wordmark = page.locator(".sidebar-logo .wordmark");
+  const wordmark = page.locator(".app-navigation .editor-brand");
   assert.equal((await wordmark.textContent()).trim(), "clean_video");
   assert.equal(await wordmark.evaluate((node) => getComputedStyle(node).backgroundImage), "none");
   assert.deepEqual(errors, []);

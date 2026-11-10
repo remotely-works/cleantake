@@ -27,6 +27,8 @@ flask/.next/
 flask/.data/
 flask/.env*
 projects/
+!flask/app/projects/
+!flask/app/projects/**
 
 .flask-editor/
 

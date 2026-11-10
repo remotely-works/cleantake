@@ -30,7 +30,7 @@ try {
   const rail = page.getByRole("navigation", { name: "Editor panels" });
   const railLabels = await rail.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
   assert.deepEqual(railLabels.slice(0, 6), ["Clippy", "Version history", "Feedback (0)", "Annotations", "Brief & choices", "Subtitles"]);
-  assert.equal(await page.locator(".editor-top-actions").getByRole("button", { name: "Version history" }).count(), 0);
+  assert.equal(await page.locator(".app-navigation-actions").getByRole("button", { name: "Version history" }).count(), 0);
   assert.equal(await page.getByRole("toolbar").getByRole("button", { name: "Cut at playhead" }).count(), 0);
   await rail.getByRole("button", { name: "Version history", exact: true }).click();
   await page.getByRole("heading", { name: "Versions", exact: true }).waitFor();
@@ -49,8 +49,10 @@ try {
   assert.equal(await rail.getByRole("button", { name: "Cut at playhead", exact: true }).count(), 0);
   const sample = () => page.getByLabel("Current video time", { exact: true }).evaluate((node) => ({ time: Number(node.dataset.seconds), wall: performance.now() }));
   const checkRate = async (rate) => {
-    const first = page.getByRole("button", { name: "First frame", exact: true });
-    if (await first.isEnabled()) await first.click();
+    await play.click();
+    await page.waitForFunction(() => Number(document.querySelector('[aria-label="Current video time"]').dataset.seconds) > 0.05);
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByRole("button", { name: "First frame", exact: true }).click();
     await play.click();
     await page.waitForFunction(() => Number(document.querySelector('[aria-label="Current video time"]').dataset.seconds) > 0.02);
     const start = await sample();
