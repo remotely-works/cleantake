@@ -23,12 +23,12 @@ node_modules/
 video-archive/
 
 node_modules/
-flask/.next/
-flask/.data/
-flask/.env*
+clean_video_editor/.next/
+clean_video_editor/.data/
+clean_video_editor/.env*
 projects/
-!flask/app/projects/
-!flask/app/projects/**
+!clean_video_editor/app/projects/
+!clean_video_editor/app/projects/**
 
 .flask-editor/
 

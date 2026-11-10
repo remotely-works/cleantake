@@ -1,0 +1,82 @@
+{
+  "about": {
+    "title": "A conversation is your edit.",
+    "intro": "clean_video is a video editor built around Clippy. Point to a moment, describe a change, and review the result in the player.",
+    "sections": [
+      {
+        "title": "Work on the video, together",
+        "text": "Keep the player, timeline and conversation in one workspace. Select a scene or a layer, mark a time range, or attach a drawing to show Clippy what you mean."
+      },
+      {
+        "title": "See what changed",
+        "text": "Review source-based changes, compare saved versions, and undo an editing turn from the conversation. Your earlier versions remain available."
+      },
+      {
+        "title": "Keep the creative direction",
+        "text": "Give the video a brief, borrow a brand package, and protect choices such as its aspect ratio. Clippy uses that context when making edits."
+      }
+    ]
+  },
+  "features": {
+    "title": "From feedback to the next cut.",
+    "intro": "The video stays in view. Context, editing and review stay in the conversation.",
+    "sections": [
+      {
+        "title": "Point, tag, ask",
+        "text": "Use @ to reference the video, scenes, layers, transcript quotes, feedback, versions, brief or brand. Use / for actions and saved workflows. Switch between Ask and Edit in the composer."
+      },
+      {
+        "title": "Make a precise edit",
+        "text": "Select an object in the player or an interval on the timeline. Ask Clippy to trim a passage, change a title, adjust captions or create a layer. Follow its activity as it works."
+      },
+      {
+        "title": "Review every revision",
+        "text": "Browse version previews, inspect the change list and compare before and after. Undo a chat turn to return to its starting point and revise the request."
+      },
+      {
+        "title": "Collect useful feedback",
+        "text": "Leave timestamped comments, replies, drawings and voice notes. Add a comment to Clippy\u2019s context or ask it to try a fix without losing the original timestamp."
+      },
+      {
+        "title": "Share the cut",
+        "text": "Create a review link for the current or a pinned version. Choose comment access, a passphrase and an expiration. Render an MP4, then download it or copy it to the clipboard."
+      }
+    ]
+  },
+  "security": {
+    "title": "Your project, with clear boundaries.",
+    "intro": "This installation runs locally. Access and editing controls have different jobs.",
+    "sections": [
+      {
+        "title": "One writer at a time",
+        "text": "The editor locks source mutations during an agent edit, retains checkpoints, and keeps steering and cancellation available. Protected choices are checked around edits."
+      },
+      {
+        "title": "Review links",
+        "text": "Review links can limit commenting, pin a version, require a passphrase and expire. They do not authenticate users of the local owner workspace."
+      },
+      {
+        "title": "Local does not mean every operation is offline",
+        "text": "Clippy uses the configured model service. Optional label suggestions use Jev; configured media generation can use external providers. Shared content is processed according to the feature and provider you use."
+      }
+    ]
+  },
+  "privacy-policy": {
+    "title": "Where the work lives.",
+    "intro": "A guide to this local installation\u2019s data flow.",
+    "sections": [
+      {
+        "title": "Project source and history",
+        "text": "Video source, assets, feedback and editing checkpoints are stored on the machine running the editor. The uploaded-media library stores metadata in PostgreSQL and media on local disk."
+      },
+      {
+        "title": "Model and media services",
+        "text": "Requests and referenced context can be sent to the configured AI service. Automatic feedback labels send comment text to Jev. Voice and media generation use their configured providers."
+      },
+      {
+        "title": "Sharing between machines",
+        "text": "A localhost link opens on the machine where it is clicked. To review on another machine, that machine needs a reachable editor or hosted playback link. Downloaded or recorded copies remain with their recipients."
+      }
+    ]
+  }
+}

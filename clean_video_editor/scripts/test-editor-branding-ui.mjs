@@ -25,6 +25,7 @@ try {
   await input.fill("@clippy /tr");
   await page.getByRole("option", { name: "/trim", exact: true }).click();
   assert.equal(await input.inputValue(), "@clippy /trim @");
+  await page.getByRole("option", { name: "Scenes", exact: true }).click();
   await page.getByRole("option", { name: "Scenes: Opening", exact: true }).click();
   assert.equal(await page.locator(".editor-reference-chip").count(), 2);
   await input.fill("@clippy /comp");
@@ -40,6 +41,22 @@ try {
   const wordmark = page.locator(".app-navigation .editor-brand");
   assert.equal((await wordmark.textContent()).trim(), "clean_video");
   assert.equal(await wordmark.evaluate((node) => getComputedStyle(node).backgroundImage), "none");
+  for (const route of ["/about", "/features", "/security", "/privacy-policy", "/mcp"]) {
+    await page.goto("http://127.0.0.1:5292" + route);
+    const text = await page.locator("body").innerText();
+    assert(text.includes("clean_video"), route);
+    assert(!/flask(?:\.do|_do)?/i.test(text), route + " contains retired branding");
+    await page.getByRole("link", { name: /Open (?:editor|clean_video)/ }).first().waitFor();
+  }
+  for (const route of ["/pricing", "/flask-vs-frame-io"]) {
+    await page.goto("http://127.0.0.1:5292" + route);
+    assert(new URL(page.url()).pathname === "/features");
+  }
+  for (const route of ["/llms.txt", "/llms-full.txt", "/sitemap.xml"]) {
+    const response = await page.request.get("http://127.0.0.1:5292" + route);
+    assert(response.ok());
+    assert(!/flask(?:\.do|_do)?/i.test(await response.text()), route);
+  }
   assert.deepEqual(errors, []);
   console.log("PASS clean_video title/library/editor/uploaded-media branding, Clippy controls, @clippy tagging, commands after agent mentions and legacy-name removal");
 } finally {

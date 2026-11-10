@@ -81,7 +81,7 @@ export async function startRun(project, input) {
     const out = log.openSync(meta(project, "worker.log"), "a");
     const child = spawn(
       process.execPath,
-      [path.join(root, "flask/scripts/editor-worker.mjs"), project.id],
+      [path.join(root, "clean_video_editor/scripts/editor-worker.mjs"), project.id],
       {
         cwd: root,
         detached: true,

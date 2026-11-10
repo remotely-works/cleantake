@@ -32,6 +32,8 @@ export default async function Page({
     const version = current.versions.find((v) => v.id === segments[1]);
     if (version?.workingFile) redirect(version.workingFile.url);
   }
+  const retiredPages = ["pricing", "terms-of-service", "frame-io-alternative", "flask-vs-frame-io", "frame-io-vs-dropbox-replay", "best-video-review-software", "video-collaboration", "ai-video-feedback", "video-review-for-ai-agents", "remotion-hyperframes-video-review", "timestamped-video-feedback"];
+  if (retiredPages.includes(segments.join("/"))) redirect("/features");
   if (Object.keys(marketingContent).includes(segments.join("/")))
     return <Marketing page={segments.join("/")} />;
   if (

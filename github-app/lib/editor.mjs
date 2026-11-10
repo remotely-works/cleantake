@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
-import { acquire, release, listProjects, registerProject, recordExport, uid, now, json, meta } from "../../flask/lib/editor/storage.mjs";
+import { acquire, release, listProjects, registerProject, recordExport, uid, now, json, meta } from "../../clean_video_editor/lib/editor/storage.mjs";
 import { editorLink } from "../editor-link.mjs";
 
 async function matchesRenderedSource(receipt) {

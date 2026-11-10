@@ -150,7 +150,7 @@ try {
       guidanceProposal: { kind: run.command, text: answer.text, choices: answer.choices, revision: current.revision } });
   } else {
     await command("codex", ["login", "status"]);
-    const guide = await readFile(skill + "/references/flask-editor.md", "utf8");
+    const guide = await readFile(skill + "/references/clean-video-editor.md", "utf8");
     const schema = {
       type: "object",
       properties: {

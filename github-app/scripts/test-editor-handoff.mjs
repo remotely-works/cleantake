@@ -8,7 +8,7 @@ import { editorLink, validEditorLink } from "../editor-link.mjs";
 import { VideoJobs } from "../src/jobs.mjs";
 import { videoAPI } from "../src/video-api.mjs";
 import { videoComment } from "../src/github.mjs";
-import { atomic, registry, listProjects, projectsRoot, getProject, checkpoints, meta, json } from "../../flask/lib/editor/storage.mjs";
+import { atomic, registry, listProjects, projectsRoot, getProject, checkpoints, meta, json } from "../../clean_video_editor/lib/editor/storage.mjs";
 
 await mkdir(projectsRoot, { recursive: true });
 const directory = await mkdtemp(join(projectsRoot, "pr-handoff-"));

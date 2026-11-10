@@ -26,7 +26,7 @@ A user can also ask Clippy to generate a video from outside clean_video. Clippy 
 - [x] D03 — HyperFrames 0.9.23 provides modular Studio/player components, element selection, a read-only timeline, and switches for hiding keyframes and audio effects.
 - [x] D04 — Clippy currently opens a complete Studio in a separate working copy and detects changed files before another sealed version. The integrated implementation now observes the shared project and presents live changes in clean_video.
 - [x] D05 — The inspected HyperFrames “Describe a change” flow creates a contextual prompt and copies it to the clipboard. Persistent in-product agent chat and job execution still need integration.
-- [x] D06 — The clickable [editor prototype](../prototypes/agent-editor/index.html) preserves the earlier design exploration. The working application in `flask/` now implements live editing and the project-wide busy state; the prototype is not the implementation.
+- [x] D06 — The clickable [editor prototype](../prototypes/agent-editor/index.html) preserves the earlier design exploration. The working application in `clean_video_editor/` now implements live editing and the project-wide busy state; the prototype is not the implementation.
 
 Evidence: [CleanTake manifest](/Users/jcarbs/Code/cleantake/skills/cleantake/package.json), [curated catalog](/Users/jcarbs/Code/cleantake/skills/cleantake/references/catalog.json), [CleanTake Studio integration](/Users/jcarbs/Code/cleantake/skills/cleantake/scripts/video_project.py:857), [Studio exports](/Users/jcarbs/Code/hyperframes/packages/studio/src/index.ts), [timeline options](/Users/jcarbs/Code/hyperframes/packages/studio/src/player/components/TimelineTypes.ts).
 
@@ -86,7 +86,7 @@ Use a single shared dependency pin and project format so the agent and editor ag
 
 ### Folder and module direction
 
-Prefer one codebase/folder, with the CleanTake repository as the likely home. Use **Clippy** as the agent name and **clean_video** as the editor name. Keep existing storage and integration identifiers compatible. Separate agent and editor modules inside that codebase, not separate competing project copies or engine installations. The editor has been copied into `flask/` in the CleanTake repository; both modules now share the root workspace and runtime pin. The original flask_do checkout is preserved.
+Prefer one codebase/folder, with the CleanTake repository as the likely home. Use **Clippy** as the agent name and **clean_video** as the editor name. Keep existing storage and integration identifiers compatible. Separate agent and editor modules inside that codebase, not separate competing project copies or engine installations. The editor has been copied into `clean_video_editor/` in the CleanTake repository; both modules now share the root workspace and runtime pin. The original flask_do checkout is preserved.
 
 Each video has one shared project directory: composition sources, assets, metadata, checkpoints, and rendered artifacts. Clippy writes the sources; clean_video observes them and refreshes its preview. There is no requirement to upload a newly rendered MP4 back into clean_video after every small edit before the human can see it.
 

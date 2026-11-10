@@ -1,6 +1,6 @@
 # Working on cleantake
 
-This repo ships the CleanTake Claude Code **plugin**, the local Flask editor in `flask/`, and a separate GitHub App prototype in `github-app/`.
+This repo ships the CleanTake Claude Code **plugin**, the local clean_video editor in `clean_video_editor/`, and a separate GitHub App prototype in `github-app/`.
 The plugin and GitHub App have separate runtimes; the app is not part of `/cleantake`.
 
 ```
@@ -169,10 +169,10 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
   Those two weights are all their site publishes. Heavier weights in old PDF layouts are not the brand;
   do not describe SemiBold as a fallback for them, and never extract a subset from the PDF.
 
-## Flask editor
+## clean_video editor
 
-`flask/` is the integrated local Next.js editor copied from flask_do. Root npm workspaces provide the shared HyperFrames 0.9.23 pin. Run `npm run dev` from the repository root; the editor listens on 5292, its media service on 5293, and its PostgreSQL database is `cleantake_flask`.
+`clean_video_editor/` is the integrated local Next.js editor. Root npm workspaces provide the shared HyperFrames 0.9.23 pin. Run `npm run dev` from the repository root; the editor listens on 5292, its media service on 5293, and its PostgreSQL database is `cleantake_flask`.
 
-CleanTake edits the shared project directory; Flask observes valid source updates and presents chat, annotation, layer selection and version history. Do not introduce a second editable timeline or a mandatory Keep/Discard gate. Acquire the project writer lock before every mutation, retain checkpoints, and keep steering/cancel available during agent work. Editor persistence belongs under the configured project and `.flask-editor/`, which stay untracked.
+CleanTake edits the shared project directory; clean_video observes valid source updates and presents chat, annotation, layer selection and version history. Do not introduce a second editable timeline or a mandatory Keep/Discard gate. Acquire the project writer lock before every mutation, retain checkpoints, and keep steering/cancel available during agent work. Editor persistence belongs under the configured project and `.flask-editor/`, which stay untracked.
 
-Use `npm run test:editor`, `node flask/scripts/test-editor-ui.mjs`, and the Flask typecheck/build scripts to verify changes. Video production remains under `skills/cleantake/`; use the workspace-aware dependency resolver so standalone plugin installs still work. The full Studio remains available with `video_project.py studio --legacy-studio`; normal local handoff opens Flask.
+Use `npm run test:editor`, `node clean_video_editor/scripts/test-editor-ui.mjs`, and the clean_video typecheck/build scripts to verify changes. Video production remains under `skills/cleantake/`; use the workspace-aware dependency resolver so standalone plugin installs still work. The full Studio remains available with `video_project.py studio --legacy-studio`; normal local handoff opens clean_video.

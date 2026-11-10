@@ -3347,31 +3347,12 @@ small,
   }
 }
 .wordmark {
-  background: url("/flask.svg") no-repeat left center/contain;
   display: inline-block;
-  width: 48px;
-  height: 17px;
-  font-size: 0 !important;
-  line-height: 0;
-  letter-spacing: 0;
-  color: transparent !important;
+  font: 600 18px/1 var(--font-sans, Arial, sans-serif);
+  letter-spacing: -0.8px;
   flex-shrink: 0;
 }
-.sidebar-logo .wordmark {
-  width: 42px;
-  height: 14px;
-}
-.marketing-nav .wordmark {
-  margin-left: 8px;
-}
-.demo-chrome .wordmark {
-  width: 32px;
-  height: 12px;
-}
-.marketing-footer .wordmark {
-  width: 66px;
-  height: 23px;
-}
+
 .audio-waveform {
   display: flex;
   align-items: center;
@@ -3428,14 +3409,4 @@ small,
 }
 .record-active {
   font-variant-numeric: tabular-nums;
-}
-
-.wordmark.clean-video-wordmark {
-  background: none;
-  width: auto;
-  height: auto;
-  font: 600 18px/1 var(--font-sans, Arial, sans-serif);
-  font-size: 18px !important;
-  letter-spacing: -0.8px;
-  color: inherit !important;
 }

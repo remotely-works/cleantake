@@ -15,11 +15,11 @@ The repository contains the **CleanTake** plugin and **clean_video**, the local 
 
 ```sh
 npm install
-npm --workspace flask-review-clone run db:migrate
+npm --workspace clean-video-editor run db:migrate
 npm run dev
 ```
 
-Open `http://127.0.0.1:5292/projects`. clean_video uses a separate `cleantake_flask` PostgreSQL database and port 5293 for its native media service. Existing Flask installations on port 5192 are unaffected.
+Open `http://127.0.0.1:5292/projects`. clean_video uses a separate `cleantake_flask` PostgreSQL database and port 5293 for its native media service.
 
 Use the header breadcrumbs to browse project folders, switch videos, or select a scene. Select an element, annotate a frame, and talk to Clippy in the right-hand panel. Drag timeline clips between lanes or trim their edges; edits update the shared sources and retain checkpoints. During a run the shared project is locked against competing edits, while playback and chat remain available. Valid edits appear live; completed edits are checkpointed. History supports comparison and restore. Exports can be downloaded or copied as an actual video file to the macOS clipboard.
 
