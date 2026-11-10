@@ -41,7 +41,7 @@ try {
   await page.getByRole("button", { name: "Remove reference: logo.svg", exact: true }).click();
   await input.fill("@");
   const menu = page.getByRole("listbox", { name: "Project references", exact: true });
-  assert.deepEqual(await menu.locator(":scope > div > small").allTextContents(), ["Assets", "Annotations", "Versions", "Scenes", "Layers"]);
+  assert.deepEqual(await menu.locator(":scope > div > small").allTextContents(), ["In view", "Assets", "Annotations", "Versions", "Scenes", "Layers"]);
   await input.press("Escape");
   assert.equal(await menu.count(), 0);
   await input.fill("Apply ");

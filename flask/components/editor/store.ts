@@ -1,16 +1,108 @@
-import type { EditorState, Selection, Stroke } from "./types";
+import type { EditorState, Selection, Stroke, ViewSnapshot, VersionDiff } from "./types";
 export class EditorStore {
   data: EditorState;
   listeners = new Set<() => void>();
   timer: ReturnType<typeof setInterval> | null = null;
   iframe: HTMLIFrameElement | null = null;
-  comparison: HTMLIFrameElement | null = null;
+  versionDiffs = new Map<string, VersionDiff>();
+  diffRequests = new Map<string, Promise<VersionDiff | null>>();
+  review: { diff: VersionDiff; changeId: string; side: "before" | "after" } | null = null;
+  private reviewRequest = 0;
+  get reviewChange() { return this.review?.diff.changes.find((item) => item.id === this.review?.changeId); }
+  get reviewTarget() { return this.reviewChange?.[this.review?.side || "after"]; }
+  async loadVersionDiff(id: string): Promise<VersionDiff | null> {
+    if (this.versionDiffs.has(id)) return this.versionDiffs.get(id)!;
+    if (this.diffRequests.has(id)) return this.diffRequests.get(id)!;
+    const request = (async () => {
+      try {
+        const response = await fetch(`/api/editor/projects/${this.data.project.id}/checkpoints/${id}/changes`);
+        const diff = await response.json();
+        if (!response.ok) throw new Error(diff.error || "Could not compare versions");
+        this.versionDiffs.set(id, diff);
+        return diff;
+      } catch (error) { this.setError(String(error)); return null; }
+      finally { this.diffRequests.delete(id); this.emit(); }
+    })();
+    this.diffRequests.set(id, request);
+    this.emit();
+    return request;
+  }
+  async reviewVersion(id: string, changeId?: string) {
+    const request = ++this.reviewRequest;
+    const diff = await this.loadVersionDiff(id);
+    if (!diff || request !== this.reviewRequest) return;
+    const change = diff.changes.find((item) => item.id === changeId) || diff.changes.find((item) => item.kind !== "file") || diff.changes[0];
+    this.review = { diff, changeId: change?.id || "", side: change?.status === "removed" ? "before" : "after" };
+    const target = this.reviewTarget;
+    const durationChange = change?.properties.some((item) => item.property === "data-duration") && !change.properties.some((item) => item.property === "text" || item.property.startsWith("style:") || item.property.startsWith("css:") || item.property.startsWith("animation:"));
+    const offset = durationChange ? Math.max(0, Math.min(change?.before?.duration || 0, change?.after?.duration || 0) - 1 / 30) : Math.min(.35, (target?.duration || 0) / 2);
+    await this.viewCheckpoint(this.review.side === "before" ? diff.beforeId : diff.afterId, { review: true, time: (target?.start || 0) + offset });
+  }
+  async setReviewSide(side: "before" | "after") {
+    if (!this.review || side === this.review.side) return;
+    const previous = this.reviewTarget;
+    let offset = Math.max(0, this.time - (previous?.start || 0));
+    this.review = { ...this.review, side };
+    const target = this.reviewTarget;
+    if (previous && target && ["audio", "video"].includes(target.tag || "") && previous.mediaSource === target.mediaSource)
+      offset = ((previous.mediaStart || 0) + offset * (previous.playbackRate || 1) - (target.mediaStart || 0)) / (target.playbackRate || 1);
+    const time = target ? target.start + Math.max(0, Math.min(offset, Math.max(0, target.duration - 1 / 30))) : this.time;
+    await this.viewCheckpoint(side === "before" ? this.review.diff.beforeId : this.review.diff.afterId, { review: true, time });
+  }
+  highlightReview() {
+    this.command("review-highlight", { selector: this.reviewTarget?.selector || null, start: this.reviewTarget?.start || 0, duration: this.reviewTarget?.duration || 0, status: this.reviewChange?.status || "modified" });
+  }
   selection: Selection | null = null;
+  selectionRange: { start: number; end: number } | null = null;
+  inlineEditing = false;
+  hoveredId: string | null = null;
+  configureSelection() {
+    const elements = (this.preview.elements || []).map((item) => ({ ...item, kind: "layer" }));
+    const scenes = (this.preview.scenes || []).map((item) => ({ ...item, kind: "scene", id: `scene:${item.id}`, sceneId: item.id, selector: `[data-composition-id="${item.id}"]` }));
+    this.command("selection-context", { candidates: [...scenes, ...elements], enabled: !this.data.busy && !this.review });
+  }
+  setRange(start: number, end: number) {
+    this.selectionRange = { start, end };
+    this.inlineEditing = true;
+    this.seek(start);
+  }
+  clearRange() { this.selectionRange = null; if (!this.selection) this.inlineEditing = false; this.emit(); }
+  closeInline() {
+    this.inlineEditing = false;
+    this.setSelection(null);
+  }
+  viewSnapshot: ViewSnapshot | null = null;
+  private inspectionId = 0;
+  private inspectedFrame = "";
+  private inspectedAt = 0;
+  private inspectionWaiters = new Map<number, (snapshot: ViewSnapshot) => void>();
+  inspectView(force = false) {
+    const frame = `${this.preview.revision}:${Math.round(this.time * 30)}`;
+    const now = performance.now();
+    if (!force && (frame === this.inspectedFrame || now - this.inspectedAt < 150)) return;
+    this.inspectedFrame = frame;
+    this.inspectedAt = now;
+    const requestId = ++this.inspectionId;
+    this.command("inspect-view", { requestId, revision: this.preview.revision, time: this.time,
+      candidates: (this.preview.elements || []).map(({ id, selector, tag, start, duration }) => ({ id, selector, tag, start, duration })) });
+    return requestId;
+  }
+  readViewContext(): Promise<ViewSnapshot> {
+    this.command("pause");
+    this.playing = false;
+    const requestId = this.inspectView(true);
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => { this.inspectionWaiters.delete(requestId!); reject(new Error("Could not read the current frame. Try again.")); }, 2000);
+      this.inspectionWaiters.set(requestId!, (snapshot) => { clearTimeout(timeout); resolve(snapshot); });
+    });
+  }
   viewedCheckpoint: string | null = null;
   viewedPreview: EditorState["preview"] | null = null;
   private viewRequest = 0;
+  private pendingViewTime: number | null = null;
   get preview() { return this.viewedPreview || this.data.preview; }
-  async viewCheckpoint(id: string | null) {
+  async viewCheckpoint(id: string | null, options?: { review?: boolean; time: number }) {
+    if (!options?.review) { this.review = null; this.reviewRequest++; }
     const request = ++this.viewRequest;
     this.command("pause");
     this.playing = false;
@@ -19,10 +111,15 @@ export class EditorStore {
       const preview = response ? await response.json() : null;
       if (request !== this.viewRequest) return;
       if (response && !response.ok) throw new Error(preview.error || "Could not open version");
+      const sameFrame = this.viewedCheckpoint === id;
       this.viewedCheckpoint = id;
       this.viewedPreview = preview;
       this.selection = null;
-      this.time = 0;
+      this.inlineEditing = false;
+      this.selectionRange = null;
+      this.time = Math.min(options?.time || 0, Math.max(0, (this.preview.duration || 0) - 1 / 30));
+      this.pendingViewTime = this.time;
+      if (sameFrame) { this.command("seek", { time: this.time }); this.highlightReview(); }
       this.emit();
     } catch (error) { if (request === this.viewRequest) this.setError(String(error)); }
   }
@@ -42,9 +139,6 @@ export class EditorStore {
   setFrame(node: HTMLIFrameElement | null) {
     this.iframe = node;
   }
-  setComparison(node: HTMLIFrameElement | null) {
-    this.comparison = node;
-  }
   setError(value: string) {
     this.error = value;
     this.emit();
@@ -55,6 +149,8 @@ export class EditorStore {
   }
   setSelection(value: Selection | null) {
     this.selection = value;
+    if (!value) { this.inlineEditing = false; this.selectionRange = null; }
+    this.command("select", { selector: value?.selector || null });
     this.emit();
   }
   togglePlayback() {
@@ -107,6 +203,8 @@ export class EditorStore {
       event.source !== this.iframe?.contentWindow
     )
       return;
+    const frameUrl = new URL(this.iframe!.contentWindow!.location.href);
+    if (this.viewedCheckpoint ? frameUrl.searchParams.get("checkpoint") !== this.viewedCheckpoint : frameUrl.searchParams.get("v") !== this.data.preview.revision) return;
     if (
       event.data?.source === "hf-preview" &&
       event.data?.type === "timeline"
@@ -166,23 +264,55 @@ export class EditorStore {
         this.resolvedPreview = resolved;
         this.data = { ...this.data, preview: resolved };
       }
+      this.inspectView(true);
+      this.configureSelection();
       this.emit();
       return;
     }
     if (event.data?.source === "hf-preview" && event.data?.type === "state") {
+      if (this.pendingViewTime !== null) {
+        if (Math.abs(event.data.currentTime - this.pendingViewTime) > 1 / 30) return;
+        this.pendingViewTime = null;
+      }
       this.time = event.data.currentTime;
       this.playing = event.data.isPlaying;
+      this.inspectView();
       this.emit();
       return;
     }
     if (event.data?.source === "hf-preview" && event.data?.type === "ready") {
       this.command("set-playback-rate", { playbackRate: this.playbackRate });
+      this.command("seek", { time: this.pendingViewTime ?? this.time });
+      this.highlightReview();
+      this.configureSelection();
       return;
     }
+    if (event.data?.source === "hf-preview" && event.data?.type === "assets-ready") { this.inspectView(true); this.configureSelection(); }
     if (!event.data?.flask) return;
     const { type } = event.data;
+    if (type === "view-context") {
+      const snapshot = { revision: event.data.revision, time: event.data.time, elements: event.data.elements } as ViewSnapshot;
+      if (snapshot.revision === this.preview.revision) this.viewSnapshot = snapshot;
+      const waiter = this.inspectionWaiters.get(event.data.requestId);
+      if (waiter) { this.inspectionWaiters.delete(event.data.requestId); waiter(snapshot); }
+      this.emit();
+      return;
+    }
     if (type === "selection") {
+      if (this.data.busy || this.review) return;
       this.selection = event.data.selection;
+      this.selectionRange = null;
+      this.inlineEditing = Boolean(this.selection && event.data.user && !this.viewedCheckpoint && this.mode === "edit");
+      this.command("pause");
+      this.playing = false;
+      this.emit();
+    }
+    if (type === "selection-geometry" && this.selection && this.selection.id === event.data.id) {
+      this.selection = { ...this.selection, box: event.data.box };
+      this.emit();
+    }
+    if (type === "selection-hover" && this.hoveredId !== event.data.id) {
+      this.hoveredId = event.data.id;
       this.emit();
     }
     if (type === "time") {
@@ -190,13 +320,14 @@ export class EditorStore {
       this.playing = event.data.playing;
       this.emit();
     }
-    if (type === "ready")
-      this.command("seek", {
-        time: Math.min(this.time, this.preview.duration || 0),
-      });
+    if (type === "ready") {
+      this.command("seek", { time: Math.min(this.pendingViewTime ?? this.time, this.preview.duration || 0) });
+      this.highlightReview();
+      this.configureSelection();
+    }
   };
   command(type: string, extra: Record<string, unknown> = {}) {
-    for (const frame of [this.iframe, this.comparison])
+    for (const frame of [this.iframe])
       frame?.contentWindow?.postMessage(
         ["play", "pause", "seek", "set-playback-rate"].includes(type)
           ? {
@@ -223,9 +354,15 @@ export class EditorStore {
     this.command("seek", { time });
     this.emit();
   }
-  select(selection: Selection) {
+  select(selection: Selection, inline = false) {
+    this.selectionRange = null;
+    this.inlineEditing = inline;
+    if (selection.start !== undefined && (!inline || this.time < selection.start || this.time >= selection.start + (selection.duration || 0)))
+      this.seek(selection.start + (inline ? Math.min(.1, (selection.duration || 0) / 2) : 0));
     this.selection = { ...selection, time: this.time };
-    if (selection.start !== undefined) this.seek(selection.start);
+    this.command("pause");
+    this.playing = false;
+    this.configureSelection();
     this.command("select", { selector: selection.selector });
     this.emit();
   }
@@ -244,6 +381,7 @@ export class EditorStore {
         this.resolvedPreview.revision === this.data.preview.revision
       )
         this.data = { ...this.data, preview: this.resolvedPreview };
+      this.configureSelection();
       this.emit();
     } catch (error) {
       this.error = String(error);

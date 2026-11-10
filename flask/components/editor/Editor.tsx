@@ -1,10 +1,18 @@
 "use client";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Clock3, Download, Paperclip, History, MessageSquareMore, NotebookPen, Sparkles, Mic, PanelRightClose, PanelRightOpen, Pencil, Square, X } from "lucide-react";
+import { ArrowUp, Clock3, Download, Paperclip, History, MessageSquareMore, NotebookPen, Captions, LockKeyhole, ShieldCheck, Sparkles, Mic, PanelRightClose, PanelRightOpen, Pencil, Square, X } from "lucide-react";
+import { Menu, MenuItem } from "../product/ui";
+import { AgentActivity } from "./AgentActivity";
+import { ComparisonPlayer } from "./ComparisonPlayer";
+import { WorkflowsDialog } from "./WorkflowsDialog";
+import { SubtitlesPanel } from "./SubtitlesPanel";
+import { InlineEdit } from "./InlineEdit";
+import { BriefPanel } from "./BriefPanel";
 import { ChatInput } from "./ChatInput";
 import { referenceChoices, assetReference, referenceNames } from "./chat-references";
 import { EditorStore } from "./store";
 import { PlaybackToolbar } from "./PlaybackToolbar";
+import { VersionReview } from "./VersionReview";
 import { VersionHistory } from "./VersionHistory";
 import { Timeline } from "./Timeline";
 import { EditorBreadcrumbs } from "./EditorBreadcrumbs";
@@ -26,14 +34,17 @@ export function Editor({ initial }: { initial: EditorState }) {
   const data = store.data;
   const preview = store.preview;
   const viewingHistory = Boolean(store.viewedCheckpoint);
-  const [panel, setPanel] = useState<"chat" | "history" | "feedback" | "annotations" | null>("chat");
+  const [panel, setPanel] = useState<"chat" | "history" | "feedback" | "annotations" | "brief" | "subtitles" | null>("chat");
+  const [choiceEditor, setChoiceEditor] = useState<{ id: string; nonce: number } | null>(null);
+  const [chatMode, setChatMode] = useState<"edit" | "ask">("edit");
+  const [workflowsOpen, setWorkflowsOpen] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [compare, setCompare] = useState("");
   const [sharing, setSharing] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
   const [references, setReferences] = useState<ChatReference[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [rangeEnd, setRangeEnd] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  const range = store.selectionRange;
   const [drawing, setDrawing] = useState(false);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [zoom, setZoom] = useState(1);
@@ -46,8 +57,14 @@ export function Editor({ initial }: { initial: EditorState }) {
   const panAnchor = useRef<{ x: number; y: number } | null>(null);
   const recordingChunks = useRef<Blob[]>([]);
   const upload = useRef<HTMLInputElement>(null);
-  const choices = referenceChoices(data);
+  const choices = referenceChoices({ ...data, preview });
   const usedReferences = references.filter((reference) => prompt.includes(reference.token));
+  const snapshot = store.viewSnapshot?.revision === preview.revision ? store.viewSnapshot : null;
+  const contextScene = snapshot && preview.scenes?.find((item) => snapshot.time >= item.start && snapshot.time < item.start + item.duration);
+  const visibleReferences = [
+    ...(contextScene ? [`scene:${contextScene.id}`] : []),
+    ...(snapshot?.elements.map((item) => `layer:${item.id}`) || []),
+  ];
   const scenes = preview.scenes || [];
   const scene =
     scenes.find(
@@ -61,6 +78,7 @@ export function Editor({ initial }: { initial: EditorState }) {
   const edit = store.mode === "edit";
   function openPanel(next: typeof panel) {
     setPanel(next);
+    if (next === "history" && data.checkpoints[0]) void store.loadVersionDiff(data.checkpoints[0].id);
     if (next === "chat" || next === "feedback") store.setMode(next === "chat" ? "edit" : "feedback");
   }
   const unresolved = data.messages.filter(
@@ -73,34 +91,43 @@ export function Editor({ initial }: { initial: EditorState }) {
   const visible = edit
     ? data.messages.filter((m) => ["user", "assistant"].includes(m.role))
     : unresolved;
-  async function submit() {
-    if (edit && viewingHistory) return;
-    if (!prompt.trim() && !recording) return;
-    const selection = {
-      ...store.selection,
-      name: store.selection?.name || "Whole video",
-      time: store.time,
-      ...(rangeEnd ? { end: Number(rangeEnd) } : {}),
-    };
-    const body = {
-      text: prompt.trim(),
-      selection,
-      strokes,
-      recording,
-      replyTo,
-      references: usedReferences,
-    };
-    const result = await store.act(
-      edit ? (data.busy ? "steer" : "run") : "comments",
-      body,
-    );
-    if (result) {
-      setPrompt("");
-      setReferences([]);
-      changeStrokes([]);
-      setRecording(null);
-      setReplyTo(null);
+  async function submit(text = prompt, inline = false): Promise<boolean> {
+    if ((edit && viewingHistory) || preparing || (!text.trim() && !recording)) return false;
+    if (!inline && text.trim() === "/workflows") { setPrompt(""); setWorkflowsOpen(true); return true; }
+    if (!inline && /^\/compare(?:\s|$)/.test(text.trim())) {
+      const result = await store.act("compare", { text, references: usedReferences });
+      if (result) { setPrompt(""); setReferences([]); }
+      return Boolean(result);
     }
+    const selected = store.selection;
+    const selectedRange = store.selectionRange;
+    setPreparing(true);
+    try {
+      const snapshot = await store.readViewContext();
+      const visibleScene = snapshot && preview.scenes?.find((item) => snapshot.time >= item.start && snapshot.time < item.start + item.duration);
+      const selection = {
+        ...selected,
+        name: selected?.name || (selectedRange ? "Selected range" : "Whole video"),
+        time: selectedRange?.start ?? snapshot?.time ?? store.time,
+        ...(selectedRange ? { end: selectedRange.end } : {}),
+      };
+      const viewContext = snapshot && {
+        ...snapshot,
+        sceneId: visibleScene?.id,
+      };
+      const targetReference = inline && selected ? choices.find((choice) => choice.kind === "layer" && choice.id === selected.id || choice.kind === "scene" && `scene:${choice.id}` === selected.id) : null;
+      const body = { text: text.trim(), mode: inline ? "edit" : chatMode, selection, strokes: inline ? [] : strokes, recording: inline ? null : recording, replyTo: inline ? null : replyTo, viewContext,
+        references: inline ? targetReference ? [targetReference] : [] : usedReferences,
+      };
+      const result = await store.act(edit ? (data.busy ? "steer" : "run") : "comments", body);
+      if (result) {
+        if (!inline) { setPrompt(""); setReferences([]); changeStrokes([]); setRecording(null); setReplyTo(null); }
+        else { store.closeInline(); openPanel("chat"); }
+        store.clearRange();
+      }
+      return Boolean(result);
+    } catch (error) { store.setError(String(error)); return false; }
+    finally { setPreparing(false); }
   }
   function frame(node: HTMLIFrameElement | null) {
     store.setFrame(node);
@@ -153,16 +180,18 @@ export function Editor({ initial }: { initial: EditorState }) {
     store.setReviewStrokes(next);
   }
   function selectElement(el: ElementInfo) {
-    store.select(el);
+    store.select(el, !viewingHistory && edit);
   }
-  function selectScene(item: NonNullable<EditorState["preview"]["scenes"]>[number]) {
+  function selectScene(item: NonNullable<EditorState["preview"]["scenes"]>[number], inline = false) {
     store.select({
       id: "scene:" + item.id,
+      kind: "scene",
+      duration: item.duration,
       name: item.name,
       sceneId: item.id,
       start: item.start,
       selector: '[data-composition-id="' + item.id + '"]',
-    });
+    }, inline);
   }
   async function createShare(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -235,6 +264,8 @@ export function Editor({ initial }: { initial: EditorState }) {
             ["history", "Version history", History],
             ["feedback", `Feedback (${unresolved.length})`, MessageSquareMore],
             ["annotations", "Annotations", NotebookPen],
+            ["brief", "Brief & choices", ShieldCheck],
+            ["subtitles", "Subtitles", Captions],
           ] as const).map(([id, label, Icon]) => (
               <button key={id} className={panel === id ? "active" : ""}
                 aria-label={label} title={label} aria-pressed={panel === id}
@@ -280,7 +311,7 @@ export function Editor({ initial }: { initial: EditorState }) {
             onPointerUp={() => (panAnchor.current = null)}
             onPointerCancel={() => (panAnchor.current = null)}
           >
-            {viewingHistory && <div className="editor-viewing-version">Saved version<button onClick={() => void store.viewCheckpoint(null)}>Back to current</button></div>}
+            {viewingHistory && !store.review && <div className="editor-viewing-version">Saved version<button onClick={() => void store.viewCheckpoint(null)}>Back to current</button></div>}
             <AnnotatedPreview
               drawing={drawing} disabled={data.busy} strokes={strokes} onChange={changeStrokes}
               onDrawingChange={(next) => {
@@ -297,29 +328,18 @@ export function Editor({ initial }: { initial: EditorState }) {
                 ref={frame}
                 title="Live video preview"
                 allow="autoplay; fullscreen"
-                src={`/api/editor/projects/${data.project.id}/preview?${store.viewedCheckpoint ? "checkpoint=" + store.viewedCheckpoint : "v=" + preview.revision}`}
+                src={`/api/editor/projects/${data.project.id}/preview?${store.viewedCheckpoint ? "checkpoint=" + store.viewedCheckpoint : "v=" + preview.revision}&bridge=4`}
                 onLoad={() => store.command("seek", { time: store.time })}
               />
             </AnnotatedPreview>
-
+            {store.inlineEditing && edit && !viewingHistory && !drawing && <InlineEdit key={store.selection?.id || "range"}
+              selection={store.selection} sceneName={preview.scenes?.find((item) => item.id === store.selection?.sceneId)?.name} range={range} frame={store.iframe}
+              disabled={data.busy || preparing} onSubmit={(text) => submit(text, true)} onClose={() => store.closeInline()} />}
           </div>
-          {compare && (
-            <div className="editor-comparison">
-              <header>
-                Before · saved version
-                <button onClick={() => setCompare("")}>Close comparison</button>
-              </header>
-              <iframe
-                title="Before version"
-                src={
-                  "/api/editor/projects/" +
-                  data.project.id +
-                  "/preview?checkpoint=" +
-                  compare
-                }
-              />
-            </div>
-          )}
+          {store.review && <VersionReview diff={store.review.diff} change={store.reviewChange} side={store.review.side}
+            beforeNumber={data.checkpoints.length - data.checkpoints.findIndex((item) => item.id === store.review!.diff.beforeId)}
+            afterNumber={data.checkpoints.length - data.checkpoints.findIndex((item) => item.id === store.review!.diff.afterId)}
+            onSide={(side) => void store.setReviewSide(side)} onClose={() => void store.viewCheckpoint(null)} />}
           <PlaybackToolbar time={store.time} duration={duration} playing={store.playing}
             zoom={zoom} timelineZoom={timelineZoom} timelineSeconds={timelineSeconds} playbackRate={store.playbackRate}
             onSeek={(time) => store.seek(time)} onPlay={() => store.togglePlayback()}
@@ -327,7 +347,7 @@ export function Editor({ initial }: { initial: EditorState }) {
             onZoom={(value) => { setZoom(value); setPan({ x: 0, y: 0 }); }}
             onTimelineZoom={setTimelineZoom} />
         </main>
-        <div className={`editor-feedback-overlay ${panel === "annotations" ? "docked" : ""}`}>
+        <div className={`editor-feedback-overlay ${panel === "annotations" ? "docked" : ""}`} hidden={Boolean(store.review || store.inlineEditing && edit && !drawing)}>
           <FeedbackComposer docked={panel === "annotations"} onDockChange={(next) => openPanel(next ? "annotations" : null)} store={store} strokes={strokes} replyTo={feedbackReplyTo}
             onSubmitted={() => { changeStrokes([]); setFeedbackReplyTo(null); setDrawing(false); openPanel("feedback"); }} />
         </div>
@@ -338,15 +358,19 @@ export function Editor({ initial }: { initial: EditorState }) {
           time={store.time}
           visibleSeconds={timelineSeconds}
           selectedId={store.selection?.id}
+          changes={store.review?.diff.changes.flatMap((change) => {
+            const target = change[store.review!.side];
+            return target ? [{ id: target.id, kind: target.kind, status: change.status, active: change.id === store.review!.changeId }] : [];
+          })}
           sceneId={scene?.id}
-          rangeEnd={rangeEnd ? Number(rangeEnd) : undefined}
+          hoveredId={store.hoveredId}
+          rangeStart={range?.start}
+          rangeEnd={range?.end}
           busy={data.busy || viewingHistory}
           onSeek={(time) => store.seek(time)}
-          onRange={(start, end) => {
-            store.seek(start);
-            setRangeEnd(end.toFixed(2));
-          }}
-          onScene={selectScene}
+          onRange={(start, end) => store.setRange(start, end)}
+          onClearRange={() => store.clearRange()}
+          onScene={(item) => selectScene(item, !viewingHistory && edit)}
           onElement={selectElement}
           onEdit={async (element, change) => {
             const result = await store.act("timeline", { id: element.id, revision: preview.revision, ...change });
@@ -357,8 +381,21 @@ export function Editor({ initial }: { initial: EditorState }) {
           <VersionHistory projectId={data.project.id} versions={data.checkpoints} messages={data.messages}
             currentId={data.current?.id} selectedId={store.viewedCheckpoint} busy={data.busy}
             onSelect={(id) => { void store.viewCheckpoint(id); changeStrokes([]); }}
-            onCompare={setCompare}
+            diffs={store.versionDiffs} loading={store.diffRequests}
+            review={store.review ? { versionId: store.review.diff.afterId, changeId: store.review.changeId } : undefined}
+            onLoadChanges={(id) => void store.loadVersionDiff(id)}
+            onCompare={(id, changeId) => { changeStrokes([]); void store.reviewVersion(id, changeId); }}
+            onChatCompare={async (id) => { if (await store.act("compare", { ids: [id, data.current?.id] })) openPanel("chat"); }}
             onRestore={async (id) => { if (await store.act("restore", { id })) await store.viewCheckpoint(null); }} />
+        </div>
+        <div className="editor-version-panel" hidden={panel !== "brief"}>
+          <BriefPanel key={`${choiceEditor?.id || "overview"}:${choiceEditor?.nonce || 0}`} brief={data.brief || { revision: null, text: "", choices: [] }} preview={data.preview} disabled={data.busy || viewingHistory} initialChoiceId={choiceEditor?.id}
+            onSave={async (input) => Boolean(await store.act("brief", input))} />
+        </div>
+        <div className="editor-version-panel" hidden={panel !== "subtitles"}>
+          <SubtitlesPanel preview={preview} disabled={data.busy || viewingHistory}
+            onVisibility={(enabled) => store.act("subtitle-visibility", { revision: preview.revision, enabled })}
+            onAgentEdit={async (text) => { openPanel("chat"); return await store.act("run", { text }); }} />
         </div>
         <aside className="editor-right" hidden={panel !== "chat" && panel !== "feedback"}>
           <div className="editor-panel-title">
@@ -408,11 +445,7 @@ export function Editor({ initial }: { initial: EditorState }) {
                             c.signature?.startsWith(entry.revision!),
                           );
                           if (previous) {
-                            setCompare(previous.id);
-                            store.setError(
-                              "This comment belongs to the earlier version shown for comparison.",
-                            );
-                            store.emit();
+                            void store.viewCheckpoint(previous.id, { time: entry.selection?.time || 0 });
                           }
                         } else if (entry.selection)
                           store.select(entry.selection);
@@ -426,14 +459,23 @@ export function Editor({ initial }: { initial: EditorState }) {
                         : ""}
                     </button>
                   )}
-                  {entry.role === "comment" ? <Markdown text={entry.text || ""} /> : <p>{entry.text}</p>}
+                  {entry.role === "comment" ? <Markdown text={entry.text || ""} /> : entry.text ? <p>{entry.text}</p> : null}
+                  {entry.comparison && <ComparisonPlayer projectId={data.project.id} versions={entry.comparison} />}
+                  {entry.role === "user" && entry.runId && !visible.slice(visible.indexOf(entry) + 1).some((later) => later.role === "user" && later.runId === entry.runId) && <AgentActivity entries={data.messages} runId={entry.runId} versions={data.checkpoints} busy={data.busy && data.run?.id === entry.runId} onReview={(id) => { openPanel("history"); void store.loadVersionDiff(id); }} />}
                   {entry.tags && entry.tags.length > 0 && <div className="editor-feedback-tags">{entry.tags.map((id) => {
                     const label = defaultLabels.find((item) => item.id === id);
                     return label ? <span key={id} style={{ color: label.color }}>{label.name}</span> : null;
                   })}</div>}
                   {entry.visuals?.map((visual) => <video key={visual.file.key} className="editor-feedback-video" controls src={visual.file.url} />)}
                   {entry.attachments?.map((file) => <a key={file.key} href={file.url} target="_blank" rel="noreferrer">{file.name}</a>)}
-                  {entry.references && entry.references.length > 0 && <div className="editor-message-references">{entry.references.map((reference) => <span key={`${reference.kind}:${reference.id}`} title={`${referenceNames[reference.kind]}: ${reference.label}`}>{reference.label}</span>)}</div>}
+                  {entry.references && entry.references.length > 0 && <div className="editor-message-references">{entry.references.map((reference) => <button type="button" key={`${reference.kind}:${reference.id}`} title={`${referenceNames[reference.kind]}: ${reference.label}`} onClick={() => { const quote = data.transcripts?.find((item) => item.id === reference.id); if (reference.kind === "transcript" && quote?.start !== null && quote?.start !== undefined) { store.command("pause"); store.seek(quote.start); } }}>{reference.kind === "transcript" ? "“" + reference.label + "”" : reference.label}</button>)}</div>}
+                  {entry.conflicts && <div className="editor-choice-conflicts">
+                    {entry.conflicts.map((conflict) => <div key={conflict.choiceId}>
+                      <strong><LockKeyhole size={12} />{conflict.text}</strong><p>{conflict.reason}</p>
+                      <button disabled={data.busy} onClick={() => { setChoiceEditor((current) => ({ id: conflict.choiceId, nonce: (current?.nonce || 0) + 1 })); openPanel("brief"); }}><Pencil size={12} /> Edit choice</button>
+                    </div>)}
+                    {entry.retryText && <button disabled={data.busy} onClick={() => { openPanel("chat"); setPrompt(entry.retryText!); }}>Retry request</button>}
+                  </div>}
                   {entry.options?.map((option) => (
                     <button
                       key={option.id}
@@ -538,12 +580,16 @@ export function Editor({ initial }: { initial: EditorState }) {
                 </button>
               </small>
             )}
-            <ChatInput value={prompt} references={usedReferences} choices={choices}
+            <ChatInput onReference={(reference) => { const quote = data.transcripts?.find((item) => item.id === reference.id); if (reference.kind === "transcript" && quote?.start !== null && quote?.start !== undefined) { store.command("pause"); store.seek(quote.start); } }} workflows={data.workflows} onManageWorkflows={() => setWorkflowsOpen(true)} value={prompt} references={usedReferences} choices={choices} visibleReferences={visibleReferences}
               onChange={setPrompt} onReferencesChange={setReferences} onSubmit={() => void submit()}
-              disabled={viewingHistory || uploading}
-              placeholder={viewingHistory ? "Return to the current version to edit…" : data.busy ? "Steer CleanTake… @ to add context" : "Describe an edit… @ context · / commands"} />
-            {rangeEnd && <div className="context-chip"><Clock3 size={12} />{stamp(store.time)}–{stamp(Number(rangeEnd))}<button type="button" aria-label="Clear selected range" onClick={() => setRangeEnd("")}>×</button></div>}
+              disabled={viewingHistory || uploading || preparing}
+              placeholder={viewingHistory ? "Return to the current version to edit…" : data.busy ? "Steer CleanTake… @ context · / actions" : chatMode === "ask" ? "Ask about the video… @ context · / actions" : "Describe an edit… @ context · / actions"} />
+            {range && <div className="context-chip"><Clock3 size={12} />{stamp(range.start)}–{stamp(range.end)}<button type="button" aria-label="Clear selected range" onClick={() => store.clearRange()}>×</button></div>}
             <div className="editor-compose-actions">
+              <Menu label={chatMode === "edit" ? "Edit" : "Ask"} title="Chat mode" className="editor-chat-mode">
+                <MenuItem disabled={data.busy} onClick={() => setChatMode("edit")}>Edit</MenuItem>
+                <MenuItem disabled={data.busy} onClick={() => setChatMode("ask")}>Ask</MenuItem>
+              </Menu>
               <button type="button" className="editor-attach-assets" aria-label="Attach assets" title="Attach assets" disabled={data.busy || viewingHistory || uploading} onClick={() => upload.current?.click()}><Paperclip size={16} /></button>
               <input ref={upload} type="file" multiple hidden aria-label="Upload chat assets" onChange={async (event) => {
                 const files = Array.from(event.target.files || []);
@@ -571,12 +617,13 @@ export function Editor({ initial }: { initial: EditorState }) {
                 className="primary editor-send-button"
                 aria-label={edit ? data.busy ? "Send direction" : "Send to CleanTake" : "Add comment"}
                 title={edit ? data.busy ? "Send direction" : "Send to CleanTake" : "Add comment"}
-                disabled={uploading || viewingHistory || (!prompt.trim() && !recording) || (data.busy && !edit)}
+                disabled={preparing || uploading || viewingHistory || (!prompt.trim() && !recording) || (data.busy && !edit)}
               ><ArrowUp size={18} /></button>
             </div>
           </form>}
         </aside>
       </div>
+      {workflowsOpen && <WorkflowsDialog value={data.workflows || { revision: null, items: [] }} onClose={() => setWorkflowsOpen(false)} onSave={async (value) => Boolean(await store.act("workflows", value))} />}
       {sharing && (
         <div className="editor-modal-backdrop">
           <section className="editor-modal">

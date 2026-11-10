@@ -31,9 +31,9 @@ try {
   await input.fill("/tr");
   await page.getByRole("listbox", { name: "Chat commands", exact: true }).waitFor();
   await input.press("Enter");
-  assert.equal(await input.inputValue(), "/trim @scene:");
+  assert.equal(await input.inputValue(), "/trim @");
   const scenes = page.getByRole("listbox", { name: "Project references", exact: true });
-  assert.equal(await scenes.getByRole("option").count(), 2);
+  assert.equal(await scenes.getByRole("option", { name: /^Scenes:/ }).count(), 2);
   await scenes.getByRole("option", { name: "Scenes: Opening", exact: true }).click();
   await input.fill(await input.inputValue() + "remove the last 2 seconds of this scene. Keep the closing scene's content unchanged and the narration aligned with Opening.");
   assert(await page.getByRole("button", { name: "Remove reference: Opening", exact: true }).isVisible());

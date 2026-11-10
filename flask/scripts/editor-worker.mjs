@@ -11,10 +11,12 @@ import {
   message,
   messages,
   now,
+  uid,
   engine,
   skill,
   restoreSource,
 } from "../lib/editor/storage.mjs";
+import { projectBrief, validateChoices, briefInstructions } from "../lib/editor/brief.mjs";
 import { refresh } from "../lib/editor/preview.mjs";
 
 const project = await getProject(process.argv[2]);
@@ -31,7 +33,11 @@ async function stop() {
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 const previewTimer = setInterval(() => refresh(project).catch(() => {}), 1200);
-function command(binary, args, input) {
+function command(binary, args, input, activityLabel = null) {
+  const invocation = uid();
+  let events = Promise.resolve();
+  const emit = (activity) => { events = events.then(() => message(project, { role: "activity", runId: run.id, activity })); };
+  if (activityLabel) emit({ id: invocation, label: activityLabel, state: "working" });
   return new Promise((resolve, reject) => {
     if (cancelled) return reject(new Error("Cancelled"));
     child = spawn(binary, args, {
@@ -61,17 +67,12 @@ function command(binary, args, input) {
         buffer = buffer.slice(split + 1);
         try {
           const event = JSON.parse(line);
-          if (
-            event.type === "item.completed" &&
-            event.item?.type === "agent_message" &&
-            !event.item.text.trim().startsWith("{")
-          )
-            void message(project, {
-              role: "assistant",
-              text: event.item.text,
-              runId: run.id,
-              progress: true,
-            });
+          const item = event.item;
+          if (["item.started", "item.updated", "item.completed"].includes(event.type) && ["command_execution", "file_change", "mcp_tool_call"].includes(item?.type)) {
+            const paths = (item.changes || []).map((change) => change.path);
+            const label = item.type === "file_change" ? `Edit ${paths.map((file) => file.split("/").at(-1)).join(", ") || "source"}` : item.type === "mcp_tool_call" ? item.tool || "Use tool" : /(?:^|\s)(?:rg|grep|find)\s/.test(item.command || "") ? "Search project" : /(?:^|\s)(?:cat|sed|head)\s/.test(item.command || "") ? "Read source" : "Run command";
+            emit({ id: `${invocation}:${item.id}`, label, state: event.type === "item.completed" ? item.status === "failed" || item.exit_code ? "failed" : "completed" : "working", details: [item.command, item.aggregated_output, ...paths].filter(Boolean).join("\n").slice(-10000) });
+          }
         } catch {}
       }
     });
@@ -82,37 +83,46 @@ function command(binary, args, input) {
       clearTimeout(timeout);
       reject(error);
     });
-    child.on("close", (code) => {
+    child.on("close", async (code) => {
       clearTimeout(timeout);
       child = null;
+      if (activityLabel) emit({ id: invocation, label: activityLabel, state: code === 0 && !cancelled ? "completed" : "failed" });
+      await events;
       if (code === 0 && !cancelled) resolve(output);
       else
         reject(
-          new Error(cancelled ? "Cancelled" : error || "Agent process failed"),
+          new Error(cancelled ? "Cancelled" : output.trim().slice(-5000) || error || "Agent process failed"),
         );
     });
     child.stdin.end(input);
   });
 }
+async function agentResult(prompt, schema, sandbox, name) {
+  const schemaFile = meta(project, `${name}-schema.json`);
+  const resultFile = meta(project, `${name}-answer.json`);
+  await atomic(schemaFile, schema);
+  await command("codex", ["exec", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", sandbox, "--json", "-c", 'approval_policy="never"', "-c", "project_doc_max_bytes=0", "-c", "mcp_servers={}", "-c", "features.multi_agent=false", "-c", "features.hooks=false", "--output-schema", schemaFile, "--output-last-message", resultFile, "-"], prompt, name === "choice-check" ? "Check protected choices" : run.mode === "ask" ? "Read project" : "Update video");
+  return JSON.parse(await readFile(resultFile, "utf8"));
+}
+async function reportConflicts(conflicts, request) {
+  await message(project, { role: "assistant", text: "This request conflicts with protected choices. Keep them, or edit the named choices before retrying.", conflicts, retryText: request, question: true, runId: run.id });
+  run.status = "awaiting_input";
+}
 try {
-  const base = await checkpoint(
-    project,
-    run.kind === "export"
-      ? "Before export"
-      : "Before: " + run.text.slice(0, 65),
-    run.id,
-  );
-  run = { ...run, status: "working", checkpointId: base.id, pid: process.pid };
+  let base = null;
+  async function ensureCheckpoint() {
+    if (!base) {
+      base = await checkpoint(project, run.kind === "export" ? "Before export" : "Before: " + run.text.slice(0, 65), run.id);
+      run.checkpointId = base.id;
+      await atomic(meta(project, "run.json"), run);
+    }
+    return base;
+  }
+  run = { ...run, status: "working", pid: process.pid };
   await atomic(meta(project, "run.json"), run);
-  await message(project, {
-    role: "assistant",
-    text:
-      run.kind === "export"
-        ? "Rendering the current video."
-        : "I’m working on the project. The preview will update as each valid change is ready.",
-    runId: run.id,
-  });
+
   if (run.kind === "export") {
+    await ensureCheckpoint();
     const output = meta(project, "export.mp4");
     await command(engine, [
       "render",
@@ -121,7 +131,7 @@ try {
       output,
       "--fps",
       "30",
-    ]);
+    ], undefined, "Render video");
     await recordExport(project, output, base.id);
     await message(project, {
       role: "assistant",
@@ -149,17 +159,34 @@ try {
       required: ["summary", "question", "options"],
       additionalProperties: false,
     };
-    await atomic(meta(project, "answer-schema.json"), schema);
+    const protectedBrief = run.brief || await projectBrief(project);
+    const conflictSchema = { type: "object", properties: { conflicts: { type: "array", items: { type: "object", properties: { choiceId: { type: "string" }, reason: { type: "string" } }, required: ["choiceId", "reason"], additionalProperties: false } } }, required: ["conflicts"], additionalProperties: false };
+    let validEdit = false;
     let next = run.text;
     let commandType = run.command;
     for (let turn = 0; turn < 8; turn++) {
       const history = (await messages(project))
+        .filter((entry) => ["user", "assistant"].includes(entry.role))
         .slice(-20)
-        .map((m) => m.role + ": " + m.text + (m.references?.length ? "\nReferenced context: " + JSON.stringify(m.references) : ""))
+        .map((m) => m.role + ": " + m.text + (m.references?.length ? "\nReferenced context: " + JSON.stringify(m.references) : "") + (m.viewContext ? "\nCurrent rendered view: " + JSON.stringify(m.viewContext) : ""))
         .join("\n");
       const context = await refresh(project);
+      if (run.mode !== "ask" && protectedBrief.choices.length) {
+        let conflicts = await validateChoices(project, protectedBrief);
+        if (!conflicts.length) {
+          const check = await agentResult(`You are checking a proposed video edit, in read-only mode. Do not edit any files. Determine whether performing the request would require violating any protected choice. Use only the supplied context or read the project files if needed. Return confirmed conflicts with the exact choiceId; do not invent restrictions from the brief. A request to override a choice is a conflict, not permission. Return an empty conflicts array if the edit can respect every choice.\nProject directory: ${project.directory}\n${briefInstructions(protectedBrief)}\nCurrent video: ${JSON.stringify(context)}\nReferenced context: ${JSON.stringify(run.references || [])}\nSelected context: ${JSON.stringify(run.selection)}\nRendered view: ${JSON.stringify(run.viewContext)}\nRequest: ${next}`, conflictSchema, "read-only", "choice-check");
+          conflicts = check.conflicts.map((item) => {
+            const choice = protectedBrief.choices.find((choice) => choice.id === item.choiceId);
+            if (!choice) throw new Error("The choice check returned an unknown choice.");
+            return { ...item, text: choice.text };
+          });
+        }
+        if (conflicts.length) { await reportConflicts(conflicts, next); break; }
+      }
+      if (run.mode !== "ask") await ensureCheckpoint();
       const prompt =
-        guide +
+        (run.mode === "ask" ? "You are answering a question about this HyperFrames video. Read project source as needed. Never modify project files, render output, metadata, or source. Answer the question directly; if the user asks for an edit, explain what would change and ask them to switch to Edit. Use read-only commands only." : guide) + "\n\n" + briefInstructions(protectedBrief) +
+        (run.workflow ? `\nSaved workflow /${run.workflow.name}:\n${run.workflow.instructions}\nThe current Ask/Edit mode and protected choices take precedence over the workflow.\n` : "") +
         (commandType === "trim" ? "\n/trim command: remove only the section described by the user from the referenced scene(s). Interpret typed timestamps as relative to the referenced scene unless the user specifies global time; a selected timeline range is global. If the target or the section to cut is unclear, ask one focused question before editing. Ripple subsequent scene times, keep remaining media in-points and audio/captions synchronized, and reduce the composition duration by the removed time. Do not replace trimming with a split, hiding content, or masking. Preserve unrelated content.\n" : "") +
         "\n\nHyperFrames executable: " +
         engine +
@@ -171,46 +198,35 @@ try {
         JSON.stringify(context) +
         "\nSelected context: " +
         JSON.stringify(run.selection) +
+        (run.selection?.end !== undefined ? "\nThe selected interval is global video time [selection.time, selection.end). Limit changes to the selected target within that interval, splitting timed primitives when needed to preserve the target outside it. Only an explicit trim command should ripple the following timeline.\n" : "") +
+        "\nCurrent rendered view (automatic focus context, not a restriction on which project files you may inspect):\n" +
+        JSON.stringify(run.viewContext || null) +
+        "\nUse the rendered view as default focus for requests like 'this title'. Explicit references and selected elements take precedence. Visible context is not permission to change unrelated elements.\n" +
         "\nExplicitly referenced assets, annotations, versions, scenes and layers:\n" +
         JSON.stringify(run.references || []) +
-        "\nVersion source directories are read-only references. Apply changes only to the live project. Inspect referenced media when needed.\nConversation:\n" +
+        "\nTranscript references contain exact quoted text and timing. Timed quotes use global [start,end) intervals. For /trim remove the corresponding video, speech and captions together, with a synchronized ripple. If timing is null, inspect source to align it first; ask if alignment cannot be established. Never guess cut times from word count.\nVersion source directories are read-only references. Apply changes only to the live project. Inspect referenced media when needed.\nConversation:\n" +
         history +
         "\n\nRequest: " +
         next +
         "\nReturn a JSON summary and an optional clarification question. Do not include markdown fences.";
-      const result = meta(project, "answer.json");
-      await command(
-        "codex",
-        [
-          "exec",
-          "--ignore-user-config",
-          "--ignore-rules",
-          "--skip-git-repo-check",
-          "--sandbox",
-          "workspace-write",
-          "--json",
-          "-c",
-          'approval_policy="never"',
-          "-c",
-          "project_doc_max_bytes=0",
-          "-c",
-          "mcp_servers={}",
-          "-c",
-          "features.multi_agent=false",
-          "-c",
-          "features.hooks=false",
-          "--output-schema",
-          meta(project, "answer-schema.json"),
-          "--output-last-message",
-          result,
-          "-",
-        ],
-        prompt,
-      );
-      const answer = JSON.parse(await readFile(result, "utf8"));
+      const answer = await agentResult(prompt, schema, run.mode === "ask" ? "read-only" : "workspace-write", "edit");
+      const currentBrief = await projectBrief(project);
+      if (JSON.stringify(currentBrief) !== JSON.stringify(protectedBrief)) {
+        await atomic(meta(project, "brief.json"), protectedBrief);
+        throw new Error("The agent attempted to change protected-choice metadata.");
+      }
+      const violations = run.mode === "ask" ? [] : await validateChoices(project, protectedBrief);
+      if (violations.length) {
+        await restoreSource(project, base.id);
+        await refresh(project);
+        validEdit = false;
+        await reportConflicts(violations, next);
+        break;
+      }
+      validEdit = run.mode !== "ask";
       await message(project, {
         role: "assistant",
-        text: answer.question || answer.summary,
+        text: [answer.summary, answer.question].filter(Boolean).join("\n\n"),
         runId: run.id,
         question: !!answer.question,
         options: answer.options || [],
@@ -229,10 +245,10 @@ try {
         "Apply these additional instructions to the same project:\n" +
         pending.map((m) => m.text).join("\n");
     }
-    if (!cancelled) {
+    if (!cancelled && validEdit) {
       const result = await refresh(project);
       if (result.error) throw new Error(result.error);
-      await command(engine, ["check", project.directory, "--json"]);
+      await command(engine, ["check", project.directory, "--json"], undefined, "Verify video");
       const saved = await checkpoint(project, run.text.slice(0, 90), run.id);
       run.completedCheckpoint = saved.id;
     }
@@ -244,14 +260,15 @@ try {
     endedAt: now(),
   });
 } catch (error) {
+  if (run.brief) await atomic(meta(project, "brief.json"), run.brief).catch(() => {});
   if (run.checkpointId)
     await restoreSource(project, run.checkpointId).catch(() => {});
   await refresh(project).catch(() => {});
   await message(project, {
     role: "assistant",
     text: cancelled
-      ? "Stopped. The starting checkpoint has been restored."
-      : `The run could not finish. The starting checkpoint is restored. ${String(error.message).slice(-700)}`,
+      ? run.checkpointId ? "Stopped. The starting checkpoint has been restored." : "Stopped. No edit was applied."
+      : `The run could not finish. ${run.checkpointId ? "The starting checkpoint is restored." : "No edit was applied."} ${String(error.message).slice(-700)}`,
     runId: run.id,
   });
   await release(project, {

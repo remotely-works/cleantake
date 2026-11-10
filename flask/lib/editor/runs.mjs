@@ -1,4 +1,6 @@
-import { resolveReferences } from "./references.mjs";
+import { projectWorkflows } from "./workflows.mjs";
+import { projectBrief } from "./brief.mjs";
+import { resolveReferences, resolveViewContext } from "./references.mjs";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -23,7 +25,13 @@ export const requestCommand = (text) => /^\/trim(?:\s|$)/i.test(String(text).tri
 export async function startRun(project, input) {
   if (!String(input.text || "").trim())
     throw new Error("Write a request first");
+  if (input.mode !== undefined && !["ask", "edit"].includes(input.mode)) throw new Error("Invalid chat mode");
+  const name = String(input.text).trimStart().match(/^\/([a-z][a-z0-9-]*)\b/i)?.[1]?.toLowerCase();
+  const workflow = (await projectWorkflows(project)).items.find((item) => item.name === name);
+  if (name && name !== "trim" && !workflow) throw new Error("Unknown workflow. Use /workflows to create one.");
   const run = {
+    mode: input.mode || "edit",
+    workflow: workflow || null,
     id: uid(),
     status: "starting",
     kind: input.kind || "edit",
@@ -37,21 +45,26 @@ export async function startRun(project, input) {
         }
       : null,
     references: await resolveReferences(project, input.references),
+    viewContext: await resolveViewContext(project, input.viewContext),
     feedbackId: input.feedbackId || input.replyTo || null,
     at: now(),
     pid: null,
   };
   await acquire(project, run);
+  try {
+  run.brief = await projectBrief(project);
+  await atomic(meta(project, "run.json"), run);
   await message(project, {
     role: "user",
     text: run.text,
     command: run.command,
+    mode: run.mode,
     selection: run.selection,
     references: run.references,
+    viewContext: run.viewContext,
     feedbackId: run.feedbackId,
     runId: run.id,
   });
-  try {
     const temporary = path.join(root, ".flask-editor/tmp");
     await mkdir(temporary, { recursive: true });
     const log = await import("node:fs");
@@ -97,7 +110,7 @@ export async function recover(project) {
     if (run.checkpointId) await restoreSource(project, run.checkpointId);
     await message(project, {
       role: "assistant",
-      text: "The editing process stopped. The starting checkpoint was restored; you can retry.",
+      text: run.checkpointId ? "The editing process stopped. The starting checkpoint was restored; you can retry." : "The editing process stopped before applying an edit; you can retry.",
       runId: run.id,
     });
     await release(project, { ...run, status: "interrupted", endedAt: now() });
@@ -112,7 +125,7 @@ export async function cancelRun(project) {
   if (run.pid && alive(run.pid)) process.kill(run.pid, "SIGTERM");
   return { ...run, status: "cancelling" };
 }
-export async function steer(project, text, references = []) {
+export async function steer(project, text, references = [], viewContext = null) {
   const run = await runState(project);
   if (!["starting", "working"].includes(run?.status))
     throw new Error("No active run");
@@ -123,6 +136,7 @@ export async function steer(project, text, references = []) {
     steering: true,
     command: requestCommand(text),
     references: await resolveReferences(project, references),
+    viewContext: await resolveViewContext(project, viewContext),
   });
   return entry;
 }

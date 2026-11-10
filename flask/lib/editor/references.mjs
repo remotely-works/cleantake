@@ -1,3 +1,4 @@
+import { transcriptQuotes } from "./transcripts.mjs";
 import path from "node:path";
 import { assetList, refresh } from "./preview.mjs";
 import { checkpoints, messages, meta, safeFile } from "./storage.mjs";
@@ -26,6 +27,10 @@ export async function resolveReferences(project, references = []) {
       const version = versions.find((item) => item.id === reference.id);
       if (!version) throw new Error("Referenced version no longer exists");
       context = { label: `v${versions.length - versions.indexOf(version)}: ${version.label}`, version, sourceDirectory: path.join(meta(project, "checkpoints"), version.id, "source"), readOnly: true };
+    } else if (reference.kind === "transcript") {
+      const quote = (await transcriptQuotes(project, preview)).find((item) => item.id === reference.id);
+      if (!quote) throw new Error("The transcript quote changed. Select it again with @.");
+      context = { label: quote.text, quote, revision: preview.revision };
     } else if (reference.kind === "scene") {
       const scene = preview.scenes.find((item) => item.id === reference.id);
       if (!scene) throw new Error("Referenced scene no longer exists");
@@ -38,4 +43,18 @@ export async function resolveReferences(project, references = []) {
     resolved.push({ kind: reference.kind, id: reference.id, token: String(reference.token || ""), ...context });
   }
   return resolved;
+}
+
+export async function resolveViewContext(project, input) {
+  if (!input) return null;
+  const preview = await refresh(project);
+  if (input.revision !== preview.revision) throw new Error("The preview changed. Review the current context and send again.");
+  if (!Number.isFinite(input.time) || input.time < 0 || input.time > preview.duration) throw new Error("Invalid context time");
+  const elements = (input.elements || []).map((visible) => {
+    const element = preview.elements.find((item) => item.id === visible.id);
+    if (!element) throw new Error("A visible element changed. Review the current context and send again.");
+    return { ...element, audio: element.tag === "audio", text: String(visible.text || element.text || "").slice(0, 1000), box: visible.box || null };
+  });
+  const scene = preview.scenes.find((item) => item.id === input.sceneId);
+  return { revision: preview.revision, time: input.time, scene: scene || null, sceneId: scene?.id, elements };
 }

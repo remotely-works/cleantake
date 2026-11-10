@@ -1,7 +1,7 @@
 "use client";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
-import { AudioLines, Layers, Maximize2, Move, Type, Video } from "lucide-react";
+import { AudioLines, Layers, Maximize2, Move, Type, Video, X } from "lucide-react";
 import type { EditorState, ElementInfo } from "./types";
 
 type Scene = NonNullable<EditorState["preview"]["scenes"]>[number];
@@ -13,11 +13,15 @@ type Props = {
   time: number;
   visibleSeconds: number;
   selectedId?: string;
+  changes?: { id: string; kind: string; status: "added" | "removed" | "modified"; active: boolean }[];
   sceneId?: string;
+  rangeStart?: number;
   rangeEnd?: number;
+  hoveredId?: string | null;
   busy: boolean;
   onSeek: (time: number) => void;
   onRange: (start: number, end: number) => void;
+  onClearRange: () => void;
   onScene: (scene: Scene) => void;
   onElement: (element: ElementInfo) => void;
   onEdit: (element: ElementInfo, change: Change) => Promise<void>;
@@ -40,7 +44,11 @@ const kind = (element: ElementInfo) =>
 const icons = { audio: AudioLines, effect: Maximize2, visual: Video, text: Type, layer: Layers };
 
 export function Timeline(props: Props) {
-  const rangeStart = useRef<number | null>(null);
+  const [rangeAnchor, setRangeAnchor] = useState<number | null>(null);
+  const rangeDrag = useRef<{ x: number; width: number; start: number; end: number } | null>(null);
+  const revealSelection = useCallback((node: HTMLButtonElement | null) => {
+    if (node && props.selectedId) node.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [props.selectedId]);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
   const [draft, setDraft] = useState<{ id: string; change: Change } | null>(null);
@@ -68,6 +76,7 @@ export function Timeline(props: Props) {
   });
   const nextTrack = Math.max(-1, ...tracks.keys()) + 1;
   const blocked = props.busy || saving;
+  const difference = (kind: string, id: string) => props.changes?.find((change) => change.kind === kind && change.id === id);
   function position(at: number, length: number): CSSProperties {
     const left = Math.max(0, Math.min(duration, at));
     return {
@@ -75,7 +84,7 @@ export function Timeline(props: Props) {
       width: `${Math.max(0, Math.min(duration, at + length) - left) / extent * 100}%`,
     };
   }
-  function at(event: PointerEvent<HTMLDivElement>) {
+  function at(event: { currentTarget: HTMLDivElement; clientX: number }) {
     const box = event.currentTarget.getBoundingClientRect();
     return Math.max(0, Math.min(duration, (event.clientX - box.left) / box.width * extent));
   }
@@ -138,24 +147,58 @@ export function Timeline(props: Props) {
   const tickStep = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1800, 3600].find((step) => step >= props.visibleSeconds / 8) || props.visibleSeconds / 8;
   const tickCount = Math.floor(extent / tickStep);
   return (
-    <section className="editor-timeline" aria-label="Full video timeline" aria-busy={saving}>
+    <section className="editor-timeline" aria-label="Full video timeline" aria-busy={saving}
+      onKeyDown={(event) => {
+        if (!blocked && ["Escape", "Delete", "Backspace"].includes(event.key) && (rangeAnchor !== null || props.rangeEnd !== undefined)) {
+          event.preventDefault(); event.stopPropagation(); setRangeAnchor(null); props.onClearRange();
+        }
+      }}>
       <div className="editor-timeline-scroll">
         <div className="editor-timeline-content" style={{ width: `calc(var(--timeline-label-width) + (100% - var(--timeline-label-width) - 10px) * ${extent / props.visibleSeconds} + 10px)` }}>
-          <div className="editor-ruler" aria-label="Select a video time range"
+          <div className="editor-ruler" aria-label="Select a video time range" tabIndex={0}
+            title={rangeAnchor === null ? "Click to seek · Double-click to start an interval" : "Double-click to finish the interval · Esc to cancel"}
             onPointerDown={(event) => {
+              if (event.button !== 0) return;
               props.onSeek(at(event));
-              if (blocked) return;
-              rangeStart.current = at(event);
               event.currentTarget.setPointerCapture(event.pointerId);
             }}
-            onPointerUp={(event) => {
-              if (rangeStart.current === null) return;
-              const start = rangeStart.current;
-              rangeStart.current = null;
-              if (Math.abs(start - at(event)) > duration / 500) props.onRange(Math.min(start, at(event)), Math.max(start, at(event)));
-            }}
-            onPointerCancel={() => { rangeStart.current = null; }}>
+            onPointerMove={(event) => { if (event.buttons === 1) props.onSeek(at(event)); }}
+            onDoubleClick={(event) => {
+              if (blocked) return;
+              const position = Math.round(at(event) * 30) / 30;
+              if (rangeAnchor === null) setRangeAnchor(position);
+              else {
+                if (Math.abs(position - rangeAnchor) >= 1 / 30) props.onRange(Math.min(rangeAnchor, position), Math.max(rangeAnchor, position));
+                setRangeAnchor(null);
+              }
+            }}>
             {Array.from({ length: tickCount + 1 }, (_, i) => <span key={i} style={{ left: `${i * tickStep / extent * 100}%` }}>{stamp(i * tickStep)}</span>)}
+            {rangeAnchor !== null && <div className="editor-range-anchor" style={{ left: `${rangeAnchor / extent * 100}%` }}><span>Double-click the end</span></div>}
+            {props.rangeStart !== undefined && props.rangeEnd !== undefined && <div className="editor-ruler-range" style={position(props.rangeStart, props.rangeEnd - props.rangeStart)}>
+              <button type="button" className="editor-range-drag" aria-label="Selected time range" title="Drag to move · Esc or Delete to clear" disabled={blocked}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onPointerDown={(event) => {
+                  if (event.button !== 0 || blocked) return;
+                  event.stopPropagation(); event.currentTarget.focus({ preventScroll: true }); event.currentTarget.setPointerCapture(event.pointerId);
+                  rangeDrag.current = { x: event.clientX, width: event.currentTarget.closest(".editor-ruler")!.getBoundingClientRect().width, start: props.rangeStart!, end: props.rangeEnd! };
+                }}
+                onPointerMove={(event) => {
+                  const drag = rangeDrag.current;
+                  if (!drag) return;
+                  event.stopPropagation();
+                  const length = drag.end - drag.start;
+                  const start = Math.max(0, Math.min(duration - length, Math.round((drag.start + (event.clientX - drag.x) / drag.width * extent) * 30) / 30));
+                  props.onRange(start, start + length);
+                }}
+                onPointerUp={(event) => { event.stopPropagation(); rangeDrag.current = null; }}
+                onPointerCancel={() => { rangeDrag.current = null; }}
+                onLostPointerCapture={() => { rangeDrag.current = null; }}>
+                <span>{stamp(props.rangeStart)}–{stamp(props.rangeEnd)}</span>
+              </button>
+              <button type="button" className="editor-range-clear" aria-label="Clear time range" title="Clear time range" disabled={blocked}
+                onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => { event.stopPropagation(); setRangeAnchor(null); props.onClearRange(); }}><X size={10} /></button>
+            </div>}
           </div>
           <div className="editor-timeline-tracks">
             <div className="editor-track editor-scene-track">
@@ -163,6 +206,8 @@ export function Timeline(props: Props) {
               <div className="editor-track-lane">
                 {scenes.map((scene, index) => (
                   <button key={scene.id} className={scene.id === props.sceneId ? "selected" : ""}
+                    data-inline-selected={props.selectedId === `scene:${scene.id}`} data-hovered={props.hoveredId === `scene:${scene.id}`}
+                    data-diff-status={difference("scene", scene.id)?.status} data-diff-active={difference("scene", scene.id)?.active}
                     aria-label={`Scene ${index + 1}: ${scene.name}`}
                     title={`${scene.name} · ${stamp(scene.start)}–${stamp(scene.start + scene.duration)}`}
                     style={position(scene.start, scene.duration)} onClick={() => props.onScene(scene)}>
@@ -173,7 +218,7 @@ export function Timeline(props: Props) {
               </div>
             </div>
             {rows.map(({ track, lane, clips }) => (
-              <div className="editor-track" key={`${track}:${lane}`}>
+              <div className="editor-track" key={`${track}:${lane}`} data-selected={clips.some((item) => item.id === props.selectedId)}>
                 <div className="editor-track-name" title={`Layer ${track + 1}`}><Layers size={14} /> Layer {track + 1}</div>
                 <div className="editor-track-lane" data-drop-track={track} data-drop-active={draft?.change.track === track}>
                   {clips.map((element) => {
@@ -182,6 +227,9 @@ export function Timeline(props: Props) {
                     const change = draft && draft.id === element.id ? draft.change : element;
                     return (
                       <button key={element.id} className={`editor-clip editor-clip-${type} ${props.selectedId === element.id ? "selected" : ""} ${draft?.id === element.id ? "dragging" : ""}`}
+                        ref={element.id === props.selectedId ? revealSelection : undefined}
+                        data-inline-selected={props.selectedId === element.id} data-hovered={props.hoveredId === element.id}
+                        data-diff-status={difference("layer", element.id!)?.status} data-diff-active={difference("layer", element.id!)?.active}
                         aria-label={`Select ${element.name}`} title={`${element.name} · ${stamp(change.start)}–${stamp(change.start + change.duration)}. Drag to move; use edges to trim.`}
                         style={position(change.start, change.duration)}
                         onKeyDown={async (event) => {
@@ -224,7 +272,7 @@ export function Timeline(props: Props) {
               <div className="editor-track-lane" data-drop-track={nextTrack} data-drop-active={draft?.change.track === nextTrack}>Drop a clip here</div>
             </div>
             <div className="editor-timeline-overlay" aria-hidden="true">
-              {props.rangeEnd !== undefined && props.rangeEnd > props.time && <div className="editor-time-range" style={position(props.time, props.rangeEnd - props.time)} />}
+              {props.rangeEnd !== undefined && props.rangeEnd > (props.rangeStart ?? props.time) && <div className="editor-time-range" style={position(props.rangeStart ?? props.time, props.rangeEnd - (props.rangeStart ?? props.time))} />}
               <div className="editor-playhead" style={{ left: `${Math.min(100, props.time / extent * 100)}%` }} />
             </div>
           </div>

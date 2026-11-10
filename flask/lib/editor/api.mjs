@@ -1,3 +1,6 @@
+import { projectWorkflows, saveWorkflows } from "./workflows.mjs";
+import { transcriptQuotes } from "./transcripts.mjs";
+import { compareVersions } from "./comparisons.mjs";
 import { readFile, writeFile, mkdir, stat, cp } from "node:fs/promises";
 import { createReadStream, existsSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -33,6 +36,9 @@ import { startRun, cancelRun, steer, recover, restore } from "./runs.mjs";
 import { thumbnail } from "./thumbnails.mjs";
 import { transcribe } from "./speech.mjs";
 import { editTimeline } from "./timeline.mjs";
+import { projectBrief, saveBrief } from "./brief.mjs";
+import { setSubtitleVisibility } from "./subtitles.mjs";
+import { versionDiff } from "./version-diff.mjs";
 const reply = (value, status = 200) => Response.json(value, { status });
 const clean = (s) =>
   String(s).replace(
@@ -53,6 +59,8 @@ export async function state(project) {
   return {
     project: { id: project.id, name: project.name, engineVersion, folder },
     siblings,
+    workflows: await projectWorkflows(project),
+    transcripts: await transcriptQuotes(project, preview),
     preview,
     run,
     busy: await busy(project),
@@ -60,6 +68,7 @@ export async function state(project) {
     checkpoints: await checkpoints(project),
     current: await json(meta(project, "current.json")),
     assets: await assetList(project),
+    brief: await projectBrief(project),
     export: await json(meta(project, "export.json")),
   };
 }
@@ -224,6 +233,11 @@ export async function api(request) {
       return reply({ error: "Not found" }, 404);
     const project = await getProject(bits[1]);
     const action = bits[2];
+    if (action === "workflows" && method === "POST") return reply(await saveWorkflows(project, input));
+    if (action === "compare" && method === "POST") return reply(await compareVersions(project, input));
+    if (action === "subtitle-visibility" && method === "POST") return reply(await setSubtitleVisibility(project, input));
+    if (action === "brief" && method === "POST") return reply(await saveBrief(project, input));
+    if (action === "checkpoints" && bits.length === 5 && bits[4] === "changes" && method === "GET") return reply(await versionDiff(project, bits[3]));
     if (action === "checkpoints" && bits[4] === "files")
       return serveFile(
         await safeFile(
@@ -287,7 +301,7 @@ export async function api(request) {
     if (action === "cancel" && method === "POST")
       return reply(await cancelRun(project));
     if (action === "steer" && method === "POST")
-      return reply(await steer(project, input.text, input.references));
+      return reply(await steer(project, input.text, input.references, input.viewContext));
     if (action === "comments" && method === "POST")
       return reply(await annotate(project, input), 201);
     if (action === "resolve" && method === "POST") {

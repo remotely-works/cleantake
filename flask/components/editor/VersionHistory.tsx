@@ -1,7 +1,8 @@
 "use client";
 import { Check, ChevronDown, Clock3, Code2, MessageSquareMore } from "lucide-react";
 import { Menu, MenuItem } from "../product/ui";
-import type { Checkpoint, Entry } from "./types";
+import { VersionChanges } from "./VersionChanges";
+import type { Checkpoint, Entry, VersionDiff } from "./types";
 
 type Props = {
   projectId: string;
@@ -11,7 +12,12 @@ type Props = {
   selectedId?: string | null;
   busy: boolean;
   onSelect: (id: string | null) => void;
-  onCompare: (id: string) => void;
+  diffs: Map<string, VersionDiff>;
+  loading: Map<string, unknown>;
+  review?: { versionId: string; changeId: string };
+  onLoadChanges: (id: string) => void;
+  onCompare: (id: string, changeId?: string) => void;
+  onChatCompare: (id: string) => void;
   onRestore: (id: string) => void;
 };
 const duration = (value = 0) => `${Math.floor(value / 60).toString().padStart(2, "0")}:${Math.floor(value % 60).toString().padStart(2, "0")}`;
@@ -22,7 +28,7 @@ function age(value: string) {
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
   return `${Math.floor(minutes / 1440)}d ago`;
 }
-export function VersionHistory({ projectId, versions, messages, currentId, selectedId, busy, onSelect, onCompare, onRestore }: Props) {
+export function VersionHistory({ projectId, versions, messages, currentId, selectedId, busy, diffs, loading, review, onLoadChanges, onSelect, onCompare, onChatCompare, onRestore }: Props) {
   const currentIndex = versions.findIndex((version) => version.id === currentId);
   const currentNumber = currentIndex < 0 ? null : versions.length - currentIndex;
   return (
@@ -57,15 +63,21 @@ export function VersionHistory({ projectId, versions, messages, currentId, selec
                   <span className="editor-version-duration">{duration(version.duration)}</span>
                   {comments > 0 && <span className="editor-version-comments"><MessageSquareMore size={12} />{comments}</span>}
                 </button>
+                <VersionChanges versionId={version.id} previousNumber={number - 1} initialOpen={current}
+                  diff={diffs.get(version.id)} loading={loading.has(version.id)} activeId={review?.versionId === version.id ? review.changeId : undefined}
+                  onLoad={onLoadChanges} onReview={onCompare} />
                 <div className="editor-version-actions">
                   <details className="editor-version-context">
                     <summary><Code2 size={13} />Code and context<ChevronDown size={12} /></summary>
                     <p>{version.label}</p>
+                    {version.brief?.text && <p>{version.brief.text}</p>}
+                    {Boolean(version.brief?.choices.length) && <div className="editor-version-choices"><small>Protected choices for this version</small>{version.brief!.choices.map((choice) => <p key={choice.id}>{choice.text}</p>)}</div>}
                     <dl><dt>Engine</dt><dd>HyperFrames {version.engineVersion || "—"}</dd><dt>Source</dt><dd>{version.signature?.slice(0, 12) || version.id}</dd></dl>
                   </details>
                   <Menu label="" title={`Version ${number} options`} className="editor-version-menu">
                     <MenuItem icon="Play" onClick={() => onSelect(current ? null : version.id)}>View version</MenuItem>
-                    <MenuItem icon="Video" onClick={() => onCompare(version.id)}>Compare</MenuItem>
+                    <MenuItem icon="Video" onClick={() => onCompare(version.id)}>Review changes</MenuItem>
+                    <MenuItem icon="Video" disabled={busy || current} onClick={() => onChatCompare(version.id)}>Compare in chat</MenuItem>
                     <MenuItem icon="Undo2" disabled={busy || current} onClick={() => onRestore(version.id)}>Restore</MenuItem>
                   </Menu>
                 </div>

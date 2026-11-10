@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { readFile, writeFile, rm } from "node:fs/promises";
+import path from "node:path";
+import { createProject, state } from "../lib/editor/api.mjs";
+import { projectBrief, saveBrief, validateChoices } from "../lib/editor/brief.mjs";
+import { acquire, release, checkpoint, atomic, listProjects, registry, uid } from "../lib/editor/storage.mjs";
+
+const project = await createProject("Protected title");
+const source = path.join(project.directory, "index.html");
+let original = await readFile(source, "utf8");
+const seed = { id: uid(), status: "working", pid: process.pid };
+await acquire(project, seed);
+try {
+  await writeFile(path.join(project.directory, "assets/logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>');
+  original = original.replace('</section><section id="closing"', '<img id="brand-mark" data-name="Brand mark" src="assets/logo.svg" data-start="0" data-duration="8" data-track-index="4"></section><section id="closing"');
+  await writeFile(source, original);
+} finally { await release(project, { ...seed, status: "completed" }); }
+try {
+  let brief = await projectBrief(project);
+  assert.deepEqual(brief, { revision: null, text: "", choices: [] });
+  const count = (await state(project)).checkpoints.length;
+  brief = await saveBrief(project, { revision: brief.revision, action: "brief", text: "A short walkthrough for developers." });
+  await assert.rejects(saveBrief(project, { revision: null, action: "brief", text: "Stale" }), /brief changed/);
+  brief = await saveBrief(project, { revision: brief.revision, action: "choice", choice: { text: "Keep 16:9", property: "aspectRatio" } });
+  assert.equal(brief.choices[0].value, "16:9");
+  const preview = (await state(project)).preview;
+  const title = preview.elements.find((item) => item.name === "Main title");
+  brief = await saveBrief(project, { revision: brief.revision, action: "choice", choice: { text: "Preserve the opening headline", scope: { kind: "layer", id: title.id }, property: "text" } });
+  assert.equal(brief.choices[1].value, "Protected title");
+  brief = await saveBrief(project, { revision: brief.revision, action: "choice", choice: { ...brief.choices[1], text: "Keep the exact opening words" } });
+  assert.equal(brief.choices[1].value, "Protected title");
+  const image = (await state(project)).preview.elements.find((item) => item.name === "Brand mark");
+  brief = await saveBrief(project, { revision: brief.revision, action: "choice", choice: { text: "Keep the original logo", scope: { kind: "layer", id: image.id }, property: "mediaSource" } });
+  assert(brief.choices[2].value.hash);
+  assert.equal((await state(project)).checkpoints.length, count);
+  assert.equal(await readFile(source, "utf8"), original);
+  assert.deepEqual(await validateChoices(project, brief), []);
+  const run = { id: uid(), status: "working", pid: process.pid };
+  await acquire(project, run);
+  try {
+    await assert.rejects(saveBrief(project, { revision: brief.revision, action: "brief", text: "Locked" }), /already working/);
+    const version = await checkpoint(project, "Policy snapshot");
+    assert.deepEqual(version.brief, brief);
+    await writeFile(source, original.replace(">Protected title<", ">Changed<").replace('data-width="1920"', 'data-width="1080"').replace('data-height="1080"', 'data-height="1920"'));
+    const conflicts = await validateChoices(project, brief);
+    assert.equal(conflicts.length, 2);
+    assert.deepEqual(new Set(conflicts.map((item) => item.choiceId)), new Set(brief.choices.filter((item) => item.property !== "mediaSource").map((item) => item.id)));
+    await writeFile(source, original.replace('data-width="1920"', 'data-width="1280"').replace('data-height="1080"', 'data-height="720"'));
+    assert.deepEqual(await validateChoices(project, brief), []);
+    await writeFile(source, original);
+    const media = path.join(project.directory, "assets/logo.svg");
+    const originalMedia = await readFile(media, "utf8");
+    await writeFile(media, originalMedia.replace("red", "blue"));
+    const mediaConflicts = await validateChoices(project, brief);
+    assert.equal(mediaConflicts.length, 1);
+    assert.equal(mediaConflicts[0].choiceId, brief.choices[2].id);
+    await writeFile(media, originalMedia);
+  } finally { await release(project, { ...run, status: "completed" }); }
+  brief = await saveBrief(project, { revision: brief.revision, action: "delete", id: brief.choices[1].id });
+  assert.equal(brief.choices.length, 2);
+  await assert.rejects(saveBrief(project, { revision: brief.revision, action: "choice", choice: { text: "Invalid", property: "anything" } }), /Unknown protected/);
+  assert.deepEqual(await projectBrief(project), brief);
+  console.log("PASS durable brief and choices, stale-write rejection, writer lock, exact text, aspect-ratio and media-content protection, editable descriptions, deletion and per-version policy snapshots");
+} finally {
+  await rm(project.directory, { recursive: true, force: true });
+  await atomic(path.join(registry, "projects.json"), (await listProjects()).filter((item) => item.id !== project.id));
+}

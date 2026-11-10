@@ -1,3 +1,7 @@
+import { captionQuotes } from "./transcripts.mjs";
+import { selectionBridge } from "./selection-bridge.mjs";
+import { versionReviewBridge } from "./version-review-bridge.mjs";
+import { viewContextBridge } from "./view-context-bridge.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -47,9 +51,9 @@ function describe(html) {
   ].filter((el) => el !== root);
   const scenes = compositions
     .filter(
-      (el) =>
+      (el) => el.getAttribute("data-track-kind") !== "captions" && (
         !el.parentElement?.closest("[data-composition-id]") ||
-        el.parentElement.closest("[data-composition-id]") === root,
+        el.parentElement.closest("[data-composition-id]") === root),
     )
     .map((el, i) => ({
       id: el.getAttribute("data-composition-id"),
@@ -114,6 +118,13 @@ function describe(html) {
     });
   return {
     duration, width, height, elements,
+    transcripts: captionQuotes(document, root, scenes, absoluteTime),
+    subtitles: [...document.querySelectorAll('[data-track-kind="captions"]')].filter((node) => !node.parentElement?.closest('[data-track-kind="captions"]')).map((node) => ({
+      id: node.getAttribute("data-hf-id") || node.id || node.getAttribute("data-composition-id"),
+      name: node.getAttribute("data-name") || "Subtitles",
+      enabled: !node.hasAttribute("data-hidden"),
+      style: node.getAttribute("data-flask-subtitle-style") || "custom",
+    })),
     scenes: scenes.length ? scenes : [{ id: root.getAttribute("data-composition-id"), name: "Video", start: 0, duration }],
   };
 }
@@ -122,7 +133,7 @@ export async function build(project) {
   const hash = await signature(project);
   const old = await json(meta(project, "preview.json"));
   if (
-    old?.schema === 3 &&
+    old?.schema === 7 &&
     (old?.sourceHash === hash || old?.failedHash === hash)
   )
     return old;
@@ -149,7 +160,7 @@ export async function build(project) {
           decodeURIComponent(source.split(/[?#]/)[0]),
         );
     }
-    const { duration, width, height, scenes, elements } = describe(html);
+    const { duration, width, height, scenes, elements, subtitles, transcripts } = describe(html);
     const base = "/api/editor/projects/" + project.id + "/files/";
     html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + base + '">');
     html = html.replace(
@@ -157,7 +168,7 @@ export async function build(project) {
       '<script src="/api/editor/bridge.js"></script></body>',
     );
     const info = {
-      schema: 3,
+      schema: 7,
       sourceHash: hash,
       revision: hash.slice(0, 12),
       duration,
@@ -165,6 +176,8 @@ export async function build(project) {
       height,
       scenes,
       elements,
+      subtitles,
+      transcripts,
       at: now(),
       error: null,
     };
@@ -174,7 +187,7 @@ export async function build(project) {
   } catch (error) {
     const failed = {
       ...old,
-      schema: 3,
+      schema: 7,
       failedHash: hash,
       error: String(error.message),
       at: now(),
@@ -195,11 +208,11 @@ async function buildCheckpointPreview(project, id) {
   const saved = await json(path.join(directory, "checkpoint.json"));
   if (!saved) throw new Error("Version not found");
   const cached = await json(path.join(directory, "preview.json"));
-  if (cached?.schema === 3) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
+  if (cached?.schema === 7) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
   let html = await bundleToSingleHtml(path.join(directory, "source"), {
     runtime: "inline", inlineAssets: false, stampHfIds: true, staticGuard: true,
   });
-  const info = { schema: 3, revision: saved.signature.slice(0, 12), ...describe(html) };
+  const info = { schema: 7, revision: saved.signature.slice(0, 12), ...describe(html) };
   const base = `/api/editor/projects/${project.id}/checkpoints/${id}/files/`;
   html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + base + '">');
   html = html.replace(/<\/body>/i, '<script src="/api/editor/bridge.js"></script></body>');
@@ -223,4 +236,4 @@ export async function assetList(project) {
           : "image",
     }));
 }
-export const bridge = String.raw`(()=>{let playing=false,time=0,selected=null;function fit(){const root=document.querySelector('[data-composition-id]');if(root){const width=Number(root.dataset.width)||1920,height=Number(root.dataset.height)||1080;root.style.transformOrigin='top left';root.style.transform='scale('+Math.min(innerWidth/width,innerHeight/height)+')';document.body.style.margin='0';document.body.style.overflow='hidden'}}addEventListener('resize',fit);const timelines=()=>Object.values(window.__timelines||{}).filter(t=>t&&typeof t.seek==='function');function seek(t){time=Math.max(0,t);for(const tl of timelines())tl.pause().seek(time,false)}function send(type,data){parent.postMessage({flask:true,type,...data},location.origin)}function outline(el){document.querySelectorAll('[data-flask-selected]').forEach(n=>{n.style.outline=n.dataset.flaskOutline||'';n.removeAttribute('data-flask-selected')});if(el){el.dataset.flaskOutline=el.style.outline;el.dataset.flaskSelected='true';el.style.outline='3px solid #8a90ff'}}window.addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data?.flask)return;const m=e.data;if(m.type==='seek'){playing=false;seek(m.time)}if(m.type==='play'){playing=true;timelines().forEach(t=>t.play())}if(m.type==='pause'){playing=false;timelines().forEach(t=>t.pause())}if(m.type==='select'){selected=m.selector;try{outline(document.querySelector(selected))}catch{}}});document.addEventListener('click',e=>{e.preventDefault();const el=e.target.closest('[data-hf-id],h1,h2,h3,video,img,[data-track-index]');if(!el)return;outline(el);const root=document.querySelector('[data-composition-id]');let start=0;for(let n=el;n&&n!==root;n=n.parentElement)start+=Number(n.dataset.start||0);const r=el.getBoundingClientRect();send('selection',{selection:{id:el.dataset.hfId||el.id,selector:el.dataset.hfId?'[data-hf-id="'+el.dataset.hfId+'"]':el.id?'#'+el.id:el.tagName.toLowerCase(),name:el.dataset.name||el.textContent?.trim().slice(0,65)||el.id||el.tagName,text:el.textContent?.trim().slice(0,400),sceneId:el.closest('[data-composition-id]')?.dataset.compositionId,start,time:window.__player?.getTime?.()||time,box:{x:r.x/innerWidth,y:r.y/innerHeight,width:r.width/innerWidth,height:r.height/innerHeight}}})},true);window.addEventListener('load',()=>{fit();seek(0);send('ready',{})});})();`;
+export const bridge = String.raw`(()=>{function fit(){const root=document.querySelector('[data-composition-id]');if(root){const width=Number(root.dataset.width)||1920,height=Number(root.dataset.height)||1080;root.style.transformOrigin='top left';root.style.transform='scale('+Math.min(innerWidth/width,innerHeight/height)+')';document.body.style.margin='0';document.body.style.overflow='hidden'}}addEventListener('resize',fit);addEventListener('load',()=>{fit();for(const timeline of Object.values(window.__timelines||{}))if(timeline&&typeof timeline.seek==='function')timeline.pause().seek(0,false);parent.postMessage({flask:true,type:'ready'},location.origin)})})();` + viewContextBridge + versionReviewBridge + selectionBridge;

@@ -274,6 +274,7 @@ export async function checkpoint(project, label, runId = null) {
     engineVersion,
     catalogRevision: project.catalogRevision,
     ...await versionDimensions(project.directory),
+    brief: await json(meta(project, "brief.json"), { revision: null, text: "", choices: [] }),
   };
   await atomic(path.join(directory, "checkpoint.json"), entry);
   await atomic(meta(project, "current.json"), entry);
