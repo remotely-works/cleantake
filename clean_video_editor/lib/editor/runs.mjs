@@ -20,7 +20,7 @@ import {
 const commandText = (text) => String(text).trimStart().replace(/^@clippy\b\s*/i, "");
 export const requestCommand = (text) => commandText(text).match(/^\/(trim|subtitles|brief|brand)(?:\s|$)/i)?.[1]?.toLowerCase() || null;
 
-export async function startRun(project, input) {
+export async function startRun(project, input, continuation = {}) {
   if (!String(input.text || "").trim())
     throw new Error("Write a request first");
   if (input.mode !== undefined && !["ask", "edit"].includes(input.mode)) throw new Error("Invalid chat mode");
@@ -38,8 +38,9 @@ export async function startRun(project, input) {
     agent: "clippy",
     mode: input.mode || "edit",
     workflow: workflow || null,
-    id: uid(),
+    id: continuation.id || uid(),
     status: "starting",
+    operationRecovery: input.operationRecovery || null,
     kind: input.kind || "edit",
     text: String(input.text).slice(0, 16000),
     command: requestCommand(input.text),
@@ -61,7 +62,7 @@ export async function startRun(project, input) {
   Object.assign(run, change);
   try {
   await atomic(meta(project, "run.json"), run);
-  await message(project, {
+  if (!continuation.requestRecorded) await message(project, {
     role: "user",
     text: run.text,
     command: run.command,
@@ -129,7 +130,7 @@ export async function cancelRun(project) {
   if (!run || !["starting", "working"].includes(run.status))
     throw new Error("No active run");
   await atomic(meta(project, "cancel"), run.id);
-  if (run.pid && alive(run.pid)) process.kill(run.pid, "SIGTERM");
+  if (run.kind !== "command" && run.pid && alive(run.pid)) process.kill(run.pid, "SIGTERM");
   return { ...run, status: "cancelling" };
 }
 export async function steer(project, text, references = [], viewContext = null) {

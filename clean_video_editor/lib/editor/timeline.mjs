@@ -5,7 +5,6 @@ import { scanHtmlOpeningTags, decodeAuthoredAttribute } from "@hyperframes/parse
 import { shiftPositionsInScript } from "@hyperframes/parsers/gsap-writer-acorn";
 import { readMediaOffsetSeconds, readPlaybackRate } from "@hyperframes/parsers/media-duration";
 import { atomic, safeFile } from "./storage.mjs";
-import { applyChange } from "./changes.mjs";
 import { refresh } from "./preview.mjs";
 import { canPlaceInLayer, getLayerType, layerLabels } from "./layer-types.mjs";
 
@@ -13,12 +12,12 @@ function failure(message, status = 400) {
   return Object.assign(new Error(message), { status });
 }
 
-export async function editTimeline(project, input) {
+export async function mutateTimeline(project, input) {
   const { start, duration, track } = input;
   if (input.operation && !["move", "trim"].includes(input.operation)) throw failure("Unknown timeline operation.");
   if (!Number.isFinite(start) || start < 0 || !Number.isFinite(duration) || duration < 1 / 30 - 0.000001 || !Number.isInteger(track) || track < 0)
     throw failure("Use a valid start, duration and layer.");
-  return applyChange(project, { kind: "timeline", text: `/${input.operation || "move"} clip ${input.id} to ${start}s for ${duration}s on layer ${track}`, selection: { id: input.id, name: input.id, time: start, end: start + duration } }, async () => {
+
     const preview = await refresh(project);
     if (preview.error || preview.revision !== input.revision)
       throw failure("The project changed. Try the timeline edit again.", 409);
@@ -91,5 +90,9 @@ export async function editTimeline(project, input) {
     for (const edit of edits.sort((a, b) => b.start - a.start))
       result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
     await atomic(file, result);
-  });
+}
+
+export async function editTimeline(project, input) {
+  const { applyCommand } = await import("./commands.mjs");
+  return applyCommand(project, { type: input.operation === "trim" ? "clip.trim" : "clip.move", targetId: input.id, revision: input.revision, start: input.start, duration: input.duration, track: input.track, layerType: input.layerType });
 }

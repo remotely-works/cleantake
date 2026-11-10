@@ -26,6 +26,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
   page.setDefaultTimeout(30000);
   const errors = []; page.on("pageerror", (error) => errors.push(error.message));
+  const agentRequests = []; page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/run")) agentRequests.push(request.url()); });
   await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
   const frame = page.frameLocator('iframe[title="Live video preview"]');
   await frame.locator("#main-title").waitFor();
@@ -65,8 +66,10 @@ try {
   });
   await page.getByRole("button", { name: "Subtitles", exact: true }).click();
   await page.screenshot({ path: "/tmp/flask-subtitles-panel.png" });
+  const styled = page.waitForResponse((response) => response.url().endsWith("/command") && response.request().method() === "POST");
   await panel.getByRole("button", { name: "Boxed subtitles", exact: true }).click();
-  const result = await settled();
+  await styled;
+  const result = await settled(true);
   assert.equal(result.preview.subtitles[0].style, "boxed");
   for (const id of ["caption-first", "caption-second"]) {
     const before = initial.preview.elements.find((item) => item.sourceId === id), after = result.preview.elements.find((item) => item.sourceId === id);
@@ -76,9 +79,18 @@ try {
   }
   assert.equal(result.preview.elements.find((item) => item.name === "Subtitle").text, "Select something. Tell Clippy what to change.");
   assert.equal(result.preview.duration, 16);
+  await page.waitForFunction(() => {
+    const cue = document.querySelector('iframe[title="Live video preview"]')?.contentDocument?.querySelector('#caption-first');
+    return cue && getComputedStyle(cue).backgroundColor === 'rgba(17, 17, 17, 0.8)';
+  });
   await page.getByRole("button", { name: "Subtitles", exact: true }).click();
   assert.equal(await panel.getByRole("button", { name: "Boxed subtitles", exact: true }).getAttribute("aria-pressed"), "true");
   await page.screenshot({ path: "/tmp/flask-subtitles-boxed.png" });
   assert.deepEqual(errors, []);
+  assert.deepEqual(agentRequests, []);
+  const slash = await page.request.post(`http://127.0.0.1:5292/api/editor/projects/${project.id}/run`, { data: { text: "/subtitles clean", mode: "edit", viewContext: { revision: result.preview.revision } } });
+  assert.equal(slash.status(), 200);
+  assert.equal((await slash.json()).attempts.length, 1);
+  assert.equal((await state(project)).preview.subtitles[0].style, "clean");
   console.log("PASS canonical caption-track detection, source-backed visibility, reload persistence, real style edit, preserved captions/timing and untouched decorative subtitle");
 } finally { await browser.close(); await rm(project.directory, { recursive: true, force: true }); await atomic(path.join(registry, "projects.json"), (await listProjects()).filter((item) => item.id !== project.id)); }

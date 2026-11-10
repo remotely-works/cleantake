@@ -115,6 +115,8 @@ export function describeSource(html) {
     subtitles: [...document.querySelectorAll('[data-track-kind="captions"]')].filter((node) => !node.parentElement?.closest('[data-track-kind="captions"]')).map((node) => ({
       id: node.getAttribute("data-hf-id") || node.id || node.getAttribute("data-composition-id"),
       name: node.getAttribute("data-name") || "Subtitles",
+      sourceId: node.id || null,
+      compositionId: node.getAttribute("data-composition-id"),
       enabled: !node.hasAttribute("data-hidden"),
       style: node.getAttribute("data-flask-subtitle-style") || "custom",
     })),

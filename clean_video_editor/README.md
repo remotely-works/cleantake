@@ -36,7 +36,7 @@ To import the existing media library after upgrading, run this once while the ap
 npm --workspace clean-video-editor run migrate:workspace
 ```
 
-All source and guidance changes share the same lock, rollback, validation and checkpoint path. Button actions such as subtitle visibility use deterministic commands and appear in chat with undo/redo. Clippy handles open-ended edits through that same transaction.
+All source and guidance changes share the same lock, rollback, validation and checkpoint path. Subtitle visibility and presets, exact text replacement, audio gain/fades, and clip moves/trims use one deterministic executor shared by the UI and Clippy’s project tools. Every operation verifies its result and preserves undo/redo. Retryable failures roll back before each of at most three attempts. After three failures, Clippy receives the original request, arguments and complete attempt diagnostics; it may repair project source, with the same postcondition checks. Stale or ambiguous targets, invalid inputs, cancellation and protected choices stop immediately. Operation IDs prevent repeated execution after a completed request. Clippy handles open-ended edits through the same transaction.
 
 The project observer compiles one source description for the player, timeline, references and diffs. State reads return published snapshots; clients poll a small revision token before fetching changed state. Native frame extraction returns a cached image or an explicit error and never depends on an open browser.
 
@@ -50,6 +50,7 @@ npm --workspace clean-video-editor run typecheck
 npm run build
 node clean_video_editor/scripts/test-editor-branding-ui.mjs
 node clean_video_editor/scripts/test-editor-ui.mjs
+node clean_video_editor/scripts/test-operation-recovery.mjs
 node clean_video_editor/scripts/test-unified-workspace.mjs
 node clean_video_editor/scripts/test-editor-subtitles-ui.mjs
 npm --workspace clean-video-editor run test:native-frames

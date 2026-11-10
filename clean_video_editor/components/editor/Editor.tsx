@@ -170,7 +170,9 @@ export function Editor({ initial }: { initial: EditorState }) {
     openPanel("chat");
     setChatMode("edit");
     const visibility = /^\/subtitles (show|hide)\b/.exec(text);
-    if (visibility) return store.act("command", { type: "subtitles.visibility", enabled: visibility[1] === "show" });
+    if (visibility) return store.act("command", { type: "subtitles.visibility", enabled: visibility[1] === "show", revision: preview.revision, request: text });
+    const style = /^\/subtitles (clean|boxed|bold)\b/.exec(text);
+    if (style) return store.act("command", { type: "subtitles.style", style: style[1], revision: preview.revision, request: text });
     const ids = new Set(preview.subtitles?.map((track) => track.id));
     return submit(text, choices.filter((choice) => choice.kind === "layer" && ids.has(choice.id)));
   }

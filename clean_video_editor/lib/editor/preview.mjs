@@ -36,7 +36,7 @@ export async function build(project) {
   const hash = await signature(project);
   const old = await json(meta(project, "preview.json"));
   if (
-    old?.schema === 10 &&
+    old?.schema === 11 &&
     (old?.sourceHash === hash || old?.failedHash === hash)
   )
     return old;
@@ -71,7 +71,7 @@ export async function build(project) {
       '<script src="/api/editor/bridge.js"></script></body>',
     );
     const info = {
-      schema: 10,
+      schema: 11,
       sourceHash: hash,
       revision: hash.slice(0, 12),
       duration,
@@ -92,7 +92,7 @@ export async function build(project) {
   } catch (error) {
     const failed = {
       ...old,
-      schema: 10,
+      schema: 11,
       failedHash: hash,
       error: String(error.message),
       at: now(),
@@ -113,11 +113,11 @@ async function buildCheckpointPreview(project, id) {
   const saved = await json(path.join(directory, "checkpoint.json"));
   if (!saved) throw new Error("Version not found");
   const cached = await json(path.join(directory, "preview.json"));
-  if (cached?.schema === 10) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
+  if (cached?.schema === 11) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
   let html = await bundleToSingleHtml(path.join(directory, "source"), {
     runtime: "inline", inlineAssets: false, stampHfIds: true, staticGuard: true,
   });
-  const info = { schema: 10, revision: saved.signature.slice(0, 12), ...await sourceDescription(path.join(directory, "source"), html) };
+  const info = { schema: 11, revision: saved.signature.slice(0, 12), ...await sourceDescription(path.join(directory, "source"), html) };
   const base = `/api/editor/projects/${project.id}/checkpoints/${id}/files/`;
   html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + base + '">');
   html = html.replace(/<\/body>/i, '<script src="/api/editor/bridge.js"></script></body>');

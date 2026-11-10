@@ -298,11 +298,19 @@ async function dispatch(request) {
         request,
       );
     }
-    if (action === "command" && method === "POST") return reply(await applyCommand(project, input));
+    if (action === "command" && method === "POST") { const result = await applyCommand(project, input); return reply(result, result.recovering ? 202 : 200); }
     if (action === "timeline" && method === "POST")
       return reply(await editTimeline(project, input));
-    if (action === "run" && method === "POST")
+    if (action === "run" && method === "POST") {
+      const exact = String(input.text || "").trim().match(/^(?:@clippy\s+)?\/subtitles (show|hide|clean|boxed|bold)$/i);
+      if (exact && (input.mode === undefined || input.mode === "edit") && !input.selection && !input.references?.length) {
+        const value = exact[1].toLowerCase();
+        const operation = value === "show" || value === "hide" ? { type: "subtitles.visibility", enabled: value === "show" } : { type: "subtitles.style", style: value };
+        const result = await applyCommand(project, { ...operation, revision: input.viewContext?.revision, references: input.references, request: input.text });
+        return reply(result, result.recovering ? 202 : 200);
+      }
       return reply(await startRun(project, input), 202);
+    }
     if (action === "cancel" && method === "POST")
       return reply(await cancelRun(project));
     if (action === "steer" && method === "POST")
