@@ -2,8 +2,8 @@
 """check_copy.py — the no-cringe oracle for a film's words, run before any frame is shown.
 
 Reads the on-screen copy (copy.json: a list or any nesting of dicts/lists of strings) and the narration
-(lines.txt, one VO line per line). Fails hype words, exclamation marks (not code like != or !x), emoji, shouting and opener clichés;
-warns on on-screen lines too long to read in a beat. English and Spanish.
+(lines.txt, one VO line per line). Fails hype words, exclamation marks, shouting, emoji and opener clichés,
+but not code such as `!=` or `CONTRACT.md`; warns on on-screen lines too long to read in a beat. English and Spanish.
 
   python3 check_copy.py metadata/copy.json audio/a/lines.txt
   python3 check_copy.py copy.json --max-words 7          # tighter on-screen limit (social shorts)
@@ -28,6 +28,7 @@ HYPE = [
 ]
 OPENERS = [r"^(are you )?tired of", r"^ever (wish|wonder)\w*", r"^(struggling|frustrated) with", r"^\w+ just got (better|easier)",
            r"^¿(cansad[oa]|harto|harta) de", r"^¿alguna vez"]
+SHOUT = re.compile(r"(?<![$\w./{-])\b([A-ZÁÉÍÓÚÑ]{4,})\b(?![.=(/:][\w\"'$/{.~])")
 EXCLAMATION = re.compile(r"(?<=[\w)\"'”’])!+(?=$|[\s\"'”’).,;:?])")
 ACRONYMS = {"API", "CLI", "SDK", "HTML", "CSS", "JSON", "HTTP", "HTTPS", "URL", "UI", "UX", "AI", "IA", "LLM", "MCP",
             "PDF", "CSV", "SQL", "GPU", "CPU", "RAM", "SSD", "MVP", "CRM", "SaaS", "README", "TODO", "OAUTH", "JWT"}
@@ -44,8 +45,13 @@ def strings(node):
             yield from strings(v)
 
 
+TYPOGRAPHIC_MARKS = {0x2713, 0x2714, 0x2717, 0x2718}
+
+
 def is_emoji(ch):
     o = ord(ch)
+    if o in TYPOGRAPHIC_MARKS:
+        return False
     return (0x1F000 <= o <= 0x1FAFF) or (0x2600 <= o <= 0x27BF and unicodedata.category(ch) == "So") or o in (0x2B50, 0x2B55, 0xFE0F)
 
 
@@ -62,7 +68,7 @@ def check(text, where, allow, max_words, screen):
         fails.append("exclamation mark")
     if any(is_emoji(c) for c in text):
         fails.append("emoji")
-    shout = [w for w in re.findall(r"\b[A-ZÁÉÍÓÚÑ]{4,}\b", text) if w not in ACRONYMS and w.lower() not in allow]
+    shout = [w for w in SHOUT.findall(text) if w not in ACRONYMS and w.lower() not in allow]
     if shout:
         fails.append(f"shouting {' '.join(shout)}")
     if text.count("…") + text.count("...") > 1:

@@ -27,7 +27,7 @@ cleantake suppresses (`code-3d-extrude` and `code-shader-dissolve` are among the
 ```bash
 "$HF" add code-diff --dir "$PROJECT" --no-clipboard
 node "$SKILL/scripts/code_block.mjs" "$PROJECT/compositions/code-diff.html" \
-  --lang ts --code before.ts --code after.ts --title src/api.ts
+  --lang ts --code before.ts --code after.ts --title src/api.ts --duration 6
 ```
 
 Each `--code` is a file holding a verbatim excerpt from the repository; mark any omission. `code_block.mjs`
@@ -44,8 +44,12 @@ with `--title`. Never hand-edit `__TOKENS`. Mount the block as a sub-composition
 - `code-diff` needs exactly two states and `code-morph` two or more: pass `--code` once per state. Every other
   block takes one.
 - `--line` is 0-based for `code-highlight` and 1-based for `code-scroll`.
-- Each block has its own fixed cadence. A long snippet in `code-typing` overruns a short clip, and the
-  beats after it never play. Shorten the excerpt or set `--duration` so the whole block lands inside its clip.
+- Pass `--duration` equal to the host's `data-duration`: a block stops at its own length (5–6 s), whatever the
+  host says. A long snippet in `code-typing` still overruns a short clip; shorten the excerpt.
+- `--hold` is how long the code stays readable before the change in `code-diff`, `code-highlight` and
+  `code-scroll` (default 1.5 s). The engine's own 0.2–0.35 s makes the "before" of a diff unreadable.
+- Blocks start with the code visible (`--enter cut`). `--enter fade` restores the engine's fade up from a blank
+  editor, which leaves a blank frame at the seam when the block opens a scene.
 - Blocks are full-bleed 1920×1080 editor surfaces with 30 px code, a dark glow background, and no caption band.
   On a light film or a short snippet, scale or restyle the host, and keep it clear of captions.
 - Blocks bake the `github-dark` theme; the `code-snippet-*` blocks carry their own fixed themes.

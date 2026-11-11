@@ -21,10 +21,10 @@ never ask them to choose a frame or run the command. Resolve its brand with `thu
    accuracy. Use the copy checker for every visible string. Technical checks do not prove creative quality.
    If it needs revision, keep the presented batch unchanged and seal a new batch.
 
-Every thumbnail needs a large, visible title. One strong payoff beats a collage of every feature. Design it
-after reviewing the film, then finalise the matching three-second opening with the same title and visual
-assets (`opening.md`). If that changes the working composition,
-seal a new batch and render it before presentation. Budget the opening inside the requested total length.
+Every thumbnail needs a large, visible title: the one chosen in the brief and already shown in the opening
+(`opening.md`). One strong payoff beats a collage of every feature. Design the rest of the cover after reviewing
+the film. Change the title only for a real reason; then the opening changes too, so seal a new batch and render it
+before presentation. Budget the opening inside the requested total length.
 The first-frame packager remains a fallback; it does not create or hold the opening for three seconds.
 
 ## Visual direction and image generation

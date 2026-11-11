@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 import uuid
@@ -460,6 +461,26 @@ def preview(a):
         command += ['--at', a.at, '--no-end'] if a.at else ['--review']
         run(command, log=folder / f'{a.candidate}-snapshot.json')
     print(f'{a.candidate}: frames in {frames}; nothing was sealed')
+
+
+def fit(a):
+    """Set an installed catalog block's own length to its host slot.
+
+    Blocks declare their length on the root (and components also on their metadata and inner clip), and
+    stop drawing when it ends, whatever the host's `data-duration` says. Every attribute that repeats the
+    root's length is rewritten.
+    """
+    text = a.block.read_text()
+    root = re.search(r'<[^>]*\bid="root"[^>]*>', text)
+    declared = re.search(r'data-duration="([\d.]+)"', root.group(0)) if root else None
+    if not declared:
+        raise ValueError(f'fit {a.block}: no root data-duration; is this an installed catalog block?')
+    old, new = declared.group(1), f'{a.duration:g}'
+    text, count = re.subn(rf'(data-(?:composition-)?duration=")({re.escape(old)})(")', rf'\g<1>{new}\g<3>', text)
+    a.block.write_text(text)
+    print(f'{a.block}: {old}s -> {new}s in {count} attribute(s)')
+    if a.duration < float(old):
+        print(f'{a.block}: shorter than its own {old}s; animation after {new}s is cut, so check the frames')
 
 
 def store_objects(project, files):
@@ -1031,6 +1052,7 @@ def preferences(a):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__)
     subs = ap.add_subparsers(dest='command', required=True)
     p = subs.add_parser('init')
@@ -1064,6 +1086,10 @@ def main():
     p.add_argument('--candidate', choices=CANDIDATES, default='a')
     p.add_argument('--at', help='comma-separated seconds; omit for the review set (scene starts, middles, seams, phone)')
     p.set_defaults(function=preview)
+    p = subs.add_parser('fit', help="set an installed catalog block's own length to its host slot")
+    p.add_argument('block', type=Path)
+    p.add_argument('--duration', type=float, required=True, help="the host's data-duration in seconds")
+    p.set_defaults(function=fit)
     p = subs.add_parser('render')
     p.add_argument('project', type=Path)
     p.add_argument('--batch', required=True)
