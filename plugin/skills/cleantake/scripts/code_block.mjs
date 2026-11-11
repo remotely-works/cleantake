@@ -21,9 +21,14 @@ import { createHighlighter } from "shiki";
 import { codeToKeyedTokens, syncTokenKeys } from "@shikijs/magic-move/core";
 
 const THEME = "github-dark";
+const USAGE = "usage: code_block.mjs <block.html> --lang <lang> --code <file> [--code <file>] [--line N] [--duration S] [--hold S] [--enter cut|fade] [--seq name] [--title path]";
 
 /** Parse `--name value` pairs; `--code` may repeat. */
 function parse(argv) {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    console.log(USAGE);
+    process.exit(0);
+  }
   const [block, ...rest] = argv;
   const options = { block, code: [] };
   for (let index = 0; index < rest.length; index += 2) {
@@ -34,7 +39,7 @@ function parse(argv) {
     else options[key] = value;
   }
   if (!options.block || !options.lang || !options.code.length) {
-    throw new Error("usage: code_block.mjs <block.html> --lang <lang> --code <file> [--code <file>] [--line N] [--duration S] [--hold S] [--enter cut|fade] [--seq name] [--title path]");
+    throw new Error(USAGE);
   }
   return options;
 }

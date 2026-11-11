@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 import uuid
@@ -1051,6 +1052,7 @@ def preferences(a):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__)
     subs = ap.add_subparsers(dest='command', required=True)
     p = subs.add_parser('init')

@@ -2,7 +2,7 @@
 
 Author the opening and the progress bar in the composition, so preview, seeking, checks, and rendered frames use the same timing.
 Do not simulate it by covering an encoded MP4 with an image for several seconds. The starter in
-`../assets/template.html` wires both; replace its placeholder copy with the real concept.
+`../assets/starter/` wires both; replace its placeholder copy with the real concept.
 
 ## First three seconds: title and index
 

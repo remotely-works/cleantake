@@ -45,8 +45,13 @@ def strings(node):
             yield from strings(v)
 
 
+TYPOGRAPHIC_MARKS = {0x2713, 0x2714, 0x2717, 0x2718}
+
+
 def is_emoji(ch):
     o = ord(ch)
+    if o in TYPOGRAPHIC_MARKS:
+        return False
     return (0x1F000 <= o <= 0x1FAFF) or (0x2600 <= o <= 0x27BF and unicodedata.category(ch) == "So") or o in (0x2B50, 0x2B55, 0xFE0F)
 
 
