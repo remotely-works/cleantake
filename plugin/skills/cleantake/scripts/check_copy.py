@@ -5,7 +5,7 @@ Reads the on-screen copy (copy.json: a list or any nesting of dicts/lists of str
 (lines.txt, one VO line per line). Fails hype words, exclamation marks, emoji, shouting and opener clichés;
 warns on on-screen lines too long to read in a beat. English and Spanish.
 
-  python3 check_copy.py copy.json vo/lines.txt
+  python3 check_copy.py metadata/copy.json audio/a/lines.txt
   python3 check_copy.py copy.json --max-words 7          # tighter on-screen limit (social shorts)
 
 Exit 1 on any FAIL. A word that is the product's real name or a quoted feature can be allowed with --allow.

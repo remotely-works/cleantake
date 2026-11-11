@@ -29,7 +29,7 @@ function parse(argv) {
     else options[key] = value;
   }
   if (!options.block || !options.lang || !options.code.length) {
-    throw new Error("usage: code_block.mjs <block.html> --lang <lang> --code <file> [--code <file>] [--line N] [--duration S] [--seq name]");
+    throw new Error("usage: code_block.mjs <block.html> --lang <lang> --code <file> [--code <file>] [--line N] [--duration S] [--seq name] [--title path]");
   }
   return options;
 }

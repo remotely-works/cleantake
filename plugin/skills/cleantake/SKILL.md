@@ -10,8 +10,7 @@ Input: a repository and a request. Output: one or four playable films with match
 `.cleantake/<video-slug>/`, with the decision that chose between them.
 
 cleantake owns creative direction, evidence, casting, and review. Hyperframes owns timing, seeking, nested
-playback, Studio editing, audio mixing, capture, and encoding. Read `references/hyperframes/README.md` before
-authoring composition HTML or using an unfamiliar engine command.
+playback, audio mixing, capture, and encoding. § Docs by step, at the end, names what to read at each step.
 
 `$SKILL` below is this skill's directory, `${CLAUDE_PLUGIN_ROOT}/skills/cleantake` when installed as a plugin.
 
@@ -24,13 +23,16 @@ Use this mode only when `default-auto` is the first argument.
 
 Make the video about the requested PR, change, or product, or about the current repository if none is named.
 Continue an existing video only if it matches the request. Ask if you cannot tell which one the user means.
+Other films are a record, not a template. Start every new film with `init`. To reuse a past film's look, use
+its brand kit (`--brand`). When the user asks for one "like the last one", copy that film's `styles/` and the
+components they name, never its scenes, narration, scripts, or evidence, and say which film it came from in the brief.
 
 ## Optional: the clean_video editor
 
 CleanTake never needs the editor. clean_video is an optional local app (from the cleantake repository, started with
 `npm run dev`) that shows the same project folder with a timeline, layers, comments and its own agent, Clippy.
-Check for it once per session with `node "$SKILL/scripts/clean-video.mjs" capabilities`; a connection error means it
-is not running, so present and revise without it. When it is running, edits made there land in the same working
+Check for it once per session with `node "$SKILL/scripts/clean-video.mjs" capabilities`; a connection error, or an
+`apiVersion` other than 1 (see `CONTRACT.md` at the plugin root), means you present and revise without it. When it is running, edits made there land in the same working
 source; seal them as the next batch like any other edit. Before a revision, read the human's editor comments with
 `node "$SKILL/scripts/clean-video.mjs" context <project-id>` and treat them as feedback. Do not start, install or
 configure the editor yourself.
@@ -83,7 +85,7 @@ draft. In both modes, ask before choosing music or making the final export.
 
 ```bash
 SKILL="${CLAUDE_PLUGIN_ROOT}/skills/cleantake"   # or this skill's directory
-bash "$SKILL/scripts/setup.sh"                   # prints HF and PY
+bash "$SKILL/scripts/setup.sh"                   # prints HF, PY and DOCS
 ```
 
 Node 22+, Python 3.12+, FFmpeg and ffprobe. The engine and GSAP are pinned by `package-lock.json`; never
@@ -123,7 +125,7 @@ between stages, then show the video and thumbnail for approval.
 | Length | 60 seconds total, including opening and closing |
 | Frame | Landscape, 16:9, 1920×1080 |
 | Theme | Light |
-| Brand | Use the product’s brand if requested or confirmed in the repository; otherwise use the plain style |
+| Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `.cleantake/templates/` or the owner's organization is not confirmation |
 | Language | English |
 | Narration | ElevenLabs, one speaker, Darian (`gOupLcAkjEnguROwi4oS`) |
 | Voice direction | Calm, conversational technical explanations |
@@ -136,15 +138,15 @@ Darian is an American male baritone. Follow `voice.md` to check access and use a
 If the voice is unavailable, explain why and ask which voice to use. Ask before adding a voice to the account.
 
 When editing a selected video, keep the user’s previous choices unless they ask to change them.
-Record the settings used in the brief, including changes to these defaults. Mark decisions made by the agent as AI.
-
-Build the story around the actual product or change. Ask about music only if the user requests it.
-Show the draft and thumbnail, then ask before making the final export.
+Record the settings used in the brief, including changes to these defaults. Mark decisions made by the agent as AI:
+in `default-auto`, pass no casting flags to `init`, because those record user locks.
 
 ## 3 · Evidence
 
-Read the README, the domain docs, and the real entry points. For a video about a change, inspect both the
-working tree and `git diff`, including untracked files; a staged-only or committed-only diff is incomplete.
+Read the README, the domain docs, and the real entry points. For a video about a change, compare against the
+base branch (`git merge-base HEAD main`, or the PR's base): the working tree and `git diff`, including untracked
+files. A staged-only or committed-only diff is incomplete, and the "before" is the base, not an earlier commit
+on the same branch.
 Run the product when it helps and capture real commands and screens into the project. Never read `.env` as
 evidence.
 
@@ -199,17 +201,21 @@ Copy-check the real screen text and spoken lines before anything renders:
 $PY "$SKILL/scripts/check_copy.py" "$PROJECT/metadata/copy.json" "$PROJECT/audio/a/lines.txt"
 ```
 
-Extract **every** visible string, not only headlines. Use `--allow` to preserve real identifiers and quoted
-code rather than rewriting facts to satisfy a tone default.
+Extract **every** visible string, not only headlines. Use `--allow word,word` (one comma-separated value) to
+preserve real identifiers and quoted code rather than rewriting facts to satisfy a tone default.
 
 ## 5 · Author, check, render
 
 **Read `references/anti-patterns.md` first.** Every row there is a real failure that passed a native check.
 
-Author requested candidates with seekable timelines and local assets. Put shared scenes under `compositions/`;
+Narrate with `references/voice.md`: the script in `$PROJECT/audio/a/lines.txt`, one WAV per line beside it, and
+word times from `transcribe`, before you time the scenes.
+
+Author requested candidates with seekable timelines and local assets. Read
+`$DOCS/hyperframes/references/format.md` before the first scene, and `references/engine.md` § Paths. Put shared scenes under `compositions/`;
 match host, inner composition, and timeline IDs. Use the engine as `references/engine.md` maps it: blocks from the curated catalog
 (`video_project.py catalog`, `references/catalog.json`) before hand-written motion, `capture` for real screens, word times from `transcribe`, and motion intent in
-`candidates/<c>.motion.json`. Follow `references/opening.md` for the 3s title/index and `references/progress.md` for the visible left-to-right progress bar.
+`candidates/<c>.motion.json`. Follow `references/opening.md` for the 3s title/index and the visible left-to-right progress bar.
 Ship fonts, licences, GSAP, speech, and approved music. HTML timing stays authoritative; no competing JSON timeline.
 
 ```bash
@@ -226,7 +232,7 @@ Fix each warning or keep it on purpose and say why. A passing check with warning
 `render` also measures the rendered MP4's pacing: a median still stretch over 4 s or any over 8 s (end card
 excluded) reads as a slideshow. Add beats the eye can see, or name the deliberate holds in `honest_read`.
 
-Read the review sheets with `references/hyperframes/hyperframes/references/review.md`: the beat sheet, every
+Read the review sheets with `$DOCS/hyperframes/references/review.md`: the beat sheet, every
 seam strip, and the phone sheet. Watch every draft and its scene midpoints. Judge motion, brand, type, reading time, sound, captions, and
 factual accuracy against `references/taste.md`. Native checks do not prove taste, narration balance, or that the
 words on screen are right. When a render is slow or preview and render disagree, use `references/render-performance.md`.
@@ -292,29 +298,20 @@ Copy the file, not its path or the thumbnail. On success, say: “Video copied t
 If file copying is unavailable, provide the file link and say it could not be copied.
 Deliver files; never publish, upload, or commit them.
 
-## References
+## Docs by step
 
-| File | What |
+Read a doc when its step starts, not all at once. `$DOCS` is the engine's own documentation (`references/engine.md`).
+
+| Step | Read |
 |---|---|
-| `references/anti-patterns.md` | **real failures and their corrections. Read before authoring and before presenting.** |
-| `references/example-project/README.md` | project layout, what is tracked and why |
-| `references/video-projects.md` | batch and decision contracts, every command |
-| `references/thumbnails.md` | required post-render pass; [brand routing](references/thumbnail-brands.md), sources, posters, delivery |
-| `references/style.md` | palette, type, layout |
-| `references/code-vocabulary.md` | the `code-*` blocks for diffs, typing, highlights, terminals |
-| `references/production.md` | motion, words, sound, checks |
-| `references/motion-vocabulary.md` | named shots and moves; intake options; translating feedback |
-| `references/motion.md` | building one move: purpose, properties, ease, variety |
-| `references/choreography.md` | roles, overlap, narration sync, scene seams |
-| `references/render-performance.md` | determinism and render cost |
-| `references/taste.md` | the quality bar, generated-looking defaults, review notes |
-| `references/engine.md` | which Hyperframes features cleantake uses at each step, and which it does not |
-| `references/packs.md` | packs of catalog blocks that go together; scene intents; the code-to-feature recipe; component gotchas |
-| `references/cta.md` | the closing call to action: precedence, finding the real target, proposing options |
-| `references/opening.md` | three-second title and quick index |
-| `references/progress.md` | 6px, number-free bottom elapsed-time progress bar |
-| `references/video-types.md` | length, frame, and story shape per type |
-| `references/voice.md` + `elevenlabs-voices.json` | providers, casting, speaker maps |
-| `references/hyperframes/` | the three engine skills cleantake uses |
-| `assets/brands/` | `hindsight`, `notion`, `remotely`; copy one to make another |
-| `assets/template.html` | wiring starter, not a finished film |
+| 2 · Intake | `references/video-types.md` (length, frame, story shape), `references/cta.md`, `references/packs.md` (visual approach) |
+| 3 · Evidence and brief | `references/cta.md` § Finding the target; `references/example-project/README.md` for the project layout |
+| 4 · Concepts | `references/motion-vocabulary.md` (shots), `references/packs.md` (blocks), `references/code-vocabulary.md` (code beats), `references/choreography.md` |
+| 5 · Narration | `references/voice.md` |
+| 5 · Author | `references/anti-patterns.md` first; `references/engine.md`; `$DOCS/hyperframes/references/format.md`; `references/motion.md`, `references/opening.md`, `references/style.md` |
+| 5 · Review | `references/taste.md`, `$DOCS/hyperframes/references/review.md`; `references/render-performance.md` only when a render is slow or wrong |
+| 5 · Thumbnail | `references/thumbnails.md`, `references/thumbnail-brands.md` |
+| 6 · Decide, revise, deliver | `references/video-projects.md` (decisions, music approval, scene-only edits, final) |
+
+`assets/brands/` holds the `hindsight`, `notion` and `remotely` packs; `assets/template.html` is the wiring starter,
+not a finished film.

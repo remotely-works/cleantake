@@ -16,7 +16,7 @@ the narration names things.
    them by importance.
 3. **Land each lead on its word.** The element the narration names arrives on that word or just before it,
    never after. Get word times with `hyperframes transcribe` on the narration
-   (`hyperframes/media-use/audio/references/tts-to-captions.md`).
+   (`$DOCS/media-use/audio/references/tts-to-captions.md`).
 4. **Nothing moves while it must be read.** Movement elsewhere in the frame competes with reading.
 5. **Every scene longer than about four seconds has a second beat.** It can be a camera move, a highlight,
    or a value changing, and it is tied to the narration. A deliberate proof hold is allowed; mark it with
