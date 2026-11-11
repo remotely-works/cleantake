@@ -28,7 +28,7 @@ You do not need to write HTML, know the renderer, or install a video toolchain b
 
 `/cleantake` asks what kind of video you want. It skips questions you have already answered.
 
-`/cleantake default-auto` starts with [these settings](skills/cleantake/SKILL.md#default-auto-settings): one minute,
+`/cleantake default-auto` starts with [these settings](plugin/skills/cleantake/SKILL.md#default-auto-settings): one minute,
 landscape, light theme, English, Darian’s male voice from ElevenLabs, and no music. It works until the draft is ready for review.
 For PRs, it shows what changed. For products, it explains how they work.
 Every film ends with one call to action. `/cleantake` proposes two or three, each with the real command or URL
@@ -84,7 +84,7 @@ Each video is a folder in **`.cleantake/<video-slug>/`** in your own repository.
 | captured screens and proof media | `node_modules/`, one engine install serves all |
 
 A one-minute film with four alternatives lands around 2 MB tracked. Full layout and rationale:
-[`references/example-project/`](skills/cleantake/references/example-project/README.md).
+[`references/example-project/`](plugin/skills/cleantake/references/example-project/README.md).
 
 ## No hype
 
@@ -126,7 +126,7 @@ On Claude Code before 2.1.275, add the marketplace first:
 Then run setup once. Ask Claude to run it, or find the installed path with `/plugin` and run:
 
 ```bash
-bash <plugin-root>/skills/cleantake/scripts/setup.sh   # prints HF and PY
+bash <plugin-root>/plugin/skills/cleantake/scripts/setup.sh   # prints HF and PY
 ```
 
 Needs Python 3.12+, Node 22+, npm, FFmpeg and ffprobe (`brew install ffmpeg node python`). Setup installs the
@@ -142,11 +142,11 @@ python3 scripts/tts_elevenlabs.py voices --category educational
 python3 scripts/tts_elevenlabs.py voices --gender female --accent american --json
 ```
 
-The [voice catalog](skills/cleantake/references/elevenlabs-voices.json) is local and needs no key to browse. It covers
+The [voice catalog](plugin/skills/cleantake/references/elevenlabs-voices.json) is local and needs no key to browse. It covers
 conversational, narration, character, social, educational and advertisement styles, with male and female
 choices and marked-not-guessed accents. Legacy default voices expire on December 31, 2026 and only work for
 accounts created before March 2026; the catalog lists current replacements. Audition before generating a full
-script. The [voice guide](skills/cleantake/references/voice.md) covers multi-speaker casting.
+script. The [voice guide](plugin/skills/cleantake/references/voice.md) covers multi-speaker casting.
 
 ## Brands
 
@@ -155,9 +155,9 @@ type, and assets without touching the workflow:
 
 | Pack | Look |
 |---|---|
-| [`hindsight`](skills/cleantake/assets/brands/hindsight/README.md) | hindsight: warm off-white, one inset card, JetBrains Mono, violet for agent work |
-| [`notion`](skills/cleantake/assets/brands/notion/README.md) | calm document: white page, hairline rules, one blue |
-| [`remotely`](skills/cleantake/assets/brands/remotely/README.md) | Remotely: Roobert SemiBold, neutral white or black |
+| [`hindsight`](plugin/skills/cleantake/assets/brands/hindsight/README.md) | hindsight: warm off-white, one inset card, JetBrains Mono, violet for agent work |
+| [`notion`](plugin/skills/cleantake/assets/brands/notion/README.md) | calm document: white page, hairline rules, one blue |
+| [`remotely`](plugin/skills/cleantake/assets/brands/remotely/README.md) | Remotely: Roobert SemiBold, neutral white or black |
 
 ```bash
 $PY scripts/brand.py --brand notion --theme light --out .cleantake/my-film
@@ -172,7 +172,7 @@ A brand pack is a starting reference, not a skin applied to every frame.
 ```
 .claude-plugin/             plugin and marketplace manifests
 commands/cleantake.md       the /cleantake command
-skills/cleantake/
+plugin/skills/cleantake/
   SKILL.md                  the workflow
   scripts/                  setup, project CLI, copy checker, brand, narration
   references/               style, production, video types, voice, anti-patterns

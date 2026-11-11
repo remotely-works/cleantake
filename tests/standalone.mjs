@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
-const skill = path.join(repository, "skills/cleantake");
+const skill = path.join(repository, "plugin/skills/cleantake");
 const setup = execFileSync("bash", [path.join(skill, "scripts/setup.sh")], { encoding: "utf8" });
 const python = setup.match(/^PY=(.+)$/m)[1];
 const home = await mkdtemp(path.join(tmpdir(), "cleantake-standalone-"));

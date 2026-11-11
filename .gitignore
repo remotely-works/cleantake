@@ -15,7 +15,7 @@ node_modules/
 
 # Video projects made in this repo. The convention cleantake writes into a user's
 # repo is narrower: it tracks source and decisions and ignores only renders and
-# heavy media. See skills/cleantake/references/example-project/.
+# heavy media. See plugin/skills/cleantake/references/example-project/.
 .cleantake/
 
 # Legacy local film from the onetake-era workspace. Never tracked; kept on disk,

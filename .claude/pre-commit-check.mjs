@@ -18,7 +18,7 @@ process.stdin.on('end', () => {
 
   const root = process.env.CLAUDE_PROJECT_DIR || process.cwd()
   // Only gate this repo. A sibling repo touched in the same session is none of our business.
-  if (!existsSync(path.join(root, '.claude-plugin/plugin.json'))) process.exit(0)
+  if (!existsSync(path.join(root, '.claude-plugin/marketplace.json'))) process.exit(0)
 
   const failures = []
   const run = (label, cmd, args) => {
@@ -30,8 +30,9 @@ process.stdin.on('end', () => {
     }
   }
 
-  run('plugin manifest', 'claude', ['plugin', 'validate', '.', '--strict'])
-  run('python scripts', 'python3', ['-m', 'compileall', '-q', 'skills/cleantake/scripts'])
+  run('marketplace manifest', 'claude', ['plugin', 'validate', '.', '--strict'])
+  run('plugin manifest', 'claude', ['plugin', 'validate', 'plugin', '--strict'])
+  run('python scripts', 'python3', ['-m', 'compileall', '-q', 'plugin/skills/cleantake/scripts'])
 
   if (failures.length) {
     process.stdout.write(JSON.stringify({

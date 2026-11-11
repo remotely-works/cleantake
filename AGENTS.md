@@ -7,7 +7,7 @@ The plugin and GitHub App have separate runtimes; the app is not part of `/clean
 .claude-plugin/plugin.json       the manifest: name, version, author, license
 .claude-plugin/marketplace.json  so `/plugin marketplace add remotely-works/cleantake` works
 commands/cleantake.md            the /cleantake slash command
-skills/cleantake/                the skill itself, self-contained
+plugin/skills/cleantake/                the skill itself, self-contained
   SKILL.md  scripts/  references/  assets/  package.json  node_modules/
 .claude/                         repo-native: a pre-commit gate for working ON cleantake
 ```
@@ -18,10 +18,10 @@ not in a guard that is live in every session the user has.
 
 ## Setup
 
-`bash skills/cleantake/scripts/setup.sh` prints `HF` and `PY`. It installs the pinned `hyperframes` npm tree
+`bash plugin/skills/cleantake/scripts/setup.sh` prints `HF` and `PY`. It installs the pinned `hyperframes` npm tree
 inside the skill and a Python venv in `~/.cache/cleantake`. Needs Node 22+, Python 3.12+, FFmpeg and ffprobe.
 Paths inside the skill resolve from `scripts/`, two levels below the skill root, so `node_modules`,
-`package.json`, and `assets/` all live in `skills/cleantake/`. Keep them together.
+`package.json`, and `assets/` all live in `plugin/skills/cleantake/`. Keep them together.
 
 ## GitHub App
 
@@ -70,7 +70,7 @@ unmaintainable. Keep them separate.
 ## Videos made in this repository
 
 Every video about cleantake itself, including PR videos from the GitHub App, ends with an **Update** call to
-action for existing users, following `skills/cleantake/references/cta.md`. cleantake is a Claude Code plugin,
+action for existing users, following `plugin/skills/cleantake/references/cta.md`. cleantake is a Claude Code plugin,
 not an npm package (`npm view cleantake` is a 404), so the commands are:
 
 ```
@@ -118,23 +118,23 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
 - Detached browser jobs must get a stable `TMPDIR`/`TMP`/`TEMP`. Inheriting a tool call's temp dir makes
   Puppeteer fail `mkdtemp` with `ENOENT` after the call ends.
 - `hyperframes compare` renders variants into one labeled sheet. Check it before hand-rolling a review page.
-- `skills/cleantake/references/engine.md` maps each cleantake step to the engine feature it should use.
+- `plugin/skills/cleantake/references/engine.md` maps each cleantake step to the engine feature it should use.
   `render` surfaces every `check` warning and writes `snapshot --review` sheets; `candidates/<c>.motion.json`
   is staged as the root's `index.motion.json`, because sidecars beside scene files are not discovered.
 - Studio stamps `data-hf-id` on the HTML it opens. `studio --changes` ignores those stamps. The Studio copy
   drops `candidates/` so the rebased `index.html` is the only root the user can edit.
 - `hyperframes add` copies to the clipboard by default; always pass `--no-clipboard`.
-- When bumping `hyperframes`, refresh `skills/cleantake/references/hyperframes/` from
+- When bumping `hyperframes`, refresh `plugin/skills/cleantake/references/hyperframes/` from
   `node_modules/hyperframes/dist/skills/` (procedure in its README), then diff the docs for instructions that
   install, sign in, upload, or send data, and add a row to `references/engine.md` § Overrides.
-- `skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
+- `plugin/skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
   sections. Every pack item must be a kept catalog item. `scripts/code_block.mjs` fills `code-*` blocks using the
-  pinned `shiki` and `@shikijs/magic-move` in `skills/cleantake/package.json`.
+  pinned `shiki` and `@shikijs/magic-move` in `plugin/skills/cleantake/package.json`.
 - `video_project.py gallery` (`scripts/gallery.py`, template `assets/gallery/index.html`) renders every kept item
   with default settings into `~/.cache/cleantake/gallery/<engine version>/` and opens a local page grouped by pack.
   Defect notes, dark-ground items, and demo markup for style-only snippets live in `catalog.json` § `gallery`.
   After an engine bump, run it once and add notes for anything that renders wrong or fails.
-- `skills/cleantake/references/catalog.json` curates the engine catalog (104 kept of 448 at v0.9.23; every item
+- `plugin/skills/cleantake/references/catalog.json` curates the engine catalog (104 kept of 448 at v0.9.23; every item
   labelled). After an engine bump, run `video_project.py catalog` and label any item it lists as not reviewed.
 - `render` measures pacing with `measure events`; `seal --picture-unchanged-from` runs `diff` on technical
   revisions and blocks review when the picture moved; `video_project.py reference` turns a reference film
@@ -143,11 +143,11 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
   selection, never a competing scene timeline.
 - Thumbnails are a required post-render creative pass, not first-frame extraction. Sources freeze separately
   from the film batch so they do not affect scene-only edits. Review posters, selection gates, and final JPG
-  delivery are described in `skills/cleantake/references/thumbnails.md`. Covers default to a large title,
+  delivery are described in `plugin/skills/cleantake/references/thumbnails.md`. Covers default to a large title,
   relevant supporting visuals, and no people or flashy backgrounds unless explicitly requested.
   Thumbnail-only brand routing follows explicit choices, then Hindsight, then a verified `remotely-works`
   subject repository, then generic. Notion is explicit-only. Profiles and asset preparation are in
-  `skills/cleantake/references/thumbnail-brands.md`; do not retheme the film to brand its thumbnail.
+  `plugin/skills/cleantake/references/thumbnail-brands.md`; do not retheme the film to brand its thumbnail.
 - Packaged candidate and final videos use the finished thumbnail as exactly their first frame. Original
   renders stay unchanged. Packaging verifies video timing, frame count, audio packets/timestamps, and image
   similarity before accepting an output. It does not prepend a hold or create a second scene timeline.
