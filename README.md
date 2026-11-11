@@ -9,6 +9,33 @@
   A video about your project, made from your project. One focused video. Variations on request.
 </p>
 
+## Local clean_video editor
+
+The repository contains the **CleanTake** plugin and **clean_video**, the local video editor with **Clippy** as its editing agent. They use the same pinned HyperFrames 0.9.23 runtime and work on the same project sources.
+
+```sh
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5292/projects`.
+
+Use the header breadcrumbs to browse project folders, switch videos, or select a scene. Select an element, annotate a frame, and talk to Clippy in the right-hand panel. Drag timeline clips between lanes or trim their edges; edits update the shared sources and retain checkpoints. During a run the shared project is locked against competing edits, while playback and chat remain available. Valid edits appear live; completed edits are checkpointed. History supports comparison and restore. Exports can be downloaded or copied as an actual video file to the macOS clipboard.
+
+Tag `@clippy` in chat, use `@` for scenes, layers, transcript quotes and versions, and `/` for actions and saved workflows.
+
+Clippy chat uses the installed Codex CLI and its existing login (`codex login status`); set `CLEAN_VIDEO_AGENT=claude` to use the Claude Code CLI instead. No model API key is copied into clean_video. Voice notes use the local FFmpeg/Whisper installation. The app listens on 127.0.0.1 only and has no authentication.
+
+To open an existing composition without copying its source into another working project:
+
+```sh
+npm run clean_video -- open /absolute/path/to/project
+npm run clean_video -- capabilities
+npm run clean_video -- context <project-id>
+```
+
+The project must be inside the films folder chosen at setup (`~/Cleantake-projects` by default). `CLEAN_VIDEO_URL` overrides the default editor URL for the CLI.
+
 ## What it does
 
 Install it once, open any repository, and run `/cleantake`. It reads the real code and the working-tree diff,
@@ -28,7 +55,7 @@ You do not need to write HTML, know the renderer, or install a video toolchain b
 
 `/cleantake` asks what kind of video you want. It skips questions you have already answered.
 
-`/cleantake default-auto` starts with [these settings](skills/cleantake/SKILL.md#default-auto-settings): one minute,
+`/cleantake default-auto` starts with [these settings](plugin/skills/cleantake/SKILL.md#default-auto-settings): one minute,
 landscape, light theme, English, Darian’s male voice from ElevenLabs, and no music. It works until the draft is ready for review.
 For PRs, it shows what changed. For products, it explains how they work.
 Every film ends with one call to action. `/cleantake` proposes two or three, each with the real command or URL
@@ -39,8 +66,8 @@ You can change any setting in the request, such as `/cleantake default-auto 30s 
 Edits keep your previous choices unless you ask to change them. You still approve the final export.
 Files are named after the repository, video type, and subject, such as
 `cleantake-pr-diff-progress-modes-and-clipboard.mp4`. On macOS, the video is copied to your clipboard,
-ready to paste into another app, and the draft opens in Hyperframes Studio, where you can inspect its layers,
-edit it, or select an element and describe a change for the agent.
+ready to paste into another app, and the draft opens in the local clean_video editor when it is running. Inspect
+its layers, select an element, and describe a change to Clippy.
 
 ```
 /cleantake
@@ -73,8 +100,11 @@ into a PR.
 
 ## Where the videos live
 
-Each video is a folder in **`.cleantake/<video-slug>/`** in your own repository. cleantake writes a
-`.gitignore` into it that keeps what you cannot regenerate and drops what you can.
+Each video is a folder in your films folder, **`~/Cleantake-projects/<repo>/<video-slug>/`** by default, visible
+in Finder and grouped by the repository it is about. cleantake writes nothing into your repository. `/cleantake`
+asks where to keep films the first time, or choose yourself with `setup.sh --projects <folder>`;
+`CLEANTAKE_PROJECTS` overrides the saved choice for one shell. Each film also gets a `.gitignore` that keeps what you cannot regenerate and drops what you can, in case
+you put the projects folder under version control.
 
 | Tracked | Ignored |
 |---|---|
@@ -84,7 +114,7 @@ Each video is a folder in **`.cleantake/<video-slug>/`** in your own repository.
 | captured screens and proof media | `node_modules/`, one engine install serves all |
 
 A one-minute film with four alternatives lands around 2 MB tracked. Full layout and rationale:
-[`references/example-project/`](skills/cleantake/references/example-project/README.md).
+[`references/example-project/`](plugin/skills/cleantake/references/example-project/README.md).
 
 ## No hype
 
@@ -126,10 +156,14 @@ On Claude Code before 2.1.275, add the marketplace first:
 Then run setup once. Ask Claude to run it, or find the installed path with `/plugin` and run:
 
 ```bash
-bash <plugin-root>/skills/cleantake/scripts/setup.sh   # prints HF and PY
+bash <plugin-root>/skills/cleantake/scripts/setup.sh                          # films in ~/Cleantake-projects
+bash <plugin-root>/skills/cleantake/scripts/setup.sh --projects ~/Movies/Films # or a folder you choose
 ```
 
-Needs Python 3.12+, Node 22+, npm, FFmpeg and ffprobe (`brew install ffmpeg node python`). Setup installs the
+The choice is saved in `~/.config/cleantake/config.json` and shared with the clean_video editor. Avoid temporary
+folders, which macOS empties.
+
+Tested on macOS. Needs Python 3.12+, Node 22+, npm, FFmpeg and ffprobe (`brew install ffmpeg node python`). Setup installs the
 pinned engine beside the skill and a Python environment in `~/.cache/cleantake`. The repository is private to
 the Remotely org, so you need access and a signed-in `gh` or git credentials.
 
@@ -142,11 +176,11 @@ python3 scripts/tts_elevenlabs.py voices --category educational
 python3 scripts/tts_elevenlabs.py voices --gender female --accent american --json
 ```
 
-The [voice catalog](skills/cleantake/references/elevenlabs-voices.json) is local and needs no key to browse. It covers
+The [voice catalog](plugin/skills/cleantake/references/elevenlabs-voices.json) is local and needs no key to browse. It covers
 conversational, narration, character, social, educational and advertisement styles, with male and female
 choices and marked-not-guessed accents. Legacy default voices expire on December 31, 2026 and only work for
 accounts created before March 2026; the catalog lists current replacements. Audition before generating a full
-script. The [voice guide](skills/cleantake/references/voice.md) covers multi-speaker casting.
+script. The [voice guide](plugin/skills/cleantake/references/voice.md) covers multi-speaker casting.
 
 ## Brands
 
@@ -155,16 +189,19 @@ type, and assets without touching the workflow:
 
 | Pack | Look |
 |---|---|
-| [`hindsight`](skills/cleantake/assets/brands/hindsight/README.md) | hindsight: warm off-white, one inset card, JetBrains Mono, violet for agent work |
-| [`notion`](skills/cleantake/assets/brands/notion/README.md) | calm document: white page, hairline rules, one blue |
-| [`remotely`](skills/cleantake/assets/brands/remotely/README.md) | Remotely: Roobert SemiBold, neutral white or black |
+| [`hindsight`](plugin/skills/cleantake/assets/brands/hindsight/README.md) | hindsight: warm off-white, one inset card, JetBrains Mono, violet for agent work |
+| [`notion`](plugin/skills/cleantake/assets/brands/notion/README.md) | calm document: white page, hairline rules, one blue |
+| [`remotely`](plugin/skills/cleantake/assets/brands/remotely/README.md) | Remotely: Roobert SemiBold, neutral white or black |
 
 ```bash
-$PY scripts/brand.py --brand notion --theme light --out .cleantake/my-film
-$PY scripts/brand.py --brand-dir /path/to/my-brand --theme dark --out .cleantake/my-film
+$PY scripts/brand.py --brand notion --theme light --out ~/Cleantake-projects/my-repo/my-film
+$PY scripts/brand.py --brand-dir /path/to/my-brand --theme dark --out ~/Cleantake-projects/my-repo/my-film
 ```
 
-To make a new one, copy either pack, rename it under `assets/brands/`, and replace its looks, CSS, and assets.
+The first video that uses a bundled pack copies it into `~/Cleantake-projects/<repo>/templates/<pack>/`, beside that
+repository's films.
+From then on CleanTake, its thumbnails, and the clean_video Brief panel all read that one copy, so edit it there.
+To make a new one, copy a pack into that `templates/` folder under a new name and replace its looks, CSS, and assets.
 A brand pack is a starting reference, not a skin applied to every frame.
 
 ## What's inside
@@ -172,11 +209,10 @@ A brand pack is a starting reference, not a skin applied to every frame.
 ```
 .claude-plugin/             plugin and marketplace manifests
 commands/cleantake.md       the /cleantake command
-skills/cleantake/
+plugin/skills/cleantake/
   SKILL.md                  the workflow
   scripts/                  setup, project CLI, copy checker, brand, narration
   references/               style, production, video types, voice, anti-patterns
-  references/hyperframes/   the three engine skills cleantake actually uses
   references/example-project/  the shape a video takes in your repo
   assets/                   template, looks, fonts, brand packs
 ```
@@ -187,7 +223,7 @@ production failure and the correction that worked, including several that passed
 ## Credits
 
 Rendered by [Hyperframes](https://github.com/heygen-com/hyperframes), Apache-2.0, whose documentation skills
-are vendored under `references/hyperframes/`. An earlier version of this workflow used
+ship inside the pinned package and are read from there. An earlier version of this workflow used
 [onetake](https://github.com/feitangyuan/onetake), which is no longer a dependency.
 
 cleantake's own files are MIT. Inter and Geist Mono are SIL OFL 1.1. Remotely's brand assets and Roobert are
