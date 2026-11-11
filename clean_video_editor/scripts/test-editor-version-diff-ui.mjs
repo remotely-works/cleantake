@@ -4,6 +4,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, checkpoint, atomic, listProjects, registry, uid } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Make the next cut together.");
 const source = path.join(project.directory, "index.html");
@@ -24,26 +25,26 @@ try {
 } finally { await release(project, { ...run, status: "completed" }); }
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   const frame = page.frameLocator('iframe[title="Live video preview"]');
   await frame.locator("#main-title").filter({ hasText: "Make every cut count." }).waitFor();
   await page.getByRole("button", { name: "Version history", exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Version history", exact: true });
   const latest = panel.locator(`[data-version-id="${version.id}"]`);
   await latest.getByRole("button", { name: "Review changed: Opening / Main title", exact: true }).click();
-  await page.getByRole("button", { name: "After · v3", exact: true }).waitFor();
+  await page.getByRole("button", { name: "After · v2", exact: true }).waitFor();
   await page.waitForFunction(() => {
     const frame = document.querySelector('iframe[title="Live video preview"]');
-    return frame.contentWindow.location.href === frame.src && frame.contentDocument.querySelector('[data-flask-review-highlight="true"]');
+    return frame.contentWindow.location.href === frame.src && frame.contentDocument.querySelector('[data-clean-video-review-highlight="true"]');
   });
   assert.equal(await page.locator('iframe[title="Before version"]').count(), 0);
   assert.equal(await page.getByRole("button", { name: "Select Main title", exact: true }).getAttribute("data-diff-status"), "modified");
   assert.equal(await page.getByRole("button", { name: "Select Closing note", exact: true }).getAttribute("data-diff-status"), "added");
-  assert.equal(await frame.locator('[data-flask-review-highlight="true"]').evaluate((node) => getComputedStyle(node).borderTopColor), "rgb(230, 182, 91)");
+  assert.equal(await frame.locator('[data-clean-video-review-highlight="true"]').evaluate((node) => getComputedStyle(node).borderTopColor), "rgb(230, 182, 91)");
   await page.waitForFunction(() => document.querySelector('[aria-label="Current video time"]')?.textContent?.startsWith("00:00.3"));
   assert.equal(await page.locator(".editor-feedback-overlay").count(), 0);
   await page.waitForFunction((id) => document.querySelector(`[data-version-id="${id}"] .editor-version-thumbnail img`)?.naturalWidth > 0, version.id);
@@ -54,37 +55,37 @@ try {
     assert(Math.abs(title.y - properties.y) < 5, `${name} diff should fit on one line`);
   }
   assert.equal(await latest.locator('[data-property="text"] del').evaluate((node) => getComputedStyle(node).whiteSpace), "normal");
-  await page.screenshot({ path: "/tmp/flask-source-diff-after.png" });
-  await page.getByRole("button", { name: "Before · v2", exact: true }).click();
+  await page.screenshot({ path: "/tmp/clean-video-source-diff-after.png" });
+  await page.getByRole("button", { name: "Before · v1", exact: true }).click();
   await frame.locator("#main-title").filter({ hasText: "Make the next cut together." }).waitFor();
   await page.waitForFunction(() => {
     const frame = document.querySelector('iframe[title="Live video preview"]');
-    return frame.contentWindow.location.href === frame.src && frame.contentDocument.querySelector('[data-flask-review-highlight="true"]');
+    return frame.contentWindow.location.href === frame.src && frame.contentDocument.querySelector('[data-clean-video-review-highlight="true"]');
   });
-  await page.screenshot({ path: "/tmp/flask-source-diff-before.png" });
+  await page.screenshot({ path: "/tmp/clean-video-source-diff-before.png" });
   await latest.getByRole("button", { name: "Review removed: Opening / Subtitle", exact: true }).click();
   await page.waitForFunction(() => {
-    const node = document.querySelector('iframe[title="Live video preview"]').contentDocument?.querySelector('[data-flask-review-highlight="true"]');
+    const node = document.querySelector('iframe[title="Live video preview"]').contentDocument?.querySelector('[data-clean-video-review-highlight="true"]');
     return node && getComputedStyle(node).borderTopColor === "rgb(236, 146, 146)";
   });
-  assert.equal(await frame.locator('[data-flask-review-highlight="true"]').evaluate((node) => getComputedStyle(node).borderTopColor), "rgb(236, 146, 146)");
+  assert.equal(await frame.locator('[data-clean-video-review-highlight="true"]').evaluate((node) => getComputedStyle(node).borderTopColor), "rgb(236, 146, 146)");
   assert.equal(await page.getByRole("button", { name: "Select Subtitle", exact: true }).getAttribute("data-diff-status"), "removed");
-  await page.getByRole("button", { name: "After · v3", exact: true }).click();
+  await page.getByRole("button", { name: "After · v2", exact: true }).click();
   await page.getByText("Removed from After", { exact: false }).waitFor();
   await page.waitForFunction(() => {
     const frame = document.querySelector('iframe[title="Live video preview"]');
-    return frame.contentWindow.location.href === frame.src && !frame.contentDocument.querySelector('#subtitle') && !frame.contentDocument.querySelector('[data-flask-review-highlight="true"]');
+    return frame.contentWindow.location.href === frame.src && !frame.contentDocument.querySelector('#subtitle') && !frame.contentDocument.querySelector('[data-clean-video-review-highlight="true"]');
   });
   await latest.getByRole("button", { name: "Review added: Opening / Closing note", exact: true }).click();
   await frame.locator("#new-label").waitFor();
   await page.waitForFunction(() => {
     const frame = document.querySelector('iframe[title="Live video preview"]');
-    return frame.contentWindow.location.href === frame.src && frame.contentDocument.querySelector('[data-flask-review-highlight="true"]');
+    return frame.contentWindow.location.href === frame.src && frame.contentDocument.querySelector('[data-clean-video-review-highlight="true"]');
   });
-  assert.equal(await frame.locator('[data-flask-review-highlight="true"]').evaluate((node) => getComputedStyle(node).borderTopColor), "rgb(117, 207, 165)");
+  assert.equal(await frame.locator('[data-clean-video-review-highlight="true"]').evaluate((node) => getComputedStyle(node).borderTopColor), "rgb(117, 207, 165)");
   await latest.getByRole("button", { name: "Review changed: Closing", exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[aria-label="Current video time"]')?.textContent?.startsWith("00:06.3"));
-  await page.getByRole("button", { name: "Before · v2", exact: true }).click();
+  await page.getByRole("button", { name: "Before · v1", exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[aria-label="Current video time"]')?.textContent?.startsWith("00:08.3"));
   assert.equal(await readFile(source, "utf8"), updated);
   assert.equal((await state(project)).current.id, version.id);
@@ -95,7 +96,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('[aria-label="Review version changes"]'));
   await page.waitForFunction(() => {
     const frame = document.querySelector('iframe[title="Live video preview"]');
-    return frame.contentWindow.location.href === frame.src && !frame.contentDocument.querySelector('[data-flask-review-highlight="true"]');
+    return frame.contentWindow.location.href === frame.src && !frame.contentDocument.querySelector('[data-clean-video-review-highlight="true"]');
   });
   assert.equal(await page.getByRole("button", { name: "Select Main title", exact: true }).getAttribute("data-diff-status"), null);
   assert.deepEqual(errors, []);

@@ -8,6 +8,7 @@ import { projectBrief, saveBrief, briefInstructions } from "../lib/editor/brief.
 import { briefTemplates, templatesDirectory } from "../lib/editor/brief-templates.mjs";
 import { resolveReferences } from "../lib/editor/references.mjs";
 import { renameLayer } from "../lib/editor/layer-names.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Template integration");
 await renameLayer(project, { id: "1:text", name: "Headline" });
@@ -20,11 +21,11 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 const templateName = `Brand fixture ${project.id}`;
 const importedName = `Imported fixture ${project.id}`;
 try {
-  const page = await browser.newPage({ viewport: { width: 1500, height: 1050 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1050 },  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.getByRole("button", { name: "Brief & choices", exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Brief and protected choices", exact: true });
   const menu = panel.locator('.editor-template-menu').nth(1);
@@ -48,9 +49,9 @@ try {
   const refs = await resolveReferences(project, [{ kind: "brief", id: "brief" }, { kind: "brand", id: "brand" }, { kind: "template", id: saved.id }]);
   assert.equal(refs[0].choices[0].value, "16:9");
   assert.equal(refs[2].template.text, brief.brand);
-  await page.goto("http://127.0.0.1:5292/assets");
+  await page.goto(origin + "/projects");
   await page.getByRole("region", { name: "Brief and brand templates", exact: true }).getByText(templateName, { exact: true }).waitFor();
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   await input.fill("@brief");
   await page.getByRole("option", { name: "Brief: Project brief", exact: true }).click();

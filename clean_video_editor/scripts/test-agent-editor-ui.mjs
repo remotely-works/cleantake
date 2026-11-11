@@ -4,9 +4,9 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
 import { createProject } from "../lib/editor/api.mjs";
-const origin = "http://127.0.0.1:5292";
+import { origin } from "./ui-test.mjs";
 const headers = {
-  "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0",
+  "User-Agent": "clean_video",
   "Content-Type": "application/json",
 };
 const p = await createProject("Team editing walkthrough");

@@ -6,9 +6,9 @@ import { chromium } from "playwright-core";
 import { api, createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, atomic, checkpoint, listProjects, registry, uid } from "../lib/editor/storage.mjs";
 import { resolveReferences } from "../lib/editor/references.mjs";
+import { origin } from "./ui-test.mjs";
 
-const origin = "http://127.0.0.1:5292";
-const userAgent = "OpenAI File Downloader, XaiImageApiFetch/1.0";
+const userAgent = "clean_video";
 const project = await createProject("Typed layers");
 const sourcePath = path.join(project.directory, "index.html");
 const browser = await chromium.launch({ channel: "chrome", headless: true });

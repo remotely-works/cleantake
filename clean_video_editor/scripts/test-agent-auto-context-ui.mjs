@@ -5,6 +5,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, uid, atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Automatic context test");
 const source = path.join(project.directory, "index.html");
@@ -19,11 +20,11 @@ try {
 const initial = await state(project);
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   assert.equal(await page.getByLabel("Automatic context", { exact: true }).count(), 0);
   assert.equal(await page.locator(".editor-reference-chip").count(), 0);
@@ -31,7 +32,7 @@ try {
   const actions = page.getByRole("listbox", { name: "Chat commands", exact: true });
   const menu = page.getByRole("listbox", { name: "Project references", exact: true });
   await input.fill("/");
-  assert.deepEqual(await actions.getByRole("option").allTextContents(), ["/trimCut a tagged scene or transcript quote", "/compareCompare two tagged versions in chat", "/subtitlesShow, hide, or style spoken captions", "/workflowsCreate or edit reusable instructions"]);
+  assert.deepEqual(await actions.getByRole("option").allTextContents(), ["/briefDraft changes to the brief and protected choices", "/brandDraft changes to brand attributes", "/trimCut a tagged scene or transcript quote", "/compareCompare two tagged versions in chat", "/subtitlesShow, hide, or style spoken captions", "/workflowsCreate or edit reusable instructions"]);
   assert.equal(await menu.count(), 0);
   await input.fill("/main");
   assert.equal(await actions.getByRole("option").count(), 0);
@@ -43,7 +44,7 @@ try {
   assert.equal(await menu.getByRole("option").first().getAttribute("aria-label"), "Scenes: Opening");
   assert.equal(await menu.getByRole("option", { name: "Layers: Main title", exact: true }).count(), 1);
   assert.equal(await menu.getByRole("option", { name: "Layers: Hidden title", exact: true }).count(), 0);
-  await page.screenshot({ path: "/tmp/flask-slash-context-menu.png" });
+  await page.screenshot({ path: "/tmp/clean-video-slash-context-menu.png" });
   await input.fill("Change @main");
   await input.press("Enter");
   assert((await input.inputValue()).includes("@\"layer:Main title\""));
@@ -66,7 +67,7 @@ try {
   await input.fill("Change @main");
   await menu.getByRole("option", { name: "Layers: Main title", exact: true }).click();
   await input.fill(await input.inputValue() + 'to "Automatic context works". Keep every other text, layout, sound and timing unchanged.');
-  await page.screenshot({ path: "/tmp/flask-slash-context-tagged.png" });
+  await page.screenshot({ path: "/tmp/clean-video-slash-context-tagged.png" });
   const started = page.waitForResponse((response) => response.url().endsWith("/run") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Send to Clippy", exact: true }).click();
   const response = await started;

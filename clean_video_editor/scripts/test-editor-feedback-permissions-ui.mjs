@@ -5,6 +5,7 @@ import { chromium } from "playwright-core";
 import { createProject } from "../lib/editor/api.mjs";
 import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
 import { renameLayer } from "../lib/editor/layer-names.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Feedback permissions test");
 await renameLayer(project, { id: "1:text", name: "Headline" });
@@ -12,7 +13,7 @@ await renameLayer(project, { id: "2:text", name: "Tagline" });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 let share;
 try {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 },  });
   await context.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Permission denied by user", "NotAllowedError"); };
     navigator.mediaDevices.getDisplayMedia = async () => { throw new DOMException("Permission denied by user", "NotAllowedError"); };
@@ -20,7 +21,7 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   await page.getByRole("button", { name: "Feedback (0)", exact: true }).click();
   const panel = page.locator(".editor-feedback-docked");
@@ -41,13 +42,13 @@ try {
   assert.equal((await saved.json()).text, "My comment is still allowed.");
   await page.getByRole("button", { name: "Share", exact: true }).click();
   assert.equal(await page.getByLabel("Access", { exact: true }).inputValue(), "comment");
-  const response = await context.request.post(`http://127.0.0.1:5292/api/editor/projects/${project.id}/shares`, { data: {} });
+  const response = await context.request.post(`${origin}/api/editor/projects/${project.id}/shares`, { data: {} });
   assert.equal(response.status(), 200);
   share = await response.json();
-  const guest = await browser.newContext({ userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
-  const state = await guest.request.get(`http://127.0.0.1:5292/api/editor/shares/${share.id}`);
+  const guest = await browser.newContext({  });
+  const state = await guest.request.get(`${origin}/api/editor/shares/${share.id}`);
   assert.equal((await state.json()).access, "comment");
-  const comment = await guest.request.post(`http://127.0.0.1:5292/api/editor/shares/${share.id}/comments`, { data: { text: "Guest comments work by default." } });
+  const comment = await guest.request.post(`${origin}/api/editor/shares/${share.id}/comments`, { data: { text: "Guest comments work by default." } });
   assert.equal(comment.status(), 200);
   assert.equal((await comment.json()).author, "Guest");
   assert.deepEqual(errors, []);

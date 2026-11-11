@@ -5,9 +5,9 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject } from "../lib/editor/api.mjs";
 import { atomic, registry, listProjects } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
-const origin = "http://127.0.0.1:5292";
-const userAgent = "OpenAI File Downloader, XaiImageApiFetch/1.0";
+const userAgent = "clean_video";
 const project = await createProject("Timeline interaction test");
 const source = path.join(project.directory, "index.html");
 await writeFile(source, (await readFile(source, "utf8")).replace('</main>', '<audio id="narration" data-name="Narration" src="assets/voice.wav" data-start="0" data-duration="16" data-track-index="3"></audio><div id="focus" data-name="Focus" data-start="2" data-duration="3" data-track-index="4"></div></main>'));

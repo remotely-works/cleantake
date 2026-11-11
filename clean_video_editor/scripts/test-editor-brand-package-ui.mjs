@@ -8,6 +8,7 @@ import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
 import { briefTemplates, saveBriefTemplate, templatesDirectory, templateFile } from "../lib/editor/brief-templates.mjs";
 import { projectBrief, briefInstructions } from "../lib/editor/brief.mjs";
 import { resolveReferences } from "../lib/editor/references.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Brand package integration");
 const temporary = await mkdtemp(path.join(os.tmpdir(), "brand-package-"));
@@ -20,10 +21,10 @@ await cp("skills/cleantake/assets/brands/remotely/assets/fonts/Roobert-SemiBold.
 const original = await readFile(path.join(project.directory, "index.html"));
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1000 },  });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.getByRole("button", { name: "Brief & choices", exact: true }).click();
   const menu = page.locator(".editor-template-menu").nth(1);
   await menu.locator("summary").click();
@@ -47,9 +48,9 @@ try {
   assert.equal(refs[1].template.files.length, 4);
   const copy = await saveBriefTemplate(project, { kind: "brand", name: `Copy ${project.id}`, text: "# Warmer studio\n\nKeep the supplied typeface.", sourceTemplateId: template.id });
   assert(copy.files.some((file) => file.path === "assets/fonts/Display.otf"));
-  await page.goto("http://127.0.0.1:5292/assets");
+  await page.goto(origin + "/projects");
   const spacing = await page.locator(".editor-template-library").evaluate((element) => {
-    const content = element.closest(".library-content");
+    const content = element.closest(".editor-library");
     if (!content) return null;
     const section = element.getBoundingClientRect(), frame = content.getBoundingClientRect();
     return { left: section.left - frame.left, right: frame.right - section.right };

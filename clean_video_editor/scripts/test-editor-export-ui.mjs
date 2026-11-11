@@ -6,6 +6,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, atomic, checkpoint, json, listProjects, meta, registry, uid } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Export menu test");
 const source = path.join(project.directory, "index.html");
@@ -24,13 +25,13 @@ async function writeSource(html) {
 try {
   const html = '<!doctype html><html><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>body{margin:0}#film{position:relative;width:1920px;height:1080px;background:#161616;color:#fff;font-family:Arial}h1{position:absolute;left:200px;top:300px;font-size:80px}</style></head><body><main id="film" data-composition-id="film" data-width="1920" data-height="1080" data-duration="1"><h1 id="title" class="clip" data-start="0" data-duration="1" data-track-index="0">Ready to share</h1><audio id="tone" class="clip" src="assets/tone.wav" data-start="0" data-duration="1" data-track-index="1"></audio></main><script>window.__timelines={film:gsap.timeline({paused:true}).to({},{duration:1})};</script></body></html>';
   await writeSource(html);
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   page.setDefaultTimeout(30000);
   const errors = [], requests = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("request", (request) => { if (request.method() === "POST") requests.push(request.url()); });
   await page.route(`**/api/editor/projects/${project.id}/clipboard`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"copied":true}' }));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#title").waitFor();
   const rail = page.getByRole("complementary", { name: "App navigation", exact: true });
   assert.equal(await rail.getByRole("link", { name: "Download", exact: true }).count(), 0);
@@ -57,7 +58,7 @@ try {
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden" });
   await writeSource(html.replace("Ready to share", "Updated video"));
-  const stale = await fetch(`http://127.0.0.1:5292/api/editor/projects/${project.id}/download`, { headers: { "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" } });
+  const stale = await fetch(`${origin}/api/editor/projects/${project.id}/download`, { headers: { "User-Agent": "clean_video" } });
   assert.equal(stale.status, 400);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#title").filter({ hasText: "Updated video" }).waitFor();
   await rail.getByRole("button", { name: "Export", exact: true }).click();

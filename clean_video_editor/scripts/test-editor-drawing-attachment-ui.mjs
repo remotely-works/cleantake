@@ -5,6 +5,7 @@ import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
 import { renameLayer } from "../lib/editor/layer-names.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Drawing attachment test");
 await renameLayer(project, { id: "1:text", name: "Headline" });
@@ -12,7 +13,7 @@ await renameLayer(project, { id: "2:text", name: "Tagline" });
 const source = await readFile(path.join(project.directory, "index.html"), "utf8");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 },  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -21,7 +22,7 @@ try {
     request = route.request().postDataJSON();
     await route.fulfill({ status: 400, json: { error: "Captured drawing context" } });
   });
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   const chat = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   await chat.fill("Keep my written feedback.");

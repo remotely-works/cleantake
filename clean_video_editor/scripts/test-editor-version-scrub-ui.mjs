@@ -6,8 +6,8 @@ import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, checkpoint, atomic, listProjects, registry, uid, meta } from "../lib/editor/storage.mjs";
 import { scrubSheet, scrubFrameCount } from "../lib/editor/scrub-sheet.mjs";
+import { origin } from "./ui-test.mjs";
 
-const origin = "http://127.0.0.1:5292";
 const project = await createProject("Hover through this version");
 const sourcePath = path.join(project.directory, "index.html");
 const oldVersion = (await state(project)).current;
@@ -21,7 +21,7 @@ try {
 } finally { await release(project, { ...run, status: "completed" }); }
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 },  });
   page.setDefaultTimeout(45000);
   const errors = [];
   const sheetRequests = [];

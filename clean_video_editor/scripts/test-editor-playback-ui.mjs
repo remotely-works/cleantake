@@ -4,14 +4,13 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject } from "../lib/editor/api.mjs";
 import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
-const origin = "http://127.0.0.1:5292";
-const agent = "OpenAI File Downloader, XaiImageApiFetch/1.0";
 const project = await createProject("Playback toolbar test");
 let passed = false;
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: agent });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${origin}/projects/${project.id}`);

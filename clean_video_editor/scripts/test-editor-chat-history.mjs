@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { createProject, state } from "../lib/editor/api.mjs";
-import { acquire, release, checkpoint, message, messages, allMessages, atomic, meta, registry, listProjects, uid } from "../lib/editor/storage.mjs";
+import { acquire, release, checkpoint, message, messages, allMessages, atomic, registry, listProjects, uid } from "../lib/editor/storage.mjs";
 import { undoChatTurn, redoChatTurn } from "../lib/editor/chat-history.mjs";
 
 const project = await createProject("Chat history test");

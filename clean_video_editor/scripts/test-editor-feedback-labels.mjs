@@ -7,7 +7,7 @@ const fetcher = async (url, options) => {
   calls++;
   assert.equal(url, "https://api.typesafe.ai/v1/systemone");
   assert.equal(options.headers.Authorization, "Bearer test-key");
-  assert.equal(options.headers["User-Agent"], "OpenAI File Downloader, XaiImageApiFetch/1.0");
+  assert.equal(options.headers["User-Agent"], "clean_video");
   const body = JSON.parse(options.body);
   assert.deepEqual(body.state, { comment: "Lower the music under the dialogue." });
   assert.equal(body.model, "jev-latest");

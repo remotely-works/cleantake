@@ -5,6 +5,7 @@ import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { saveBrief, projectBrief } from "../lib/editor/brief.mjs";
 import { atomic, listProjects, registry, message, acquire, release, uid } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Protected opening");
 const title = (await state(project)).preview.elements.find((item) => item.name === "Main title");
@@ -17,11 +18,11 @@ try { await message(project, { role: "assistant", text: "This request conflicts 
 finally { await release(project, { ...run, status: "completed" }); }
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   await page.getByRole("button", { name: "Brief & choices", exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Brief and protected choices", exact: true });
@@ -45,7 +46,7 @@ try {
   const rows = panel.locator(".editor-protected-choices");
   assert.equal(await rows.locator("small,output").count(), 0);
   for (const row of await rows.locator(".editor-protected-choice").all()) assert((await row.boundingBox()).height < 45);
-  await page.screenshot({ path: "/tmp/flask-brief-compact.png" });
+  await page.screenshot({ path: "/tmp/clean-video-brief-compact.png" });
   const edit = panel.getByRole("button", { name: "Edit choice: Preserve the exact opening headline.", exact: true });
   await edit.click();
   const dialog = page.getByRole("dialog", { name: "Edit protected choice", exact: true });
@@ -57,7 +58,7 @@ try {
   assert.equal(await dialog.getByRole("combobox", { name: "Protected property", exact: true }).inputValue(), "text");
   assert.equal(await dialog.locator("output").textContent(), "Protected opening");
   assert(await dialog.getByRole("textbox", { name: "Protected choice", exact: true }).evaluate((node) => node === document.activeElement));
-  await page.screenshot({ path: "/tmp/flask-brief-edit-dialog.png" });
+  await page.screenshot({ path: "/tmp/clean-video-brief-edit-dialog.png" });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
   assert(await edit.evaluate((node) => node === document.activeElement));

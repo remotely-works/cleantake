@@ -4,6 +4,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, checkpoint, message, atomic, registry, listProjects, uid } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Chat scrolling");
 const source = path.join(project.directory, "index.html");
@@ -26,12 +27,12 @@ try {
   for (let i = 0; i < 25; i++) await message(project, { role: "assistant", text: `Earlier conversation ${i}. A complete paragraph with enough height to test reading history while playback and new activity continue.` });
   const first = await turn("@Opening Use the first title", "First title");
   const second = await turn("@Opening Use the second title", "Second title");
-  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://127.0.0.1:5292" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 },  });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: origin });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   const frame = page.frameLocator('iframe[title="Live video preview"]');
   await frame.locator("#main-title").filter({ hasText: "Second title" }).waitFor();
   const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });

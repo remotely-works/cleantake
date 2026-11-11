@@ -5,17 +5,18 @@ import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
 import { projectBrief } from "../lib/editor/brief.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Protected opening");
 const source = path.join(project.directory, "index.html");
 const original = await readFile(source, "utf8");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   await page.getByRole("button", { name: "Brief & choices", exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Brief and protected choices", exact: true });
@@ -44,7 +45,7 @@ try {
   await page.reload();
   await page.getByRole("button", { name: "Brief & choices", exact: true }).click();
   await panel.getByRole("button", { name: "Edit choice: Preserve the exact opening headline.", exact: true }).waitFor();
-  await page.screenshot({ path: "/tmp/flask-brief-choices.png" });
+  await page.screenshot({ path: "/tmp/clean-video-brief-choices.png" });
   const checkpointCount = (await state(project)).checkpoints.length;
   await page.getByRole("button", { name: "Clippy", exact: true }).click();
   await page.getByRole("textbox", { name: "Message Clippy", exact: true }).fill('Change the Main title text to "A clearer opening". Keep all other text, design, timing and media unchanged.');
@@ -56,7 +57,7 @@ try {
   assert(result.messages.at(-1).conflicts.some((item) => item.text === "Preserve the exact opening headline."));
   assert.equal(await readFile(source, "utf8"), original);
   assert.equal(result.checkpoints.length, checkpointCount);
-  await page.screenshot({ path: "/tmp/flask-brief-conflict.png" });
+  await page.screenshot({ path: "/tmp/clean-video-brief-conflict.png" });
   await page.locator(".editor-choice-conflicts").getByRole("button", { name: "Edit choice", exact: true }).click();
   await panel.getByRole("textbox", { name: "Protected choice", exact: true }).waitFor();
   assert.equal(await panel.getByRole("textbox", { name: "Protected choice", exact: true }).inputValue(), "Preserve the exact opening headline.");
@@ -72,8 +73,8 @@ try {
   assert.equal(result.run.status, "completed", result.run.error);
   assert.equal(result.preview.elements.find((item) => item.name === "Main title").text, "A clearer opening");
   assert.equal(result.preview.width / result.preview.height, 16 / 9);
-  assert.equal(result.checkpoints[0].brief.choices.length, 1);
-  assert.equal(result.checkpoints[0].brief.text, "A concise developer walkthrough. Keep the language direct and the layout calm.");
+  assert.equal(result.checkpoints[0].projectState["brief.json"].choices.length, 1);
+  assert.equal(result.checkpoints[0].projectState["brief.json"].text, "A concise developer walkthrough. Keep the language direct and the layout calm.");
   assert.deepEqual(errors, []);
   console.log("PASS brief and choice UI, pencil/X actions, persistence, read-only conflict with no video/version changes, edit-choice routing, retry, allowed real edit and version policy snapshot");
 } finally {

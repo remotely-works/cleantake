@@ -5,6 +5,7 @@ import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { compareVersions } from "../lib/editor/comparisons.mjs";
 import { acquire, release, atomic, listProjects, registry, uid, checkpoint } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 const project = await createProject("Compare two cuts");
 const lock = { id: uid(), status: "working", pid: process.pid };
 await acquire(project, lock);
@@ -18,11 +19,11 @@ const old = `v${baseline.checkpoints.length - 1}`;
 const latest = `v${baseline.checkpoints.length}`;
 await compareVersions(project, {});
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const page = await browser.newPage({ viewport: { width: 1512, height: 980 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+const page = await browser.newPage({ viewport: { width: 1512, height: 980 },  });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 try {
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   const main = page.frameLocator('iframe[title="Live video preview"]');
   await main.locator("#main-title").waitFor();
   const originalSrc = await page.locator('iframe[title="Live video preview"]').getAttribute("src");
@@ -37,10 +38,10 @@ try {
   await compare.getByRole("button", { name: "Pause comparison", exact: true }).click();
   assert.equal(await page.locator('iframe[title="Live video preview"]').getAttribute("src"), originalSrc);
   assert.equal(await main.locator("body").evaluate(() => window.__timelines.film.time()), 0);
-  await page.screenshot({ path: "/tmp/flask-chat-comparison.png" });
+  await page.screenshot({ path: "/tmp/clean-video-chat-comparison.png" });
   await compare.getByRole("button", { name: "Expand comparison fullscreen", exact: true }).click();
   await page.waitForFunction(() => document.fullscreenElement?.classList.contains("editor-comparison"));
-  await page.screenshot({ path: "/tmp/flask-chat-comparison-fullscreen.png" });
+  await page.screenshot({ path: "/tmp/clean-video-chat-comparison-fullscreen.png" });
   await page.getByRole("button", { name: "Exit comparison fullscreen", exact: true }).click();
   await page.waitForFunction(() => !document.fullscreenElement);
   assert.equal(await page.locator('iframe[title="Live video preview"]').getAttribute("src"), originalSrc);
@@ -49,7 +50,7 @@ try {
   assert.equal((await state(project)).checkpoints.length, baseline.checkpoints.length);
   console.log("PASS independent A/B playback, scrubbing, fullscreen round trip, unchanged main-player source/time and no extra version");
 } catch (error) {
-  await page.screenshot({ path: "/tmp/flask-comparison-failure.png" });
+  await page.screenshot({ path: "/tmp/clean-video-comparison-failure.png" });
   throw error;
 } finally {
   await browser.close();

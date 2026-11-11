@@ -7,6 +7,7 @@ import { acquire, release, atomic, listProjects, registry, meta, uid } from "../
 import { renameLayer } from "../lib/editor/layer-names.mjs";
 import { resolveReferences } from "../lib/editor/references.mjs";
 import { commentReference } from "../lib/editor/comment-reference.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Comment context test");
 await renameLayer(project, { id: "1:text", name: "Headline" });
@@ -25,8 +26,8 @@ try {
   await writeFile(meta(project, "recordings/comment.wav"), audio);
 } finally { await release(project, { ...setup, status: "completed" }); }
 const send = async (body) => {
-  const response = await api(new Request(`http://127.0.0.1:5292/api/editor/projects/${project.id}/comments`, {
-    method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" }, body: JSON.stringify(body),
+  const response = await api(new Request(`${origin}/api/editor/projects/${project.id}/comments`, {
+    method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "clean_video" }, body: JSON.stringify(body),
   }));
   assert.equal(response.status, 201);
   return response.json();
@@ -52,7 +53,7 @@ assert.equal(resolved.recordingFile, meta(project, "recordings/comment.wav"));
 assert.equal(resolved.thread.find((entry) => entry.id === reply.id).text, reply.text);
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 },  });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let request;
@@ -60,7 +61,7 @@ try {
     request = route.request().postDataJSON();
     await route.fulfill({ status: 400, json: { error: "Captured request without editing the video" } });
   });
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   await page.getByRole("button", { name: "Feedback (1)", exact: true }).click();
   await page.getByRole("button", { name: "Try a fix", exact: true }).click();

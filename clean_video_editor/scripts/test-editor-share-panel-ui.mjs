@@ -4,6 +4,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { atomic, listProjects, registry, json, meta } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Share panel test");
 const initial = await state(project);
@@ -12,11 +13,11 @@ const versionNumber = initial.checkpoints.length - initial.checkpoints.findIndex
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 let shared;
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, timezoneId: "Europe/Madrid", userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://127.0.0.1:5292" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, timezoneId: "Europe/Madrid",  });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: origin });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
   const navigation = page.getByRole("complementary", { name: "App navigation", exact: true });
   assert.equal(await navigation.getByRole("button", { name: "Share", exact: true }).count(), 0);
@@ -75,16 +76,16 @@ try {
   assert.equal(stored.checkpointId, version.id);
   assert.equal(stored.expiresAt, "2027-03-01T13:20:00.000Z");
   assert(stored.passwordHash && stored.passwordHash !== password);
-  const locked = await page.request.get(`http://127.0.0.1:5292/api/editor/shares/${shared.id}`);
+  const locked = await page.request.get(`${origin}/api/editor/shares/${shared.id}`);
   assert.equal(locked.status(), 401);
-  const unlocked = await page.request.post(`http://127.0.0.1:5292/api/editor/shares/${shared.id}/unlock`, { data: { password } });
+  const unlocked = await page.request.post(`${origin}/api/editor/shares/${shared.id}/unlock`, { data: { password } });
   assert.equal(unlocked.status(), 200);
-  const review = await page.request.get(`http://127.0.0.1:5292/api/editor/shares/${shared.id}`);
+  const review = await page.request.get(`${origin}/api/editor/shares/${shared.id}`);
   assert.equal((await review.json()).checkpointId, version.id);
   const link = panel.getByRole("textbox", { name: "Review link", exact: true });
   await link.waitFor();
   const url = await link.inputValue();
-  assert.equal(url, `http://127.0.0.1:5292${shared.url}`);
+  assert.equal(url, `${origin}${shared.url}`);
   assert.equal(await panel.getByRole("link", { name: "Open link", exact: true }).getAttribute("href"), url);
   await panel.getByRole("button", { name: "Copy link", exact: true }).click();
   await panel.getByRole("button", { name: "Copied", exact: true }).waitFor();

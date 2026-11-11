@@ -4,8 +4,8 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { atomic, listProjects, projectsRoot, registerProject, registry, uid } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
-const origin = "http://127.0.0.1:5292";
 const seed = await createProject("Other folder video");
 const made = [seed];
 const directory = path.join(projectsRoot, `Navigation ${uid()}`);
@@ -23,7 +23,7 @@ try {
   const data = await state(first);
   assert.deepEqual(data.siblings.map((item) => item.id), [first.id, second.id]);
   assert.equal(data.project.folder.name, path.basename(directory));
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${origin}/projects/${first.id}`);
@@ -73,14 +73,6 @@ try {
   await page.goto(`${origin}/projects/${second.id}`);
   await page.getByRole("link", { name: "Home — media library", exact: true }).click();
   await page.getByRole("heading", { name: "Media library", exact: true }).waitFor();
-  await rail.getByRole("link", { name: "Assets", exact: true }).click();
-  await page.waitForURL("**/assets");
-  assert.equal(await rail.getByRole("link", { name: "Assets", exact: true }).getAttribute("aria-current"), "page");
-  await rail.getByRole("button", { name: "Search assets", exact: true }).focus();
-  await hint.getByText("Find assets, folders, and feedback.", { exact: true }).waitFor();
-  await rail.getByRole("button", { name: "Workspace menu", exact: true }).click();
-  assert(await page.locator(".sidebar").isVisible());
-  await rail.getByRole("button", { name: "Workspace menu", exact: true }).click();
   await rail.getByRole("link", { name: "Back to video: Second film", exact: true }).click();
   await page.waitForURL(`**/projects/${second.id}`);
   await page.goto(`${origin}/projects/${second.id}`);

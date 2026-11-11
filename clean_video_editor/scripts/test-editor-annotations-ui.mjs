@@ -4,14 +4,13 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject } from "../lib/editor/api.mjs";
 import { atomic, registry, listProjects } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
-const origin = "http://127.0.0.1:5292";
 const project = await createProject("A little room to create");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
-    userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0",
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -109,6 +108,7 @@ try {
     .replace('width:1920px;height:1080px', 'width:1080px;height:1920px'));
   await page.reload();
   await page.frameLocator('iframe[title="Live video preview"]').locator("#main-title").waitFor();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".editor-preview-frame")).getPropertyValue("--editor-aspect").trim() === "0.5625");
   await annotate.click();
   const portrait = await page.locator(".editor-picture").boundingBox();
   const stage = await page.locator(".editor-stage").boundingBox();

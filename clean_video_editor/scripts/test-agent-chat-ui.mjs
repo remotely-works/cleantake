@@ -4,6 +4,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, atomic, listProjects, registry, uid, checkpoint } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 const project = await createProject("Chat-first video editing");
 const source = path.join(project.directory, "index.html");
 const lock = { id: uid(), status: "working", pid: process.pid };
@@ -13,12 +14,12 @@ try {
   await checkpoint(project, "Added transcript");
 } finally { await release(project, { ...lock, status: "completed" }); }
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const page = await browser.newPage({ viewport: { width: 1512, height: 980 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+const page = await browser.newPage({ viewport: { width: 1512, height: 980 },  });
 page.setDefaultTimeout(30000);
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 try {
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   assert.equal(await page.title(), "clean_video — Video Editor");
   assert.equal(await page.locator(".editor-brand").textContent(), "clean_video");
   assert.equal(await page.getByRole("button", { name: "Clippy", exact: true }).count(), 1);
@@ -39,7 +40,7 @@ try {
   await input.fill("@clippy @Make the next");
   const option = page.getByRole("option", { name: "Transcript: Make the next cut together.", exact: true });
   await option.waitFor();
-  await page.screenshot({ path: "/tmp/flask-transcript-search.png" });
+  await page.screenshot({ path: "/tmp/clean-video-transcript-search.png" });
   await option.click();
   await page.waitForFunction(() => document.querySelector('.editor-playback')?.textContent?.includes('00:02') || document.querySelector('iframe[title="Live video preview"]')?.contentWindow?.__timelines?.film?.time() >= 1.9);
   assert.equal(await page.getByRole("button", { name: "Remove reference: Make the next cut together.", exact: true }).count(), 1);
@@ -90,14 +91,14 @@ try {
   data = await state(project);
   assert.equal(data.run.status, "completed", data.run.error);
   assert.equal(data.preview.elements.find((item) => item.sourceId === "main-title").text, "Every cut, together.");
-  assert.equal(data.transcripts[0].text, "Make the next cut together.");
+  assert.equal(data.preview.transcripts[0].text, "Make the next cut together.");
   const activity = page.locator(".editor-agent-activity").last();
   await activity.getByRole("button", { name: /v\d+ → v\d+/ }).waitFor();
   const tool = activity.locator(".editor-tool-call").filter({ has: page.locator("pre") }).first();
   await tool.locator("summary").click();
   await tool.locator("pre").waitFor({ state: "visible" });
   await tool.locator("summary").click();
-  await page.screenshot({ path: "/tmp/flask-agent-activity.png" });
+  await page.screenshot({ path: "/tmp/clean-video-agent-activity.png" });
   await input.fill("/compare");
   await page.getByRole("option", { name: "/compare", exact: true }).click();
   await input.fill((await input.inputValue()) + "v2");
@@ -120,17 +121,17 @@ try {
   assert.equal(await page.locator('iframe[title="Live video preview"]').getAttribute("src"), originalSrc);
   const mainTime = await main.locator("body").evaluate(() => window.__timelines.film.time());
   assert(Math.abs(mainTime - mainTimeBefore) < 0.1, `Main player moved to ${mainTime}`);
-  await page.screenshot({ path: "/tmp/flask-chat-comparison.png" });
+  await page.screenshot({ path: "/tmp/clean-video-chat-comparison.png" });
   await compare.getByRole("button", { name: "Expand comparison fullscreen", exact: true }).click();
   await page.waitForFunction(() => document.fullscreenElement?.classList.contains("editor-comparison"));
-  await page.screenshot({ path: "/tmp/flask-chat-comparison-fullscreen.png" });
+  await page.screenshot({ path: "/tmp/clean-video-chat-comparison-fullscreen.png" });
   await page.getByRole("button", { name: "Exit comparison fullscreen", exact: true }).click();
   await page.waitForFunction(() => !document.fullscreenElement);
   assert.equal(await page.locator('iframe[title="Live video preview"]').getAttribute("src"), originalSrc);
   assert.deepEqual(errors, []);
   console.log("PASS discreet Ask/Edit, read-only Ask, exact transcript search/seek/context, empty and saved slash workflows, real workflow edit, expandable version activity, independent comparison playback and fullscreen");
 } catch (error) {
-  await page.screenshot({ path: "/tmp/flask-agent-chat-failure.png" });
+  await page.screenshot({ path: "/tmp/clean-video-agent-chat-failure.png" });
   throw error;
 } finally {
   await browser.close();

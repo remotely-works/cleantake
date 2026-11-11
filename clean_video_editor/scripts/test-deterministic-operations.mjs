@@ -8,7 +8,7 @@ import { OperationError, inspectOperations } from "../lib/editor/operations.mjs"
 import { cancelRun } from "../lib/editor/runs.mjs";
 import { saveBrief, projectBrief } from "../lib/editor/brief.mjs";
 import { undoChatTurn, redoChatTurn } from "../lib/editor/chat-history.mjs";
-import { atomic, busy, listProjects, meta, registry, uid } from "../lib/editor/storage.mjs";
+import { atomic, busy, listProjects, registry, uid } from "../lib/editor/storage.mjs";
 const applyCommand = (project, input, options = {}) => runCommand(project, input, { recover: false, ...options });
 const project = await createProject("Deterministic fixture");
 const source = path.join(project.directory, "index.html");

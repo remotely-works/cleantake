@@ -5,13 +5,13 @@ import { createProject, state } from "../lib/editor/api.mjs";
 import { projectWorkflows, saveWorkflows } from "../lib/editor/workflows.mjs";
 import { transcriptQuotes } from "../lib/editor/transcripts.mjs";
 import { resolveReferences } from "../lib/editor/references.mjs";
-import { requestCommand } from "../lib/editor/runs.mjs";
+import { agentCommand } from "../lib/editor/slash-commands.mjs";
 import { compareVersions } from "../lib/editor/comparisons.mjs";
 import { acquire, release, checkpoint, atomic, listProjects, registry, uid } from "../lib/editor/storage.mjs";
 const project = await createProject("Agent chat source test");
 try {
   assert.deepEqual((await projectWorkflows(project)).items, []);
-  assert.equal(requestCommand("@clippy /trim @scene:Opening"), "trim");
+  assert.equal(agentCommand("@clippy /trim @scene:Opening"), "trim");
   const agent = (await resolveReferences(project, [{ kind: "agent", id: "clippy", token: "@clippy" }]))[0];
   assert.equal(agent.agent.name, "Clippy");
   await assert.rejects(resolveReferences(project, [{ kind: "agent", id: "cleantake" }]), /Unknown agent/);
@@ -27,8 +27,8 @@ try {
     await checkpoint(project, "Added timed captions");
   } finally { await release(project, { ...lock, status: "completed" }); }
   const current = await state(project);
-  assert.equal(current.transcripts.length, 1);
-  const quote = current.transcripts[0];
+  assert.equal(current.preview.transcripts.length, 1);
+  const quote = current.preview.transcripts[0];
   assert.equal(quote.start, 2);
   assert.equal(quote.end, 5);
   assert.equal(quote.sceneId, "opening");

@@ -5,14 +5,12 @@ import { spawnSync } from "node:child_process";
 import { parseGsapScriptAcorn } from "@hyperframes/parsers/gsap-parser-acorn";
 import { api, createProject, state } from "../lib/editor/api.mjs";
 import {
-  root,
   registry,
   atomic,
   acquire,
   release,
   now,
   uid,
-  meta,
   checkpoint,
   listProjects,
   safeFile,
@@ -140,7 +138,7 @@ try {
   assert((await state(p)).checkpoints.length >= 2);
   pass("restoration preserves version history");
   await assert.rejects(safeFile(p.directory, "../package.json"));
-  await assert.rejects(safeFile(p.directory, ".flask/run.json"));
+  await assert.rejects(safeFile(p.directory, ".clean-video/run.json"));
   pass("project media routes reject traversal and private files");
   const share = await request(p, "shares", {
     access: "comment",

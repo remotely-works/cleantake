@@ -3,17 +3,21 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject } from "../lib/editor/api.mjs";
-import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+import { acquire, atomic, checkpoint, listProjects, registry, release, uid } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Playback speed test");
+const run = { id: uid(), status: "working", pid: process.pid };
+await acquire(project, run);
+try { await checkpoint(project, "Second cut", run.id); } finally { await release(project, { ...run, status: "completed" }); }
 const sourcePath = path.join(project.directory, "index.html");
 const source = await readFile(sourcePath, "utf8");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   const preview = page.frameLocator('iframe[title="Live video preview"]');
   await preview.locator("#main-title").waitFor();
   const speed = page.getByLabel("Playback speed", { exact: true });
@@ -29,7 +33,7 @@ try {
   assert(speedBox.x > timelineBox.x + timelineBox.width && speedBox.x - timelineBox.x - timelineBox.width < 15);
   const rail = page.getByRole("navigation", { name: "Editor panels" });
   const railLabels = await rail.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
-  assert.deepEqual(railLabels.slice(0, 6), ["Brief & choices", "Version history", "Clippy", "Feedback (0)", "Subtitles", "Share"]);
+  assert.deepEqual(railLabels.slice(0, 7), ["Brief & choices", "Version history", "Clippy", "Feedback (0)", "Subtitles", "Assets", "Share"]);
   assert.equal(await page.locator(".app-navigation-actions").getByRole("button", { name: "Version history" }).count(), 0);
   assert.equal(await page.getByRole("toolbar").getByRole("button", { name: "Cut at playhead" }).count(), 0);
   await rail.getByRole("button", { name: "Version history", exact: true }).click();

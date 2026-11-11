@@ -3,14 +3,15 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
-import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+import { atomic, listProjects, registry, runState } from "../lib/editor/storage.mjs";
 import { cancelRun } from "../lib/editor/runs.mjs";
+import { origin } from "./ui-test.mjs";
 const project = await createProject("Clippy layer operations");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1512, height: 1100 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1512, height: 1100 },  });
   page.setDefaultTimeout(30000);
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.getByRole("button", { name: "Ask Clippy for a new layer", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   assert.equal(await input.inputValue(), "Add a new layer for ");
@@ -22,10 +23,13 @@ try {
     const response = await request;
     assert.equal(response.status(), 202);
     const run = await response.json();
-    await page.waitForFunction(async ({ projectId, runId }) => {
-      const state = await fetch(`/api/editor/projects/${projectId}`).then((response) => response.json());
-      return state.run?.id === runId && ["completed", "failed", "cancelled", "awaiting_input"].includes(state.run.status);
-    }, { projectId: project.id, runId: run.id }, { timeout: 240000, polling: 500 });
+    const deadline = Date.now() + 240000;
+    while (true) {
+      const current = await runState(project);
+      if (current?.id === run.id && ["completed", "failed", "cancelled", "awaiting_input"].includes(current.status)) break;
+      assert(Date.now() < deadline, "Clippy did not finish within 240 seconds");
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
     await page.waitForFunction(() => !document.querySelector(".editor-busy"), null, { timeout: 30000 });
     const data = await state(project);
     assert.equal(data.run.status, "completed", data.run.error || JSON.stringify(data.messages.at(-1)));

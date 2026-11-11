@@ -6,7 +6,7 @@ import { applyCommand } from "../lib/editor/commands.mjs";
 import { applyChange } from "../lib/editor/changes.mjs";
 import { saveBrief, projectBrief } from "../lib/editor/brief.mjs";
 import { undoChatTurn, redoChatTurn } from "../lib/editor/chat-history.mjs";
-import { atomic, meta, registry, listProjects, busy } from "../lib/editor/storage.mjs";
+import { atomic, registry, listProjects, busy } from "../lib/editor/storage.mjs";
 const project = await createProject("Shared change path");
 try {
   const source = path.join(project.directory, "index.html");

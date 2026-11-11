@@ -7,6 +7,7 @@ import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, atomic, listProjects, registry, uid, message } from "../lib/editor/storage.mjs";
 import { resolveReferences } from "../lib/editor/references.mjs";
 import { renameLayer } from "../lib/editor/layer-names.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Context selection test");
 const source = path.join(project.directory, "index.html");
@@ -20,6 +21,7 @@ try {
 } finally { await release(project, { ...lock, status: "completed" }); }
 for (const [id, name] of [["1:text", "Headline"], ["2:text", "Tagline"], ["3:audio", "Narration"]]) await renameLayer(project, { id, name });
 const original = await readFile(source, "utf8");
+const messageCount = (await state(project)).messages.length;
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const opening = (await resolveReferences(project, [{ kind: "scene", id: "opening" }]))[0];
@@ -33,7 +35,7 @@ try {
   assert.equal(whole.scenes.length, 2);
   assert(whole.elements.some((item) => item.sourceId === "late-audio"));
   await assert.rejects(resolveReferences(project, [{ kind: "video", id: "not-this-project" }]), /no longer exists/);
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -42,7 +44,7 @@ try {
     request = route.request().postDataJSON();
     await route.fulfill({ status: 400, json: { error: "Captured context without editing" } });
   });
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   const frame = page.frameLocator('iframe[title="Live video preview"]');
   await frame.locator("#title-word").waitFor();
   assert.equal((await page.getByRole("button", { name: "Clippy", exact: true }).textContent()).trim(), "✨");
@@ -79,12 +81,12 @@ try {
   assert.deepEqual(new Set(request.references.map((item) => item.kind)), new Set(["layer", "scene", "video"]));
   assert.equal((await resolveReferences(project, request.references)).length, 3);
   assert.equal(await readFile(source, "utf8"), original);
-  assert.equal((await state(project)).messages.length, 1);
+  assert.equal((await state(project)).messages.length, messageCount);
   assert.deepEqual(errors, []);
   await page.screenshot({ path: "/tmp/clean-video-context-selection.png" });
   console.log("PASS emoji icon, nested-object selection, chat-only suggestions, preserved draft, opt-in tags, whole-video scope, scene layers and overlapping audio, excluded later media, single-chip scopes and stable range context");
 } finally {
   await browser.close();
-  await rm(project.directory, { recursive: true, force: true });
+  await rm(project.directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   await atomic(path.join(registry, "projects.json"), (await listProjects()).filter((item) => item.id !== project.id));
 }

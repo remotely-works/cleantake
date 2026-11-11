@@ -5,17 +5,18 @@ import { chromium } from "playwright-core";
 import { createProject } from "../lib/editor/api.mjs";
 import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
 import { renameLayer } from "../lib/editor/layer-names.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Feedback layout test");
 await renameLayer(project, { id: "1:text", name: "Headline" });
 await renameLayer(project, { id: "2:text", name: "Tagline" });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 },  });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/feedback-labels", (route) => route.fulfill({ json: { tags: [] } }));
-  await page.goto(`http://127.0.0.1:5292/projects/${project.id}`);
+  await page.goto(`${origin}/projects/${project.id}`);
   await page.getByRole("button", { name: "Feedback (0)", exact: true }).click();
   const panel = page.locator(".editor-feedback-panel");
   const composer = panel.locator(".editor-feedback-docked");

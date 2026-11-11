@@ -5,11 +5,11 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject } from "../lib/editor/api.mjs";
 import { atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Sidebar feedback test");
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
-const origin = "http://127.0.0.1:5292";
-const userAgent = "OpenAI File Downloader, XaiImageApiFetch/1.0";
+const userAgent = "clean_video";
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, userAgent, permissions: ["microphone", "camera"] });
   await context.addInitScript(() => {
@@ -47,7 +47,7 @@ try {
   assert.equal(await clippy.getAttribute("aria-pressed"), "true");
   await page.getByRole("button", { name: "Feedback (0)", exact: true }).click();
   await editor.waitFor();
-  assert.equal(await panel.locator(".composer-author .avatar").textContent(), "JC");
+  assert.equal(await panel.locator(".composer-author .avatar").textContent(), "Y");
   const stage = await page.locator(".editor-stage").boundingBox();
   const bounds = await panel.boundingBox();
   assert(bounds.x >= stage.x + stage.width);

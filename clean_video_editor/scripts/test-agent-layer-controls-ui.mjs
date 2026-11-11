@@ -7,8 +7,8 @@ import { api, createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, checkpoint, atomic, listProjects, registry, uid } from "../lib/editor/storage.mjs";
 import { generateLayerNames } from "../lib/editor/layer-names.mjs";
 import { validLayerName } from "../lib/editor/layer-types.mjs";
+import { origin } from "./ui-test.mjs";
 
-const origin = "http://127.0.0.1:5292";
 const project = await createProject("Introducing a calmer workspace");
 const file = path.join(project.directory, "index.html");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -36,7 +36,7 @@ try {
   assert.equal(invalid.status, 400);
   console.log("PASS real AI-generated, unique one-word names, request deduplication and cached names without source changes");
 
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1100 },  });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

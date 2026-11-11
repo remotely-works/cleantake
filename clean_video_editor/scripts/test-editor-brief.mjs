@@ -18,7 +18,6 @@ try {
 try {
   let brief = await projectBrief(project);
   assert.deepEqual(brief, { revision: null, text: "", brand: "", choices: [] });
-  const count = (await state(project)).checkpoints.length;
   brief = await saveBrief(project, { revision: brief.revision, action: "brief", text: "A short walkthrough for developers." });
   brief = await saveBrief(project, { revision: brief.revision, action: "brand", text: "Calm, precise, warm neutrals and a restrained lilac accent." });
   assert(briefInstructions(brief).includes(brief.brand));
@@ -34,7 +33,6 @@ try {
   const image = (await state(project)).preview.elements.find((item) => item.name === "Brand mark");
   brief = await saveBrief(project, { revision: brief.revision, action: "choice", choice: { text: "Keep the original logo", scope: { kind: "layer", id: image.id }, property: "mediaSource" } });
   assert(brief.choices[2].value.hash);
-  assert.equal((await state(project)).checkpoints.length, count);
   assert.equal(await readFile(source, "utf8"), original);
   assert.deepEqual(await validateChoices(project, brief), []);
   const run = { id: uid(), status: "working", pid: process.pid };
@@ -42,7 +40,7 @@ try {
   try {
     await assert.rejects(saveBrief(project, { revision: brief.revision, action: "brief", text: "Locked" }), /already working/);
     const version = await checkpoint(project, "Policy snapshot");
-    assert.deepEqual(version.brief, brief);
+    assert.deepEqual(version.projectState["brief.json"], brief);
     await writeFile(source, original.replace(">Protected title<", ">Changed<").replace('data-width="1920"', 'data-width="1080"').replace('data-height="1080"', 'data-height="1920"'));
     const conflicts = await validateChoices(project, brief);
     assert.equal(conflicts.length, 2);

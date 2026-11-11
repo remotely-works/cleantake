@@ -5,9 +5,9 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, uid, atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Transcript trim test");
-const origin = "http://127.0.0.1:5292";
 const file = path.join(project.directory, "index.html");
 const fixture = { id: uid(), status: "working", pid: process.pid };
 await acquire(project, fixture);
@@ -20,7 +20,7 @@ try {
 const initial = await state(project);
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${origin}/projects/${project.id}`);
@@ -33,12 +33,14 @@ try {
   await input.press("Enter");
   assert.equal(await input.inputValue(), "/trim @");
   const scenes = page.getByRole("listbox", { name: "Project references", exact: true });
+  await scenes.getByRole("option", { name: "Scenes", exact: true }).click();
   assert.equal(await scenes.getByRole("option", { name: /^Scenes:/ }).count(), 2);
+  await page.getByRole("button", { name: "Back to context categories", exact: true }).click();
   await input.fill("/trim @Cut these exact");
   await scenes.getByRole("option", { name: "Transcript: Cut these exact words.", exact: true }).click();
   await input.fill(await input.inputValue() + "remove these quoted words and their matching video and narration. Keep the closing scene's content unchanged and the narration aligned with Opening.");
   assert(await page.getByRole("button", { name: "Remove reference: Cut these exact words.", exact: true }).isVisible());
-  await page.screenshot({ path: "/tmp/flask-transcript-trim.png" });
+  await page.screenshot({ path: "/tmp/clean-video-transcript-trim.png" });
   const started = page.waitForResponse((response) => response.url().endsWith("/run") && response.request().method() === "POST");
   await input.press("Control+Enter");
   const response = await started;
@@ -55,7 +57,7 @@ try {
   const opening = result.preview.scenes.find((scene) => scene.id === "opening");
   const closing = result.preview.scenes.find((scene) => scene.id === "closing");
   assert.equal(opening.duration, 6);
-  assert(!result.transcripts.some((quote) => quote.text === "Cut these exact words."));
+  assert(!result.preview.transcripts.some((quote) => quote.text === "Cut these exact words."));
   assert.equal(closing.start, 6);
   assert.equal(closing.duration, 8);
   assert.equal(result.preview.duration, 14);

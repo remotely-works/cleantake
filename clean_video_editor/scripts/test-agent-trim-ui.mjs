@@ -5,9 +5,9 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, uid, atomic, listProjects, registry } from "../lib/editor/storage.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Chat trim test");
-const origin = "http://127.0.0.1:5292";
 const file = path.join(project.directory, "index.html");
 const fixture = { id: uid(), status: "working", pid: process.pid };
 await acquire(project, fixture);
@@ -20,7 +20,7 @@ try {
 const initial = await state(project);
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: "OpenAI File Downloader, XaiImageApiFetch/1.0" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 },  });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${origin}/projects/${project.id}`);
@@ -33,6 +33,7 @@ try {
   await input.press("Enter");
   assert.equal(await input.inputValue(), "/trim @");
   const scenes = page.getByRole("listbox", { name: "Project references", exact: true });
+  await scenes.getByRole("option", { name: "Scenes", exact: true }).click();
   assert.equal(await scenes.getByRole("option", { name: /^Scenes:/ }).count(), 2);
   await scenes.getByRole("option", { name: "Scenes: Opening", exact: true }).click();
   await input.fill(await input.inputValue() + "remove the last 2 seconds of this scene. Keep the closing scene's content unchanged and the narration aligned with Opening.");

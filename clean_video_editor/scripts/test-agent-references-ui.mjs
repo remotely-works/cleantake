@@ -7,16 +7,15 @@ import { api, createProject, state } from "../lib/editor/api.mjs";
 import { acquire, release, atomic, listProjects, registry, uid } from "../lib/editor/storage.mjs";
 import { resolveReferences } from "../lib/editor/references.mjs";
 import { steer } from "../lib/editor/runs.mjs";
+import { origin } from "./ui-test.mjs";
 
 const project = await createProject("Mention references test");
-const temporary = await mkdtemp(path.join(tmpdir(), "flask-references-"));
+const temporary = await mkdtemp(path.join(tmpdir(), "clean-video-references-"));
 const logo = path.join(temporary, "logo.svg");
 await writeFile(logo, '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#7256de"/></svg>');
-const origin = "http://127.0.0.1:5292";
-const headers = { "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0", "Content-Type": "application/json" };
+const headers = { "User-Agent": "clean_video", "Content-Type": "application/json" };
 const response = await api(new Request(`${origin}/api/editor/projects/${project.id}/comments`, { method: "POST", headers, body: JSON.stringify({ text: 'Replace the Main title text with "Mention-powered editing". Keep all other text, design, layout and timing unchanged.', selection: { name: "Main title", time: 0 }, strokes: [] }) }));
 const annotation = await response.json();
-const initial = await state(project);
 const source = path.join(project.directory, "index.html");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
@@ -27,7 +26,7 @@ try {
     const steered = await steer(project, "Use this annotation", [{ kind: "annotation", id: annotation.id, token: "@annotation-1" }]);
     assert.equal(steered.references[0].annotation.text, annotation.text);
   } finally { await release(project, { ...run, status: "completed" }); }
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, userAgent: headers["User-Agent"] });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -45,10 +44,10 @@ try {
     holdPoll = false; pollStarted(); await held;
     await route.fulfill({ json: staleState });
   });
-  await startedPoll;
   const uploaded = page.waitForResponse((response) => response.url().includes(`/${project.id}/upload`) && response.request().method() === "PUT");
   await page.getByLabel("Upload chat assets", { exact: true }).setInputFiles(logo);
   await uploaded;
+  await startedPoll;
   releaseStale();
   const input = page.getByRole("textbox", { name: "Message Clippy", exact: true });
   await page.getByRole("button", { name: "Remove reference: logo.svg", exact: true }).waitFor();
@@ -67,7 +66,7 @@ try {
     await page.getByRole("option", { name, exact: true }).click();
     await input.fill(await input.inputValue() + suffix);
   }
-  await mention("comment", "Comments: Jan Carbonell · Main title · 0:00", "to ");
+  await mention("comment", "Comments: You · Main title · 0:00", "to ");
   await mention("main", "Layers: Main title", "in ");
   await mention("opening", "Scenes: Opening", ". Use ");
   await mention("v1", "Versions: v1", "only as reference. Keep ");
