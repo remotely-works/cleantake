@@ -35,8 +35,8 @@ node_modules/
 assets/fonts/
 assets/vendor/
 
-# Derived 48 kHz WAVs. The paid provider audio in audio/*/raw/ is tracked and
-# `ffmpeg` rebuilds these from it, so only the raw files need to survive.
+# Derived 48 kHz WAVs. The paid provider audio in audio/*/raw/ is tracked, and
+# `tts_elevenlabs.py rebuild` remakes these from it, so only the raw files need to survive.
 audio/**/*.wav
 !audio/**/raw/**
 """
