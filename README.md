@@ -155,10 +155,10 @@ On Claude Code before 2.1.275, add the marketplace first:
 Then run setup once. Ask Claude to run it, or find the installed path with `/plugin` and run:
 
 ```bash
-bash <plugin-root>/skills/cleantake/scripts/setup.sh   # prints HF and PY
+bash <plugin-root>/skills/cleantake/scripts/setup.sh   # prints HF, PY, DOCS and PROJECTS
 ```
 
-Needs Python 3.12+, Node 22+, npm, FFmpeg and ffprobe (`brew install ffmpeg node python`). Setup installs the
+Tested on macOS. Needs Python 3.12+, Node 22+, npm, FFmpeg and ffprobe (`brew install ffmpeg node python`). Setup installs the
 pinned engine beside the skill and a Python environment in `~/.cache/cleantake`. The repository is private to
 the Remotely org, so you need access and a signed-in `gh` or git credentials.
 
