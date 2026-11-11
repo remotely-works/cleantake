@@ -1,17 +1,25 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
-const skill = path.join(repository, "plugin/skills/cleantake");
-const setup = execFileSync("bash", [path.join(skill, "scripts/setup.sh")], { encoding: "utf8" });
-const python = setup.match(/^PY=(.+)$/m)[1];
 const home = await mkdtemp(path.join(tmpdir(), "cleantake-standalone-"));
-const project = path.join(home, ".cleantake/standalone");
+const installed = path.join(home, "plugin");
+for (const file of execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "plugin"], { cwd: repository, encoding: "utf8" }).split("\0").filter(Boolean)) {
+  const target = path.join(home, file);
+  await mkdir(path.dirname(target), { recursive: true });
+  await copyFile(path.join(repository, file), target);
+}
+const skill = path.join(installed, "skills/cleantake");
 const env = { ...process.env, CLEAN_VIDEO_URL: "http://127.0.0.1:9", DO_NOT_TRACK: "1" };
+const setup = execFileSync("bash", [path.join(skill, "scripts/setup.sh")], { encoding: "utf8", env });
+const python = setup.match(/^PY=(.+)$/m)[1];
+assert(realpathSync(setup.match(/^HF=(.+)$/m)[1]).startsWith(realpathSync(skill)), "the engine must come from the copied plugin, not the repository");
+const project = path.join(home, ".cleantake/standalone");
 
 function cleantake(...args) {
   const result = spawnSync(python, [path.join(skill, "scripts/video_project.py"), ...args], { cwd: home, env, encoding: "utf8" });
@@ -32,7 +40,7 @@ try {
   cleantake("render", project, "--batch", batch);
 
   const beforeReview = cleantake("studio", project, "--batch", batch, "--candidate", "a", "--no-open");
-  assert.match(beforeReview, /clean_video is not running; showing the rendered video instead/);
+  assert.match(beforeReview, /clean_video is not running .*showing the rendered video instead/);
   assert.match(beforeReview, /^video: file:\/\/.*\/a\.mp4$/m);
 
   const cover = path.join(project, "thumbnails/a");
@@ -41,9 +49,9 @@ try {
   cleantake("thumbnail", project, "--batch", batch, "--candidate", "a", "--reason", "the title card itself", "--at", "1");
 
   const afterReview = cleantake("studio", project, "--batch", batch, "--candidate", "a", "--no-open");
-  assert.match(afterReview, /clean_video is not running; showing the review page instead/);
+  assert.match(afterReview, /clean_video is not running .*showing the review page instead/);
   assert.match(afterReview, new RegExp(`^review: file://.*/out/reviews/${batch}\\.html$`, "m"));
-  console.log("PASS CleanTake inits, seals, renders, thumbnails and presents a film with the editor stopped");
+  console.log("PASS a copy of plugin/ alone installs, inits, seals, renders, thumbnails and presents a film with the editor stopped");
 } finally {
   await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
