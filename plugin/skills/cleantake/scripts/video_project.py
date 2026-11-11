@@ -406,7 +406,7 @@ def seal(a):
 
 
 def as_index(source, entry):
-    # Rebase HTML asset attributes when staging an entry as index.html for check/Studio.
+    # Rebase HTML asset attributes when staging an entry as index.html for check and render.
     # Keep scripts and CSS in local files; arbitrary dynamic JS URLs cannot be rebased.
     def replace(match):
         key, quote, value = match.groups()
@@ -504,7 +504,7 @@ def render(a):
             sheets = project / 'out/reviews' / a.batch / candidate
             run([engine(), 'snapshot', str(staged), '--review', '--json', '--output', str(sheets)],
                 log=folder / f'{candidate}-snapshot.json')
-            print(f'{candidate}: review sheets in {sheets}; read them with references/hyperframes/hyperframes/references/review.md')
+            print(f'{candidate}: review sheets in {sheets}; read them with $DOCS/hyperframes/references/review.md from setup.sh')
             receipts[candidate]['pacing'] = report_pacing(project, candidate, output, staged, folder)
             if record.get('picture_check'):
                 receipts[candidate]['picture_check'] = check_picture(project, record, candidate, output, staged, folder)
