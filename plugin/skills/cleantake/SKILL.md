@@ -7,8 +7,9 @@ license: MIT for cleantake's own files. Hyperframes is Apache-2.0. Brand and fon
 # cleantake
 
 Input: a repository and a request. Output: one or four playable films with matching thumbnails in
-`~/Cleantake-projects/<repo>/<video-slug>/`, with the decision that chose between them. Films live outside the
-repository, in a folder the user can see in Finder; cleantake writes nothing into the subject repository.
+`$PROJECTS/<repo>/<video-slug>/`, with the decision that chose between them. `$PROJECTS` is the films folder the
+user chose at setup, `~/Cleantake-projects` by default: outside the repository and visible in Finder. cleantake
+writes nothing into the subject repository.
 
 cleantake owns creative direction, evidence, casting, and review. Hyperframes owns timing, seeking, nested
 playback, audio mixing, capture, and encoding. § Docs by step, at the end, names what to read at each step.
@@ -87,8 +88,20 @@ draft. In both modes, ask before choosing music or making the final export.
 
 ```bash
 SKILL="${CLAUDE_PLUGIN_ROOT}/skills/cleantake"   # or this skill's directory
-bash "$SKILL/scripts/setup.sh"                   # prints HF, PY, DOCS and PROJECTS
+bash "$SKILL/scripts/setup.sh"                   # prints HF, PY, DOCS, PROJECTS and PROJECTS_SOURCE
 ```
+
+`PROJECTS` is where films go. `PROJECTS_SOURCE=default` means the user has not chosen a folder yet: ask once,
+offering `~/Cleantake-projects` (recommended: always writable, no macOS permission prompt, never offloaded by
+iCloud) or a folder they name, then save the answer, which every later session and the editor reuse:
+
+```bash
+bash "$SKILL/scripts/setup.sh" --projects "<folder>"
+```
+
+Pass on any warning it prints (a temporary folder is emptied by macOS; Documents and Desktop ask for permission
+and may be offloaded by iCloud). In `default-auto`, do not ask: use the default and say in the report where the
+film is and how to choose another folder. With `saved` or `env`, never ask. A new folder does not move existing films.
 
 Node 22+, Python 3.12+, FFmpeg and ffprobe. The engine and GSAP are pinned by `package-lock.json`; never
 fetch an unpinned engine. One install serves every video project.

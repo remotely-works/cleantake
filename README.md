@@ -34,7 +34,7 @@ npm run clean_video -- capabilities
 npm run clean_video -- context <project-id>
 ```
 
-The project must be inside the projects folder, `~/Cleantake-projects` or `CLEANTAKE_PROJECTS`. `CLEAN_VIDEO_URL` overrides the default editor URL for the CLI.
+The project must be inside the films folder chosen at setup (`~/Cleantake-projects` by default). `CLEAN_VIDEO_URL` overrides the default editor URL for the CLI.
 
 ## What it does
 
@@ -100,9 +100,10 @@ into a PR.
 
 ## Where the videos live
 
-Each video is a folder in **`~/Cleantake-projects/<repo>/<video-slug>/`**, visible in Finder and grouped by the
-repository it is about. cleantake writes nothing into your repository. Set `CLEANTAKE_PROJECTS` to use another
-folder. Each film also gets a `.gitignore` that keeps what you cannot regenerate and drops what you can, in case
+Each video is a folder in your films folder, **`~/Cleantake-projects/<repo>/<video-slug>/`** by default, visible
+in Finder and grouped by the repository it is about. cleantake writes nothing into your repository. `/cleantake`
+asks where to keep films the first time, or choose yourself with `setup.sh --projects <folder>`;
+`CLEANTAKE_PROJECTS` overrides the saved choice for one shell. Each film also gets a `.gitignore` that keeps what you cannot regenerate and drops what you can, in case
 you put the projects folder under version control.
 
 | Tracked | Ignored |
@@ -155,8 +156,12 @@ On Claude Code before 2.1.275, add the marketplace first:
 Then run setup once. Ask Claude to run it, or find the installed path with `/plugin` and run:
 
 ```bash
-bash <plugin-root>/skills/cleantake/scripts/setup.sh   # prints HF, PY, DOCS and PROJECTS
+bash <plugin-root>/skills/cleantake/scripts/setup.sh                          # films in ~/Cleantake-projects
+bash <plugin-root>/skills/cleantake/scripts/setup.sh --projects ~/Movies/Films # or a folder you choose
 ```
+
+The choice is saved in `~/.config/cleantake/config.json` and shared with the clean_video editor. Avoid temporary
+folders, which macOS empties.
 
 Tested on macOS. Needs Python 3.12+, Node 22+, npm, FFmpeg and ffprobe (`brew install ffmpeg node python`). Setup installs the
 pinned engine beside the skill and a Python environment in `~/.cache/cleantake`. The repository is private to

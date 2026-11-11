@@ -46,7 +46,7 @@ setup, private storage, logs, and stop commands are in [`github-app/operations.m
 For foreground development, stop the service before `npm start`. The control page checks the bridge
 connection; this app must never launch Codex, expose ChatGPT sign-in, or use local login as a fallback.
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail
-under `~/Cleantake-projects/<repo>/` using the core project CLI. It retains paid narration and freezes sources normally.
+under `<films folder>/<repo>/` using the core project CLI. It retains paid narration and freezes sources normally.
 
 ## AI Bridge boundary
 
@@ -174,7 +174,7 @@ folder as `DOCS`. Read the relevant one before authoring HTML or using an unfami
 
 ## clean_video editor
 
-`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk. Films live in `~/Cleantake-projects/<repo>/<film>/` (`CLEANTAKE_PROJECTS` overrides it), beside each
+`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk. Films live in `<films folder>/<repo>/<film>/`: the folder saved by `setup.sh --projects` in `~/.config/cleantake/config.json`, `~/Cleantake-projects` by default, and `CLEANTAKE_PROJECTS` overrides both. They sit beside each
 repository's brand kits in `<repo>/templates/`; CleanTake writes nothing into the subject repository, and the editor
 opens only projects inside that folder.
 

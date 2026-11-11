@@ -74,7 +74,7 @@ statement whose words ink in with the narration. `candidates/a.motion.json` lets
 title and panel arrives in time and stays in frame.
 The narration key is loaded from `ELEVENLABS_API_KEY` or that one value in the repository `.env`.
 No other voice is substituted. Paid MP3s, the film plan, frozen batches, and packaged outputs are retained
-under `~/Cleantake-projects/<repo>/pr-<repository>-<number>-<head>/`; retries reuse completed work.
+under `<films folder>/<repo>/pr-<repository>-<number>-<head>/`; retries reuse completed work.
 The command verifies duration, 1920×1080 dimensions, an audio stream, and artifact hashes.
 It registers the same editable source directory in clean_video and attaches the completed MP4 to its
 initial version. The printed receipt includes `editorUrl` and `editorProjectId`; cached runs reuse the

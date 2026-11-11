@@ -1,13 +1,24 @@
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 export { profile } from "../profile.mjs";
 
+/** Return the films folder: CLEANTAKE_PROJECTS, else the one saved by the plugin's `setup.sh --projects`, else ~/Cleantake-projects. */
+function projectsFolder() {
+  if (process.env.CLEANTAKE_PROJECTS) return process.env.CLEANTAKE_PROJECTS;
+  try {
+    const saved = JSON.parse(readFileSync(join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "cleantake/config.json"), "utf8")).projects;
+    if (saved) return saved;
+  } catch {}
+  return join(homedir(), "Cleantake-projects");
+}
+
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const skill = join(root, "plugin/skills/cleantake");
-export const projects = process.env.CLEANTAKE_PROJECTS || join(homedir(), "Cleantake-projects");
+export const projects = projectsFolder();
 export const cache = join(homedir(), ".cache/cleantake/operator-runner");
 export const python = join(homedir(), ".cache/cleantake/venv/bin/python");
 export const operator = JSON.parse(await readFile(new URL("../operator.json", import.meta.url), "utf8"));

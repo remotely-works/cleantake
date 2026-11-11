@@ -22,8 +22,17 @@ export const root = path.resolve(
   "../../..",
 );
 export const registry = process.env.CLEAN_VIDEO_REGISTRY || path.join(root, ".clean-video-editor");
-export const projectsRoot =
-  process.env.CLEANTAKE_PROJECTS || path.join(os.homedir(), "Cleantake-projects");
+/** Return the films folder: CLEANTAKE_PROJECTS, else the one saved by `setup.sh --projects`, else ~/Cleantake-projects. */
+function projectsFolder() {
+  if (process.env.CLEANTAKE_PROJECTS) return process.env.CLEANTAKE_PROJECTS;
+  const config = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "cleantake/config.json");
+  try {
+    const saved = JSON.parse(readFileSync(config, "utf8")).projects;
+    if (saved) return saved;
+  } catch {}
+  return path.join(os.homedir(), "Cleantake-projects");
+}
+export const projectsRoot = projectsFolder();
 const editorRoot = path.join(root, "clean_video_editor");
 const editorDependencies = JSON.parse(readFileSync(path.join(editorRoot, "package.json"), "utf8")).dependencies;
 /** Return the folder of the editor's pinned npm dependency, searching the editor and its parent workspaces. */
