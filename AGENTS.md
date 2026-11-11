@@ -4,11 +4,16 @@ This repo ships the CleanTake Claude Code **plugin**, the local clean_video edit
 The plugin and GitHub App have separate runtimes; the app is not part of `/cleantake`.
 
 ```
-.claude-plugin/plugin.json       the manifest: name, version, author, license
-.claude-plugin/marketplace.json  so `/plugin marketplace add remotely-works/cleantake` works
-commands/cleantake.md            the /cleantake slash command
-skills/cleantake/                the skill itself, self-contained
-  SKILL.md  scripts/  references/  assets/  package.json  node_modules/
+.claude-plugin/marketplace.json  so `/plugin marketplace add remotely-works/cleantake` works; source ./plugin
+plugin/                          everything a plugin install receives, and nothing else
+  .claude-plugin/plugin.json     the manifest: name, version, author, license
+  CONTRACT.md                    what the editor and other tools may rely on
+  commands/cleantake.md          the /cleantake slash command
+  skills/cleantake/              the skill itself, self-contained
+    SKILL.md  scripts/  references/  assets/  package.json  node_modules/
+clean_video_editor/              the optional local editor; depends on the plugin, never the reverse
+github-app/                      the PR video GitHub App prototype
+tests/standalone.mjs             proves a plugin-only install makes a film
 .claude/                         repo-native: a pre-commit gate for working ON cleantake
 ```
 
@@ -169,10 +174,10 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
 
 ## clean_video editor
 
-`clean_video_editor/` is the integrated local Next.js editor. Root npm workspaces provide the shared HyperFrames 0.9.23 pin. Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk.
+`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk.
 
 CleanTake edits the shared project directory; clean_video observes valid source updates and presents chat, annotation, layer selection and version history. Do not introduce a second editable timeline or a mandatory Keep/Discard gate. Acquire the project writer lock before every mutation, retain checkpoints, and keep steering/cancel available during agent work. Editor persistence belongs under the configured project and `.clean-video-editor/`, which stay untracked.
 
 Use `npm run test:editor`, `npm run test:ui`, and the clean_video typecheck/build scripts to verify changes; `npm run test:agent` makes real model calls.
 
-CleanTake must keep working without the editor: the editor depends on the skill, never the reverse. `npm run test:standalone` makes a film with the editor stopped and must pass before any skill change ships. Video production remains under `skills/cleantake/`; use the workspace-aware dependency resolver so standalone plugin installs still work.
+CleanTake must keep working without the editor: the editor depends on the plugin, never the reverse, and only through `plugin/CONTRACT.md`. `npm run test:standalone` copies `plugin/` alone into an empty folder, installs it, and makes a film with the editor stopped; it must pass before any plugin change ships.

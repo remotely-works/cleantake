@@ -23,22 +23,19 @@ export const root = path.resolve(
 export const registry = process.env.CLEAN_VIDEO_REGISTRY || path.join(root, ".clean-video-editor");
 export const projectsRoot =
   process.env.CLEAN_VIDEO_PROJECTS_DIR || path.join(root, "projects");
-export const engine = existsSync(
-  path.join(root, "node_modules/.bin/hyperframes"),
-)
-  ? path.join(root, "node_modules/.bin/hyperframes")
-  : path.join(root, "plugin/skills/cleantake/node_modules/.bin/hyperframes");
-export const skill = path.join(root, "plugin/skills/cleantake");
-/** Return the folder of the skill's pinned npm dependency, searching the skill and its parent workspaces. */
+const editorRoot = path.join(root, "clean_video_editor");
+const editorDependencies = JSON.parse(readFileSync(path.join(editorRoot, "package.json"), "utf8")).dependencies;
+/** Return the folder of the editor's pinned npm dependency, searching the editor and its parent workspaces. */
 export function pinnedDependency(name) {
-  const expected = JSON.parse(readFileSync(path.join(skill, "package.json"), "utf8")).dependencies[name];
-  for (let parent = skill; ; parent = path.dirname(parent)) {
+  for (let parent = editorRoot; ; parent = path.dirname(parent)) {
     const manifest = path.join(parent, "node_modules", name, "package.json");
-    if (existsSync(manifest) && (!expected || JSON.parse(readFileSync(manifest, "utf8")).version === expected)) return path.dirname(manifest);
-    if (path.dirname(parent) === parent) throw new Error(`Missing pinned dependency ${name}; run setup.sh`);
+    if (existsSync(manifest) && JSON.parse(readFileSync(manifest, "utf8")).version === editorDependencies[name]) return path.dirname(manifest);
+    if (path.dirname(parent) === parent) throw new Error(`Missing ${name} ${editorDependencies[name]}; run npm install`);
   }
 }
-export const engineVersion = "0.9.23";
+export const engineVersion = editorDependencies.hyperframes;
+export const engine = path.join(pinnedDependency("hyperframes"), "bin/hyperframes.mjs");
+export const skill = process.env.CLEANTAKE_SKILL || path.join(root, "plugin/skills/cleantake");
 export const uid = () => randomUUID().replaceAll("-", "").slice(0, 16);
 export const now = () => new Date().toISOString();
 export async function json(file, fallback = null) {

@@ -2,6 +2,7 @@ import { state, publishState, stateRevision } from "./project-state.mjs";
 import { saveShare, activeShare, checkShareSession, unlockShare, shareCookie } from "./shares.mjs";
 import { applyCommand } from "./commands.mjs";
 import { applyChange } from "./changes.mjs";
+import { copyVideo } from "./clipboard.mjs";
 import { subtitleOperation } from "./slash-commands.mjs";
 import { saveWorkflows } from "./workflows.mjs";
 import { allBriefTemplates, saveBriefTemplate, templateFile } from "./brief-templates.mjs";
@@ -15,7 +16,6 @@ import { createHash } from "node:crypto";
 import {
   projectsRoot,
   engineVersion,
-  skill,
   uid,
   now,
   atomic,
@@ -189,6 +189,7 @@ async function dispatch(request) {
         : {};
     if (bits[0] === "capabilities")
       return reply({
+        apiVersion: 1,
         engineVersion,
         catalog: await catalog(),
         agent: "Clippy",
@@ -455,18 +456,7 @@ async function dispatch(request) {
         output.checkpointId !== current?.id || current?.signature !== await signature(project)
       )
         throw new Error("The project changed. Export this version first.");
-      await new Promise((resolve, reject) => {
-        const child = spawn(
-          process.env.CLEANTAKE_PYTHON ||
-            path.join(process.env.HOME, ".cache/cleantake/venv/bin/python"),
-          [path.join(skill, "scripts/copy_video.py"), output.file],
-          { stdio: "ignore" },
-        );
-        child.on("error", reject);
-        child.on("close", (code) =>
-          code ? reject(new Error("Clipboard copy failed")) : resolve(),
-        );
-      });
+      await copyVideo(output.file);
       return reply({ copied: true });
     }
     if (action === "shares" && method === "POST") {

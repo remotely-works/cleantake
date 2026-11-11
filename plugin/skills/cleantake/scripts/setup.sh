@@ -30,7 +30,7 @@ try {
 } catch { process.exit(1); }
 JS
 then
-  npm ci --prefix "$ROOT" --no-audit --no-fund >&2
+  (cd "$ROOT" && npm ci --ignore-scripts --no-audit --no-fund) >&2
 fi
 mkdir -p "$CACHE"
 [[ -x "$VENV/bin/python" ]] || python3 -m venv "$VENV"

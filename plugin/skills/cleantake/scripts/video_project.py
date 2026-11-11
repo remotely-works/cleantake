@@ -855,6 +855,18 @@ def final(a):
     print(image)
 
 
+def editor_unavailable(origin):
+    """Return why the clean_video editor cannot be used (see CONTRACT.md), or None when it speaks API version 1."""
+    try:
+        with urllib.request.urlopen(origin + '/api/editor/capabilities', timeout=5) as response:
+            version = json.load(response).get('apiVersion')
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return 'clean_video is not running (start it with `npm run dev` from the cleantake repository to edit there)'
+    if version != 1:
+        return f'clean_video speaks editor API version {version}, and this CleanTake needs version 1'
+    return None
+
+
 def studio(a):
     """Open a sealed candidate in clean_video when it is running, otherwise its review page or rendered MP4."""
     origin = os.environ.get('CLEAN_VIDEO_URL', 'http://127.0.0.1:5292')
@@ -873,22 +885,21 @@ def studio(a):
             raise ValueError('The completed render has changed; restore it before opening it in clean_video')
         thumbnails = verified_thumbnails(project, record, receipts, required=False)
         registration['renderFile'] = thumbnails.get(a.candidate, {}).get('playback', {}).get('path', rendered['path'])
-    payload = json.dumps(registration).encode()
-    request = urllib.request.Request(origin + '/api/editor/projects', data=payload, headers={'Content-Type': 'application/json'})
-    try:
+    reason = editor_unavailable(origin)
+    if reason is None:
+        payload = json.dumps(registration).encode()
+        request = urllib.request.Request(origin + '/api/editor/projects', data=payload, headers={'Content-Type': 'application/json'})
         with urllib.request.urlopen(request, timeout=20) as response:
             url = origin + '/projects/' + json.load(response)['id']
         label = 'clean_video'
-    except urllib.error.HTTPError:
-        raise
-    except (urllib.error.URLError, TimeoutError):
+    else:
         page = project / f'out/reviews/{a.batch}.html'
         movie = project / rendered['path'] if rendered else None
         if not page.is_file() and not (movie and movie.is_file()):
-            raise ValueError(f'clean_video is not running and batch {a.batch} has no render yet; run render first')
+            raise ValueError(f'{reason} and batch {a.batch} has no render yet; run render first')
         url = (page if page.is_file() else movie).as_uri()
         label = 'review' if page.is_file() else 'video'
-        print(f"clean_video is not running; showing the {'review page' if page.is_file() else 'rendered video'} instead. Start it with `npm run dev` from the cleantake repository to edit there.")
+        print(f"{reason}; showing the {'review page' if page.is_file() else 'rendered video'} instead.")
     if a.open:
         import webbrowser
         webbrowser.open(url)
