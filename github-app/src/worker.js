@@ -1,13 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { appJwt, github } from "./github.mjs";
 import { enqueueVideo, notifyJob, videoAPI, videoEnabled } from "./video-api.mjs";
 import { triggerMention } from "./mentions.mjs";
 import { bridgeStatusAPI, plannerAPI } from "./planner-api.mjs";
 export { VideoJobs } from "./jobs.mjs";
 
-const greeting = "hello world from cleantake";
-const commentBody = `${greeting}\n\n<!-- cleantake:hello-world -->`;
 const maxBodyBytes = 1024 * 1024;
 
 function validSignature(body, signature, secret) {
@@ -31,28 +28,6 @@ async function readBody(request) {
     }
     chunks.push(Buffer.from(value));
   }
-}
-
-async function greetPullRequest(payload, env) {
-  const signal = AbortSignal.timeout(8000);
-  const { token } = await github(
-    `/app/installations/${payload.installation.id}/access_tokens`,
-    appJwt(env),
-    signal,
-    { repository_ids: [payload.repository.id], permissions: { pull_requests: "write" } },
-  );
-  const [owner, repo] = payload.repository.full_name.split("/").map(encodeURIComponent);
-  const path = `/repos/${owner}/${repo}/issues/${payload.number}/comments`;
-  for (let page = 1; ; page += 1) {
-    const comments = await github(`${path}?per_page=100&page=${page}`, token, signal);
-    if (comments.some(comment =>
-      comment.performed_via_github_app?.id === Number(env.GITHUB_APP_ID)
-      && comment.body === commentBody
-    )) return "already greeted";
-    if (comments.length < 100) break;
-  }
-  await github(path, token, signal, { body: commentBody });
-  return "greeted";
 }
 
 export default {
@@ -120,7 +95,7 @@ export default {
         if (created) ctx.waitUntil(notifyJob(job, env).catch(error => console.error("Cleantake queue comment failed:", error.message)));
         return Response.json({ status: job.status, jobId: job.id });
       }
-      return new Response(await greetPullRequest(payload, env));
+      return new Response("video production not enabled");
     } catch (error) {
       console.error("Cleantake PR processing failed:", error.message);
       return new Response("PR processing failed; redeliver this webhook after recovery", { status: 502 });

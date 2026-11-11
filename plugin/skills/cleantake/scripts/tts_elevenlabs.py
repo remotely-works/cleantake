@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""tts_elevenlabs.py — ElevenLabs narration in the layout onetake's vo_tools.py reads.
+"""tts_elevenlabs.py — ElevenLabs narration for a cleantake film, one WAV per script line.
 
-One line of lines.txt = one VO line → <out>/t<i>.wav (48 kHz mono, edge silence trimmed), plus a joined
-<out>/<voice>.m4a to listen to. After this, onetake's `vo_tools.py words / plan / subs` run on <out> unchanged.
+One line of lines.txt = one spoken line → <out>/raw/t<i>.mp3 (the paid provider audio, kept) and <out>/t<i>.wav
+(48 kHz mono, edge silence trimmed), plus a joined .m4a to listen to. In a project, lines.txt and <out> are both
+$PROJECT/audio/<candidate>/ (references/voice.md). `rebuild` remakes the WAVs from raw/ without calling the API.
 
   export ELEVENLABS_API_KEY=...                                    # the user's own key; never written anywhere
   $PY tts_elevenlabs.py auditions                                  # the shared library: what you can play right now
   $PY tts_elevenlabs.py auditions --voice Caleb                    # its path; generates only if absent
   $PY tts_elevenlabs.py voices                                     # curated voices: name · id · styles
   $PY tts_elevenlabs.py voices --account                           # the account's voices: name · id · labels
-  $PY tts_elevenlabs.py tts vo/lines.txt --voice Rachel --out vo/rachel --sample     # audition: one joined m4a
-  $PY tts_elevenlabs.py tts vo/lines.txt --voice Rachel --out vo/rachel              # every line
-  $PY tts_elevenlabs.py tts vo/lines.txt --voice <id> --lines 2,4 --out vo/rachel    # redo some lines
+  $PY tts_elevenlabs.py tts "$A/lines.txt" --voice Darian --lines 1,3 --sample --out "$PROJECT/out/samples/darian"
+  $PY tts_elevenlabs.py tts "$A/lines.txt" --voice Darian --out "$A"                 # every line
+  $PY tts_elevenlabs.py tts "$A/lines.txt" --voice Darian --lines 2,4 --out "$A"     # redo some lines
+  $PY tts_elevenlabs.py rebuild "$A"                                                  # WAVs from raw/, free
 
 Auditions are cached in ~/.cache/cleantake/auditions (or $CLEANTAKE_CACHE), shared by every project on this
 machine. Check there before paying to re-audition a voice you have already heard.
@@ -172,9 +174,13 @@ def cmd_tts(a):
             body["voice_settings"] = settings
         if a.lang:
             body["language_code"] = a.lang
-        x = trim(decode(call(f"/text-to-speech/{vid}?output_format=mp3_44100_128", body)))
+        mp3 = call(f"/text-to-speech/{vid}?output_format=mp3_44100_128", body)
+        x = trim(decode(mp3))
         durs.append(len(x) / SR)
         if not a.sample:
+            raw = Path(a.out) / "raw"
+            raw.mkdir(exist_ok=True)
+            (raw / f"t{i}.mp3").write_bytes(mp3)
             sf.write(os.path.join(a.out, f"t{i}.wav"), x, SR)
         parts += [x, np.zeros(int(0.45 * SR), np.float32)]
         print(f"  t{i}  {speaker}  {durs[-1]:.2f}s  {lines[i - 1][:70]}", file=sys.stderr)
@@ -183,6 +189,18 @@ def cmd_tts(a):
     subprocess.run(["ffmpeg", "-v", "quiet", "-y", "-i", wav, "-c:a", "aac", "-b:a", "160k", wav[:-4] + ".m4a"], check=True)
     os.remove(wav)
     print(vname, a.model, "lines", pick, f"total {sum(durs):.1f}s →", wav[:-4] + ".m4a")
+
+
+def cmd_rebuild(a):
+    """Remake every <out>/t<i>.wav from the provider audio kept in <out>/raw/, without calling the API."""
+    import soundfile as sf
+    raw = sorted(Path(a.out, "raw").glob("t*.mp3"), key=lambda f: int(f.stem[1:]))
+    if not raw:
+        sys.exit(f"tts_elevenlabs: no provider audio in {Path(a.out, 'raw')}")
+    for mp3 in raw:
+        x = trim(decode(mp3.read_bytes()))
+        sf.write(Path(a.out, f"{mp3.stem}.wav"), x, SR)
+        print(f"  {mp3.stem}  {len(x) / SR:.2f}s", file=sys.stderr)
 
 
 def library():
@@ -271,6 +289,9 @@ def main():
     t.add_argument("--lang", help="ISO 639-1 code to force a language, e.g. es")
     t.add_argument("--stability", type=float); t.add_argument("--similarity", type=float); t.add_argument("--speed", type=float)
     t.set_defaults(fn=cmd_tts)
+    r = sub.add_parser("rebuild", help="remake the WAVs from the provider audio in <out>/raw/; no API key needed")
+    r.add_argument("out")
+    r.set_defaults(fn=cmd_rebuild)
     a = ap.parse_args(); a.fn(a)
 
 

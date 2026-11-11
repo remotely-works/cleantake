@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 import uuid
@@ -26,17 +27,17 @@ SOURCE_ROOTS = ('index.html', 'candidates', 'compositions', 'styles', 'assets', 
 
 # Written into every project. Keeps what cost money or a human decision; drops what re-renders.
 # Renders come back from a sealed batch; WAVs come back from the provider MP3 in audio/*/raw/;
-# fonts and GSAP come back from the package. None of those belong in the subject's repo.
+# fonts and GSAP come back from the package. None of those belong in version control.
 PROJECT_GITIGNORE = """\
 # cleantake keeps source, decisions, and anything that cost money or a human choice.
-# Everything below is regenerated, so it stays out of your repository.
+# Everything below is regenerated, so it stays out of version control.
 out/
 node_modules/
 assets/fonts/
 assets/vendor/
 
-# Derived 48 kHz WAVs. The paid provider audio in audio/*/raw/ is tracked and
-# `ffmpeg` rebuilds these from it, so only the raw files need to survive.
+# Derived 48 kHz WAVs. The paid provider audio in audio/*/raw/ is tracked, and
+# `tts_elevenlabs.py rebuild` remakes these from it, so only the raw files need to survive.
 audio/**/*.wav
 !audio/**/raw/**
 """
@@ -74,16 +75,19 @@ def filename_slug(value, limit):
     return slug.encode('utf-8')[:limit].decode('utf-8', errors='ignore').rstrip('-')
 
 
-def repository_name(project):
-    root = project.parent.parent if project.parent.name == '.cleantake' else project.parent
-    remote = subprocess.run(['git', '-C', str(root), 'remote', 'get-url', 'origin'],
-                            capture_output=True, text=True)
-    return remote.stdout.strip().rsplit('/', 1)[-1].removesuffix('.git') if remote.returncode == 0 else root.name
+def subject(repo):
+    """Describe the subject repository a film is about: its top-level path, origin remote, and name."""
+    top = subprocess.run(['git', '-C', str(repo), 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+    path = Path(top.stdout.strip()) if top.returncode == 0 else repo.resolve()
+    remote = subprocess.run(['git', '-C', str(path), 'remote', 'get-url', 'origin'], capture_output=True, text=True)
+    url = remote.stdout.strip() if remote.returncode == 0 else None
+    name = url.rstrip('/').rsplit('/', 1)[-1].rsplit(':', 1)[-1].removesuffix('.git') if url else path.name
+    return {'path': str(path), 'remote': url, 'name': name}
 
 
-def delivery_name(project, record, candidate):
+def delivery_name(record, candidate):
     concept = record['candidates'][candidate]
-    repository = filename_slug(record.get('repo_name') or repository_name(project), 50) or 'video'
+    repository = filename_slug(record.get('repo_name', ''), 50) or 'video'
     kind = filename_slug(record.get('video_type', 'product'), 30) or 'product'
     title = filename_slug(concept.get('filename_title') or concept['title'], 140) or 'video'
     variant = f'-{candidate}' if len(record['candidates']) > 1 else ''
@@ -165,6 +169,7 @@ def init(a):
     constraints = load(a.constraints) if a.constraints else {}
     if not isinstance(constraints, dict):
         raise ValueError('constraints must be a JSON object of user-locked choices')
+    about = subject(a.repo)
     pack = a.brand_dir or (brand_pack(a.brand, project) if a.brand else None)
     if pack and not pack.is_dir():
         raise ValueError(f'select brand {pack}: no such pack; see assets/brands/ or pass --brand-dir')
@@ -175,11 +180,13 @@ def init(a):
         if pack:
             pack = adopt(pack, project.parent / 'templates')
         for name in ('candidates', 'compositions/shared', 'media/product', 'media/proof',
-                     'audio', 'captions', 'assets/vendor', 'out/previews', 'out/scenes', 'out/final'):
+                     'audio', 'captions', 'assets/vendor', 'out/previews', 'out/scenes', 'out/final', 'out/words'):
             (staged / name).mkdir(parents=True, exist_ok=True)
         shutil.copy2(dependency('gsap') / 'dist/gsap.min.js', staged / 'assets/vendor/gsap.min.js')
         (staged / '.gitignore').write_text(PROJECT_GITIGNORE)
-        template = (ROOT / 'assets/template.html').read_text()
+        template = (ROOT / 'assets/starter/candidate.html').read_text()
+        for scene in (ROOT / 'assets/starter/compositions').iterdir():
+            shutil.copy2(scene, staged / 'compositions' / scene.name)
         for candidate in (CANDIDATES if a.mode == 'variants' else ('a',)):
             (staged / f'candidates/{candidate}.html').write_text(template.replace('__CANDIDATE__', candidate))
         (staged / 'index.html').write_text(template.replace('__CANDIDATE__', 'main').replace('../', ''))
@@ -187,7 +194,7 @@ def init(a):
         save(staged / 'metadata/attribution.json', {'music': None, 'approval': None})
         save(staged / 'hyperframes.json', {'name': project.name})
         save(staged / 'project.json', {'schema_version': 1, 'id': identity(), 'name': project.name,
-             'repo_name': a.repo_name or repository_name(project), 'video_type': a.video_type,
+             'repo_name': a.repo_name or about['name'], 'subject': about, 'video_type': a.video_type,
              'brief': a.brief, 'constraints': constraints, 'brand': {'name': look['name'], 'theme': a.theme},
              'casting_policy': casting, 'output_mode': a.mode, 'batches': [], 'selection': None})
         (staged / 'README.md').write_text(f'# {project.name}\n\n{a.brief}\n\n'
@@ -392,7 +399,7 @@ def seal(a):
                 'dependency_lock_sha256': digest(ROOT / 'package-lock.json')}
     record = {'schema_version': 1, 'id': batch_id, 'created_at': now(), 'request': a.request,
               'picture_check': {'baseline_batch': a.picture_unchanged_from} if a.picture_unchanged_from else None,
-              'repo_name': current.get('repo_name') or repository_name(project),
+              'repo_name': current['repo_name'],
               'video_type': current.get('video_type', 'product'),
               'scope': {'kind': a.scope, 'scene_id': a.scene_id}, 'parent': parent, 'output_mode': mode,
               'constraints': current['constraints'], 'brand': current['brand'],
@@ -406,7 +413,7 @@ def seal(a):
 
 
 def as_index(source, entry):
-    # Rebase HTML asset attributes when staging an entry as index.html for check/Studio.
+    # Rebase HTML asset attributes when staging an entry as index.html for check and render.
     # Keep scripts and CSS in local files; arbitrary dynamic JS URLs cannot be rebased.
     def replace(match):
         key, quote, value = match.groups()
@@ -424,6 +431,56 @@ def stage_entry(staged, candidate):
     motion = staged / f'candidates/{candidate}.motion.json'
     if motion.is_file():
         shutil.copyfile(motion, staged / 'index.motion.json')
+
+
+def preview(a):
+    """Check and snapshot a candidate's working source, staged exactly as `render` stages it, without sealing.
+
+    Frames go to out/preview/<candidate>/: the review set by default, or only the `--at` times.
+    """
+    project = a.project.resolve()
+    if not (project / f'candidates/{a.candidate}.html').is_file():
+        raise ValueError(f'preview {a.candidate}: candidates/{a.candidate}.html does not exist')
+    folder = project / 'out/preview'
+    frames = folder / a.candidate
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='cleantake-preview-') as tmp:
+        staged = Path(tmp)
+        for path in source_files(project):
+            target = staged / path.relative_to(project)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+        stage_entry(staged, a.candidate)
+        check_log = folder / f'{a.candidate}-check.json'
+        run([engine(), 'check', str(staged), '--json'], log=check_log)
+        check = load(check_log)
+        if not check.get('ok') or check.get('browserSkipped'):
+            raise ValueError(f'{a.candidate}: browser check did not pass; inspect {check_log}')
+        report_findings(a.candidate, check, folder / f'{a.candidate}-findings.json')
+        command = [engine(), 'snapshot', str(staged), '--json', '--output', str(frames)]
+        command += ['--at', a.at, '--no-end'] if a.at else ['--review']
+        run(command, log=folder / f'{a.candidate}-snapshot.json')
+    print(f'{a.candidate}: frames in {frames}; nothing was sealed')
+
+
+def fit(a):
+    """Set an installed catalog block's own length to its host slot.
+
+    Blocks declare their length on the root (and components also on their metadata and inner clip), and
+    stop drawing when it ends, whatever the host's `data-duration` says. Every attribute that repeats the
+    root's length is rewritten.
+    """
+    text = a.block.read_text()
+    root = re.search(r'<[^>]*\bid="root"[^>]*>', text)
+    declared = re.search(r'data-duration="([\d.]+)"', root.group(0)) if root else None
+    if not declared:
+        raise ValueError(f'fit {a.block}: no root data-duration; is this an installed catalog block?')
+    old, new = declared.group(1), f'{a.duration:g}'
+    text, count = re.subn(rf'(data-(?:composition-)?duration=")({re.escape(old)})(")', rf'\g<1>{new}\g<3>', text)
+    a.block.write_text(text)
+    print(f'{a.block}: {old}s -> {new}s in {count} attribute(s)')
+    if a.duration < float(old):
+        print(f'{a.block}: shorter than its own {old}s; animation after {new}s is cut, so check the frames')
 
 
 def store_objects(project, files):
@@ -504,7 +561,7 @@ def render(a):
             sheets = project / 'out/reviews' / a.batch / candidate
             run([engine(), 'snapshot', str(staged), '--review', '--json', '--output', str(sheets)],
                 log=folder / f'{candidate}-snapshot.json')
-            print(f'{candidate}: review sheets in {sheets}; read them with references/hyperframes/hyperframes/references/review.md')
+            print(f'{candidate}: review sheets in {sheets}; read them with $DOCS/hyperframes/references/review.md from setup.sh')
             receipts[candidate]['pacing'] = report_pacing(project, candidate, output, staged, folder)
             if record.get('picture_check'):
                 receipts[candidate]['picture_check'] = check_picture(project, record, candidate, output, staged, folder)
@@ -679,7 +736,7 @@ def thumbnail(a):
 
 def create_thumbnail(a, project, record, video, thumbnails):
     movie = project / video['path']
-    output = movie.with_name(delivery_name(project, record, a.candidate) + '.jpg')
+    output = movie.with_name(delivery_name(record, a.candidate) + '.jpg')
     if output.exists():
         raise ValueError(f'{output}: unrecorded thumbnail exists; inspect and move it aside before retry')
     files = thumbnail_sources(project, a.candidate)
@@ -730,7 +787,7 @@ def review(project, record, receipts):
                       f'<p>{html.escape(concept["approach"])}</p>'
                       f'<video controls preload="metadata" poster="{html.escape(poster, quote=True)}" '
                       f'src="{html.escape(path, quote=True)}"></video>'
-                      f'<p><a href="data:video/mp4;base64,{base64.b64encode((project / playback["path"]).read_bytes()).decode()}" download="{html.escape(delivery_name(project, record, candidate), quote=True)}.mp4" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#222;color:#fff;text-decoration:none;font-weight:600">Download video</a></p></section>')
+                      f'<p><a href="data:video/mp4;base64,{base64.b64encode((project / playback["path"]).read_bytes()).decode()}" download="{html.escape(delivery_name(record, candidate), quote=True)}.mp4" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#222;color:#fff;text-decoration:none;font-weight:600">Download video</a></p></section>')
     destination = project / f'out/reviews/{record["id"]}.html'
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text('<!doctype html><html lang="en"><meta charset="UTF-8">'
@@ -825,7 +882,7 @@ def final(a):
     if item != approved:
         raise ValueError('final: thumbnail differs from the selection; review both outputs and record select again')
     delivery_id = identity()
-    output = project / f'out/final/{delivery_id}/{delivery_name(project, record, candidate)}.mp4'
+    output = project / f'out/final/{delivery_id}/{delivery_name(record, candidate)}.mp4'
     rendered = output.with_name(output.stem + '.render.mp4')
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='cleantake-final-') as tmp:
@@ -855,6 +912,18 @@ def final(a):
     print(image)
 
 
+def editor_unavailable(origin):
+    """Return why the clean_video editor cannot be used (see CONTRACT.md), or None when it speaks API version 1."""
+    try:
+        with urllib.request.urlopen(origin + '/api/editor/capabilities', timeout=5) as response:
+            version = json.load(response).get('apiVersion')
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return 'clean_video is not running (start it with `npm run dev` from the cleantake repository to edit there)'
+    if version != 1:
+        return f'clean_video speaks editor API version {version}, and this CleanTake needs version 1'
+    return None
+
+
 def studio(a):
     """Open a sealed candidate in clean_video when it is running, otherwise its review page or rendered MP4."""
     origin = os.environ.get('CLEAN_VIDEO_URL', 'http://127.0.0.1:5292')
@@ -873,22 +942,21 @@ def studio(a):
             raise ValueError('The completed render has changed; restore it before opening it in clean_video')
         thumbnails = verified_thumbnails(project, record, receipts, required=False)
         registration['renderFile'] = thumbnails.get(a.candidate, {}).get('playback', {}).get('path', rendered['path'])
-    payload = json.dumps(registration).encode()
-    request = urllib.request.Request(origin + '/api/editor/projects', data=payload, headers={'Content-Type': 'application/json'})
-    try:
+    reason = editor_unavailable(origin)
+    if reason is None:
+        payload = json.dumps(registration).encode()
+        request = urllib.request.Request(origin + '/api/editor/projects', data=payload, headers={'Content-Type': 'application/json'})
         with urllib.request.urlopen(request, timeout=20) as response:
             url = origin + '/projects/' + json.load(response)['id']
         label = 'clean_video'
-    except urllib.error.HTTPError:
-        raise
-    except (urllib.error.URLError, TimeoutError):
+    else:
         page = project / f'out/reviews/{a.batch}.html'
         movie = project / rendered['path'] if rendered else None
         if not page.is_file() and not (movie and movie.is_file()):
-            raise ValueError(f'clean_video is not running and batch {a.batch} has no render yet; run render first')
+            raise ValueError(f'{reason} and batch {a.batch} has no render yet; run render first')
         url = (page if page.is_file() else movie).as_uri()
         label = 'review' if page.is_file() else 'video'
-        print(f"clean_video is not running; showing the {'review page' if page.is_file() else 'rendered video'} instead. Start it with `npm run dev` from the cleantake repository to edit there.")
+        print(f"{reason}; showing the {'review page' if page.is_file() else 'rendered video'} instead.")
     if a.open:
         import webbrowser
         webbrowser.open(url)
@@ -984,11 +1052,13 @@ def preferences(a):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__)
     subs = ap.add_subparsers(dest='command', required=True)
     p = subs.add_parser('init')
     p.add_argument('project', type=Path)
     p.add_argument('--brief', required=True)
+    p.add_argument('--repo', type=Path, default=Path.cwd(), help='the subject repository; defaults to the current folder')
     p.add_argument('--repo-name', help='subject repository name; otherwise read from its Git remote')
     p.add_argument('--video-type', default='product', help='filename category, such as pr-diff, product, walkthrough, or tutorial')
     p.add_argument('--brand', help='a pack name under assets/brands/; omit for the default look')
@@ -1011,6 +1081,15 @@ def main():
     p.add_argument('--picture-unchanged-from', metavar='BATCH',
                    help='a technical revision (sound, metadata, packaging) whose picture must match this batch\'s render')
     p.set_defaults(function=seal)
+    p = subs.add_parser('preview', help='check and snapshot a working candidate as render stages it, without sealing')
+    p.add_argument('project', type=Path)
+    p.add_argument('--candidate', choices=CANDIDATES, default='a')
+    p.add_argument('--at', help='comma-separated seconds; omit for the review set (scene starts, middles, seams, phone)')
+    p.set_defaults(function=preview)
+    p = subs.add_parser('fit', help="set an installed catalog block's own length to its host slot")
+    p.add_argument('block', type=Path)
+    p.add_argument('--duration', type=float, required=True, help="the host's data-duration in seconds")
+    p.set_defaults(function=fit)
     p = subs.add_parser('render')
     p.add_argument('project', type=Path)
     p.add_argument('--batch', required=True)

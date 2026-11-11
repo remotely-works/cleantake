@@ -107,8 +107,8 @@ most one accent per scene.
 The strongest beat in a change video: the viewer sees the line, then sees what it does.
 
 1. Install `code-highlight` (or `code-diff`), then fill it with the real lines:
-   `node "$SKILL/scripts/code_block.mjs" "$PROJECT/compositions/code-highlight.html" --lang python --code <excerpt> --line <0-based> --duration <s> --title <real path>`.
-   Excerpts are verbatim lines from the repository; mark any omission.
+   `node "$SKILL/scripts/code_block.mjs" "$PROJECT/compositions/code-highlight.html" --lang python --code <file holding the excerpt> --line <0-based> --duration <s> --title <real path>`.
+   The excerpt is verbatim lines from the repository; mark any omission (`code-vocabulary.md`).
 2. Hold the highlighted line long enough to read, then push the camera through it: scale the block's wrapper
    toward the line with an ease-in and let the next shot arrive at the fastest frame (`motion.md`, cuts).
 3. Land on the product doing that thing: `browser-device-stage` with a real capture in its screen slot, and
@@ -126,6 +126,14 @@ The strongest beat in a change video: the viewer sees the line, then sees what i
   `inline-highlight`, `dynamic-grid`, `confetti`, `success-check`, `vignette`, `grain-overlay`, `filmed-screen`,
   `parallax-zoom`, `motion-blur`. `number-wheel`'s documented tween animates `y` and fails lint
   (`gsap_css_transform_conflict`); tween `transform` instead.
+- Components read their own variables (`--bg`, `--fg`, `--surface`, `--border`, `--muted`, `--brand`,
+  `--accent-2`, `--font-display`, `--font-body`, `--font-mono`). `brand.css` sets them from the film's look, so
+  components follow the brand; override one on a host to restyle a single block.
+- A block stops at its own length, whatever its host's `data-duration` says: `code-terminal-run` vanishes at 5 s
+  in an 8 s slot. After installing, set its length to the slot:
+  `$PY "$SKILL/scripts/video_project.py" fit "$PROJECT/compositions/components/<name>.html" --duration <slot>`.
+  Code blocks take `--duration` in `code_block.mjs` instead (`code-vocabulary.md`).
+- `add` calls `code-terminal-run` a paste-in, but it is a mountable `<template>` sub-composition: mount it like a block.
 - Many blocks ship white type for a dark ground (`cta-lockup`, `headline-slam`, `kinetic-type-swap`, the lower
   thirds). On a light film, give them a dark plate or restyle them.
 - Give every component host an explicit box: `position:absolute; left:0; top:0; width:1920px; height:1080px`.
