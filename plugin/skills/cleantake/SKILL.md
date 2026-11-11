@@ -220,6 +220,16 @@ match host, inner composition, and timeline IDs. Use the engine as `references/e
 `candidates/<c>.motion.json`. Follow `references/opening.md` for the 3s title/index and the visible left-to-right progress bar.
 Ship fonts, licences, GSAP, speech, and approved music. HTML timing stays authoritative; no competing JSON timeline.
 
+Look before you seal. `preview` stages the working candidate exactly as `render` will, runs `check`, and writes
+frames to `out/preview/<c>/` without sealing; a full render takes minutes, a preview seconds:
+
+```bash
+$PY "$SKILL/scripts/video_project.py" preview "$PROJECT" --candidate a            # the review set: scenes, seams, phone
+$PY "$SKILL/scripts/video_project.py" preview "$PROJECT" --candidate a --at 2.5,14  # only these instants
+```
+
+Fix what the frames and warnings show, then seal once:
+
 ```bash
 BATCH=$($PY "$SKILL/scripts/video_project.py" seal "$PROJECT" \
   --request "<the actual request>" --concepts "$PROJECT/metadata/concepts.json")
@@ -315,5 +325,5 @@ Read a doc when its step starts, not all at once. `$DOCS` is the engine's own do
 | 5 · Thumbnail | `references/thumbnails.md`, `references/thumbnail-brands.md` |
 | 6 · Decide, revise, deliver | `references/video-projects.md` (decisions, music approval, scene-only edits, final) |
 
-`assets/brands/` holds the `hindsight`, `notion` and `remotely` packs; `assets/template.html` is the wiring starter,
-not a finished film.
+`assets/brands/` holds the `hindsight`, `notion` and `remotely` packs; `assets/starter/` is the wiring starter
+`init` copies (a root with the progress bar and two scenes mounted from `compositions/`), not a finished film.

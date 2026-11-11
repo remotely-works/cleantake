@@ -38,6 +38,9 @@ try {
   assert(existsSync(path.join(narration, "t1.wav")), "setup must install what the narration tools import");
 
   cleantake("init", project, "--brief", "Standalone check", "--mode", "lucky");
+  assert.match(cleantake("preview", project, "--candidate", "a", "--at", "1,5"), /nothing was sealed/);
+  assert.deepEqual(JSON.parse(await readFile(path.join(project, "out/preview/a-findings.json"), "utf8")), [], "the starter must pass check without warnings");
+  assert(existsSync(path.join(project, "out/preview/a/frame-01-at-5s.png")), "preview must write the requested frames");
   const concepts = path.join(home, "concepts.json");
   await writeFile(concepts, JSON.stringify({ a: {
     title: "Standalone check", approach: "One title card proves the pipeline without the editor.", honest_read: "A static card; pacing is not under review.",

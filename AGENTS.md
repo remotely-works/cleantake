@@ -132,6 +132,7 @@ folder as `DOCS`. Read the relevant one before authoring HTML or using an unfami
 - `plugin/skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
   sections. Every pack item must be a kept catalog item. `scripts/code_block.mjs` fills `code-*` blocks using the
   pinned `shiki` and `@shikijs/magic-move` in `plugin/skills/cleantake/package.json`.
+- `video_project.py preview` stages a working candidate like `render`, runs `check` and `snapshot`, and seals nothing.
 - `video_project.py gallery` (`scripts/gallery.py`, template `assets/gallery/index.html`) renders every kept item
   with default settings into `~/.cache/cleantake/gallery/<engine version>/` and opens a local page grouped by pack.
   Defect notes, dark-ground items, and demo markup for style-only snippets live in `catalog.json` § `gallery`.
