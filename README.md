@@ -9,41 +9,151 @@
   A video about your project, made from your project. One focused video. Variations on request.
 </p>
 
-## Local clean_video editor
+## Install
 
-The repository contains the **CleanTake** plugin and **clean_video**, the local video editor with **Clippy** as its editing agent. They use the same pinned HyperFrames 0.9.23 runtime and work on the same project sources.
+CleanTake supports **Claude Code, Codex, and Pi**. One shared [Agent Skills](https://agentskills.io/specification)
+folder supplies the workflow, scripts, references, and assets. A deterministic factory adds each harness's
+native packaging. The editor is optional. See [formats and compatibility](#formats-and-compatibility) for
+the shared convention and verification limits.
 
-```sh
-npm install
-npm run dev
+### Before you start
+
+- Access to this private Remotely repository and working Git credentials.
+- A signed-in Claude Code, Codex, or Pi installation.
+- Node 22+, npm, Python 3.12+, FFmpeg, and ffprobe. On macOS: `brew install ffmpeg node python`.
+
+Tested on macOS. Setup installs the pinned Hyperframes engine beside the skill and an isolated Python
+environment in `~/.cache/cleantake`. You do not need an ElevenLabs key for a video without narration.
+
+### Build the native packages
+
+From a checkout of this repository:
+
+```bash
+git clone https://github.com/remotely-works/cleantake.git
+cd cleantake
+npm run build:plugins
 ```
 
-Open `http://127.0.0.1:5292/projects`.
+If you already have a checkout, use it instead. The factory needs only Node and Git, not a workspace
+`npm install`. It writes `dist/claude/`, `dist/codex/`, and `dist/pi/`. Choose one native install below.
+Replace `/absolute/path/to/cleantake` with your checkout's path. Keep the checkout in a permanent folder;
+Pi loads its local package in place. Do not install multiple copies into the same harness.
 
-Use the header breadcrumbs to browse project folders, switch videos, or select a scene. Select an element, annotate a frame, and talk to Clippy in the right-hand panel. Drag timeline clips between lanes or trim their edges; edits update the shared sources and retain checkpoints. During a run the shared project is locked against competing edits, while playback and chat remain available. Valid edits appear live; completed edits are checkpointed. History supports comparison and restore. Exports can be downloaded or copied as an actual video file to the macOS clipboard.
+### Claude Code
 
-Tag `@clippy` in chat, use `@` for scenes, layers, transcript quotes and versions, and `/` for actions and saved workflows.
+In your terminal:
 
-Clippy chat uses the installed Codex CLI and its existing login (`codex login status`); set `CLEAN_VIDEO_AGENT=claude` to use the Claude Code CLI instead. No model API key is copied into clean_video. Voice notes use the local FFmpeg/Whisper installation. The app listens on 127.0.0.1 only and has no authentication.
-
-To open an existing composition without copying its source into another working project:
-
-```sh
-npm run clean_video -- open /absolute/path/to/project
-npm run clean_video -- capabilities
-npm run clean_video -- context <project-id>
+```bash
+claude plugin marketplace add /absolute/path/to/cleantake/dist/claude
+claude plugin install cleantake@cleantake
 ```
 
-The project must be inside the films folder chosen at setup (`~/Cleantake-projects` by default). `CLEAN_VIDEO_URL` overrides the default editor URL for the CLI.
+Restart Claude Code, open the repository you want to make a film about, and run:
+
+```text
+/cleantake default-auto 30s no voice
+```
+
+The existing GitHub marketplace route remains supported. Instead of the local marketplace above, run
+these commands inside Claude Code:
+
+```text
+/plugin marketplace add remotely-works/cleantake
+/plugin install cleantake@cleantake
+```
+
+### Codex
+
+In your terminal:
+
+```bash
+codex plugin marketplace add /absolute/path/to/cleantake/dist/codex
+codex plugin add cleantake@cleantake
+```
+
+Start a new Codex session in the repository you want to explain. Select CleanTake with `$` or `/skills`,
+then send:
+
+```text
+$cleantake:cleantake default-auto 30s no voice
+```
+
+Codex registers the native plugin's skill as `cleantake:cleantake`. Setup needs permission to download pinned
+dependencies; rendering needs permission to launch headless Chrome. A restricted Codex sandbox can block
+both. If it reports `ENOTFOUND` or Chrome closes with `SIGTRAP`, ask for the required network or browser
+permission, or run the printed setup/render command in an approved host terminal. Do not disable sandboxing
+as a blanket fix.
+
+### Pi
+
+In your terminal:
+
+```bash
+pi install /absolute/path/to/cleantake/dist/pi
+```
+
+Start Pi in the repository you want to explain, or use `/reload` in an existing session, then run:
+
+```text
+/skill:cleantake default-auto 30s no voice
+```
+
+The generated Pi package exposes only the shared skill. It does not install the editor or an extension.
+
+### First-run setup
+
+CleanTake runs its bundled `setup.sh` when needed. To choose the films folder before the first draft, ask
+your agent: **“Use the cleantake skill, run setup, and save my films in `~/Cleantake-projects`.”**
+
+With `default-auto`, it uses that default folder without asking. Otherwise it asks you to choose once.
+The saved choice lives in `~/.config/cleantake/config.json` and is shared with the optional editor.
+Avoid temporary folders, which macOS empties. A new folder choice does not move existing films.
+
+The first command above makes one 30-second draft with a matching thumbnail and no paid narration or music.
+Films go to `~/Cleantake-projects/<repo>/<video-slug>/` by default. CleanTake asks before final export.
+
+### Updates and recovery
+
+For a local build: pull the latest source and run `npm run build:plugins`. Then refresh the installed copy:
+
+```bash
+# Claude Code
+claude plugin uninstall cleantake@cleantake
+claude plugin install cleantake@cleantake
+
+# Codex
+codex plugin remove cleantake@cleantake
+codex plugin add cleantake@cleantake
+```
+
+Restart Claude Code or Codex after reinstalling. Pi loads the rebuilt local package on `/reload`.
+Do not mix a local marketplace and a GitHub marketplace with the same `cleantake` name.
+
+For the existing GitHub-based Claude installation:
+
+```bash
+claude plugin marketplace update cleantake
+claude plugin update cleantake@cleantake
+```
+
+Then restart Claude Code. If a skill is missing, check `codex plugin list`, Claude's `/plugin`, or `pi list`.
+If setup reports a missing tool, install that tool and retry. Never paste credentials into agent chat.
+
+The local packages are build outputs, not published releases. Their install does not require uploading a
+package or running the editor. The GitHub Claude route receives these changes only after they are pushed.
 
 ## What it does
 
-Install it once, open any repository, and run `/cleantake`. It reads the real code and the working-tree diff,
+Install it once, open any repository, and invoke CleanTake. The examples below use Claude's `/cleantake`;
+use `$cleantake:cleantake` in Codex or `/skill:cleantake` in Pi with the same arguments.
+It reads the real code and the working-tree diff,
 asks for whatever you did not already say, and makes **one focused video** with a matching thumbnail.
 Ask explicitly for **variants** or **alternatives** to get four materially different videos to compare.
 Revisions stay focused on your chosen film unless you ask for variants again.
 
-You do not need to write HTML, know the renderer, or install a video toolchain by hand.
+You do not need to write HTML or know the renderer. Install the system requirements above; setup handles
+the pinned engine and Python packages.
 
 | Question | Options |
 |---|---|
@@ -138,43 +248,15 @@ seven-day private viewing link as `cleantake-pr[bot]`. The pilot is limited to t
 Jan narration, and no music. The [local control page](http://127.0.0.1:8790) connects ChatGPT through
 Codex. See [operations](github-app/operations.md) for setup and recovery. The `/cleantake` plugin is unchanged.
 
-## Install
+## Optional narration
 
-cleantake is a Claude Code plugin. In any repository:
+ElevenLabs narration uses your own account and can cost money. Set `ELEVENLABS_API_KEY` in the shell before
+starting your agent, or put it in the subject project's `.env`. CleanTake never asks for it in chat, prints
+it, copies it, or executes `.env`. `no voice` needs no narration key.
 
-```
-/plugin install cleantake --marketplace remotely-works/cleantake
-```
-
-On Claude Code before 2.1.275, add the marketplace first:
-
-```
-/plugin marketplace add remotely-works/cleantake
-/plugin install cleantake@cleantake
-```
-
-Then run setup once. Ask Claude to run it, or find the installed path with `/plugin` and run:
-
-```bash
-bash <plugin-root>/skills/cleantake/scripts/setup.sh                          # films in ~/Cleantake-projects
-bash <plugin-root>/skills/cleantake/scripts/setup.sh --projects ~/Movies/Films # or a folder you choose
-```
-
-The choice is saved in `~/.config/cleantake/config.json` and shared with the clean_video editor. Avoid temporary
-folders, which macOS empties.
-
-Tested on macOS. Needs Python 3.12+, Node 22+, npm, FFmpeg and ffprobe (`brew install ffmpeg node python`). Setup installs the
-pinned engine beside the skill and a Python environment in `~/.cache/cleantake`. The repository is private to
-the Remotely org, so you need access and a signed-in `gh` or git credentials.
-
-For narration, put your own key in your shell or the project `.env`. cleantake never asks for it in chat,
-prints it, copies it, or executes `.env`.
-
-```bash
-export ELEVENLABS_API_KEY=...
-python3 scripts/tts_elevenlabs.py voices --category educational
-python3 scripts/tts_elevenlabs.py voices --gender female --accent american --json
-```
+Ask your agent to list educational voices, or female American voices, with the skill's bundled
+`tts_elevenlabs.py voices` command. It uses the Python environment printed by setup; you do not need to find
+the installed script or change your working directory.
 
 The [voice catalog](plugin/skills/cleantake/references/elevenlabs-voices.json) is local and needs no key to browse. It covers
 conversational, narration, character, social, educational and advertisement styles, with male and female
@@ -204,18 +286,111 @@ From then on CleanTake, its thumbnails, and the clean_video Brief panel all read
 To make a new one, copy a pack into that `templates/` folder under a new name and replace its looks, CSS, and assets.
 A brand pack is a starting reference, not a skin applied to every frame.
 
+## Optional clean_video editor
+
+The local editor shows the same film sources with a timeline, layers, comments, history, and **Clippy** as
+its editing agent. It uses the same pinned Hyperframes 0.9.23 runtime. From the repository checkout:
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5292/projects`. Select an element, annotate a frame, or talk to Clippy. Drag clips or trim
+their edges; edits update shared sources and retain checkpoints. Tag `@clippy`, use `@` for scenes, layers,
+transcript quotes and versions, and `/` for actions. The header breadcrumbs switch folders, videos, and scenes.
+During agent work the project is locked against competing edits; playback, steering, and cancel remain available.
+History supports comparison and restore. Exported video files can be downloaded or copied to the macOS clipboard.
+
+Clippy uses the installed Codex CLI and its existing login (`codex login status`); set
+`CLEAN_VIDEO_AGENT=claude` to use Claude Code instead. No model API key is copied into the editor. Voice notes
+use local FFmpeg/Whisper. The editor listens on 127.0.0.1 only and has no authentication.
+
+To open an existing project without copying it:
+
+```bash
+npm run clean_video -- open /absolute/path/to/project
+npm run clean_video -- capabilities
+npm run clean_video -- context <project-id>
+```
+
+The project must be inside the films folder chosen at setup. `CLEAN_VIDEO_URL` overrides the editor URL.
+
 ## What's inside
 
+```text
+plugin/
+  manifest.json                       one source for package identity and version
+  skills/cleantake/                    one shared skill, unchanged in every output
+    SKILL.md                          workflow and entry points
+    scripts/                          setup, project CLI, copy checker, brand, narration
+    references/                       production guidance and example project
+    assets/                           starter, fonts, brand packs
+    package.json, package-lock.json   pinned rendering dependencies
+  CONTRACT.md                         boundary for the optional editor
+  commands/cleantake.md                thin Claude command
+  .claude-plugin/plugin.json          generated Claude adapter
+  .codex-plugin/plugin.json           generated Codex adapter
+scripts/build-plugins.mjs              deterministic factory; no build dependencies
+.claude-plugin/marketplace.json        generated Claude catalog → ./plugin
+.agents/plugins/marketplace.json       generated Codex catalog → ./plugin
+dist/                                 generated packages; ignored by Git
+  claude/                             Claude marketplace and plugin
+  codex/                              Codex marketplace and plugin
+  pi/                                 standalone Pi package
 ```
-.claude-plugin/             plugin and marketplace manifests
-commands/cleantake.md       the /cleantake command
-plugin/skills/cleantake/
-  SKILL.md                  the workflow
-  scripts/                  setup, project CLI, copy checker, brand, narration
-  references/               style, production, video types, voice, anti-patterns
-  references/example-project/  the shape a video takes in your repo
-  assets/                   template, looks, fonts, brand packs
+
+### Formats and compatibility
+
+The shared skill follows the [Agent Skills directory and metadata format](https://agentskills.io/specification):
+`SKILL.md` has YAML frontmatter with `name` and `description`; `scripts/`, `references/`, and `assets/` hold
+supporting resources. Instructions resolve resources from the loaded skill directory, not a Claude-specific
+environment variable.
+
+| Layer | Format or convention |
+|---|---|
+| Shared workflow | Agent Skills: `SKILL.md` and supporting resource folders |
+| Shared tools | Local Python, Node, and shell commands, documented by the skill |
+| Rendering dependencies | npm manifest and lockfile, installed by the bundled setup script |
+| Native packages | Claude Code plugin, Codex plugin, and Pi package manifests generated by the factory |
+| Factory metadata | CleanTake-specific `plugin/manifest.json`; not a cross-harness standard |
+
+The tools are bundled command-line scripts, **not MCP servers or registered MCP tools**. Agent Skills
+supports scripts but does not standardize their command arguments or output schemas. Each harness must
+permit the scripts, dependency downloads, and browser processes needed for rendering.
+
+[Vercel's `skills` CLI](https://github.com/vercel-labs/skills) is an installer for Agent Skills, not a separate
+skill format. Its installation route has **not been verified for CleanTake**. Use the native installation
+steps above; there is no tested `npx skills add` command in this README.
+
+Verification so far covers native installation for all three harnesses, Codex and Pi skill discovery, the
+existing standalone film pipeline, and real previews from the installed packages. The restricted Codex
+child passed discovery and project creation but could not launch Chrome; its installed package rendered
+successfully from the host. This does not prove rendering inside that restricted sandbox.
+
+The Agent Skills reference validator has **not yet been run**. Native loading is not a formal specification
+check. Reference validation and Vercel installer discovery remain separate checks before advertising that
+install route as supported.
+
+### Build and validate
+
+```bash
+npm run build:plugins                       # all three; also refresh repository adapters
+npm run build:plugins -- --target codex      # replace only dist/codex; refresh adapters
+npm run check:plugins                       # fail if repository adapters are stale
+claude plugin validate . --strict
+claude plugin validate plugin --strict
+npm run test:standalone
 ```
+
+Edit `plugin/manifest.json`, not the generated manifests. Shared skill files are copied byte for byte from
+the Git checkout's tracked and non-ignored source files. The factory excludes installed dependencies and
+rejects secret/cache files. Each target contains its own contract and license, but no editor, GitHub App,
+or workspace dependencies. Builds do not fetch dependencies or add timestamps.
+
+The adapters handle discovery and packaging only; the workflow is not rewritten for each harness. The
+Codex package uses `.codex-plugin/plugin.json`, supported by the verified Codex CLI. Native install checks
+use disposable settings so they do not change the developer's configured plugins.
 
 `references/anti-patterns.md` is worth reading even if you never edit the skill. Every row is a real
 production failure and the correction that worked, including several that passed every automated check.

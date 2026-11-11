@@ -7,6 +7,8 @@
     "plugin/skills/cleantake"
   ],
   "scripts": {
+    "build:plugins": "node scripts/build-plugins.mjs",
+    "check:plugins": "node scripts/build-plugins.mjs --check",
     "dev": "npm --workspace clean-video-editor run dev",
     "build": "npm --workspace clean-video-editor run build",
     "start": "npm --workspace clean-video-editor run start",

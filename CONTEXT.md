@@ -4,6 +4,8 @@ Cleantake makes evidence-based films about a subject and keeps the alternatives 
 
 ## Language
 
+**CleanTake skill**: The shared video-making workflow, scripts, references, and assets distributed through native Claude Code and Codex plugins and a Pi package.
+
 **Subject**: The product a film explains.
 
 **Candidate**: One complete playable alternative within a batch.
@@ -31,6 +33,8 @@ _Avoid_: Opening scene, first frame
 
 ## Relationships
 
+- The native Claude Code plugin, Codex plugin, and Pi package contain the same **CleanTake skill**; packaging does not define a separate video workflow.
+- The optional clean_video editor uses the **CleanTake skill**'s contract and project sources; the skill does not require the editor.
 - The **Cleantake GitHub App** queues a **PR video job** when an eligible pull request opens.
 - Each **Manual trigger** creates at most one **PR video job**, even if its webhook is delivered again.
 - Each **PR video job** names one pull request head and one production profile.

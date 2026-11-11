@@ -30,6 +30,7 @@ process.stdin.on('end', () => {
     }
   }
 
+  run('generated plugin adapters', 'node', ['scripts/build-plugins.mjs', '--check'])
   run('marketplace manifest', 'claude', ['plugin', 'validate', '.', '--strict'])
   run('plugin manifest', 'claude', ['plugin', 'validate', 'plugin', '--strict'])
   run('python scripts', 'python3', ['-m', 'compileall', '-q', 'plugin/skills/cleantake/scripts'])

@@ -14,9 +14,15 @@ writes nothing into the subject repository.
 cleantake owns creative direction, evidence, casting, and review. Hyperframes owns timing, seeking, nested
 playback, audio mixing, capture, and encoding. § Docs by step, at the end, names what to read at each step.
 
-`$SKILL` below is this skill's directory, `${CLAUDE_PLUGIN_ROOT}/skills/cleantake` when installed as a plugin.
+`$SKILL` below is the absolute directory containing this loaded `SKILL.md`. Resolve it from the skill path
+provided by the harness, not from the subject repository or a harness-specific environment variable.
 
 ## How to start
+
+Load this skill with `/cleantake` in Claude Code, `$cleantake:cleantake` in the native Codex plugin,
+or `/skill:cleantake` in Pi. In Codex, select the installed skill with `$` or `/skills` if needed.
+The examples below use `/cleantake` as shorthand for any of these entry points. Treat the text after the
+entry point as the request. A plain-language request to use this skill works too.
 
 `/cleantake` asks the questions in § 2 and waits for answers.
 `/cleantake default-auto` uses the settings in § 2 and works until the draft is ready for review.
@@ -87,8 +93,8 @@ draft. In both modes, ask before choosing music or making the final export.
 ## 1 · Setup
 
 ```bash
-SKILL="${CLAUDE_PLUGIN_ROOT}/skills/cleantake"   # or this skill's directory
-bash "$SKILL/scripts/setup.sh"                   # prints HF, PY, DOCS, PROJECTS and PROJECTS_SOURCE
+SKILL="<absolute directory containing the loaded SKILL.md>"  # replace with the actual skill path
+bash "$SKILL/scripts/setup.sh"  # prints HF, PY, DOCS, PROJECTS and PROJECTS_SOURCE
 ```
 
 `PROJECTS` is where films go. `PROJECTS_SOURCE=default` means the user has not chosen a folder yet: ask once,
