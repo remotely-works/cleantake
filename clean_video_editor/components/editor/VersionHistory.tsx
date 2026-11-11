@@ -1,6 +1,6 @@
 "use client";
 import { Check, ChevronDown, Clock3, Code2 } from "lucide-react";
-import { Menu, MenuItem } from "../product/ui";
+import { Menu, MenuItem } from "./ui";
 import { VersionChanges } from "./VersionChanges";
 import { VersionThumbnail } from "./VersionThumbnail";
 import type { Checkpoint, Entry, VersionDiff } from "./types";
@@ -67,8 +67,8 @@ export function VersionHistory({ projectId, versions, messages, currentId, selec
                   <details className="editor-version-context">
                     <summary><Code2 size={13} />Code and context<ChevronDown size={12} /></summary>
                     <p>{version.label}</p>
-                    {version.brief?.text && <p>{version.brief.text}</p>}
-                    {Boolean(version.brief?.choices.length) && <div className="editor-version-choices"><small>Protected choices for this version</small>{version.brief!.choices.map((choice) => <p key={choice.id}>{choice.text}</p>)}</div>}
+                    {version.projectState?.["brief.json"]?.text && <p>{version.projectState["brief.json"].text}</p>}
+                    {Boolean(version.projectState?.["brief.json"]?.choices.length) && <div className="editor-version-choices"><small>Protected choices for this version</small>{version.projectState!["brief.json"]!.choices.map((choice) => <p key={choice.id}>{choice.text}</p>)}</div>}
                     <dl><dt>Engine</dt><dd>HyperFrames {version.engineVersion || "—"}</dd><dt>Source</dt><dd>{version.signature?.slice(0, 12) || version.id}</dd></dl>
                   </details>
                   <Menu label="" title={`Version ${number} options`} className="editor-version-menu">

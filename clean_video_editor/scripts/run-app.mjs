@@ -1,61 +1,23 @@
 import { spawn } from "node:child_process";
-await import("./environment.mjs");
-const mode = process.argv[2] || "dev";
-const args = process.argv.slice(3);
-const children = [];
-function start(command, args, required = true) {
-  const child = spawn(command, args, { stdio: "inherit", env: process.env });
-  children.push(child);
-  child.on("error", (error) => {
-    if (required) {
-      console.error(error.message);
-      shutdown();
-      process.exitCode = 1;
-    }
-  });
-  child.on("exit", (code) => {
-    if (code && required) {
-      shutdown(child);
-      process.exitCode = code;
-    }
-  });
-  return child;
-}
-function shutdown(except) {
-  for (const child of children) if (child !== except) child.kill("SIGTERM");
-}
-async function reachable(url) {
-  try {
-    return (
-      await fetch(url, {
-        signal: AbortSignal.timeout(1000),
-        headers: {
-          "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0",
-        },
-      })
-    ).ok;
-  } catch {
-    return false;
-  }
-}
-if (!(await reachable("http://127.0.0.1:11434/api/version")))
-  start("ollama", ["serve"], false);
-if (!(await reachable("http://127.0.0.1:5293/health")))
-  start(process.execPath, ["scripts/media-engine.mjs"]);
-start(process.execPath, ["scripts/run-framework.mjs", mode, ...args]);
-start(process.execPath, ["scripts/project-observer.mjs"]);
-for (const signal of ["SIGINT", "SIGTERM"])
-  process.on(signal, () => shutdown());
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
-async function initialize() {
-  for (let attempt = 0; attempt < 60; attempt++) {
-    if (await reachable("http://127.0.0.1:5292/api/health")) {
-      const response = await fetch("http://127.0.0.1:5292/api/initialize", { method: "POST", headers: { "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" } });
-      if (!response.ok) throw new Error("Workspace initialization failed");
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  throw new Error("Editor did not start");
+process.chdir(fileURLToPath(new URL("../", import.meta.url)));
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
 }
-void initialize().catch((error) => { console.error(error.message); shutdown(); process.exitCode = 1; });
+process.env.NEXT_TELEMETRY_DISABLED = "1";
+
+const [mode = "dev", ...args] = process.argv.slice(2);
+if (!["dev", "build", "start"].includes(mode)) throw new Error("Expected dev, build or start.");
+const next = createRequire(import.meta.url).resolve("next/dist/bin/next");
+const server = mode === "build" ? [] : ["--hostname", "127.0.0.1", ...(args.includes("--port") || args.includes("-p") ? [] : ["--port", "5292"])];
+const child = spawn(process.execPath, [next, mode, ...server, ...args], { stdio: "inherit", env: process.env });
+child.on("error", (error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
+child.on("exit", (code) => { process.exitCode = code ?? 1; });
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));

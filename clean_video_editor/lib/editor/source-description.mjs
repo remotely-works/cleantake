@@ -118,7 +118,7 @@ export function describeSource(html) {
       sourceId: node.id || null,
       compositionId: node.getAttribute("data-composition-id"),
       enabled: !node.hasAttribute("data-hidden"),
-      style: node.getAttribute("data-flask-subtitle-style") || "custom",
+      style: node.getAttribute("data-clean-video-subtitle-style") || "custom",
     })),
     scenes: scenes.length ? scenes : [{ id: root.getAttribute("data-composition-id"), name: "Video", start: 0, duration }],
   };

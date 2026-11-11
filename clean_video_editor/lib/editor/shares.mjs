@@ -1,8 +1,8 @@
-import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import path from "node:path";
-import { atomic, getProject, listProjects, json, meta, root, now } from "./storage.mjs";
+import { atomic, getProject, json, meta, root, now } from "./storage.mjs";
 const same = (a, b) => { const left = Buffer.from(a), right = Buffer.from(b); return left.length === right.length && timingSafeEqual(left, right); };
-export const shareCookie = (id) => `flask_share_${id}`;
+export const shareCookie = (id) => `clean_video_share_${id}`;
 export const publicShare = (link) => ({ ...Object.fromEntries(Object.entries(link).filter(([key]) => key !== "passwordHash" && key !== "sessionKey")), passwordProtected: Boolean(link.passwordHash) });
 export async function saveShare(project, input) {
   const links = await json(meta(project, "shares.json"), []);
@@ -20,34 +20,27 @@ export async function saveShare(project, input) {
     link.expiresAt = expires.toISOString();
   }
   await atomic(meta(project, "shares.json"), [...links.filter((item) => item.id !== id), link]);
-  await atomic(path.join(root, ".flask-editor/share-" + id + ".json"), { projectId: project.id });
+  await atomic(path.join(root, ".clean-video-editor/share-" + id + ".json"), { projectId: project.id });
   return link;
 }
 export async function activeShare(id) {
   if (!/^[a-f0-9]{48}$/.test(id)) throw Object.assign(new Error("Link not found"), { status: 404 });
-  const record = await json(path.join(root, ".flask-editor/share-" + id + ".json"));
+  const record = await json(path.join(root, ".clean-video-editor/share-" + id + ".json"));
   if (!record) throw Object.assign(new Error("Link not found"), { status: 404 });
   const project = await getProject(record.projectId);
   const link = (await json(meta(project, "shares.json"), [])).find((item) => item.id === id);
-  if (!link || link.revoked || link.revokedAt || link.expiresAt && Date.parse(link.expiresAt) <= Date.now()) throw Object.assign(new Error("Link expired or revoked"), { status: 410 });
+  if (!link || link.revokedAt || link.expiresAt && Date.parse(link.expiresAt) <= Date.now()) throw Object.assign(new Error("Link expired or revoked"), { status: 410 });
   return { project, link };
 }
 export function checkShareSession(link, request) {
   if (!link.passwordHash) return;
   const cookies = new Map((request.headers.get("cookie") || "").split(";").map((item) => item.trim().split("=")));
-  if (!link.sessionKey && same(cookies.get(`share_${link.id}`) || "", createHash("sha256").update(link.id + link.passwordHash).digest("hex"))) return;
   const [expires, signature] = (cookies.get(shareCookie(link.id)) || "").split(".");
-  if (!expires || Number(expires) <= Date.now() || !signature || !same(signature, createHmac("sha256", link.sessionKey || link.passwordHash).update(expires).digest("hex"))) throw Object.assign(new Error("Enter the passphrase"), { status: 401 });
+  if (!expires || Number(expires) <= Date.now() || !signature || !same(signature, createHmac("sha256", link.sessionKey).update(expires).digest("hex"))) throw Object.assign(new Error("Enter the passphrase"), { status: 401 });
 }
 export function unlockShare(link, password) {
-  const [salt, expected] = link.passwordHash?.includes(":") ? link.passwordHash.split(":") : [link.id, link.passwordHash];
+  const [salt, expected] = link.passwordHash ? link.passwordHash.split(":") : [];
   if (expected && !same(scryptSync(String(password), salt, 32).toString("hex"), expected)) throw Object.assign(new Error("Incorrect passphrase"), { status: 401 });
   const expires = String(Date.now() + 8 * 60 * 60 * 1000);
-  return expires + "." + createHmac("sha256", link.sessionKey || link.passwordHash || link.id).update(expires).digest("hex");
-}
-
-export async function projectShares(rows = []) {
-  const result = new Map(rows.map((row) => [row.id, row]));
-  for (const project of await listProjects()) for (const link of await json(meta(project, "shares.json"), [])) result.set(link.id, link);
-  return [...result.values()];
+  return expires + "." + createHmac("sha256", link.sessionKey).update(expires).digest("hex");
 }

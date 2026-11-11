@@ -1,9 +1,9 @@
 "use client";
 import { Check, Pencil, Sparkles, MessageSquarePlus } from "lucide-react";
-import { Avatar, avatarInitials } from "../product/ui";
-import { Markdown } from "../product/markdown";
-import defaultLabels from "@/lib/product/default-labels.json";
-import { formatFeedbackTime } from "../product/FeedbackTiming";
+import { Avatar, avatarInitials } from "./ui";
+import { Markdown } from "./markdown";
+import defaultLabels from "@/lib/editor/default-labels.json";
+import { formatFeedbackTime } from "./FeedbackTiming";
 import { referenceNames } from "./chat-references";
 import type { ChatReference, Entry } from "./types";
 
@@ -12,7 +12,7 @@ export function feedbackAvatarColors(entries: Entry[]) {
   const colors = new Map<string, string>();
   for (const entry of entries) {
     if (entry.role !== "comment") continue;
-    const initials = avatarInitials(!entry.author || entry.author === "You" ? "Jan Carbonell" : entry.author);
+    const initials = avatarInitials(entry.author || "You");
     if (!colors.has(initials)) colors.set(initials, reviewerColors[colors.size % reviewerColors.length]);
   }
   return colors;
@@ -23,7 +23,7 @@ export function FeedbackComment({ entry, projectId, color, disabled, hasRequeste
   onReply?: () => void; onDone?: () => void; onViewEdit?: () => void;
   onAddToChat?: () => void;
 }) {
-  const author = !entry.author || entry.author === "You" ? "Jan Carbonell" : entry.author;
+  const author = entry.author || "You";
   const selection = entry.selection;
   const references = (entry.references || []).filter((reference) =>
     !(reference.kind === "scene" && reference.id === selection?.sceneId) &&

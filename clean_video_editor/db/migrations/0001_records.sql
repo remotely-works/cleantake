@@ -1,2 +1,0 @@
-CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, kind TEXT NOT NULL, data JSONB NOT NULL);
-CREATE INDEX IF NOT EXISTS records_kind ON records(kind);

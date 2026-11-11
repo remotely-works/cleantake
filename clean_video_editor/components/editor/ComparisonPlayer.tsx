@@ -30,7 +30,7 @@ export function ComparisonPlayer({ projectId, versions }: { projectId: string; v
         durations.current[index] = event.data.durationSeconds;
         if (index === active.current) setDuration(event.data.durationSeconds);
       }
-      if ((event.data?.source === "hf-preview" && event.data.type === "ready") || (event.data?.flask && event.data.type === "ready")) {
+      if ((event.data?.source === "hf-preview" && event.data.type === "ready") || (event.data?.cleanVideo && event.data.type === "ready")) {
         command(index, "pause");
         command(index, "seek", Math.min(position.current, durations.current[index]));
       }

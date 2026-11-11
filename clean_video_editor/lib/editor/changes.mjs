@@ -37,7 +37,9 @@ export async function completeChange(project, run, { commit = Boolean(run.checkp
       if (conflicts.length) throw Object.assign(new Error(conflicts.map((item) => item.reason).join(" ")), { conflicts });
     }
     const baseline = await json(meta(project, `checkpoints/${run.checkpointId}/checkpoint.json`));
-    if (baseline?.provisional) { delete baseline.provisional; await atomic(meta(project, `checkpoints/${run.checkpointId}/checkpoint.json`), baseline); }
+    const previous = await json(meta(project, "current.json"));
+    const unrecorded = baseline?.signature !== previous?.signature || JSON.stringify(baseline?.projectState) !== JSON.stringify(previous?.projectState);
+    if (baseline?.provisional && unrecorded) { delete baseline.provisional; await atomic(meta(project, `checkpoints/${run.checkpointId}/checkpoint.json`), baseline); }
     saved = await checkpoint(project, run.text || run.kind, run.id);
     run.completedCheckpoint = saved.id;
   }

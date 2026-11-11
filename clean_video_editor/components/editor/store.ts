@@ -135,6 +135,7 @@ export class EditorStore {
   hiddenLayers = new Set<string>();
   private layerVisibilityLoaded = false;
   private namingPending = false;
+  layerNamingFailed = false;
   private namingAttempt = "";
   private syncLayerVisibility() {
     this.command("layer-visibility", { selectors: (this.preview.elements || []).filter((item) => this.hiddenLayers.has(layerKey(item))).map((item) => item.selector).filter(Boolean) });
@@ -158,9 +159,10 @@ export class EditorStore {
       if (response.status === 423) { this.namingAttempt = ""; return; }
       if (!response.ok) throw new Error(result.error || "Clippy could not name these layers.");
       this.data = { ...this.data, layerNames: result };
+      this.layerNamingFailed = false;
       this.namingAttempt = groupLayers(this.data.preview.elements).some((group) => !result.items[group.id]) ? missing : "";
       this.emit();
-    } catch (error) { this.setError(error instanceof Error ? error.message : "Could not name the layers."); }
+    } catch { this.layerNamingFailed = true; this.emit(); }
     finally { this.namingPending = false; }
   }
   constructor(initial: EditorState) {
@@ -206,7 +208,7 @@ export class EditorStore {
   }
   getSnapshot = () => this.version;
   emit = () => {
-    if (this.reviewRecording) window.dispatchEvent(new CustomEvent("flask-review-moment", { detail: {
+    if (this.reviewRecording) window.dispatchEvent(new CustomEvent("clean-video-review-moment", { detail: {
       videoTime: this.time,
       strokes: this.reviewStrokes.map((stroke, index) => ({ ...stroke, id: `stroke-${index}`, width: 3, startTimestamp: this.time })),
     } }));
@@ -226,6 +228,7 @@ export class EditorStore {
       }
       this.timer = setInterval(() => void this.refresh(), 1200);
       window.addEventListener("message", this.onMessage);
+      if (this.iframe?.contentDocument?.readyState === "complete") this.frameReady();
       void this.act("read");
       void this.ensureLayerNames();
     }
@@ -256,15 +259,9 @@ export class EditorStore {
       this.emit();
       return;
     }
-    if (event.data?.source === "hf-preview" && event.data?.type === "ready") {
-      this.command("set-playback-rate", { playbackRate: this.playbackRate });
-      this.command("seek", { time: this.pendingViewTime ?? this.time });
-      this.highlightReview();
-      this.configureSelection();
-      return;
-    }
+    if (event.data?.source === "hf-preview" && event.data?.type === "ready") { this.frameReady(); return; }
     if (event.data?.source === "hf-preview" && event.data?.type === "assets-ready") { this.inspectView(true); this.configureSelection(); }
-    if (!event.data?.flask) return;
+    if (!event.data?.cleanVideo) return;
     const { type } = event.data;
     if (type === "view-context") {
       const snapshot = { revision: event.data.revision, time: event.data.time, elements: event.data.elements } as ViewSnapshot;
@@ -290,12 +287,14 @@ export class EditorStore {
       this.hoveredId = event.data.id;
       this.emit();
     }
-    if (type === "ready") {
-      this.command("seek", { time: Math.min(this.pendingViewTime ?? this.time, this.preview.duration || 0) });
-      this.highlightReview();
-      this.configureSelection();
-    }
+    if (type === "ready") this.frameReady();
   };
+  private frameReady() {
+    this.command("set-playback-rate", { playbackRate: this.playbackRate });
+    this.command("seek", { time: Math.min(this.pendingViewTime ?? this.time, this.preview.duration || 0) });
+    this.highlightReview();
+    this.configureSelection();
+  }
   command(type: string, extra: Record<string, unknown> = {}) {
     this.iframe?.contentWindow?.postMessage(
       ["play", "pause", "seek", "set-playback-rate"].includes(type)
@@ -313,7 +312,7 @@ export class EditorStore {
             capabilities: ["seconds-time", "rational-fps"],
             fps: { numerator: 30, denominator: 1 },
           }
-        : { flask: true, type, ...extra },
+        : { cleanVideo: true, type, ...extra },
       location.origin,
     );
   }
@@ -380,6 +379,12 @@ export class EditorStore {
       this.emit();
       return null;
     }
+  }
+  async replaceAsset(path: string, file: File) {
+    const response = await fetch(`/api/editor/projects/${this.data.project.id}/assets/replace?path=${encodeURIComponent(path)}&name=${encodeURIComponent(file.name)}`, { method: "PUT", body: file });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    await this.refresh(true);
   }
   async upload(file: File, recording = false, transcribe = true) {
     const response = await fetch(

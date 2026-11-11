@@ -110,7 +110,6 @@ export async function saveBrief(project, input) {
       updated.choices = old ? updated.choices.map((item) => item.id === old.id ? choice : item) : [...updated.choices, choice];
     } else throw fail("Unknown brief action.");
     delete updated.brandPackage;
-    await atomic(meta(project, `brief-history/${updated.revision}.json`), updated);
     await atomic(meta(project, "brief.json"), updated);
     if (input.action === "proposal") await message(project, { role: "guidance-applied", appliedProposalId: input.proposalId, revision: updated.revision });
     return updated;

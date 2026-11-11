@@ -142,7 +142,7 @@ export async function prepareOperation(project, input) {
           catch { fail("UNSUPPORTED_STRUCTURE", "Caption style animation has an unresolved target", { file: relative }); }
           if (!targets.length || targets.some((target) => cues.some((cue) => target === cue || target.contains(cue)))) fail("UNSUPPORTED_STRUCTURE", "Caption appearance is animated; inspect it before applying a preset", { file: relative, selector: animation.targetSelector });
         }
-        attribute(source, host, "data-flask-subtitle-style", input.style);
+        attribute(source, host, "data-clean-video-subtitle-style", input.style);
         for (const cue of cues) {
           attribute(source, cue, "data-clean-caption-style", input.style);
           const rule = postcss.parse(`a{${cue.getAttribute("style") || ""}}`).first;

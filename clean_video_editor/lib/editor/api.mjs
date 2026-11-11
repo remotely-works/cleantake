@@ -1,17 +1,18 @@
 import { state, publishState, stateRevision } from "./project-state.mjs";
 import { saveShare, activeShare, checkShareSession, unlockShare, shareCookie } from "./shares.mjs";
 import { applyCommand } from "./commands.mjs";
+import { applyChange } from "./changes.mjs";
+import { subtitleOperation } from "./slash-commands.mjs";
 import { saveWorkflows } from "./workflows.mjs";
 import { allBriefTemplates, saveBriefTemplate, templateFile } from "./brief-templates.mjs";
 import { compareVersions } from "./comparisons.mjs";
-import { readFile, writeFile, mkdir, stat, cp } from "node:fs/promises";
+import { readFile, writeFile, mkdir, stat, cp, rm } from "node:fs/promises";
 import { createReadStream, existsSync } from "node:fs";
 import { Readable } from "node:stream";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  root,
   projectsRoot,
   engineVersion,
   skill,
@@ -28,13 +29,15 @@ import {
   message,
   messages,
   checkpoints,
-  recordExport,
   signature,
   catalog,
   safeFile,
+  pinnedDependency,
+  attachRender,
 } from "./storage.mjs";
-import { refresh, bridge, checkpointPreview } from "./preview.mjs";
-import { startRun, cancelRun, steer, restore } from "./runs.mjs";
+import { refresh, checkpointPreview } from "./preview.mjs";
+import { bridge, withBridge } from "./bridge.mjs";
+import { startRun, cancelRun, steer, restore, observe } from "./runs.mjs";
 import { thumbnail, versionScrubSheet } from "./thumbnails.mjs";
 import { suggestFeedbackLabels } from "./feedback-labels.mjs";
 import { transcribe } from "./speech.mjs";
@@ -73,7 +76,7 @@ export async function createProject(name) {
   const directory = path.join(projectsRoot, uid());
   await mkdir(path.join(directory, "assets"), { recursive: true });
   await cp(
-    path.join(root, "node_modules/gsap/dist/gsap.min.js"),
+    path.join(pinnedDependency("gsap"), "dist/gsap.min.js"),
     path.join(directory, "assets/gsap.min.js"),
   );
   await writeFile(
@@ -196,7 +199,7 @@ async function dispatch(request) {
       });
     if (bits[0] === "bridge.js")
       return new Response(bridge, {
-        headers: { "Content-Type": "text/javascript" },
+        headers: { "Content-Type": "text/javascript", "Cache-Control": "no-cache" },
       });
     if (bits[0] === "catalog") return reply(await catalog());
     if (bits[0] === "projects" && !bits[1]) {
@@ -205,13 +208,7 @@ async function dispatch(request) {
         const project = input.directory
           ? await registerProject(path.resolve(input.directory), input.name)
           : await createProject(input.name || "Untitled film");
-        if (input.renderFile) {
-          await requireIdle(project);
-          const file = await safeFile(project.directory, input.renderFile);
-          if (path.extname(file).toLowerCase() !== ".mp4")
-            throw new Error("The completed render must be an MP4");
-          await recordExport(project, file, (await json(meta(project, "current.json"))).id);
-        }
+        if (input.renderFile) await attachRender(project, input.renderFile);
         return reply(project, 201);
       }
     }
@@ -242,7 +239,10 @@ async function dispatch(request) {
       );
     if (action === "checkpoints" && bits.length === 4) return reply((await checkpointPreview(project, bits[3])).info);
     if (!action) return reply(await state(project));
-    if (action === "status") return reply({ revision: (await stateRevision(project)).revision });
+    if (action === "status") {
+      await observe(project);
+      return reply({ revision: (await stateRevision(project)).revision });
+    }
     if (action === "read" && method === "POST") {
       await atomic(meta(project, "read.json"), { at: now() });
       return reply({ read: true });
@@ -275,7 +275,7 @@ async function dispatch(request) {
       const checkpointId = url.searchParams.get("checkpoint");
       if (checkpointId) {
         const { html } = await checkpointPreview(project, checkpointId);
-        return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+        return new Response(withBridge(html, `/api/editor/projects/${project.id}/checkpoints/${checkpointId}/files/`), { headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
       return new Response(
         await readFile(meta(project, "preview.html"), "utf8"),
@@ -302,11 +302,9 @@ async function dispatch(request) {
     if (action === "timeline" && method === "POST")
       return reply(await editTimeline(project, input));
     if (action === "run" && method === "POST") {
-      const exact = String(input.text || "").trim().match(/^(?:@clippy\s+)?\/subtitles (show|hide|clean|boxed|bold)$/i);
-      if (exact && (input.mode === undefined || input.mode === "edit") && !input.selection && !input.references?.length) {
-        const value = exact[1].toLowerCase();
-        const operation = value === "show" || value === "hide" ? { type: "subtitles.visibility", enabled: value === "show" } : { type: "subtitles.style", style: value };
-        const result = await applyCommand(project, { ...operation, revision: input.viewContext?.revision, references: input.references, request: input.text });
+      const subtitles = subtitleOperation(input.text || "");
+      if (subtitles && !subtitles.rest && (input.mode === undefined || input.mode === "edit") && !input.selection && !input.references?.length) {
+        const result = await applyCommand(project, { ...subtitles.operation, revision: input.viewContext?.revision, references: input.references, request: input.text });
         return reply(result, result.recovering ? 202 : 200);
       }
       return reply(await startRun(project, input), 202);
@@ -332,16 +330,30 @@ async function dispatch(request) {
     if (action === "chat-undo" && method === "POST") return reply(await undoChatTurn(project, input.id));
     if (action === "chat-redo" && method === "POST") return reply(await redoChatTurn(project));
     if (action === "upload" && method === "PUT") {
-      await requireIdle(project);
       const name = path.basename(url.searchParams.get("name") || "upload");
-      const destination = path.join(
-        project.directory,
-        "assets",
-        uid() + "-" + name,
-      );
-      await mkdir(path.dirname(destination), { recursive: true });
-      await writeFile(destination, Buffer.from(await request.arrayBuffer()));
+      const destination = path.join(project.directory, "assets", uid() + "-" + name);
+      const bytes = Buffer.from(await request.arrayBuffer());
+      await applyChange(project, { kind: "upload", text: `Add ${name}` }, async () => {
+        await mkdir(path.dirname(destination), { recursive: true });
+        await writeFile(destination, bytes);
+      }, { record: false, protect: false });
       return reply({ path: path.relative(project.directory, destination) });
+    }
+    if (action === "assets" && bits[3] === "replace" && method === "PUT") {
+      const file = await safeFile(project.directory, url.searchParams.get("path") || "");
+      const name = url.searchParams.get("name") || "";
+      if (path.extname(name).toLowerCase() !== path.extname(file).toLowerCase()) throw Object.assign(new Error(`Replace ${path.basename(file)} with a ${path.extname(file)} file so existing references keep working.`), { status: 400 });
+      const bytes = Buffer.from(await request.arrayBuffer());
+      await applyChange(project, { kind: "asset", text: `Replace ${path.basename(file)}` }, () => writeFile(file, bytes), { record: false, protect: false });
+      return reply({ path: path.relative(project.directory, file) });
+    }
+    if (action === "assets" && bits[3] === "delete" && method === "POST") {
+      const file = await safeFile(project.directory, String(input.path || ""));
+      const asset = (await refresh(project)).assets?.find((item) => item.path === path.relative(project.directory, file));
+      if (!asset) throw Object.assign(new Error("This file is not a project asset."), { status: 404 });
+      if (asset.usedBy.length) throw Object.assign(new Error(`${asset.name} is still used by ${asset.usedBy.join(", ")}. Remove it from the video first.`), { status: 409 });
+      await applyChange(project, { kind: "asset", text: `Delete ${asset.name}` }, () => rm(file), { record: false, protect: false });
+      return reply({ deleted: asset.path });
     }
     if (action === "recording" && method === "PUT") {
       await requireIdle(project);
@@ -492,19 +504,7 @@ async function shareApi(bits, request, input) {
   const current = await json(meta(project, "current.json"));
   const checkpointId = link.checkpointId || current.id;
   if (bits[1] === "preview") {
-    const { bundleToSingleHtml } = await import("@hyperframes/core/compiler");
-    let html = await bundleToSingleHtml(
-      meta(project, "checkpoints/" + checkpointId + "/source"),
-      { runtime: "inline", inlineAssets: false },
-    );
-    html = html.replace(
-      /<head([^>]*)>/i,
-      '<head$1><base href="/api/editor/shares/' + id + '/files/">',
-    );
-    html = html.replace(
-      /<\/body>/i,
-      '<script src="/api/editor/bridge.js"></script></body>',
-    );
+    const html = withBridge((await checkpointPreview(project, checkpointId)).html, "/api/editor/shares/" + id + "/files/");
     return new Response(html, {
       headers: { "Content-Type": "text/html; charset=utf-8" },
     });

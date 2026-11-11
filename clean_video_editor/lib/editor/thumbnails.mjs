@@ -45,7 +45,6 @@ async function previewPage(project, preview, origin, checkpointId) {
   const browser = await browserPromise;
   const page = await browser.newPage();
   try {
-    await page.setUserAgent("OpenAI File Downloader, XaiImageApiFetch/1.0");
     await page.setViewport({
       width: 480,
       height: Math.round((480 * preview.height) / preview.width),

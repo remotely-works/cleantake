@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { Download, FileText, Folder, Palette, Image as ImageIcon, Type, Sun, Moon, ChevronDown } from "lucide-react";
-import { Markdown } from "../product/markdown";
+import { Markdown } from "./markdown";
 import type { BriefTemplate } from "./types";
 import "./template-library.css";
 

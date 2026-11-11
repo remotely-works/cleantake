@@ -1,11 +1,12 @@
 "use client";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, ChevronDown, Clock3, Paperclip, History, MessageSquareMore, Captions, LockKeyhole, ShieldCheck, Share2, Sparkles, Mic, PanelRightClose, PanelRightOpen, Pencil, Plus, Redo2, Square } from "lucide-react";
-import { Menu, MenuItem } from "../product/ui";
+import { ArrowUp, ChevronDown, Clock3, FolderOpen, Paperclip, History, MessageSquareMore, Captions, LockKeyhole, ShieldCheck, Share2, Sparkles, Mic, PanelRightClose, PanelRightOpen, Pencil, Plus, Redo2, Square } from "lucide-react";
+import { Menu, MenuItem } from "./ui";
 import { AgentActivity } from "./AgentActivity";
 import { ComparisonPlayer } from "./ComparisonPlayer";
 import { WorkflowsDialog } from "./WorkflowsDialog";
 import { SubtitlesPanel } from "./SubtitlesPanel";
+import { AssetsPanel } from "./AssetsPanel";
 import { ClippyIcon } from "./ClippyIcon";
 import { BriefPanel } from "./BriefPanel";
 import { GuidanceProposal } from "./GuidanceProposal";
@@ -25,10 +26,11 @@ import { Timeline } from "./Timeline";
 import { EditorBreadcrumbs } from "./EditorBreadcrumbs";
 import { FeedbackComposer } from "./FeedbackComposer";
 import { FeedbackComment, feedbackAvatarColors } from "./FeedbackComment";
-import { avatarInitials } from "../product/ui";
+import { avatarInitials } from "./ui";
 import { AnnotatedPreview } from "./AnnotatedPreview";
 import { DrawingAttachment } from "./DrawingAttachment";
 import type { EditorState, ElementInfo, Stroke, DrawingContext, ChatReference, Entry } from "./types";
+import { subtitleOperation } from "@/lib/editor/slash-commands.mjs";
 import "./editor.css";
 const stamp = (t: number) =>
   `${Math.floor(t / 60)
@@ -42,7 +44,7 @@ export function Editor({ initial }: { initial: EditorState }) {
   const data = store.data;
   const preview = store.preview;
   const viewingHistory = Boolean(store.viewedCheckpoint);
-  const [panel, setPanel] = useState<"chat" | "history" | "feedback" | "brief" | "subtitles" | "share" | null>("chat");
+  const [panel, setPanel] = useState<"chat" | "history" | "feedback" | "brief" | "subtitles" | "assets" | "share" | null>("chat");
   const [choiceEditor, setChoiceEditor] = useState<{ id: string; nonce: number } | null>(null);
   const [chatMode, setChatMode] = useState<"edit" | "ask">(initial.chatHistory?.redo?.request.mode || "edit");
   const [workflowsOpen, setWorkflowsOpen] = useState(false);
@@ -169,10 +171,8 @@ export function Editor({ initial }: { initial: EditorState }) {
   async function subtitleCommand(text: string) {
     openPanel("chat");
     setChatMode("edit");
-    const visibility = /^\/subtitles (show|hide)\b/.exec(text);
-    if (visibility) return store.act("command", { type: "subtitles.visibility", enabled: visibility[1] === "show", revision: preview.revision, request: text });
-    const style = /^\/subtitles (clean|boxed|bold)\b/.exec(text);
-    if (style) return store.act("command", { type: "subtitles.style", style: style[1], revision: preview.revision, request: text });
+    const subtitles = subtitleOperation(text);
+    if (subtitles) return store.act("command", { ...subtitles.operation, revision: preview.revision, request: text });
     const ids = new Set(preview.subtitles?.map((track) => track.id));
     return submit(text, choices.filter((choice) => choice.kind === "layer" && ids.has(choice.id)));
   }
@@ -308,12 +308,12 @@ export function Editor({ initial }: { initial: EditorState }) {
       const item = preview.elements?.find((element) => element.id === reference.id);
       if (item) selectElement(item);
     } else if (reference.kind === "transcript") {
-      const quote = data.transcripts?.find((item) => item.id === reference.id);
+      const quote = data.preview.transcripts?.find((item) => item.id === reference.id);
       if (quote?.start !== null && quote?.start !== undefined) store.seek(quote.start);
     } else if (reference.kind === "video") store.setSelection(null);
   }
   return (
-    <div className="flask-editor editor-shell">
+    <div className="clean-video-editor editor-shell">
       <AppNavigation project={data.project} actions={<>
           <ExportMenu projectId={data.project.id} ready={exportReady} rendering={exporting}
             disabled={viewingHistory || (data.busy && !exporting)} failed={data.run?.kind === "export" && ["failed", "cancelled", "interrupted"].includes(data.run.status)}
@@ -347,6 +347,7 @@ export function Editor({ initial }: { initial: EditorState }) {
             ["chat", "Clippy", Sparkles, "Ask questions or edit the video with AI."],
             ["feedback", `Feedback (${unresolved.length})`, MessageSquareMore, "Read and respond to video feedback."],
             ["subtitles", "Subtitles", Captions, "Show, hide, or change the style of spoken captions."],
+            ["assets", "Assets", FolderOpen, "Browse, add, replace, or delete the files this video uses."],
             ["share", "Share", Share2, "Create a link for others to watch and review this video."],
           ] as const).map(([id, label, Icon, description]) => (
               <button key={id} className={panel === id ? "active" : ""}
@@ -411,7 +412,7 @@ export function Editor({ initial }: { initial: EditorState }) {
                 ref={frame}
                 title="Live video preview"
                 allow="autoplay; fullscreen"
-                src={`/api/editor/projects/${data.project.id}/preview?${store.viewedCheckpoint ? "checkpoint=" + store.viewedCheckpoint : "v=" + preview.revision}&bridge=4`}
+                src={`/api/editor/projects/${data.project.id}/preview?${store.viewedCheckpoint ? "checkpoint=" + store.viewedCheckpoint : "v=" + preview.revision}&bridge=5`}
                 onLoad={() => store.command("seek", { time: store.time })}
               />
             </AnnotatedPreview>
@@ -444,6 +445,7 @@ export function Editor({ initial }: { initial: EditorState }) {
           rangeEnd={range?.end}
           busy={data.busy || viewingHistory}
           layerNames={data.layerNames}
+          layerNamingFailed={store.layerNamingFailed}
           hiddenLayers={store.hiddenLayers}
           onRenameLayer={async (id, name) => {
             if (!await store.act("layer-names", { action: "rename", id, name })) throw new Error(store.error);
@@ -484,6 +486,14 @@ export function Editor({ initial }: { initial: EditorState }) {
           <SubtitlesPanel preview={preview} disabled={data.busy || viewingHistory}
             onCommand={subtitleCommand} />
         </div>
+        <div className="editor-version-panel" hidden={panel !== "assets"}>
+          <AssetsPanel assets={data.preview.assets || []} disabled={data.busy || viewingHistory}
+            fileUrl={(file) => `/api/editor/projects/${data.project.id}/files/${file.split("/").map(encodeURIComponent).join("/")}`}
+            onUpload={async (files) => { try { for (const file of files) await store.upload(file); } catch (error) { store.setError(String(error)); } }}
+            onReplace={async (asset, file) => { try { await store.replaceAsset(asset.path, file); } catch (error) { store.setError(String(error)); } }}
+            onDelete={async (asset) => { await store.act("assets/delete", { path: asset.path }); }}
+            onReference={(asset) => { openPanel("chat"); addContext(assetReference(asset)); }} />
+        </div>
         <div className="editor-version-panel" hidden={panel !== "share"}>
           <SharePanel disabled={data.busy || viewingHistory} version={shareVersion} onCreate={async (options) => {
             const result = await store.act("shares", options);
@@ -501,7 +511,7 @@ export function Editor({ initial }: { initial: EditorState }) {
             {visible.length ? (
               visible.map((entry) => entry.role === "comment" ? (
                 <FeedbackComment key={entry.id} entry={entry} projectId={data.project.id} disabled={data.busy}
-                  color={reviewerColors.get(avatarInitials(!entry.author || entry.author === "You" ? "Jan Carbonell" : entry.author))}
+                  color={reviewerColors.get(avatarInitials(entry.author || "You"))}
                   hasRequestedEdit={data.messages.some((message) => message.feedbackId === entry.id)}
                   onInspect={() => inspectFeedback(entry)} onReference={inspectReference}
                   onAddToChat={() => attachFeedback(entry)}
@@ -616,7 +626,7 @@ export function Editor({ initial }: { initial: EditorState }) {
             </div>}
             {strokes.length > 0 && drawingContext && <DrawingAttachment projectId={data.project.id} context={drawingContext} strokes={strokes}
               disabled={data.busy || preparing} onRemove={() => changeStrokes([])} onView={() => void viewDrawing()} />}
-            <ChatInput inputRef={chatInput} onReference={(reference) => { const quote = data.transcripts?.find((item) => item.id === reference.id); if (reference.kind === "transcript" && quote?.start !== null && quote?.start !== undefined) { store.command("pause"); store.seek(quote.start); } }} workflows={data.workflows} onManageWorkflows={() => setWorkflowsOpen(true)} value={prompt} references={usedReferences} choices={choices} visibleReferences={visibleReferences}
+            <ChatInput inputRef={chatInput} onReference={(reference) => { const quote = data.preview.transcripts?.find((item) => item.id === reference.id); if (reference.kind === "transcript" && quote?.start !== null && quote?.start !== undefined) { store.command("pause"); store.seek(quote.start); } }} workflows={data.workflows} onManageWorkflows={() => setWorkflowsOpen(true)} value={prompt} references={usedReferences} choices={choices} visibleReferences={visibleReferences}
               onChange={setPrompt} onReferencesChange={setReferences} onSubmit={() => void submit()}
               disabled={viewingHistory || uploading || preparing}
               placeholder={viewingHistory ? "Return to the current version to edit…" : data.busy ? "Steer Clippy…" : chatMode === "ask" ? "Ask, @ for context" : "Edit, / for actions, @ for context"} />

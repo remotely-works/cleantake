@@ -77,7 +77,7 @@ export function SharedReview({
     setError("");
   }
   return (
-    <main className="flask-editor">
+    <main className="clean-video-editor">
       <div className="editor-library">
         <header>
           <span className="editor-brand">clean_video</span>

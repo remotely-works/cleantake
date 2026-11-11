@@ -5,6 +5,7 @@ import { validLayerName } from "@/lib/editor/layer-types.mjs";
 
 type Props = {
   name?: string;
+  pending: boolean;
   typeLabel: string;
   hidden: boolean;
   disabled: boolean;
@@ -13,7 +14,7 @@ type Props = {
   onToggle: () => void;
 };
 
-export function LayerHeader({ name, typeLabel, hidden, disabled, icon, onRename, onToggle }: Props) {
+export function LayerHeader({ name, pending, typeLabel, hidden, disabled, icon, onRename, onToggle }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -49,7 +50,7 @@ export function LayerHeader({ name, typeLabel, hidden, disabled, icon, onRename,
       {error && <span className="editor-layer-name-error" role="alert">{error}</span>}
     </form> : <button type="button" className="editor-layer-name" disabled={disabled} onDoubleClick={start}
       onKeyDown={(event) => { if (["Enter", "F2"].includes(event.key)) { event.preventDefault(); start(); } }}
-      title={`${name || "Naming…"} · ${typeLabel} · Double-click to rename`}>{name || "Naming…"}</button>}
+      title={`${name || typeLabel} · ${typeLabel} · Double-click to rename`}>{name || (pending ? "Naming…" : typeLabel)}</button>}
     <button type="button" className="editor-layer-eye" aria-label={`${hidden ? "Show" : "Hide"} ${name || typeLabel} layer`}
       title={`${hidden ? "Show" : "Hide"} in preview`} aria-pressed={hidden} onClick={onToggle}>
       {hidden ? <EyeOff size={13} /> : <Eye size={13} />}

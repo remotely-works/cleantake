@@ -1,11 +1,8 @@
 import { publishState } from "./project-state.mjs";
 import { sourceDescription } from "./source-description.mjs";
 import { transcriptQuotes } from "./transcripts.mjs";
-import { selectionBridge } from "./selection-bridge.mjs";
-import { versionReviewBridge } from "./version-review-bridge.mjs";
-import { viewContextBridge } from "./view-context-bridge.mjs";
-import { layerVisibilityBridge } from "./layer-visibility-bridge.mjs";
-import { readFile } from "node:fs/promises";
+import { withBridge } from "./bridge.mjs";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   bundleToSingleHtml,
@@ -36,7 +33,7 @@ export async function build(project) {
   const hash = await signature(project);
   const old = await json(meta(project, "preview.json"));
   if (
-    old?.schema === 11 &&
+    old?.schema === 12 &&
     (old?.sourceHash === hash || old?.failedHash === hash)
   )
     return old;
@@ -64,14 +61,9 @@ export async function build(project) {
         );
     }
     const { duration, width, height, scenes, elements, subtitles, transcripts } = await sourceDescription(project.directory, html);
-    const base = "/api/editor/projects/" + project.id + "/files/";
-    html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + base + '">');
-    html = html.replace(
-      /<\/body>/i,
-      '<script src="/api/editor/bridge.js"></script></body>',
-    );
+    html = withBridge(html, "/api/editor/projects/" + project.id + "/files/");
     const info = {
-      schema: 11,
+      schema: 12,
       sourceHash: hash,
       revision: hash.slice(0, 12),
       duration,
@@ -84,15 +76,16 @@ export async function build(project) {
       at: now(),
       error: null,
     };
-    info.assets = await assetList(project);
+    info.assets = await assetList(project, elements);
     info.transcripts = await transcriptQuotes(project, info);
     await atomic(meta(project, "preview.html"), html);
     await atomic(meta(project, "preview.json"), info);
     return info;
   } catch (error) {
+    if (await signature(project) !== hash) return { ...old, schema: 12, error: String(error.message), at: now() };
     const failed = {
       ...old,
-      schema: 11,
+      schema: 12,
       failedHash: hash,
       error: String(error.message),
       at: now(),
@@ -113,32 +106,31 @@ async function buildCheckpointPreview(project, id) {
   const saved = await json(path.join(directory, "checkpoint.json"));
   if (!saved) throw new Error("Version not found");
   const cached = await json(path.join(directory, "preview.json"));
-  if (cached?.schema === 11) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
-  let html = await bundleToSingleHtml(path.join(directory, "source"), {
+  if (cached?.schema === 12) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
+  const html = await bundleToSingleHtml(path.join(directory, "source"), {
     runtime: "inline", inlineAssets: false, stampHfIds: true, staticGuard: true,
   });
-  const info = { schema: 11, revision: saved.signature.slice(0, 12), ...await sourceDescription(path.join(directory, "source"), html) };
-  const base = `/api/editor/projects/${project.id}/checkpoints/${id}/files/`;
-  html = html.replace(/<head([^>]*)>/i, '<head$1><base href="' + base + '">');
-  html = html.replace(/<\/body>/i, '<script src="/api/editor/bridge.js"></script></body>');
+  const info = { schema: 12, revision: saved.signature.slice(0, 12), ...await sourceDescription(path.join(directory, "source"), html) };
   await atomic(path.join(directory, "preview.html"), html);
   await atomic(path.join(directory, "preview.json"), info);
   return { info, html };
 }
 
-export async function assetList(project) {
-  return (await sourceFiles(project.directory))
-    .filter((file) =>
-      /\.(mp4|mov|webm|wav|mp3|m4a|flac|png|jpe?g|svg|webp|gif)$/i.test(file),
-    )
-    .map((file) => ({
-      path: file,
-      name: path.basename(file),
-      type: /\.(mp4|mov|webm)$/i.test(file)
-        ? "video"
-        : /\.(wav|mp3|m4a|flac)$/i.test(file)
-          ? "audio"
-          : "image",
-    }));
+const mediaTypes = [["video", /\.(mp4|mov|webm)$/i], ["audio", /\.(wav|mp3|m4a|flac|ogg)$/i], ["image", /\.(png|jpe?g|svg|webp|gif|avif)$/i], ["font", /\.(otf|ttf|woff2?)$/i]];
+/** List the project's media files with their size, the source files that mention them, and the timeline layers that play them. */
+export async function assetList(project, elements = []) {
+  const files = await sourceFiles(project.directory);
+  const sources = await Promise.all(files.filter((file) => /\.(html|css|js|mjs|json)$/i.test(file)).map(async (file) => [file, await readFile(path.join(project.directory, file), "utf8")]));
+  const assets = [];
+  for (const file of files) {
+    const type = mediaTypes.find(([, pattern]) => pattern.test(file))?.[0];
+    if (!type) continue;
+    const name = path.basename(file);
+    assets.push({
+      path: file, name, type, size: (await stat(path.join(project.directory, file))).size,
+      usedBy: sources.filter(([source, content]) => source !== file && content.includes(name)).map(([source]) => source),
+      layers: elements.filter((element) => element.source && path.basename(element.source.split(/[?#]/)[0]) === name).map((element) => element.name),
+    });
+  }
+  return assets;
 }
-export const bridge = String.raw`(()=>{function fit(){const root=document.querySelector('[data-composition-id]');if(root){const width=Number(root.dataset.width)||1920,height=Number(root.dataset.height)||1080;root.style.transformOrigin='top left';root.style.transform='scale('+Math.min(innerWidth/width,innerHeight/height)+')';document.body.style.margin='0';document.body.style.overflow='hidden'}}addEventListener('resize',fit);addEventListener('load',()=>{fit();for(const timeline of Object.values(window.__timelines||{}))if(timeline&&typeof timeline.seek==='function')timeline.pause().seek(0,false);parent.postMessage({flask:true,type:'ready'},location.origin)})})();` + viewContextBridge + versionReviewBridge + selectionBridge + layerVisibilityBridge;

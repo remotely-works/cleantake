@@ -10,14 +10,12 @@
     "dev": "npm --workspace clean-video-editor run dev",
     "build": "npm --workspace clean-video-editor run build",
     "start": "npm --workspace clean-video-editor run start",
-    "test:editor": "node clean_video_editor/scripts/test-editor.mjs && node clean_video_editor/scripts/test-project-changes.mjs && node clean_video_editor/scripts/test-project-state.mjs && node clean_video_editor/scripts/test-media-projects.mjs && node clean_video_editor/scripts/test-editor-chat-history.mjs && node clean_video_editor/scripts/test-editor-version-diff.mjs && node clean_video_editor/scripts/test-deterministic-operations.mjs && node clean_video_editor/scripts/test-project-tools.mjs",
+    "test:standalone": "node tests/standalone.mjs",
     "clean_video": "node skills/cleantake/scripts/clean-video.mjs"
   },
   "overrides": {
     "hyperframes": "0.9.23",
-    "@hyperframes/core": "0.9.23",
-    "@hyperframes/player": "0.9.23",
-    "@hyperframes/studio": "0.9.23"
+    "@hyperframes/core": "0.9.23"
   },
   "dependencies": {
     "hyperframes": "0.9.23"

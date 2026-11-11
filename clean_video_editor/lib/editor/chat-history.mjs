@@ -20,7 +20,7 @@ export async function chatHistory(project) {
   const current = await json(meta(project, "current.json"));
   const redo = history.redo.at(-1);
   return {
-    undoableTurns: editedTurns(await messages(project), await checkpoints(project)).map((entry) => entry.id),
+    undoableTurns: editedTurns(await messages(project), await checkpoints(project, { provisional: true })).map((entry) => entry.id),
     redo: redo?.restoredCheckpointId === current?.id ? { request: redo.request } : null,
   };
 }
@@ -32,7 +32,7 @@ async function restoreChat(project, kind, turnId) {
     history = await json(meta(project, "chat-history.json"), empty());
     const current = await json(meta(project, "current.json"));
     const entries = await messages(project);
-    const versions = await checkpoints(project);
+    const versions = await checkpoints(project, { provisional: true });
     const pending = history.redo.at(-1);
     let target, request, next;
     if (kind === "undo") {

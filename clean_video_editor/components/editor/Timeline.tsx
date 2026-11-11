@@ -22,6 +22,7 @@ type Props = {
   hoveredId?: string | null;
   busy: boolean;
   layerNames?: LayerNames;
+  layerNamingFailed?: boolean;
   hiddenLayers: Set<string>;
   onRenameLayer: (id: string, name: string) => Promise<void>;
   onToggleLayer: (id: string) => void;
@@ -241,7 +242,7 @@ export function Timeline(props: Props) {
               const id = `${track}:${type}`;
               const hidden = props.hiddenLayers.has(id);
               return <div className="editor-track" key={`${track}:${type}:${lane}`} data-layer-type={type} data-layer-id={id} data-layer-hidden={hidden} data-selected={clips.some((item) => item.id === props.selectedId)}>
-                <LayerHeader name={props.layerNames?.items[id]?.name} typeLabel={layerLabels[type]} hidden={hidden} disabled={blocked}
+                <LayerHeader name={props.layerNames?.items[id]?.name} pending={!props.layerNamingFailed} typeLabel={layerLabels[type]} hidden={hidden} disabled={blocked}
                   icon={<LayerIcon size={14} />} onRename={(name) => props.onRenameLayer(id, name)} onToggle={() => props.onToggleLayer(id)} />
                 <div className="editor-track-lane" data-drop-track={track} data-layer-type={type}
                   data-drop-active={draft?.allowed && draft.change.track === track && draft.change.layerType === type}

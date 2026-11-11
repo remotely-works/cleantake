@@ -40,7 +40,7 @@ export function Library({ projects, folderId, templates = [] }: { projects: Proj
     }
   }
   return (
-    <main className="flask-editor app-navigation-layout">
+    <main className="clean-video-editor app-navigation-layout">
       <AppNavigation active="home" />
       <div className="app-navigation-content">
       <div className="editor-library">

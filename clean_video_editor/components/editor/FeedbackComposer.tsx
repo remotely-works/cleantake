@@ -1,8 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
-import { ComposerCore, type ComposerServices, type FeedbackDraft, type FeedbackContext } from "../product/composer";
-import type { Label, MediaFile } from "@/lib/product/types";
-import defaultLabels from "@/lib/product/default-labels.json";
+import { ComposerCore, type ComposerServices, type FeedbackDraft, type FeedbackContext } from "./composer";
+import type { Label, MediaFile } from "@/lib/editor/feedback-types";
+import defaultLabels from "@/lib/editor/default-labels.json";
 import type { EditorStore } from "./store";
 import type { Stroke, DrawingContext } from "./types";
 import { DrawingAttachment } from "./DrawingAttachment";
@@ -30,7 +30,7 @@ export function FeedbackComposer({ store, strokes, replyTo, onSubmitted, drawing
       const item = (reference.kind === "scene" ? preview.scenes : preview.elements)?.find((item) => item.id === reference.id);
       if (item) { start = item.start; end = item.start + item.duration; }
     } else if (reference.kind === "transcript") {
-      const quote = store.data.transcripts?.find((item) => item.id === reference.id);
+      const quote = store.data.preview.transcripts?.find((item) => item.id === reference.id);
       if (quote?.start !== null && quote?.start !== undefined) { start = quote.start; end = quote.end ?? quote.start; }
     }
     return start === undefined ? [] : [{ ...reference, start: Math.min(duration, start), end: Math.min(duration, end ?? start) }];
@@ -70,7 +70,7 @@ export function FeedbackComposer({ store, strokes, replyTo, onSubmitted, drawing
     if (!result) throw new Error(store.error || "Could not save feedback");
   }
   const services: ComposerServices = {
-    data: { members: [{ name: "Jan Carbonell" }], labels: defaultLabels as Label[], assets: [] },
+    data: { members: [{ name: "You" }], labels: defaultLabels as Label[], assets: [] },
     notify: setNotice,
     upload,
     submit,

@@ -1,4 +1,5 @@
 import { beginChange, applyChange } from "./changes.mjs";
+import { agentCommand, commandName } from "./slash-commands.mjs";
 import { projectWorkflows } from "./workflows.mjs";
 import { resolveReferences, resolveViewContext } from "./references.mjs";
 import { spawn } from "node:child_process";
@@ -6,6 +7,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import {
   root,
+  registry,
   meta,
   now,
   uid,
@@ -15,18 +17,20 @@ import {
   runState,
   alive,
   restoreSource,
+  json,
+  busy,
+  registerProject,
 } from "./storage.mjs";
+import { refresh } from "./preview.mjs";
 
-const commandText = (text) => String(text).trimStart().replace(/^@clippy\b\s*/i, "");
-export const requestCommand = (text) => commandText(text).match(/^\/(trim|subtitles|brief|brand)(?:\s|$)/i)?.[1]?.toLowerCase() || null;
 
 export async function startRun(project, input, continuation = {}) {
   if (!String(input.text || "").trim())
     throw new Error("Write a request first");
   if (input.mode !== undefined && !["ask", "edit"].includes(input.mode)) throw new Error("Invalid chat mode");
-  const name = commandText(input.text).match(/^\/([a-z][a-z0-9-]*)\b/i)?.[1]?.toLowerCase();
+  const name = commandName(input.text);
   const workflow = (await projectWorkflows(project)).items.find((item) => item.name === name);
-  if (name && !["trim", "subtitles", "brief", "brand"].includes(name) && !workflow) throw new Error("Unknown workflow. Use /workflows to create one.");
+  if (name && !agentCommand(input.text) && !workflow) throw new Error("Unknown workflow. Use /workflows to create one.");
   const feedbackId = input.feedbackId || input.replyTo || null;
   const inputReferences = [...(input.references || [])];
   if (feedbackId && !inputReferences.some((reference) => reference.kind === "annotation" && reference.id === feedbackId))
@@ -43,7 +47,7 @@ export async function startRun(project, input, continuation = {}) {
     operationRecovery: input.operationRecovery || null,
     kind: input.kind || "edit",
     text: String(input.text).slice(0, 16000),
-    command: requestCommand(input.text),
+    command: agentCommand(input.text),
     selection: selection
       ? {
           ...selection,
@@ -73,7 +77,7 @@ export async function startRun(project, input, continuation = {}) {
     feedbackId: run.feedbackId,
     runId: run.id,
   });
-    const temporary = path.join(root, ".flask-editor/tmp");
+    const temporary = path.join(registry, "tmp");
     await mkdir(temporary, { recursive: true });
     const log = await import("node:fs");
     const out = log.openSync(meta(project, "worker.log"), "a");
@@ -97,10 +101,6 @@ export async function startRun(project, input, continuation = {}) {
     log.closeSync(out);
     child.unref();
     run.pid = child.pid;
-    await atomic(meta(project, "run.json"), {
-      ...(await runState(project)),
-      pid: child.pid,
-    });
     return run;
   } catch (e) {
     await release(project, { ...run, status: "failed", error: e.message });
@@ -125,6 +125,17 @@ export async function recover(project) {
   }
   return await runState(project);
 }
+const observing = new Map();
+/** Recover an orphaned run and record source edits made outside the editor; called while a client watches the project. */
+export function observe(project) {
+  if (!observing.has(project.id)) observing.set(project.id, (async () => {
+    await recover(project);
+    const preview = await refresh(project);
+    const current = await json(meta(project, "current.json"));
+    if (!preview.error && !await busy(project) && current?.signature !== preview.sourceHash) await registerProject(project.directory, project.name);
+  })().finally(() => observing.delete(project.id)));
+  return observing.get(project.id);
+}
 export async function cancelRun(project) {
   const run = await runState(project);
   if (!run || !["starting", "working"].includes(run.status))
@@ -142,7 +153,7 @@ export async function steer(project, text, references = [], viewContext = null) 
     text: String(text).slice(0, 16000),
     runId: run.id,
     steering: true,
-    command: requestCommand(text),
+    command: agentCommand(text),
     references: await resolveReferences(project, references),
     viewContext: await resolveViewContext(project, viewContext),
   });

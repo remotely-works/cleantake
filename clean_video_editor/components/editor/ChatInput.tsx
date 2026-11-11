@@ -5,6 +5,7 @@ import { File, History, Layers, MessageSquareMore, Scissors, Video, X, Quote, Wo
 import { referenceNames } from "./chat-references";
 import { ClippyIcon } from "./ClippyIcon";
 import type { ChatReference, Workflows } from "./types";
+import { slashCommands } from "@/lib/editor/slash-commands.mjs";
 
 const icons = { video: Video, asset: File, annotation: MessageSquareMore, version: History, scene: Video, layer: Layers, transcript: Quote, agent: ClippyIcon, brief: FileText, brand: Palette, template: BookOpen };
 type Scope = ChatReference["kind"] | "in-view";
@@ -66,14 +67,7 @@ export function ChatInput({ inputRef, value, workflows, onManageWorkflows, onRef
   const matches = choices.filter((choice) => `${choice.label} ${choice.description || ""} ${referenceNames[choice.kind]} ${choice.kind} ${choice.token}`.toLowerCase().includes(query));
   const scoped = matches.filter((choice) => !currentScope || (currentScope === "in-view" ? inView(choice) : choice.kind === currentScope));
   const ordered = [...scoped.filter(inView), ...scoped.filter((choice) => !inView(choice))];
-  const actions = [
-    { name: "brief", description: "Draft changes to the brief and protected choices" },
-    { name: "brand", description: "Draft changes to brand attributes" },
-    { name: "trim", description: "Cut a tagged scene or transcript quote" },
-    { name: "compare", description: "Compare two tagged versions in chat" },
-    { name: "subtitles", description: "Show, hide, or style spoken captions" },
-    { name: "workflows", description: "Create or edit reusable instructions" },
-  ];
+  const actions = slashCommands;
   let options: Option[];
   if (commands) {
     const saved = (workflows?.items || []).filter((item) => item.name.startsWith(query));

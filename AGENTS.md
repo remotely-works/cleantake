@@ -121,8 +121,6 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
 - `skills/cleantake/references/engine.md` maps each cleantake step to the engine feature it should use.
   `render` surfaces every `check` warning and writes `snapshot --review` sheets; `candidates/<c>.motion.json`
   is staged as the root's `index.motion.json`, because sidecars beside scene files are not discovered.
-- Studio stamps `data-hf-id` on the HTML it opens. `studio --changes` ignores those stamps. The Studio copy
-  drops `candidates/` so the rebased `index.html` is the only root the user can edit.
 - `hyperframes add` copies to the clipboard by default; always pass `--no-clipboard`.
 - When bumping `hyperframes`, refresh `skills/cleantake/references/hyperframes/` from
   `node_modules/hyperframes/dist/skills/` (procedure in its README), then diff the docs for instructions that
@@ -139,7 +137,7 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
 - `render` measures pacing with `measure events`; `seal --picture-unchanged-from` runs `diff` on technical
   revisions and blocks review when the picture moved; `video_project.py reference` turns a reference film
   into numbers. All run with `DO_NOT_TRACK=1` and write engine scratch files into a temporary directory.
-- HTML timing is authoritative, including manual Studio edits. `project.json` holds the brief, batches, and
+- HTML timing is authoritative, including manual edits in clean_video. `project.json` holds the brief, batches, and
   selection, never a competing scene timeline.
 - Thumbnails are a required post-render creative pass, not first-frame extraction. Sources freeze separately
   from the film batch so they do not affect scene-only edits. Review posters, selection gates, and final JPG
@@ -171,8 +169,10 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
 
 ## clean_video editor
 
-`clean_video_editor/` is the integrated local Next.js editor. Root npm workspaces provide the shared HyperFrames 0.9.23 pin. Run `npm run dev` from the repository root; the editor listens on 5292, its media service on 5293, and its PostgreSQL database is `cleantake_flask`.
+`clean_video_editor/` is the integrated local Next.js editor. Root npm workspaces provide the shared HyperFrames 0.9.23 pin. Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk.
 
-CleanTake edits the shared project directory; clean_video observes valid source updates and presents chat, annotation, layer selection and version history. Do not introduce a second editable timeline or a mandatory Keep/Discard gate. Acquire the project writer lock before every mutation, retain checkpoints, and keep steering/cancel available during agent work. Editor persistence belongs under the configured project and `.flask-editor/`, which stay untracked.
+CleanTake edits the shared project directory; clean_video observes valid source updates and presents chat, annotation, layer selection and version history. Do not introduce a second editable timeline or a mandatory Keep/Discard gate. Acquire the project writer lock before every mutation, retain checkpoints, and keep steering/cancel available during agent work. Editor persistence belongs under the configured project and `.clean-video-editor/`, which stay untracked.
 
-Use `npm run test:editor`, `node clean_video_editor/scripts/test-editor-ui.mjs`, and the clean_video typecheck/build scripts to verify changes. Video production remains under `skills/cleantake/`; use the workspace-aware dependency resolver so standalone plugin installs still work. The full Studio remains available with `video_project.py studio --legacy-studio`; normal local handoff opens clean_video.
+Use `npm run test:editor`, `npm run test:ui`, and the clean_video typecheck/build scripts to verify changes; `npm run test:agent` makes real model calls.
+
+CleanTake must keep working without the editor: the editor depends on the skill, never the reverse. `npm run test:standalone` makes a film with the editor stopped and must pass before any skill change ships. Video production remains under `skills/cleantake/`; use the workspace-aware dependency resolver so standalone plugin installs still work.

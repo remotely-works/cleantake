@@ -30,7 +30,7 @@ projects/
 !clean_video_editor/app/projects/
 !clean_video_editor/app/projects/**
 
-.flask-editor/
+.clean-video-editor/
 
 evidence/clone/
 

@@ -40,14 +40,8 @@ export async function briefTemplates(project) {
   const result = [];
   for (const entry of entries) {
     if (entry.name.startsWith(".")) continue;
-    try {
-      if (entry.isDirectory()) result.push(await readPackage(project, entry.name));
-      else if (entry.isFile() && entry.name.endsWith(".json")) {
-        const saved = await json(path.join(directory, entry.name));
-        const id = /^[a-f0-9]{16}$/.test(saved.id) ? saved.id : createHash("sha256").update(entry.name).digest("hex").slice(0, 16);
-        result.push({ ...templateData(saved), id, file: entry.name, folder: projectFolder(project), projectId: project.id });
-      }
-    } catch {}
+    if (!entry.isDirectory()) continue;
+    try { result.push(await readPackage(project, entry.name)); } catch {}
   }
   return result.sort((a, b) => a.name.localeCompare(b.name));
 }

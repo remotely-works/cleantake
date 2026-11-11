@@ -5,8 +5,9 @@ import type { Checkpoint, Entry } from "./types";
 export function AgentActivity({ entries, runId, versions, busy, onReview }: { entries: Entry[]; runId: string; versions: Checkpoint[]; busy: boolean; onReview: (id: string) => void }) {
   const tools = new Map(entries.filter((entry) => entry.runId === runId && entry.activity).map((entry) => [entry.activity!.id, entry.activity!]));
   const saved = versions.find((version) => version.runId === runId);
-  const first = [...versions].reverse().find((version) => version.runId === runId);
-  const version = saved && saved.id !== first?.id ? saved : null;
+  const ownBefore = [...versions].reverse().find((version) => version.runId === runId);
+  const first = ownBefore && ownBefore.id !== saved?.id ? ownBefore : saved && versions[versions.indexOf(saved) + 1];
+  const version = saved && first ? saved : null;
   if (!tools.size && !version) return null;
   return <details className="editor-agent-activity" open>
     <summary><ChevronRight size={12} /><span>{busy ? "Working" : version ? "Updated" : "Activity"}</span>{version && <button type="button" onClick={(event) => { event.preventDefault(); onReview(version.id); }}>{first && `v${versions.length - versions.indexOf(first)} → `}v{versions.length - versions.indexOf(version)}</button>}</summary>

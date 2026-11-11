@@ -1,5 +1,5 @@
 .app-navigation-layout { display: flex; height: calc(100dvh - 16px); min-height: 0; min-width: 0; margin: 8px; overflow: hidden; border: 1px solid #ffffff16; border-radius: 22px; background: #101010; box-sizing: border-box; }
-.flask-editor.app-navigation-layout { min-height: 0; }
+.clean-video-editor.app-navigation-layout { min-height: 0; }
 .app-navigation-content { flex: 1; min-width: 0; overflow: auto; }
 .app-navigation-layout > .workspace { flex: 1; min-width: 0; height: 100%; }
 .app-navigation { display: flex; flex-direction: column; align-items: center; flex: 0 0 56px; width: 56px; padding: 10px 6px; border-right: 1px solid #ffffff12; background: #151515; color: #969696; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-sizing: border-box; }

@@ -16,10 +16,13 @@ import {
   engine,
   skill,
   restoreSource,
+  registry,
+  projectsRoot,
 } from "../lib/editor/storage.mjs";
 import { projectBrief, validateChoices, briefInstructions } from "../lib/editor/brief.mjs";
 import { refresh } from "../lib/editor/preview.mjs";
 import { layerNames } from "../lib/editor/layer-names.mjs";
+import { agent } from "../lib/editor/agent.mjs";
 
 const project = await getProject(process.argv[2]);
 let run = await runState(project),
@@ -34,7 +37,7 @@ async function stop() {
 }
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
-function command(binary, args, input, activityLabel = null) {
+function command(binary, args, input, activityLabel = null, parseEvent = null) {
   const invocation = uid();
   let events = Promise.resolve();
   const emit = (activity) => { events = events.then(() => message(project, { role: "activity", runId: run.id, activity })); };
@@ -69,13 +72,8 @@ function command(binary, args, input, activityLabel = null) {
         const line = buffer.slice(0, split);
         buffer = buffer.slice(split + 1);
         try {
-          const event = JSON.parse(line);
-          const item = event.item;
-          if (["item.started", "item.updated", "item.completed"].includes(event.type) && ["command_execution", "file_change", "mcp_tool_call"].includes(item?.type)) {
-            const paths = (item.changes || []).map((change) => change.path);
-            const label = item.type === "file_change" ? `Edit ${paths.map((file) => file.split("/").at(-1)).join(", ") || "source"}` : item.type === "mcp_tool_call" ? item.tool || "Use tool" : /(?:^|\s)(?:rg|grep|find)\s/.test(item.command || "") ? "Search project" : /(?:^|\s)(?:cat|sed|head)\s/.test(item.command || "") ? "Read source" : "Run command";
-            emit({ id: `${invocation}:${item.id}`, label, state: event.type === "item.completed" ? item.status === "failed" || item.exit_code ? "failed" : "completed" : "working", details: [item.command, item.aggregated_output, item.error ? JSON.stringify(item.error) : null, ...paths].filter(Boolean).join("\n").slice(-10000) });
-          }
+          const activity = parseEvent?.(JSON.parse(line));
+          if (activity) emit({ ...activity, id: `${invocation}:${activity.id}` });
         } catch {}
       }
     });
@@ -103,12 +101,13 @@ function command(binary, args, input, activityLabel = null) {
   });
 }
 async function agentResult(prompt, schema, sandbox, name) {
-  const schemaFile = meta(project, `${name}-schema.json`);
-  const resultFile = meta(project, `${name}-answer.json`);
-  await atomic(schemaFile, schema);
-  const projectTools = name === "edit" ? ["-c", `mcp_servers.clean_video.command=${JSON.stringify(process.execPath)}`, "-c", `mcp_servers.clean_video.args=${JSON.stringify([new URL("./project-tools.mjs", import.meta.url).pathname, "--project", project.id, "--run", run.id])}`] : [];
-  await command("codex", ["exec", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", sandbox, "--json", "-c", 'approval_policy="never"', "-c", "project_doc_max_bytes=0", "-c", "mcp_servers={}", ...projectTools, "-c", "features.multi_agent=false", "-c", "features.hooks=false", "--output-schema", schemaFile, "--output-last-message", resultFile, "-"], prompt, name === "guidance" ? "Draft project guidance" : name === "choice-check" ? "Check protected choices" : run.mode === "ask" ? "Read project" : "Update video");
-  return JSON.parse(await readFile(resultFile, "utf8"));
+  const provider = agent();
+  const files = { schema, schemaFile: meta(project, `${name}-schema.json`), resultFile: meta(project, `${name}-answer.json`) };
+  await atomic(files.schemaFile, schema);
+  const mcp = name === "edit" ? { name: "clean_video", command: process.execPath, args: [new URL("./project-tools.mjs", import.meta.url).pathname, "--project", project.id, "--run", run.id], env: { CLEAN_VIDEO_REGISTRY: registry, CLEAN_VIDEO_PROJECTS_DIR: projectsRoot } } : null;
+  const label = name === "guidance" ? "Draft project guidance" : name === "choice-check" ? "Check protected choices" : run.mode === "ask" ? "Read project" : "Update video";
+  const output = await command(provider.binary, provider.args({ ...files, sandbox, mcp }), prompt, label, provider.events());
+  return provider.result({ ...files, output });
 }
 async function reportConflicts(conflicts, request) {
   await message(project, { role: "assistant", text: "This request conflicts with protected choices. Keep them, or edit the named choices before retrying.", conflicts, retryText: request, question: true, runId: run.id });
@@ -151,8 +150,9 @@ try {
     await message(project, { role: "assistant", text: answer.summary, runId: run.id,
       guidanceProposal: { kind: run.command, text: answer.text, choices: answer.choices, revision: current.revision } });
   } else {
-    await command("codex", ["login", "status"]);
-    const guide = await readFile(skill + "/references/clean-video-editor.md", "utf8");
+    const provider = agent();
+    await command(provider.binary, provider.loginCheck);
+    const guide = await readFile(new URL("../lib/editor/clippy.md", import.meta.url), "utf8");
     const schema = {
       type: "object",
       properties: {

@@ -5,7 +5,7 @@ export type ChatReference = {
   token: string;
   description?: string;
 };
-import type { MediaFile, Feedback } from "@/lib/product/types";
+import type { MediaFile, Feedback } from "@/lib/editor/feedback-types";
 export type Selection = {
   id?: string;
   kind?: "scene" | "layer";
@@ -85,17 +85,17 @@ export type ElementInfo = Selection & {
 };
 export type Checkpoint = {
   id: string; at: string; label: string; signature?: string; runId?: string;
-  duration?: number; width?: number; height?: number; engineVersion?: string; brief?: ProjectBrief;
+  duration?: number; width?: number; height?: number; engineVersion?: string; projectState?: { "brief.json"?: ProjectBrief | null };
 };
 export type Workflows = { revision: string | null; items: { name: string; instructions: string }[] };
 export type TranscriptQuote = { id: string; text: string; start: number | null; end: number | null; sceneId?: string; sceneName?: string; source: string };
+export type ProjectAsset = { path: string; name: string; type: "video" | "audio" | "image" | "font"; size: number; usedBy: string[]; layers: string[] };
 export type EditorState = {
   stateRevision?: string;
   initialView?: { checkpointId: string; preview: EditorState["preview"] };
   templates?: BriefTemplate[];
   layerNames?: LayerNames;
   workflows?: Workflows;
-  transcripts?: TranscriptQuote[];
   brief?: ProjectBrief;
   project: { id: string; name: string; engineVersion: string; folder?: { id: string; name: string } };
   siblings?: { id: string; name: string }[];
@@ -108,6 +108,8 @@ export type EditorState = {
     elements?: ElementInfo[];
     error?: string;
     subtitles?: { id: string; name: string; enabled: boolean; style: string }[];
+    transcripts?: TranscriptQuote[];
+    assets?: ProjectAsset[];
   };
   run?: { id: string; status: string; text: string; kind?: string; error?: string };
   busy: boolean;
@@ -115,7 +117,6 @@ export type EditorState = {
   chatHistory?: { undoableTurns: string[]; redo: { request: Entry } | null };
   checkpoints: Checkpoint[];
   current?: { id: string; signature?: string };
-  assets: { path: string; name: string; type: string }[];
   export?: { at: string; checkpointId: string };
 };
 

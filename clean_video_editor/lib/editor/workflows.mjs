@@ -1,7 +1,7 @@
+import { slashCommands } from "./slash-commands.mjs";
 import { applyChange } from "./changes.mjs";
 import { json, atomic, meta, uid } from "./storage.mjs";
 
-export const builtinCommands = ["trim", "compare", "workflows", "subtitles", "brief", "brand"];
 export async function projectWorkflows(project) {
   return await json(meta(project, "workflows.json"), { revision: null, items: [] });
 }
@@ -14,7 +14,7 @@ export async function saveWorkflows(project, input) {
     const items = input.items.map((item) => {
       const name = String(item.name || "").trim().toLowerCase();
       const instructions = String(item.instructions || "").trim();
-      if (!/^[a-z][a-z0-9-]{0,39}$/.test(name) || builtinCommands.includes(name) || names.has(name)) throw new Error("Use a unique slash command name, such as product-launch.");
+      if (!/^[a-z][a-z0-9-]{0,39}$/.test(name) || slashCommands.some((command) => command.name === name) || names.has(name)) throw new Error("Use a unique slash command name, such as product-launch.");
       if (!instructions || instructions.length > 16000) throw new Error("Add workflow instructions (up to 16,000 characters).");
       names.add(name);
       return { name, instructions };

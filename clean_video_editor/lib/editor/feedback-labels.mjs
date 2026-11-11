@@ -25,7 +25,7 @@ export async function suggestFeedbackLabels(text, { apiKey, fetcher = fetch, sig
   if (!key) throw new Error("Automatic labels are unavailable. Select labels manually.");
   const response = await fetcher("https://api.typesafe.ai/v1/systemone", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" },
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "User-Agent": "clean_video" },
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : AbortSignal.timeout(4000),
     body: JSON.stringify({
       model: "jev-latest",

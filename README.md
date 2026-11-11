@@ -15,17 +15,16 @@ The repository contains the **CleanTake** plugin and **clean_video**, the local 
 
 ```sh
 npm install
-npm --workspace clean-video-editor run db:migrate
 npm run dev
 ```
 
-Open `http://127.0.0.1:5292/projects`. clean_video uses a separate `cleantake_flask` PostgreSQL database and port 5293 for its native media service.
+Open `http://127.0.0.1:5292/projects`.
 
 Use the header breadcrumbs to browse project folders, switch videos, or select a scene. Select an element, annotate a frame, and talk to Clippy in the right-hand panel. Drag timeline clips between lanes or trim their edges; edits update the shared sources and retain checkpoints. During a run the shared project is locked against competing edits, while playback and chat remain available. Valid edits appear live; completed edits are checkpointed. History supports comparison and restore. Exports can be downloaded or copied as an actual video file to the macOS clipboard.
 
 Tag `@clippy` in chat, use `@` for scenes, layers, transcript quotes and versions, and `/` for actions and saved workflows.
 
-Clippy chat uses the installed Codex CLI and its existing login (`codex login status`). No model API key is copied into clean_video. Voice notes use the existing local FFmpeg/Whisper installation. The app remains local-only; its inherited member selector is not remote authentication.
+Clippy chat uses the installed Codex CLI and its existing login (`codex login status`); set `CLEAN_VIDEO_AGENT=claude` to use the Claude Code CLI instead. No model API key is copied into clean_video. Voice notes use the local FFmpeg/Whisper installation. The app listens on 127.0.0.1 only and has no authentication.
 
 To open an existing composition without copying its source into another working project:
 
@@ -35,7 +34,7 @@ npm run clean_video -- capabilities
 npm run clean_video -- context <project-id>
 ```
 
-The project must be inside this repository or the configured `FLASK_PROJECTS_DIR`. `FLASK_URL` overrides the default editor URL for the CLI. See [the scoped checklist](docs/agentic-editor-scope.md) and [verification](docs/editor-verification.md).
+The project must be inside this repository or the configured `CLEAN_VIDEO_PROJECTS_DIR`. `CLEAN_VIDEO_URL` overrides the default editor URL for the CLI.
 
 ## What it does
 
@@ -68,8 +67,7 @@ Edits keep your previous choices unless you ask to change them. You still approv
 Files are named after the repository, video type, and subject, such as
 `cleantake-pr-diff-progress-modes-and-clipboard.mp4`. On macOS, the video is copied to your clipboard,
 ready to paste into another app, and the draft opens in the local clean_video editor when it is running. Inspect
-its layers, select an element, and describe a change to Clippy. The full HyperFrames Studio remains
-available with `studio --legacy-studio`.
+its layers, select an element, and describe a change to Clippy.
 
 ```
 /cleantake
@@ -193,7 +191,9 @@ $PY scripts/brand.py --brand notion --theme light --out .cleantake/my-film
 $PY scripts/brand.py --brand-dir /path/to/my-brand --theme dark --out .cleantake/my-film
 ```
 
-To make a new one, copy either pack, rename it under `assets/brands/`, and replace its looks, CSS, and assets.
+The first video that uses a bundled pack copies it into the repository's `.cleantake/templates/<pack>/`.
+From then on CleanTake, its thumbnails, and the clean_video Brief panel all read that one copy, so edit it there.
+To make a new one, copy a pack into `.cleantake/templates/` under a new name and replace its looks, CSS, and assets.
 A brand pack is a starting reference, not a skin applied to every frame.
 
 ## What's inside

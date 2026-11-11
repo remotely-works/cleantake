@@ -11,7 +11,7 @@ import {
   rm,
   cp,
 } from "node:fs/promises";
-import { existsSync, createReadStream } from "node:fs";
+import { existsSync, createReadStream, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { fileURLToPath } from "node:url";
@@ -20,15 +20,24 @@ export const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
 );
-export const registry = path.join(root, ".flask-editor");
+export const registry = process.env.CLEAN_VIDEO_REGISTRY || path.join(root, ".clean-video-editor");
 export const projectsRoot =
-  process.env.FLASK_PROJECTS_DIR || path.join(root, "projects");
+  process.env.CLEAN_VIDEO_PROJECTS_DIR || path.join(root, "projects");
 export const engine = existsSync(
   path.join(root, "node_modules/.bin/hyperframes"),
 )
   ? path.join(root, "node_modules/.bin/hyperframes")
   : path.join(root, "skills/cleantake/node_modules/.bin/hyperframes");
 export const skill = path.join(root, "skills/cleantake");
+/** Return the folder of the skill's pinned npm dependency, searching the skill and its parent workspaces. */
+export function pinnedDependency(name) {
+  const expected = JSON.parse(readFileSync(path.join(skill, "package.json"), "utf8")).dependencies[name];
+  for (let parent = skill; ; parent = path.dirname(parent)) {
+    const manifest = path.join(parent, "node_modules", name, "package.json");
+    if (existsSync(manifest) && (!expected || JSON.parse(readFileSync(manifest, "utf8")).version === expected)) return path.dirname(manifest);
+    if (path.dirname(parent) === parent) throw new Error(`Missing pinned dependency ${name}; run setup.sh`);
+  }
+}
 export const engineVersion = "0.9.23";
 export const uid = () => randomUUID().replaceAll("-", "").slice(0, 16);
 export const now = () => new Date().toISOString();
@@ -74,7 +83,7 @@ export async function safeFile(directory, relative) {
   return resolved;
 }
 export function meta(project, name = "") {
-  return path.join(project.directory, ".flask", name);
+  return path.join(project.directory, ".clean-video", name);
 }
 export async function listProjects() {
   return await json(path.join(registry, "projects.json"), []);
@@ -274,13 +283,13 @@ async function versionDimensions(directory) {
     height: Number(root?.getAttribute("data-height")) || 1080,
   };
 }
-export async function checkpoints(project) {
+export async function checkpoints(project, { provisional = false } = {}) {
   const directory = meta(project, "checkpoints");
   if (!existsSync(directory)) return [];
   const result = [];
   for (const name of await readdir(directory)) {
     const entry = await json(path.join(directory, name, "checkpoint.json"));
-    if (entry && !entry.provisional) result.push(entry.duration !== undefined ? entry : { ...entry, ...await versionDimensions(path.join(directory, name, "source")) });
+    if (entry && (provisional || !entry.provisional)) result.push(entry.duration !== undefined ? entry : { ...entry, ...await versionDimensions(path.join(directory, name, "source")) });
   }
   return result.sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -295,6 +304,19 @@ export async function recordExport(project, file, checkpointId) {
   const { publishState } = await import("./project-state.mjs");
   await publishState(project, true);
   return render;
+}
+/** Attach a completed MP4 inside the project to its current version, under the writer lock. */
+export async function attachRender(project, file) {
+  const resolved = await safeFile(project.directory, path.relative(project.directory, path.resolve(project.directory, file)));
+  if (path.extname(resolved).toLowerCase() !== ".mp4") throw new Error("The completed render must be an MP4");
+  const run = { id: uid(), kind: "attach-render", status: "working", at: now(), pid: process.pid };
+  await acquire(project, run);
+  let status = "failed";
+  try {
+    const render = await recordExport(project, resolved, (await json(meta(project, "current.json"))).id);
+    status = "completed";
+    return render;
+  } finally { await release(project, { ...run, status, endedAt: now() }); }
 }
 export async function checkpoint(project, label, runId = null, { provisional = false } = {}) {
   const id = uid(),
@@ -315,7 +337,6 @@ export async function checkpoint(project, label, runId = null, { provisional = f
     engineVersion,
     catalogRevision: project.catalogRevision,
     ...await versionDimensions(project.directory),
-    brief: await json(meta(project, "brief.json"), { revision: null, text: "", choices: [] }),
     projectState: Object.fromEntries(await Promise.all(["brief.json", "workflows.json", "layer-names.json"].map(async (name) => [name, await json(meta(project, name))]))),
   };
   await atomic(path.join(directory, "checkpoint.json"), entry);
@@ -326,9 +347,10 @@ export async function restoreSource(project, id) {
   if (!/^[a-f0-9]{16}$/.test(id)) throw new Error("Invalid checkpoint");
   const directory = meta(project, "checkpoints/" + id + "/source");
   if (!existsSync(directory)) throw new Error("Checkpoint not found");
-  for (const relative of await sourceFiles(project.directory))
-    await rm(path.join(project.directory, relative));
+  const restored = new Set(await sourceFiles(directory));
   await cp(directory, project.directory, { recursive: true, preserveTimestamps: true });
+  for (const relative of await sourceFiles(project.directory))
+    if (!restored.has(relative)) await rm(path.join(project.directory, relative));
   const saved = await json(meta(project, "checkpoints/" + id + "/checkpoint.json"));
   if (saved?.projectState) for (const [name, value] of Object.entries(saved.projectState)) {
     if (!["brief.json", "workflows.json", "layer-names.json"].includes(name)) continue;
