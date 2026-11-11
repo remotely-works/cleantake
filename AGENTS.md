@@ -1,18 +1,24 @@
 # Working on cleantake
 
-This repo ships the CleanTake Claude Code **plugin**, the local clean_video editor in `clean_video_editor/`, and a separate GitHub App prototype in `github-app/`.
-The plugin and GitHub App have separate runtimes; the app is not part of `/cleantake`.
+This repo ships the shared CleanTake **skill** as native Claude Code and Codex plugins and a Pi package,
+the local clean_video editor in `clean_video_editor/`, and a separate GitHub App prototype in `github-app/`.
+The skill and GitHub App have separate runtimes; the app is not part of `/cleantake`.
 
 ```
-.claude-plugin/marketplace.json  so `/plugin marketplace add remotely-works/cleantake` works; source ./plugin
-plugin/                          everything a plugin install receives, and nothing else
-  .claude-plugin/plugin.json     the manifest: name, version, author, license
+scripts/build-plugins.mjs        deterministic packaging factory; standard library only
+.claude-plugin/marketplace.json  generated Claude catalog; source ./plugin
+.agents/plugins/marketplace.json generated Codex catalog; source ./plugin
+plugin/                          shared source and generated repository adapters
+  manifest.json                 canonical package identity and version; edit this one
+  .claude-plugin/plugin.json     generated Claude manifest; never edit directly
+  .codex-plugin/plugin.json      generated native Codex manifest; never edit directly
   CONTRACT.md                    what the editor and other tools may rely on
   commands/cleantake.md          the /cleantake slash command
   skills/cleantake/              the skill itself, self-contained
     SKILL.md  scripts/  references/  assets/  package.json  node_modules/
 clean_video_editor/              the optional local editor; depends on the plugin, never the reverse
 github-app/                      the PR video GitHub App prototype
+dist/claude/ dist/codex/ dist/pi/ generated standalone native packages; ignored by Git
 tests/standalone.mjs             proves a plugin-only install makes a film
 .claude/                         repo-native: a pre-commit gate for working ON cleantake
 ```
@@ -22,6 +28,18 @@ The plugin ships no hooks: cleantake's rules belong in SKILL.md and in the `.git
 not in a guard that is live in every session the user has.
 
 ## Setup
+
+`npm run build:plugins` exports all native packages and refreshes the four small repository manifests.
+`npm run build:plugins -- --target codex` replaces only that dist target. `npm run check:plugins` fails on
+stale generated manifests. Builds need Node and Git, not workspace dependencies; never package `node_modules`.
+Install local exports with `claude plugin marketplace add <checkout>/dist/claude`,
+`codex plugin marketplace add <checkout>/dist/codex`, or `pi install <checkout>/dist/pi`.
+Claude/Codex then install `cleantake@cleantake`. Their marketplace names collide with the GitHub catalog;
+use one install route per harness. Pi loads the local directory in place, so keep it outside temporary storage.
+Native entry points are `/cleantake`, `$cleantake:cleantake` (Codex's plugin-qualified skill), and
+`/skill:cleantake`. Resolve skill resources from the loaded `SKILL.md`, never `CLAUDE_PLUGIN_ROOT` in shared code.
+Codex sandbox checks can discover/init successfully but block npm networking or headless Chrome. Ask for
+specific permissions or use an approved host terminal; never silently disable the sandbox.
 
 `bash plugin/skills/cleantake/scripts/setup.sh` prints `HF` and `PY`. It installs the pinned `hyperframes` npm tree
 inside the skill and a Python venv in `~/.cache/cleantake`. Needs Node 22+, Python 3.12+, FFmpeg and ffprobe.
@@ -66,8 +84,9 @@ unmaintainable. Keep them separate.
 
 ## Rules for working here
 
-- **Committing is normal work.** This is our repo. Bump `version` in `plugin/.claude-plugin/plugin.json` for any
-  released change, and run `claude plugin validate . --strict` and `claude plugin validate plugin --strict` before you do.
+- **Committing is normal work.** This is our repo. Bump `version` in `plugin/manifest.json` for any
+  released change, then run `npm run build:plugins`, `npm run check:plugins`,
+  `claude plugin validate . --strict`, and `claude plugin validate plugin --strict` before you do.
 - **Never commit a secret.** `.env` stays untracked and out of the transcript. When a script needs a
   credential, load that one value into the child process.
 - Changing a product rule means changing `SKILL.md`, not this file.

@@ -3,6 +3,7 @@ __pycache__/
 .DS_Store
 node_modules/
 .hyperframes/
+/dist/
 
 # Secrets. Never tracked, never printed, never executed.
 .env
