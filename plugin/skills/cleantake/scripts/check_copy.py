@@ -2,7 +2,7 @@
 """check_copy.py — the no-cringe oracle for a film's words, run before any frame is shown.
 
 Reads the on-screen copy (copy.json: a list or any nesting of dicts/lists of strings) and the narration
-(lines.txt, one VO line per line). Fails hype words, exclamation marks, emoji, shouting and opener clichés;
+(lines.txt, one VO line per line). Fails hype words, exclamation marks (not code like != or !x), emoji, shouting and opener clichés;
 warns on on-screen lines too long to read in a beat. English and Spanish.
 
   python3 check_copy.py metadata/copy.json audio/a/lines.txt
@@ -28,6 +28,7 @@ HYPE = [
 ]
 OPENERS = [r"^(are you )?tired of", r"^ever (wish|wonder)\w*", r"^(struggling|frustrated) with", r"^\w+ just got (better|easier)",
            r"^¿(cansad[oa]|harto|harta) de", r"^¿alguna vez"]
+EXCLAMATION = re.compile(r"(?<=[\w)\"'”’])!+(?=$|[\s\"'”’).,;:?])")
 ACRONYMS = {"API", "CLI", "SDK", "HTML", "CSS", "JSON", "HTTP", "HTTPS", "URL", "UI", "UX", "AI", "IA", "LLM", "MCP",
             "PDF", "CSV", "SQL", "GPU", "CPU", "RAM", "SSD", "MVP", "CRM", "SaaS", "README", "TODO", "OAUTH", "JWT"}
 
@@ -57,7 +58,7 @@ def check(text, where, allow, max_words, screen):
     for pat in OPENERS:
         if re.search(pat, low.strip()):
             fails.append("cliché opener")
-    if "!" in text or "¡" in text:
+    if EXCLAMATION.search(text) or "¡" in text:
         fails.append("exclamation mark")
     if any(is_emoji(c) for c in text):
         fails.append("emoji")
