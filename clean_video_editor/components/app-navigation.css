@@ -1,0 +1,17 @@
+.app-navigation-layout { display: flex; height: calc(100dvh - 16px); min-height: 0; min-width: 0; margin: 8px; overflow: hidden; border: 1px solid #ffffff16; border-radius: 22px; background: #101010; box-sizing: border-box; }
+.clean-video-editor.app-navigation-layout { min-height: 0; }
+.app-navigation-content { flex: 1; min-width: 0; overflow: auto; }
+.app-navigation-layout > .workspace { flex: 1; min-width: 0; height: 100%; }
+.app-navigation { display: flex; flex-direction: column; align-items: center; flex: 0 0 56px; width: 56px; padding: 10px 6px; border-right: 1px solid #ffffff12; background: #151515; color: #969696; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-sizing: border-box; }
+.app-navigation .app-navigation-primary { display: flex; flex-direction: column; align-items: center; gap: 9px; margin: 0 0 9px; padding: 0; border: 0; }
+.app-navigation-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: auto; padding-top: 20px; }
+.app-navigation :is(.app-navigation-primary > a, .app-navigation-actions > a, .app-navigation-actions > button, .app-navigation-context > button) { display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #969696; text-decoration: none; cursor: pointer; box-sizing: border-box; }
+.app-navigation :is(a, button):hover { background: #ffffff0b; color: #eee; }
+.app-navigation .app-navigation-primary > a[aria-current="page"] { background: #ffffff0c; color: #eee; }
+.app-navigation button:disabled { opacity: .4; cursor: not-allowed; }
+.app-navigation-context { display: flex; flex-direction: column; gap: 9px; }
+.app-navigation-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.navigation-hints { display: contents; }
+.navigation-tooltip { position: fixed; z-index: 1000; width: 228px; max-width: calc(100vw - 16px); transform: translateY(-50%); padding: 10px 12px; border: 1px solid #ffffff1c; border-radius: 10px; background: #252527; color: #eee; box-shadow: 0 5px 20px #0005; pointer-events: none; font: 11px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.navigation-tooltip strong { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; }
+.navigation-tooltip span { display: block; color: #b6b6bc; }
