@@ -4,14 +4,13 @@ This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
 A new private, same-repository PR in the Cleantake pilot queues a 30-second video on Jan's Mac.
-The app updates its bot comment with a private, seven-day viewing link when the draft is ready.
+The app updates its bot comment with a private, seven-day viewing link and an **Open in clean_video** link when the draft is ready.
 The Mac reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
 
-Other allowed repositories outside `VIDEO_REPOSITORIES` retain the legacy `hello world from cleantake`
-greeting. [Operations](operations.md) covers the queue, private storage, Mac service, and recovery.
+Repositories outside `VIDEO_REPOSITORIES` do not start production or post comments. [Operations](operations.md) covers the queue, private storage, Mac service, and recovery.
 
 ## Worker
 
@@ -75,8 +74,16 @@ statement whose words ink in with the narration. `candidates/a.motion.json` lets
 title and panel arrives in time and stays in frame.
 The narration key is loaded from `ELEVENLABS_API_KEY` or that one value in the repository `.env`.
 No other voice is substituted. Paid MP3s, the film plan, frozen batches, and packaged outputs are retained
-under `.cleantake/pr-<repository>-<number>-<head>/`; retries reuse completed work.
+under `<films folder>/<repo>/pr-<repository>-<number>-<head>/`; retries reuse completed work.
 The command verifies duration, 1920×1080 dimensions, an audio stream, and artifact hashes.
+It registers the same editable source directory in clean_video and attaches the completed MP4 to its
+initial version. The printed receipt includes `editorUrl` and `editorProjectId`; cached runs reuse the
+same project without overwriting subsequent human or Clippy edits. Registration works offline from the
+editor server; run `npm run dev` at the repository root to open the local link on port 5292.
+The automatic bridge carries that link through upload, job completion, the PR comment, and the watch
+page. A localhost link opens on the viewer's machine, so for now it is intended for Jan's Mac.
+`node scripts/test-editor-handoff.mjs` tests registration, retained renders, safe links, retries and
+Worker publication with a simulated GitHub endpoint.
 It does not publish by itself. The automatic runner calls the same producer for queued webhook jobs.
 
 ## Private Codex bridge
@@ -191,8 +198,6 @@ payloads through a public webhook inspection service.
   publication checks the current PR head again and updates only this app's own marked comment.
 - A repository/PR/head/profile identity prevents duplicate video jobs; leasing selects one Mac worker.
   Failed jobs require an explicit retry and retain paid narration and completed media.
-- Legacy greetings stay on the request path with an eight-second GitHub API time budget. Sequential
-  redelivery is deduplicated; concurrent legacy greetings can still race.
 - GitHub does not automatically redeliver failed webhooks. After fixing a configuration, timeout,
   or API failure, redeliver it from the app's **Advanced > Recent deliveries** page.
 - `GET /health` reports that the Worker is reachable, not that GitHub credentials or installation

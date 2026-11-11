@@ -8,6 +8,12 @@ import sys
 import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
+ENGINE_TOKENS = {
+    'bg': ('ground', ''), 'fg': ('ink', ''), 'surface': ('card', ''), 'border': ('line', ''),
+    'muted': ('mute', ''), 'brand': ('accent', ''), 'accent-2': ('accent2', ''),
+    'font-display': ('display', ', system-ui, sans-serif'), 'font-body': ('text', ', system-ui, sans-serif'),
+    'font-mono': ('mono', ', ui-monospace, monospace'),
+}
 
 
 def dependency(name):
@@ -121,6 +127,8 @@ def prepare(out, *, pack=None, theme='light', font_dir=None):
         tokens += [f'  --{name}: {json.dumps(role["face"])};',
                    f'  --{name}-weight: {role["weight"]};',
                    f'  --{name}-tracking: {role["tracking"]}em;']
+    tokens += [f'  --{engine}: var(--{ours}){fallback};' for engine, (ours, fallback) in ENGINE_TOKENS.items()
+               if ours in colors or ours in types]
     css += [':root {\n' + '\n'.join(tokens) + '\n}',
             'html, body { background: var(--ground); color: var(--ink); font-family: var(--text); font-synthesis: none; }']
     if pack and (pack / 'brand.css').exists():

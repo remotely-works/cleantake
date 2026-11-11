@@ -2,7 +2,7 @@
 
 Taste is not personal preference. It is a trained eye for what makes a film clearer and better, and it is
 applied the whole way through: concept, shots, motion, sound, and review. This file sets the bar. The
-procedure for reviewing a rendered film is `hyperframes/hyperframes/references/review.md`.
+procedure for reviewing a rendered film is `$DOCS/hyperframes/references/review.md`.
 
 ## Principles
 
@@ -48,8 +48,23 @@ These recurred across our own films. Each passed every native check.
 | A large code card holding one line or placeholder text | A diff, highlight, or no card at all |
 | A "before" told in prose | A real before, in the same frame as the after |
 
-`hyperframes/hyperframes/references/spec.md` keeps the engine's list of banned defaults. After each render,
+`$DOCS/hyperframes/references/spec.md` keeps the engine's list of banned defaults. After each render,
 name every default the frames show, from either list or a new one, and fix it.
+
+## Before each review
+
+1. Explicit user locks hold, and each frame makes its message clear.
+2. Claims, on-screen copy, and depicted UI are accurate; brand assets are real and licensed; any font fallback
+   is stated, never called exact brand typography.
+3. The treatment fits the subject and concept. Do not grade it against a mandatory template.
+4. Every move and decoration adds meaning; text is readable for as long as it is on screen; narration and
+   motion are in sync.
+5. Every seam strip shows a composed frame on both sides of each cut: no scene starts empty or fading up from
+   nothing, and every line is readable on the phone sheet.
+6. Setup is cut and the payoff arrives early.
+
+Keep an observable review for each concept, not hidden model reasoning. Native checks do not replace watching
+and listening.
 
 ## Reviewing
 

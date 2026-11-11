@@ -1,0 +1,17 @@
+<template>
+  <style>
+    #message { position: absolute; inset: 0; display: grid; align-content: center; padding: 6%; background: var(--ground); color: var(--ink); font-family: var(--text); }
+    #message-headline { margin: 0; font-family: var(--display); font-weight: var(--display-weight); font-size: 100px; line-height: 1.05; letter-spacing: var(--display-tracking); }
+    #message-payoff { font-size: 36px; margin: 24px 0 0; max-width: 80%; }
+  </style>
+  <div id="message" data-composition-id="message" data-width="1920" data-height="1080">
+    <h1 id="message-headline">Author a real concept.</h1>
+    <p id="message-payoff">This starter proves wiring, not creative quality.</p>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#message-headline', { y: 24 }, { y: 0, duration: 0.6, ease: 'power3.out' }, 0);
+    tl.fromTo('#message-payoff', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: 'power3.out' }, 1.4);
+    window.__timelines['message'] = tl;
+  </script>
+</template>
