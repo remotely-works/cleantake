@@ -21,6 +21,15 @@ const python = setup.match(/^PY=(.+)$/m)[1];
 assert(realpathSync(setup.match(/^HF=(.+)$/m)[1]).startsWith(realpathSync(skill)), "the engine must come from the copied plugin, not the repository");
 assert(existsSync(path.join(setup.match(/^DOCS=(.+)$/m)[1], "hyperframes/references/review.md")), "setup must print the engine docs the skill reads");
 assert.equal(setup.match(/^PROJECTS=(.+)$/m)[1], env.CLEANTAKE_PROJECTS, "setup must print the projects folder");
+{
+  const { CLEANTAKE_PROJECTS, ...unset } = env;
+  const chooser = { ...unset, XDG_CONFIG_HOME: path.join(home, "config") };
+  const runSetup = (...args) => execFileSync("bash", [path.join(skill, "scripts/setup.sh"), ...args], { encoding: "utf8", env: chooser, stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(runSetup(), /^PROJECTS_SOURCE=default$/m, "an unchosen folder must say so, so /cleantake asks once");
+  const chosen = path.join(home, "Chosen films");
+  assert.match(runSetup("--projects", chosen), new RegExp(`^PROJECTS=${realpathSync(home)}/Chosen films\nPROJECTS_SOURCE=saved$`, "m"));
+  assert.match(runSetup(), /^PROJECTS_SOURCE=saved$/m, "the chosen folder must persist for later runs");
+}
 const project = path.join(env.CLEANTAKE_PROJECTS, "repo/standalone");
 await mkdir(path.join(home, "repo"), { recursive: true });
 
@@ -31,7 +40,16 @@ function cleantake(...args) {
 }
 
 try {
+  const narration = path.join(home, "narration");
+  await mkdir(path.join(narration, "raw"), { recursive: true });
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "libmp3lame", path.join(narration, "raw/t1.mp3")]);
+  execFileSync(python, [path.join(skill, "scripts/tts_elevenlabs.py"), "rebuild", narration], { env, stdio: "pipe" });
+  assert(existsSync(path.join(narration, "t1.wav")), "setup must install what the narration tools import");
+
   cleantake("init", project, "--brief", "Standalone check", "--mode", "lucky");
+  assert.match(cleantake("preview", project, "--candidate", "a", "--at", "1,5"), /nothing was sealed/);
+  assert.deepEqual(JSON.parse(await readFile(path.join(project, "out/preview/a-findings.json"), "utf8")), [], "the starter must pass check without warnings");
+  assert(existsSync(path.join(project, "out/preview/a/frame-01-at-5s.png")), "preview must write the requested frames");
   const concepts = path.join(home, "concepts.json");
   await writeFile(concepts, JSON.stringify({ a: {
     title: "Standalone check", approach: "One title card proves the pipeline without the editor.", honest_read: "A static card; pacing is not under review.",
