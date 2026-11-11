@@ -1,0 +1,29 @@
+{
+  "name": "cleantake-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "clean_video_editor",
+    "plugin/skills/cleantake"
+  ],
+  "scripts": {
+    "dev": "npm --workspace clean-video-editor run dev",
+    "build": "npm --workspace clean-video-editor run build",
+    "start": "npm --workspace clean-video-editor run start",
+    "test:editor": "node clean_video_editor/scripts/run-tests.mjs --unit",
+    "test:ui": "node clean_video_editor/scripts/run-tests.mjs",
+    "test:agent": "node clean_video_editor/scripts/run-tests.mjs --agent=codex",
+    "test:standalone": "node tests/standalone.mjs",
+    "clean_video": "node plugin/skills/cleantake/scripts/clean-video.mjs"
+  },
+  "overrides": {
+    "hyperframes": "0.9.23",
+    "@hyperframes/core": "0.9.23"
+  },
+  "dependencies": {
+    "hyperframes": "0.9.23"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.64.1"
+  }
+}

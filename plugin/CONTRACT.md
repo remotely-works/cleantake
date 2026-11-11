@@ -5,7 +5,8 @@ calls below and nothing else. CleanTake never requires any of them.
 
 ## Project folder
 
-A film lives in `<projects>/<repo>/<film>/`, where `<projects>` is `CLEANTAKE_PROJECTS` or `~/Cleantake-projects`
+A film lives in `<projects>/<repo>/<film>/`, where `<projects>` is `CLEANTAKE_PROJECTS`, else `projects` in
+`${XDG_CONFIG_HOME:-~/.config}/cleantake/config.json` (written by `setup.sh --projects`), else `~/Cleantake-projects`,
 and `<repo>` names the subject repository. `project.json` § `subject` records that repository's path and remote.
 Cleantake writes nothing into the subject repository. It owns the film's layout:
 

@@ -149,3 +149,13 @@ A new account creates a separate Durable Object namespace. Queue records and wat
 capabilities do not move with the code. Inspect and drain old jobs before cutover;
 retain the old deployment for existing viewing links. Keep the same private Supabase
 bucket rather than moving video files solely for a Worker-account change.
+
+## Editing a generated PR video
+
+The completed job links to both the signed playback and its local clean_video project. Start the editor
+with `npm run dev` from the repository root, then use **Open in clean_video** in the PR comment or local
+control page. The link is `http://127.0.0.1:5292/projects/<id>` and only works on the machine holding that
+project. The editor works on the generated source directory, retains the initial render in Versions,
+and lets Clippy create subsequent edits. Re-running the same pinned PR preserves those edits.
+Deploy the Worker and restart the local runner after updating this handoff code; existing published
+comments stay unchanged until their job is explicitly republished.
