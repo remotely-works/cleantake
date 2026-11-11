@@ -1,14 +1,19 @@
 # Working on cleantake
 
-This repo ships a Claude Code **plugin** and a separate GitHub App prototype in `github-app/`.
+This repo ships the CleanTake Claude Code **plugin**, the local clean_video editor in `clean_video_editor/`, and a separate GitHub App prototype in `github-app/`.
 The plugin and GitHub App have separate runtimes; the app is not part of `/cleantake`.
 
 ```
-.claude-plugin/plugin.json       the manifest: name, version, author, license
-.claude-plugin/marketplace.json  so `/plugin marketplace add remotely-works/cleantake` works
-commands/cleantake.md            the /cleantake slash command
-skills/cleantake/                the skill itself, self-contained
-  SKILL.md  scripts/  references/  assets/  package.json  node_modules/
+.claude-plugin/marketplace.json  so `/plugin marketplace add remotely-works/cleantake` works; source ./plugin
+plugin/                          everything a plugin install receives, and nothing else
+  .claude-plugin/plugin.json     the manifest: name, version, author, license
+  CONTRACT.md                    what the editor and other tools may rely on
+  commands/cleantake.md          the /cleantake slash command
+  skills/cleantake/              the skill itself, self-contained
+    SKILL.md  scripts/  references/  assets/  package.json  node_modules/
+clean_video_editor/              the optional local editor; depends on the plugin, never the reverse
+github-app/                      the PR video GitHub App prototype
+tests/standalone.mjs             proves a plugin-only install makes a film
 .claude/                         repo-native: a pre-commit gate for working ON cleantake
 ```
 
@@ -18,10 +23,10 @@ not in a guard that is live in every session the user has.
 
 ## Setup
 
-`bash skills/cleantake/scripts/setup.sh` prints `HF` and `PY`. It installs the pinned `hyperframes` npm tree
+`bash plugin/skills/cleantake/scripts/setup.sh` prints `HF` and `PY`. It installs the pinned `hyperframes` npm tree
 inside the skill and a Python venv in `~/.cache/cleantake`. Needs Node 22+, Python 3.12+, FFmpeg and ffprobe.
 Paths inside the skill resolve from `scripts/`, two levels below the skill root, so `node_modules`,
-`package.json`, and `assets/` all live in `skills/cleantake/`. Keep them together.
+`package.json`, and `assets/` all live in `plugin/skills/cleantake/`. Keep them together.
 
 ## GitHub App
 
@@ -41,7 +46,7 @@ setup, private storage, logs, and stop commands are in [`github-app/operations.m
 For foreground development, stop the service before `npm start`. The control page checks the bridge
 connection; this app must never launch Codex, expose ChatGPT sign-in, or use local login as a fallback.
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail
-under `.cleantake/` using the core project CLI. It retains paid narration and freezes sources normally.
+under `<films folder>/<repo>/` using the core project CLI. It retains paid narration and freezes sources normally.
 
 ## AI Bridge boundary
 
@@ -61,8 +66,8 @@ unmaintainable. Keep them separate.
 
 ## Rules for working here
 
-- **Committing is normal work.** This is our repo. Bump `version` in `.claude-plugin/plugin.json` for any
-  released change, and run `claude plugin validate . --strict` before you do.
+- **Committing is normal work.** This is our repo. Bump `version` in `plugin/.claude-plugin/plugin.json` for any
+  released change, and run `claude plugin validate . --strict` and `claude plugin validate plugin --strict` before you do.
 - **Never commit a secret.** `.env` stays untracked and out of the transcript. When a script needs a
   credential, load that one value into the child process.
 - Changing a product rule means changing `SKILL.md`, not this file.
@@ -70,7 +75,7 @@ unmaintainable. Keep them separate.
 ## Videos made in this repository
 
 Every video about cleantake itself, including PR videos from the GitHub App, ends with an **Update** call to
-action for existing users, following `skills/cleantake/references/cta.md`. cleantake is a Claude Code plugin,
+action for existing users, following `plugin/skills/cleantake/references/cta.md`. cleantake is a Claude Code plugin,
 not an npm package (`npm view cleantake` is a 404), so the commands are:
 
 ```
@@ -102,8 +107,8 @@ preferences; automatic choices are recorded with `--actor-kind ai`.
 
 ## Engine notes
 
-The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skills we use are in
-`references/hyperframes/`. Read the relevant one before authoring HTML or using an unfamiliar command.
+The renderer is Hyperframes (npm, Apache-2.0). Its docs ship inside the pinned package; `setup.sh` prints their
+folder as `DOCS`. Read the relevant one before authoring HTML or using an unfamiliar command.
 
 - Style a sub-composition root by **ID inside its `<template>`**. Root-class selectors are rejected, and host
   stylesheet rules do not reach imported scene roots. Use explicit classes for themed panels, never
@@ -118,36 +123,34 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
 - Detached browser jobs must get a stable `TMPDIR`/`TMP`/`TEMP`. Inheriting a tool call's temp dir makes
   Puppeteer fail `mkdtemp` with `ENOENT` after the call ends.
 - `hyperframes compare` renders variants into one labeled sheet. Check it before hand-rolling a review page.
-- `skills/cleantake/references/engine.md` maps each cleantake step to the engine feature it should use.
+- `plugin/skills/cleantake/references/engine.md` maps each cleantake step to the engine feature it should use.
   `render` surfaces every `check` warning and writes `snapshot --review` sheets; `candidates/<c>.motion.json`
   is staged as the root's `index.motion.json`, because sidecars beside scene files are not discovered.
-- Studio stamps `data-hf-id` on the HTML it opens. `studio --changes` ignores those stamps. The Studio copy
-  drops `candidates/` so the rebased `index.html` is the only root the user can edit.
 - `hyperframes add` copies to the clipboard by default; always pass `--no-clipboard`.
-- When bumping `hyperframes`, refresh `skills/cleantake/references/hyperframes/` from
-  `node_modules/hyperframes/dist/skills/` (procedure in its README), then diff the docs for instructions that
-  install, sign in, upload, or send data, and add a row to `references/engine.md` § Overrides.
-- `skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
+- When bumping `hyperframes`, change it in both `plugin/skills/cleantake/package.json` and `clean_video_editor/package.json`, diff the new `dist/skills/` docs against the old ones for
+  instructions that install, sign in, upload, or send data, and add a row to `references/engine.md` § Overrides.
+- `plugin/skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
   sections. Every pack item must be a kept catalog item. `scripts/code_block.mjs` fills `code-*` blocks using the
-  pinned `shiki` and `@shikijs/magic-move` in `skills/cleantake/package.json`.
+  pinned `shiki` and `@shikijs/magic-move` in `plugin/skills/cleantake/package.json`.
+- `video_project.py preview` stages a working candidate like `render`, runs `check` and `snapshot`, and seals nothing.
 - `video_project.py gallery` (`scripts/gallery.py`, template `assets/gallery/index.html`) renders every kept item
   with default settings into `~/.cache/cleantake/gallery/<engine version>/` and opens a local page grouped by pack.
   Defect notes, dark-ground items, and demo markup for style-only snippets live in `catalog.json` § `gallery`.
   After an engine bump, run it once and add notes for anything that renders wrong or fails.
-- `skills/cleantake/references/catalog.json` curates the engine catalog (104 kept of 448 at v0.9.23; every item
+- `plugin/skills/cleantake/references/catalog.json` curates the engine catalog (104 kept of 448 at v0.9.23; every item
   labelled). After an engine bump, run `video_project.py catalog` and label any item it lists as not reviewed.
 - `render` measures pacing with `measure events`; `seal --picture-unchanged-from` runs `diff` on technical
   revisions and blocks review when the picture moved; `video_project.py reference` turns a reference film
   into numbers. All run with `DO_NOT_TRACK=1` and write engine scratch files into a temporary directory.
-- HTML timing is authoritative, including manual Studio edits. `project.json` holds the brief, batches, and
+- HTML timing is authoritative, including manual edits in clean_video. `project.json` holds the brief, batches, and
   selection, never a competing scene timeline.
 - Thumbnails are a required post-render creative pass, not first-frame extraction. Sources freeze separately
   from the film batch so they do not affect scene-only edits. Review posters, selection gates, and final JPG
-  delivery are described in `skills/cleantake/references/thumbnails.md`. Covers default to a large title,
+  delivery are described in `plugin/skills/cleantake/references/thumbnails.md`. Covers default to a large title,
   relevant supporting visuals, and no people or flashy backgrounds unless explicitly requested.
   Thumbnail-only brand routing follows explicit choices, then Hindsight, then a verified `remotely-works`
   subject repository, then generic. Notion is explicit-only. Profiles and asset preparation are in
-  `skills/cleantake/references/thumbnail-brands.md`; do not retheme the film to brand its thumbnail.
+  `plugin/skills/cleantake/references/thumbnail-brands.md`; do not retheme the film to brand its thumbnail.
 - Packaged candidate and final videos use the finished thumbnail as exactly their first frame. Original
   renders stay unchanged. Packaging verifies video timing, frame count, audio packets/timestamps, and image
   similarity before accepting an output. It does not prepend a hold or create a second scene timeline.
@@ -168,3 +171,15 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
 - Remotely's design system specifies Roobert SemiBold 600 for display and Inter Regular 400 for body.
   Those two weights are all their site publishes. Heavier weights in old PDF layouts are not the brand;
   do not describe SemiBold as a fallback for them, and never extract a subset from the PDF.
+
+## clean_video editor
+
+`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk. Films live in `<films folder>/<repo>/<film>/`: the folder saved by `setup.sh --projects` in `~/.config/cleantake/config.json`, `~/Cleantake-projects` by default, and `CLEANTAKE_PROJECTS` overrides both. They sit beside each
+repository's brand kits in `<repo>/templates/`; CleanTake writes nothing into the subject repository, and the editor
+opens only projects inside that folder.
+
+CleanTake edits the shared project directory; clean_video observes valid source updates and presents chat, annotation, layer selection and version history. Do not introduce a second editable timeline or a mandatory Keep/Discard gate. Acquire the project writer lock before every mutation, retain checkpoints, and keep steering/cancel available during agent work. Editor persistence belongs under the configured project and `.clean-video-editor/`, which stay untracked.
+
+Use `npm run test:editor`, `npm run test:ui`, and the clean_video typecheck/build scripts to verify changes; `npm run test:agent` makes real model calls.
+
+CleanTake must keep working without the editor: the editor depends on the plugin, never the reverse, and only through `plugin/CONTRACT.md`. `npm run test:standalone` copies `plugin/` alone into an empty folder, installs it, and makes a film with the editor stopped; it must pass before any plugin change ships.
