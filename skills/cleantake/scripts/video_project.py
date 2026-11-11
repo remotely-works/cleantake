@@ -14,11 +14,10 @@ import re
 import shutil
 import subprocess
 import tempfile
-import urllib.parse
 import urllib.request
 import uuid
 
-from brand import ROOT, prepare, dependency
+from brand import ROOT, adopt, brand_pack, prepare, dependency
 from thumbnail import capture, package_first_frame, verify_image
 
 CANDIDATES = ('a', 'b', 'c', 'd')
@@ -166,13 +165,15 @@ def init(a):
     constraints = load(a.constraints) if a.constraints else {}
     if not isinstance(constraints, dict):
         raise ValueError('constraints must be a JSON object of user-locked choices')
-    pack = a.brand_dir or (ROOT / 'assets/brands' / a.brand if a.brand else None)
+    pack = a.brand_dir or (brand_pack(a.brand, project) if a.brand else None)
     if pack and not pack.is_dir():
         raise ValueError(f'select brand {pack}: no such pack; see assets/brands/ or pass --brand-dir')
     # Validate brand and font inputs before making the project visible.
     with tempfile.TemporaryDirectory(prefix='cleantake-init-') as tmp:
         staged = Path(tmp)
         look = prepare(staged, pack=pack, theme=a.theme, font_dir=a.font_dir)
+        if pack:
+            pack = adopt(pack, project.parent / 'templates')
         for name in ('candidates', 'compositions/shared', 'media/product', 'media/proof',
                      'audio', 'captions', 'assets/vendor', 'out/previews', 'out/scenes', 'out/final'):
             (staged / name).mkdir(parents=True, exist_ok=True)
@@ -855,133 +856,43 @@ def final(a):
 
 
 def studio(a):
-    if not getattr(a, 'legacy_studio', False):
-        origin = os.environ.get('FLASK_URL', 'http://127.0.0.1:5292')
-        if not a.changes and not a.stop:
-            project = a.project.resolve()
-            registration = {'directory': str(project), 'name': a.project.name}
-            folder, record = batch(project, a.batch)
-            if a.candidate not in record['candidates']:
-                raise ValueError(f'{a.candidate}: candidate is not in this batch')
-            receipts = load(folder / 'renders.json') if (folder / 'renders.json').exists() else {}
-            rendered = receipts.get(a.candidate)
-            source_matches = all((project / relative).is_file() and digest(project / relative) == expected
-                                 for relative, expected in record['source_files'].items())
-            if rendered and source_matches:
-                movie = project / rendered['path']
-                if not movie.is_file() or digest(movie) != rendered['sha256']:
-                    raise ValueError('The completed render has changed; restore it before opening it in clean_video')
-                thumbnails = verified_thumbnails(project, record, receipts, required=False)
-                registration['renderFile'] = thumbnails.get(a.candidate, {}).get('playback', {}).get('path', rendered['path'])
-            payload = json.dumps(registration).encode()
-            request = urllib.request.Request(origin + '/api/editor/projects', data=payload, headers={'Content-Type': 'application/json', 'User-Agent': 'OpenAI File Downloader, XaiImageApiFetch/1.0'})
-            try:
-                with urllib.request.urlopen(request, timeout=20) as response:
-                    project_record = json.load(response)
-            except urllib.error.HTTPError:
-                raise
-            except (urllib.error.URLError, TimeoutError) as error:
-                raise ValueError('clean_video is unavailable. Start it with `npm run dev`, or explicitly use `--legacy-studio`.') from error
-            url = origin + '/projects/' + project_record['id']
-            if a.open:
-                import webbrowser
-                webbrowser.open(url)
-            print('clean_video: ' + url)
-            return
-        raise ValueError('Use `--legacy-studio` with `--changes` or `--stop`.')
+    """Open a sealed candidate in clean_video when it is running, otherwise its review page or rendered MP4."""
+    origin = os.environ.get('CLEAN_VIDEO_URL', 'http://127.0.0.1:5292')
     project = a.project.resolve()
+    registration = {'directory': str(project), 'name': a.project.name}
     folder, record = batch(project, a.batch)
     if a.candidate not in record['candidates']:
         raise ValueError(f'{a.candidate}: candidate is not in this batch')
-    staged = project / f'out/studio/{delivery_name(project, record, a.candidate)}-{a.batch.rsplit("-", 1)[-1]}'
-    if a.changes:
-        studio_changes(project, record, staged, a.candidate)
-        return
-    if a.stop:
-        if staged.exists():
-            run([engine(), 'preview', str(staged), '--stop'])
-        return
-    if not staged.exists():
-        unpack(project, record, staged)
-        stage_entry(staged, a.candidate)
-        shutil.rmtree(staged / 'candidates')
-    command = [engine(), 'preview', str(staged), '--background', '--json']
-    if a.port:
-        command += ['--port', str(a.port)]
-    if not a.open:
-        command.append('--no-open')
-    started = subprocess.run(command, env=dict(os.environ, DO_NOT_TRACK='1'), capture_output=True, text=True)
-    if started.returncode:
-        raise ValueError(f'hyperframes preview failed ({started.returncode}): {preview_error(started.stdout) or started.stderr.strip()}')
-    url = studio_url(started.stdout, staged.name)
-    with urllib.request.urlopen(url.split('#')[0], timeout=20) as response:
-        if response.status != 200:
-            raise ValueError(f'Studio did not answer at {url} (HTTP {response.status})')
-    print(f'Studio: {url}')
-    print('Edits in Studio change this review copy only. List them with `studio --changes`, copy approved edits '
-          'into the working candidates, and seal a new batch. Stop the server with `studio --stop`.')
-
-
-def preview_lines(output):
-    """Yield the JSON objects that `hyperframes preview --json` printed, skipping other lines."""
-    for line in reversed(output.strip().splitlines()):
-        try:
-            value = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(value, dict):
-            yield value
-
-
-def preview_error(output):
-    """Return the engine's own error message from `preview --json` output, if it printed one."""
-    for value in preview_lines(output):
-        if value.get('error'):
-            return value['error'].get('message') or str(value['error'])
-    return ''
-
-
-def studio_url(output, name):
-    """Return the Studio project URL from `preview --json` output."""
-    for value in preview_lines(output):
-        result = value.get('result') or {}
-        found = result.get('studioUrl') or result.get('serverUrl')
-        if found:
-            return found if '#project/' in found else f'{found.rstrip("/")}/#project/{urllib.parse.quote(name)}'
-    raise ValueError(f'hyperframes preview printed no Studio URL: {output.strip()[:300]}')
-
-
-def studio_changes(project, record, staged, candidate):
-    """List files the user changed in a Studio review copy against the sealed batch it came from."""
-    if not staged.exists():
-        raise ValueError(f'{staged}: no Studio review copy; open it with `studio` first')
-    entry = f'candidates/{candidate}.html'
-    sealed = dict(record['source_files'], **{'index.html': None})
-    current = sorted(str(path.relative_to(staged)) for path in staged.rglob('*')
-                     if path.is_file() and not path.relative_to(staged).parts[0].startswith(('.', 'out', 'renders', 'node_modules')))
-    rows = []
-    for relative in current:
-        if relative == 'index.motion.json':
-            continue
-        if relative not in sealed:
-            rows.append(f'added     {relative}')
-            continue
-        if relative == 'index.html':
-            original = as_index(read_object(project, record, entry).decode(), entry).encode()
-        else:
-            original = read_object(project, record, relative)
-        if studio_normalized(relative, (staged / relative).read_bytes()) != studio_normalized(relative, original):
-            note = f'  (Studio root; copy back into {entry} with its asset paths un-rebased)' if relative == 'index.html' else ''
-            rows.append(f'modified  {relative}{note}')
-    rows += [f'deleted   {relative}' for relative in sorted(set(sealed) - set(current)) if not relative.startswith('candidates/')]
-    print('\n'.join(rows) if rows else 'No Studio edits in this review copy.')
-
-
-def studio_normalized(relative, content):
-    """Drop the element ids Studio stamps on HTML it opens, so only real edits compare as changes."""
-    if not relative.endswith('.html'):
-        return content
-    return re.sub(rb'\s+data-hf-id="[^"]*"', b'', content)
+    receipts = load(folder / 'renders.json') if (folder / 'renders.json').exists() else {}
+    rendered = receipts.get(a.candidate)
+    source_matches = all((project / relative).is_file() and digest(project / relative) == expected
+                         for relative, expected in record['source_files'].items())
+    if rendered and source_matches:
+        movie = project / rendered['path']
+        if not movie.is_file() or digest(movie) != rendered['sha256']:
+            raise ValueError('The completed render has changed; restore it before opening it in clean_video')
+        thumbnails = verified_thumbnails(project, record, receipts, required=False)
+        registration['renderFile'] = thumbnails.get(a.candidate, {}).get('playback', {}).get('path', rendered['path'])
+    payload = json.dumps(registration).encode()
+    request = urllib.request.Request(origin + '/api/editor/projects', data=payload, headers={'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            url = origin + '/projects/' + json.load(response)['id']
+        label = 'clean_video'
+    except urllib.error.HTTPError:
+        raise
+    except (urllib.error.URLError, TimeoutError):
+        page = project / f'out/reviews/{a.batch}.html'
+        movie = project / rendered['path'] if rendered else None
+        if not page.is_file() and not (movie and movie.is_file()):
+            raise ValueError(f'clean_video is not running and batch {a.batch} has no render yet; run render first')
+        url = (page if page.is_file() else movie).as_uri()
+        label = 'review' if page.is_file() else 'video'
+        print(f"clean_video is not running; showing the {'review page' if page.is_file() else 'rendered video'} instead. Start it with `npm run dev` from the cleantake repository to edit there.")
+    if a.open:
+        import webbrowser
+        webbrowser.open(url)
+    print(f'{label}: {url}')
 
 
 def reference(a):
@@ -1133,15 +1044,10 @@ def main():
     p.add_argument('--resolution', choices=('landscape-4k', 'portrait-4k', 'square-4k'))
     p.set_defaults(function=final)
     p = subs.add_parser('studio')
-    p.add_argument('--legacy-studio', action='store_true', help='Use the original full HyperFrames Studio instead of clean_video')
     p.add_argument('project', type=Path)
     p.add_argument('--batch', required=True)
     p.add_argument('--candidate', choices=CANDIDATES, required=True)
-    p.add_argument('--port', type=int, help='Studio port; omit to let the engine pick a free one')
-    p.add_argument('--no-open', dest='open', action='store_false', help='start Studio without opening the browser')
-    action = p.add_mutually_exclusive_group()
-    action.add_argument('--changes', action='store_true', help='list edits made in the Studio review copy')
-    action.add_argument('--stop', action='store_true', help='stop this review copy\'s Studio server')
+    p.add_argument('--no-open', dest='open', action='store_false', help='register without opening the browser')
     p.set_defaults(function=studio)
     p = subs.add_parser('reference', help='measure a reference film into numbers for the brief')
     p.add_argument('project', type=Path)

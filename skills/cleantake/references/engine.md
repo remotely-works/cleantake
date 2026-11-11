@@ -1,7 +1,7 @@
 # Using the engine
 
 cleantake owns the brief, evidence, casting, batches, and decisions. Hyperframes owns everything that makes
-a frame: composition, timing, checks, review sheets, Studio, and rendering. Use the engine's own tools for
+a frame: composition, timing, checks, review sheets, and rendering. Use the engine's own tools for
 its jobs instead of rebuilding them. Command details are in `hyperframes/hyperframes-cli/`; authoring rules
 are in `hyperframes/hyperframes/SKILL.md` § Contract. Run every command as `"$HF" <command>`.
 
@@ -15,7 +15,7 @@ are in `hyperframes/hyperframes/SKILL.md` § Contract. Run every command as `"$H
 | Author | `node "$SKILL/scripts/code_block.mjs" <block.html> --lang <l> --code <file> [--code <file>] --title <path>` | Fill an installed `code-*` block with real code: pinned Shiki tokens, keys matched across states, the real file name |
 | Author | `add <block> --dir "$PROJECT" --no-clipboard` | Install a catalog block into the working sources, then edit it in place. Without `--no-clipboard` it overwrites the user's clipboard, which may hold the delivered video |
 | Author | `timeline --json` | What plays when, before changing an existing film |
-| Author | `history --since mine --who cleantake` | What the user changed in Studio since your last edit; build on it |
+| Author | `history --since mine --who cleantake` | What changed since your last edit; build on it |
 | Author | `candidates/<c>.motion.json` | Motion intent that `check` asserts on the seeked timeline (below) |
 | Author | `data-motion-blur="on"` | Fast 2D moves, when the concept calls for a filmic smear |
 | Author | `media-treatment` | Grades, grain, and blur on footage, never CSS filters |
@@ -24,8 +24,6 @@ are in `hyperframes/hyperframes/SKILL.md` § Contract. Run every command as `"$H
 | Review | `snapshot --range <a>,<b> --frames 8`, `keyframes --shot` | One move frame by frame, or its real path |
 | Review | `snapshot --at <t,…> --against ref.mp4` | Side-by-side frames against a reference film |
 | Review | `compare` | Several variants on one labelled sheet |
-| Present | `preview` (run by `studio`) | The user watches, inspects layers, and edits in Studio |
-| Revise | `preview --context --json --context-fields selection` | The element the user selected in Studio, with its source file and stable `data-hf-id` |
 | Render | `render` (run by `render` and `final`) | Read the summary's stage timings when it is slow (`render-performance.md`) |
 | Review | `measure events` (run by `render`) | Pacing of the rendered MP4: median and longest still stretch, saved as `<c>-pacing.json` |
 | Revise | `diff` (run by `render` for `seal --picture-unchanged-from`) | Frame-by-frame picture comparison of a technical revision with its baseline render; sound is ignored |
@@ -33,7 +31,7 @@ are in `hyperframes/hyperframes/SKILL.md` § Contract. Run every command as `"$H
 
 ## Motion assertions
 
-Write `candidates/<c>.motion.json` beside the candidate. `render`, `final`, and `studio` stage it as the root's
+Write `candidates/<c>.motion.json` beside the candidate. `render` and `final` stage it as the root's
 `index.motion.json`, so times are root-timeline seconds and selectors reach into every scene.
 
 ```json
@@ -92,6 +90,6 @@ cleantake, cleantake wins. These are the conflicts that exist in v0.9.23:
 | `cloud render`, `publish`, `lambda`, `cloudrun` | Never. Render locally and deliver files; never upload a film. |
 | Storylines, `SPEC.md`, and the storyboard stage | Replaced by the brief and `concepts.json`. The banned defaults in `hyperframes/hyperframes/references/spec.md` still apply to every frame. |
 | Search the full registry with `catalog`; report misses with `feedback --search-miss` | Search through `video_project.py catalog`, which hides suppressed items. Never report misses. |
-| Offer the HyperFrames desktop app or pass on its Framey line | Present in the browser Studio (`SKILL.md` § 5). Mention the desktop app only if the user asks. |
+| Offer the HyperFrames desktop app or pass on its Framey line | Present with `studio` (`SKILL.md` § 5). Mention the desktop app only if the user asks. |
 
 When the engine is upgraded, diff the new docs for instructions like these and add a row before shipping.

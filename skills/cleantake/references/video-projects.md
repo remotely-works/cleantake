@@ -21,7 +21,7 @@ and preferences; Hyperframes owns the render runtime. HTML is the only authorita
   history/objects/<xx>/<sha256>    every source file, stored once, shared by all batches
   history/batches/<batch-id>/      manifest, checks, render receipts
   history/decisions/<decision-id>.json
-  out/{previews,scenes,reviews,studio,final}/
+  out/{previews,scenes,reviews,final}/
 ```
 
 There is no `package.json` or `node_modules` per project: one engine install beside the skill serves them all.
@@ -269,19 +269,19 @@ present, to `index.motion.json`, so `check` asserts its motion intent in root-ti
 warning or error is saved to `history/batches/<batch>/<c>-findings.json` and printed. After each render, the
 engine's `snapshot --review` writes the beat sheet, seam strips, and phone sheet to `out/reviews/<batch>/<c>/`.
 
-## Studio and delivery
+## Editor and delivery
 
 ```bash
 $PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate b
 $PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution landscape-4k
 ```
 
-Studio runs from `out/studio/<delivery-name>-<batch-suffix>/`, separate from immutable archives, and uses HTML
-timing. `studio` opens the browser (`--no-open` to skip), verifies the server answers, and prints the
-`#project/<name>` URL. Studio stamps `data-hf-id` attributes on the HTML it opens; `studio --changes` ignores
-them and lists only real edits against the sealed batch, flagging root edits that belong in
-`candidates/<c>.html`. Copy approved edits back into working candidates and seal another creative batch; no
-tool overwrites edits from a metadata timeline. Stop the server with `studio --stop`.
+`studio` registers the project with clean_video when it is running (`CLEAN_VIDEO_URL`, default
+`http://127.0.0.1:5292`), attaching the candidate's verified render when the working source still matches the
+batch, and prints the editor URL. When the editor is not running it opens the batch's review page instead, or the
+rendered MP4 before the review page exists, and still exits successfully. `--no-open` prints without opening.
+Edits made in the editor land in the working source, never in the sealed batch; seal another creative batch from
+the approved ones. No tool overwrites edits from a metadata timeline.
 Final renders only the recorded selection, in delivery quality, to a new timestamped path. It then captures
 the selected frozen thumbnail source at delivery size and writes a matching JPG beside the MP4. The delivery
 MP4 replaces exactly its first frame with that image, without changing duration or audio timing. The original

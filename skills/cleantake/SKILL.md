@@ -25,15 +25,15 @@ Use this mode only when `default-auto` is the first argument.
 Make the video about the requested PR, change, or product, or about the current repository if none is named.
 Continue an existing video only if it matches the request. Ask if you cannot tell which one the user means.
 
-## Local clean_video editor
+## Optional: the clean_video editor
 
-When the local clean_video editor is running, use it to show and edit the actual working video project. The agent is Clippy; clean_video is the human-facing editor. Both use the same pinned HyperFrames runtime. Do not create another editable project copy merely to open the editor.
-
-Run `node "$SKILL/scripts/clean-video.mjs" capabilities` to verify the runtime, then `node "$SKILL/scripts/clean-video.mjs" open "$PROJECT"` to register/open the shared source directory. clean_video watches coherent source changes and refreshes its live preview. Its right-hand chat runs Clippy with selected scene/layer, frame, range, drawing and comment context. While a run is active, other project mutations are locked; chat can steer or cancel the run. Read `references/clean-video-editor.md` when running inside this edit flow.
-
-To resume an already registered project from outside the editor, use `clean-video.mjs run <project-id> <instruction>`. This starts the same Clippy runner and project lock as the chat. The runner can use HyperFrames and edit source files directly; generation before registering a project remains independent.
-
-Prefer this editor for local review over the full HyperFrames Studio. `video_project.py studio` opens clean_video by default and reports a connection error if it is unavailable; pass `--legacy-studio` only for the original full Studio. Frozen batches and rendered deliverables still remain immutable. Direct clipboard delivery remains available without opening an editor.
+CleanTake never needs the editor. clean_video is an optional local app (from the cleantake repository, started with
+`npm run dev`) that shows the same project folder with a timeline, layers, comments and its own agent, Clippy.
+Check for it once per session with `node "$SKILL/scripts/clean-video.mjs" capabilities`; a connection error means it
+is not running, so present and revise without it. When it is running, edits made there land in the same working
+source; seal them as the next batch like any other edit. Before a revision, read the human's editor comments with
+`node "$SKILL/scripts/clean-video.mjs" context <project-id>` and treat them as feedback. Do not start, install or
+configure the editor yourself.
 
 ## 0 · Start from project state
 
@@ -45,7 +45,7 @@ Apply the **first** matching row. Do not evaluate lower rows.
 | A project exists and `project.json` has a `selection` | An **edit of the chosen film**. Keep that parent and its locks. One focused revision. Go to § 5. |
 | A project exists, has batches, no selection | **Resume.** Re-present the latest complete review. If thumbnails are pending, finish § 5 without re-encoding completed films. |
 | A project exists with no batches | The brief and concepts survived an interruption. Continue from § 4. |
-| The user asks only to render, check, or open Studio | Do that one operation. Skip intake, evidence, and concepts. |
+| The user asks only to render, check, or open the editor | Do that one operation. Skip intake, evidence, and concepts. |
 | The user asks a question about an existing film | Answer it. Change nothing. |
 
 Never delete or restart an existing project to get a cleaner run. Seal a new batch instead; the old one is the
@@ -130,7 +130,7 @@ between stages, then show the video and thumbnail for approval.
 | Music | None |
 | Visual approach | The pack for the video type (`packs.md`: `developer` for changes, `product` for explainers, `launch` for teasers, `editorial` for non-technical updates) and a shot per scene from the evidence, recorded as AI |
 | Call to action | **Try it**: the real URL, package, or command to try the product, from the README; for a change video, how to get that change. A repository's own CTA instructions win (`cta.md`) |
-| Review | `check` warnings fixed or justified, review sheets read, then the film opened in Studio |
+| Review | `check` warnings fixed or justified, review sheets read, then the film opened with `studio` |
 
 Darian is an American male baritone. Follow `voice.md` to check access and use an existing voice sample.
 If the voice is unavailable, explain why and ask which voice to use. Ask before adding a voice to the account.
@@ -165,7 +165,8 @@ the call to action with its exact command or URL and where it came from (`refere
 ```bash
 PROJECT=.cleantake/<video-slug>
 $PY "$SKILL/scripts/video_project.py" init "$PROJECT" --brief "<brief>"
-# --brand <pack under assets/brands/> or --brand-dir <path>, --theme light|dark, --mode lucky,
+# --brand <pack: the repo copy in .cleantake/templates/ wins; a bundled one is copied there on first use>
+# or --brand-dir <path>, --theme light|dark, --mode lucky,
 # --speaker-count 2 --voice-direction conversational --voices locked.json, --font-dir <licensed fonts>
 ```
 
@@ -236,19 +237,17 @@ No people or flashy backgrounds unless explicitly requested. Record evidence tim
 `render` preserves MP4s while thumbnails are pending. The last thumbnail completes the review page with
 posters and a one-click Download video button. Present every candidate and thumbnail with **no recommended winner**.
 
-**Show the film in Hyperframes Studio.** For a single draft, first copy its packaged MP4 to the clipboard
-(§ 6), then open Studio and give the user its URL:
+**Show the film.** For a single draft, first copy its packaged MP4 to the clipboard (§ 6), then open it:
 
 ```bash
 $PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate a
 ```
 
-It opens the browser and prints a verified `http://127.0.0.1:<port>/#project/<name>` URL. Tell the user, in
-one short message: the video is copied to their clipboard; Studio shows the film with its scenes, layers,
-timeline, and voice tracks; they can play it, edit text, timing, and styles directly, or select an element and
-use **Describe a change to the agent** to send you a precise request. Studio has no comment threads; that
-prompt, or naming what they see, is how they comment. Also link the packaged MP4 and the review page. With
-variants, open the review page to compare them and open Studio for any candidate the user wants to inspect.
+`studio` opens clean_video when it is running and prints `clean_video: <url>`; otherwise it opens the review page and
+prints `review: <file>`. Tell the user, in one short message: the video is copied to their clipboard, and where it is
+open. In clean_video they can comment on a frame or range, draw on the picture, or ask Clippy for a change; on the
+review page they reply to you in chat. Also link the packaged MP4 and the review page. With variants, open the review
+page to compare them.
 
 
 ## 6 · Decide, revise, deliver
@@ -263,11 +262,9 @@ Record the real response, never an invented reason; write "not supplied" when no
 review offers select, rank, combine parts, reject all, or reroll; a one-output review offers approve, revise,
 reject, or request variants. Only actual human responses are human preferences.
 
-Studio opens a separate review copy, so edits there never mutate a sealed batch. When the user says "change
-this" or "the selected card", read their Studio selection instead of guessing from a screenshot: run
-`"$HF" preview --context --json --context-fields selection` from the Studio copy's folder. After they edit in
-Studio, list the edits with `studio --changes`, copy the approved ones into the working candidates, and seal a
-focused revision. Stop the server with `studio --stop` when review ends. Technical repairs and metadata changes
+Sealed batches stay immutable. When the user says "change this" or "the selected card" and clean_video is
+running, read their comments and selection with `clean-video.mjs context` instead of guessing from a screenshot;
+without it, ask them to name the scene and time. Seal a focused revision from the approved edits. Technical repairs and metadata changes
 need no variants. Seal a repair that must not change the picture (loudness, narration level, music bed,
 metadata, packaging) with `--picture-unchanged-from <batch>`: `render` compares each frame with that batch's
 render and blocks the review if the picture moved.

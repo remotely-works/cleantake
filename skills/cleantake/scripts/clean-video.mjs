@@ -1,13 +1,12 @@
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 const [command = "list", ...args] = process.argv.slice(2);
-const origin = process.env.FLASK_URL || "http://127.0.0.1:5292";
+const origin = process.env.CLEAN_VIDEO_URL || "http://127.0.0.1:5292";
 async function api(path, body) {
   const response = await fetch(origin + "/api/editor/" + path, {
     method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
-      "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0",
     },
     body: body ? JSON.stringify(body) : undefined,
   });
