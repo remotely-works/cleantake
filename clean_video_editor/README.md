@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5292/projects>. Project source stays in its registered directory. Editing metadata and checkpoints live under `.clean-video/` in each project; the repository's `.clean-video-editor/` directory holds the project registry. `CLEAN_VIDEO_PROJECTS_DIR` adds a project root outside this repository.
+Open <http://127.0.0.1:5292/projects>. Project source stays in its registered directory. Editing metadata and checkpoints live under `.clean-video/` in each project; the repository's `.clean-video-editor/` directory holds the project registry. Projects must live in the projects folder shared with CleanTake, `~/Cleantake-projects` or `CLEANTAKE_PROJECTS`; projects created here go in its `clean_video/` folder.
 
 ## Editing and review
 
@@ -20,7 +20,7 @@ Open <http://127.0.0.1:5292/projects>. Project source stays in its registered di
 - Review source-based diffs, compare versions and undo an editing turn.
 - Add timestamped comments, replies, drawings and voice notes.
 - Browse, add, replace and delete the project's media in the Assets panel; files in use cannot be deleted.
-- Set a brief, apply brand packages and protect creative choices. Brand packages live in the repository's `.cleantake/templates/` and are shared with CleanTake.
+- Set a brief, apply brand packages and protect creative choices. Brand packages live in `~/Cleantake-projects/<repo>/templates/`, beside that repository's films, and are shared with CleanTake.
 - Create review links with version pinning, comment access, passphrases and expiration.
 - Export an MP4, then download or copy it to the clipboard.
 

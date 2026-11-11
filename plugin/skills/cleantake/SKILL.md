@@ -7,7 +7,8 @@ license: MIT for cleantake's own files. Hyperframes is Apache-2.0. Brand and fon
 # cleantake
 
 Input: a repository and a request. Output: one or four playable films with matching thumbnails in
-`.cleantake/<video-slug>/`, with the decision that chose between them.
+`~/Cleantake-projects/<repo>/<video-slug>/`, with the decision that chose between them. Films live outside the
+repository, in a folder the user can see in Finder; cleantake writes nothing into the subject repository.
 
 cleantake owns creative direction, evidence, casting, and review. Hyperframes owns timing, seeking, nested
 playback, audio mixing, capture, and encoding. § Docs by step, at the end, names what to read at each step.
@@ -43,7 +44,7 @@ Apply the **first** matching row. Do not evaluate lower rows.
 
 | State | Action |
 |---|---|
-| No `.cleantake/` project for this request | Fresh creation. Run every step below. |
+| No project for this request in `$PROJECTS/<repo>/` | Fresh creation. Run every step below. |
 | A project exists and `project.json` has a `selection` | An **edit of the chosen film**. Keep that parent and its locks. One focused revision. Go to § 5. |
 | A project exists, has batches, no selection | **Resume.** Re-present the latest complete review. If thumbnails are pending, finish § 5 without re-encoding completed films. |
 | A project exists with no batches | The brief and concepts survived an interruption. Continue from § 4. |
@@ -85,7 +86,7 @@ draft. In both modes, ask before choosing music or making the final export.
 
 ```bash
 SKILL="${CLAUDE_PLUGIN_ROOT}/skills/cleantake"   # or this skill's directory
-bash "$SKILL/scripts/setup.sh"                   # prints HF, PY and DOCS
+bash "$SKILL/scripts/setup.sh"                   # prints HF, PY, DOCS and PROJECTS
 ```
 
 Node 22+, Python 3.12+, FFmpeg and ffprobe. The engine and GSAP are pinned by `package-lock.json`; never
@@ -125,7 +126,7 @@ between stages, then show the video and thumbnail for approval.
 | Length | 60 seconds total, including opening and closing |
 | Frame | Landscape, 16:9, 1920×1080 |
 | Theme | Light |
-| Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `.cleantake/templates/` or the owner's organization is not confirmation |
+| Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `$PROJECTS/<repo>/templates/` or the owner's organization is not confirmation |
 | Language | English |
 | Narration | ElevenLabs, one speaker, Darian (`gOupLcAkjEnguROwi4oS`) |
 | Voice direction | Calm, conversational technical explanations |
@@ -165,15 +166,16 @@ Write a short brief: subject, audience, before-state, three concrete benefits wi
 the call to action with its exact command or URL and where it came from (`references/cta.md`), brand/theme/type/language/length/frame, locks, cast policy, music approval, font fallbacks.
 
 ```bash
-PROJECT=.cleantake/<video-slug>
-$PY "$SKILL/scripts/video_project.py" init "$PROJECT" --brief "<brief>"
-# --brand <pack: the repo copy in .cleantake/templates/ wins; a bundled one is copied there on first use>
+PROJECT="$PROJECTS/$(basename "$(git rev-parse --show-toplevel)")/<video-slug>"
+$PY "$SKILL/scripts/video_project.py" init "$PROJECT" --brief "<brief>"   # run from the subject repository
+# --brand <pack: the copy in $PROJECTS/<repo>/templates/ wins; a bundled one is copied there on first use>
 # or --brand-dir <path>, --theme light|dark, --mode lucky,
 # --speaker-count 2 --voice-direction conversational --voices locked.json, --font-dir <licensed fonts>
 ```
 
-Every video lives in `.cleantake/<video-slug>/`. `init` writes a `.gitignore` that keeps source, decisions,
-and paid audio while dropping renders and derived files. Layout and rationale:
+`init` records the subject repository (`--repo`, default the current folder) in `project.json`, so evidence
+and file names still point at it. It also writes a `.gitignore` that keeps source, decisions, and paid audio
+and drops renders, for anyone who puts the projects folder under version control. Layout and rationale:
 `references/example-project/README.md`. The starter is wiring only, never a finished concept.
 
 ## 4 · Concepts

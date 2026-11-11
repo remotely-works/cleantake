@@ -24,12 +24,12 @@ for (const binary of ["codex", "claude"]) {
 const env = {
   ...process.env,
   CLEAN_VIDEO_REGISTRY: path.join(home, "registry"),
-  CLEAN_VIDEO_PROJECTS_DIR: path.join(home, "projects"),
+  CLEANTAKE_PROJECTS: path.join(home, "projects"),
   CLEAN_VIDEO_AGENT: agent || "codex",
   TEST_ORIGIN: `http://127.0.0.1:${port}`,
   PATH: agent ? process.env.PATH : `${stub}:${process.env.PATH}`,
 };
-await mkdir(env.CLEAN_VIDEO_PROJECTS_DIR, { recursive: true });
+await mkdir(env.CLEANTAKE_PROJECTS, { recursive: true });
 
 function run(args, options = {}) {
   return new Promise((resolve) => {

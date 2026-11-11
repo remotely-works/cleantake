@@ -26,10 +26,10 @@ SOURCE_ROOTS = ('index.html', 'candidates', 'compositions', 'styles', 'assets', 
 
 # Written into every project. Keeps what cost money or a human decision; drops what re-renders.
 # Renders come back from a sealed batch; WAVs come back from the provider MP3 in audio/*/raw/;
-# fonts and GSAP come back from the package. None of those belong in the subject's repo.
+# fonts and GSAP come back from the package. None of those belong in version control.
 PROJECT_GITIGNORE = """\
 # cleantake keeps source, decisions, and anything that cost money or a human choice.
-# Everything below is regenerated, so it stays out of your repository.
+# Everything below is regenerated, so it stays out of version control.
 out/
 node_modules/
 assets/fonts/
@@ -74,16 +74,19 @@ def filename_slug(value, limit):
     return slug.encode('utf-8')[:limit].decode('utf-8', errors='ignore').rstrip('-')
 
 
-def repository_name(project):
-    root = project.parent.parent if project.parent.name == '.cleantake' else project.parent
-    remote = subprocess.run(['git', '-C', str(root), 'remote', 'get-url', 'origin'],
-                            capture_output=True, text=True)
-    return remote.stdout.strip().rsplit('/', 1)[-1].removesuffix('.git') if remote.returncode == 0 else root.name
+def subject(repo):
+    """Describe the subject repository a film is about: its top-level path, origin remote, and name."""
+    top = subprocess.run(['git', '-C', str(repo), 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+    path = Path(top.stdout.strip()) if top.returncode == 0 else repo.resolve()
+    remote = subprocess.run(['git', '-C', str(path), 'remote', 'get-url', 'origin'], capture_output=True, text=True)
+    url = remote.stdout.strip() if remote.returncode == 0 else None
+    name = url.rstrip('/').rsplit('/', 1)[-1].rsplit(':', 1)[-1].removesuffix('.git') if url else path.name
+    return {'path': str(path), 'remote': url, 'name': name}
 
 
-def delivery_name(project, record, candidate):
+def delivery_name(record, candidate):
     concept = record['candidates'][candidate]
-    repository = filename_slug(record.get('repo_name') or repository_name(project), 50) or 'video'
+    repository = filename_slug(record.get('repo_name', ''), 50) or 'video'
     kind = filename_slug(record.get('video_type', 'product'), 30) or 'product'
     title = filename_slug(concept.get('filename_title') or concept['title'], 140) or 'video'
     variant = f'-{candidate}' if len(record['candidates']) > 1 else ''
@@ -165,6 +168,7 @@ def init(a):
     constraints = load(a.constraints) if a.constraints else {}
     if not isinstance(constraints, dict):
         raise ValueError('constraints must be a JSON object of user-locked choices')
+    about = subject(a.repo)
     pack = a.brand_dir or (brand_pack(a.brand, project) if a.brand else None)
     if pack and not pack.is_dir():
         raise ValueError(f'select brand {pack}: no such pack; see assets/brands/ or pass --brand-dir')
@@ -187,7 +191,7 @@ def init(a):
         save(staged / 'metadata/attribution.json', {'music': None, 'approval': None})
         save(staged / 'hyperframes.json', {'name': project.name})
         save(staged / 'project.json', {'schema_version': 1, 'id': identity(), 'name': project.name,
-             'repo_name': a.repo_name or repository_name(project), 'video_type': a.video_type,
+             'repo_name': a.repo_name or about['name'], 'subject': about, 'video_type': a.video_type,
              'brief': a.brief, 'constraints': constraints, 'brand': {'name': look['name'], 'theme': a.theme},
              'casting_policy': casting, 'output_mode': a.mode, 'batches': [], 'selection': None})
         (staged / 'README.md').write_text(f'# {project.name}\n\n{a.brief}\n\n'
@@ -392,7 +396,7 @@ def seal(a):
                 'dependency_lock_sha256': digest(ROOT / 'package-lock.json')}
     record = {'schema_version': 1, 'id': batch_id, 'created_at': now(), 'request': a.request,
               'picture_check': {'baseline_batch': a.picture_unchanged_from} if a.picture_unchanged_from else None,
-              'repo_name': current.get('repo_name') or repository_name(project),
+              'repo_name': current['repo_name'],
               'video_type': current.get('video_type', 'product'),
               'scope': {'kind': a.scope, 'scene_id': a.scene_id}, 'parent': parent, 'output_mode': mode,
               'constraints': current['constraints'], 'brand': current['brand'],
@@ -679,7 +683,7 @@ def thumbnail(a):
 
 def create_thumbnail(a, project, record, video, thumbnails):
     movie = project / video['path']
-    output = movie.with_name(delivery_name(project, record, a.candidate) + '.jpg')
+    output = movie.with_name(delivery_name(record, a.candidate) + '.jpg')
     if output.exists():
         raise ValueError(f'{output}: unrecorded thumbnail exists; inspect and move it aside before retry')
     files = thumbnail_sources(project, a.candidate)
@@ -730,7 +734,7 @@ def review(project, record, receipts):
                       f'<p>{html.escape(concept["approach"])}</p>'
                       f'<video controls preload="metadata" poster="{html.escape(poster, quote=True)}" '
                       f'src="{html.escape(path, quote=True)}"></video>'
-                      f'<p><a href="data:video/mp4;base64,{base64.b64encode((project / playback["path"]).read_bytes()).decode()}" download="{html.escape(delivery_name(project, record, candidate), quote=True)}.mp4" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#222;color:#fff;text-decoration:none;font-weight:600">Download video</a></p></section>')
+                      f'<p><a href="data:video/mp4;base64,{base64.b64encode((project / playback["path"]).read_bytes()).decode()}" download="{html.escape(delivery_name(record, candidate), quote=True)}.mp4" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#222;color:#fff;text-decoration:none;font-weight:600">Download video</a></p></section>')
     destination = project / f'out/reviews/{record["id"]}.html'
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text('<!doctype html><html lang="en"><meta charset="UTF-8">'
@@ -825,7 +829,7 @@ def final(a):
     if item != approved:
         raise ValueError('final: thumbnail differs from the selection; review both outputs and record select again')
     delivery_id = identity()
-    output = project / f'out/final/{delivery_id}/{delivery_name(project, record, candidate)}.mp4'
+    output = project / f'out/final/{delivery_id}/{delivery_name(record, candidate)}.mp4'
     rendered = output.with_name(output.stem + '.render.mp4')
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='cleantake-final-') as tmp:
@@ -1000,6 +1004,7 @@ def main():
     p = subs.add_parser('init')
     p.add_argument('project', type=Path)
     p.add_argument('--brief', required=True)
+    p.add_argument('--repo', type=Path, default=Path.cwd(), help='the subject repository; defaults to the current folder')
     p.add_argument('--repo-name', help='subject repository name; otherwise read from its Git remote')
     p.add_argument('--video-type', default='product', help='filename category, such as pr-diff, product, walkthrough, or tutorial')
     p.add_argument('--brand', help='a pack name under assets/brands/; omit for the default look')

@@ -34,7 +34,7 @@ npm run clean_video -- capabilities
 npm run clean_video -- context <project-id>
 ```
 
-The project must be inside this repository or the configured `CLEAN_VIDEO_PROJECTS_DIR`. `CLEAN_VIDEO_URL` overrides the default editor URL for the CLI.
+The project must be inside the projects folder, `~/Cleantake-projects` or `CLEANTAKE_PROJECTS`. `CLEAN_VIDEO_URL` overrides the default editor URL for the CLI.
 
 ## What it does
 
@@ -100,8 +100,10 @@ into a PR.
 
 ## Where the videos live
 
-Each video is a folder in **`.cleantake/<video-slug>/`** in your own repository. cleantake writes a
-`.gitignore` into it that keeps what you cannot regenerate and drops what you can.
+Each video is a folder in **`~/Cleantake-projects/<repo>/<video-slug>/`**, visible in Finder and grouped by the
+repository it is about. cleantake writes nothing into your repository. Set `CLEANTAKE_PROJECTS` to use another
+folder. Each film also gets a `.gitignore` that keeps what you cannot regenerate and drops what you can, in case
+you put the projects folder under version control.
 
 | Tracked | Ignored |
 |---|---|
@@ -187,13 +189,14 @@ type, and assets without touching the workflow:
 | [`remotely`](plugin/skills/cleantake/assets/brands/remotely/README.md) | Remotely: Roobert SemiBold, neutral white or black |
 
 ```bash
-$PY scripts/brand.py --brand notion --theme light --out .cleantake/my-film
-$PY scripts/brand.py --brand-dir /path/to/my-brand --theme dark --out .cleantake/my-film
+$PY scripts/brand.py --brand notion --theme light --out ~/Cleantake-projects/my-repo/my-film
+$PY scripts/brand.py --brand-dir /path/to/my-brand --theme dark --out ~/Cleantake-projects/my-repo/my-film
 ```
 
-The first video that uses a bundled pack copies it into the repository's `.cleantake/templates/<pack>/`.
+The first video that uses a bundled pack copies it into `~/Cleantake-projects/<repo>/templates/<pack>/`, beside that
+repository's films.
 From then on CleanTake, its thumbnails, and the clean_video Brief panel all read that one copy, so edit it there.
-To make a new one, copy a pack into `.cleantake/templates/` under a new name and replace its looks, CSS, and assets.
+To make a new one, copy a pack into that `templates/` folder under a new name and replace its looks, CSS, and assets.
 A brand pack is a starting reference, not a skin applied to every frame.
 
 ## What's inside

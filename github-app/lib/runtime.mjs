@@ -7,6 +7,7 @@ export { profile } from "../profile.mjs";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const skill = join(root, "plugin/skills/cleantake");
+export const projects = process.env.CLEANTAKE_PROJECTS || join(homedir(), "Cleantake-projects");
 export const cache = join(homedir(), ".cache/cleantake/operator-runner");
 export const python = join(homedir(), ".cache/cleantake/venv/bin/python");
 export const operator = JSON.parse(await readFile(new URL("../operator.json", import.meta.url), "utf8"));

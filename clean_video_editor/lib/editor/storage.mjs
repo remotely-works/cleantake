@@ -12,6 +12,7 @@ import {
   cp,
 } from "node:fs/promises";
 import { existsSync, createReadStream, readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { fileURLToPath } from "node:url";
@@ -22,7 +23,7 @@ export const root = path.resolve(
 );
 export const registry = process.env.CLEAN_VIDEO_REGISTRY || path.join(root, ".clean-video-editor");
 export const projectsRoot =
-  process.env.CLEAN_VIDEO_PROJECTS_DIR || path.join(root, "projects");
+  process.env.CLEANTAKE_PROJECTS || path.join(os.homedir(), "Cleantake-projects");
 const editorRoot = path.join(root, "clean_video_editor");
 const editorDependencies = JSON.parse(readFileSync(path.join(editorRoot, "package.json"), "utf8")).dependencies;
 /** Return the folder of the editor's pinned npm dependency, searching the editor and its parent workspaces. */
@@ -105,11 +106,9 @@ export async function getProject(id) {
 export async function registerProject(directory, name) {
   await mkdir(directory, { recursive: true });
   directory = await realpath(directory);
-  if (
-    !inside(root, directory) &&
-    !inside(await realpath(projectsRoot), directory)
-  )
-    throw new Error("Project must be inside the configured workspace");
+  await mkdir(projectsRoot, { recursive: true });
+  if (!inside(await realpath(projectsRoot), directory))
+    throw new Error(`Project must be inside the projects folder ${projectsRoot}`);
   if (!existsSync(path.join(directory, "index.html")))
     throw new Error("Project needs index.html");
   return updateRegistry(async (all) => {

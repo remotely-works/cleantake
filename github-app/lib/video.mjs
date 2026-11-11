@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { cache, operator, python, root, run, saveJSON, skill } from "./runtime.mjs";
+import { cache, operator, projects, python, root, run, saveJSON, skill } from "./runtime.mjs";
 import { collectPR, sourceLines } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
 import { connectEditor } from "./editor.mjs";
@@ -37,7 +37,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const context = await collectPR(repository, number, expectedSha);
   context.videoRequest = request;
   const profileHash = createHash("sha256").update(JSON.stringify({ profile, request, baseSha: context.baseSha, filmVersion })).digest("hex").slice(0, 12);
-  const project = join(root, ".cleantake", `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
+  const project = join(projects, repository.split("/")[1], `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
   const receiptPath = join(project, "out/operator-video.json");
   if (await exists(receiptPath)) {
     const receipt = JSON.parse(await readFile(receiptPath, "utf8"));

@@ -4,7 +4,7 @@ A calm, document-like starting point: white page, warm near-black type, hairline
 with `--brand notion`.
 
 ```bash
-$PY "$SKILL/scripts/brand.py" --brand notion --theme light --out .cleantake/my-film
+$PY "$SKILL/scripts/brand.py" --brand notion --theme light --out "$PROJECTS/my-repo/my-film"
 ```
 
 Like every brand pack, this is a **creative reference, not a mandatory full-film skin**. White, black, mixed

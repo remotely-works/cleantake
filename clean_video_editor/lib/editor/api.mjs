@@ -72,8 +72,7 @@ export async function summaries() {
   );
 }
 export async function createProject(name) {
-  await mkdir(projectsRoot, { recursive: true });
-  const directory = path.join(projectsRoot, uid());
+  const directory = path.join(projectsRoot, "clean_video", uid());
   await mkdir(path.join(directory, "assets"), { recursive: true });
   await cp(
     path.join(pinnedDependency("gsap"), "dist/gsap.min.js"),

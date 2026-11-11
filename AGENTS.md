@@ -46,7 +46,7 @@ setup, private storage, logs, and stop commands are in [`github-app/operations.m
 For foreground development, stop the service before `npm start`. The control page checks the bridge
 connection; this app must never launch Codex, expose ChatGPT sign-in, or use local login as a fallback.
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail
-under `.cleantake/` using the core project CLI. It retains paid narration and freezes sources normally.
+under `~/Cleantake-projects/<repo>/` using the core project CLI. It retains paid narration and freezes sources normally.
 
 ## AI Bridge boundary
 
@@ -173,7 +173,9 @@ folder as `DOCS`. Read the relevant one before authoring HTML or using an unfami
 
 ## clean_video editor
 
-`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk.
+`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk. Films live in `~/Cleantake-projects/<repo>/<film>/` (`CLEANTAKE_PROJECTS` overrides it), beside each
+repository's brand kits in `<repo>/templates/`; CleanTake writes nothing into the subject repository, and the editor
+opens only projects inside that folder.
 
 CleanTake edits the shared project directory; clean_video observes valid source updates and presents chat, annotation, layer selection and version history. Do not introduce a second editable timeline or a mandatory Keep/Discard gate. Acquire the project writer lock before every mutation, retain checkpoints, and keep steering/cancel available during agent work. Editor persistence belongs under the configured project and `.clean-video-editor/`, which stay untracked.
 

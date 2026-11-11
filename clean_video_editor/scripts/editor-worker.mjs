@@ -104,7 +104,7 @@ async function agentResult(prompt, schema, sandbox, name) {
   const provider = agent();
   const files = { schema, schemaFile: meta(project, `${name}-schema.json`), resultFile: meta(project, `${name}-answer.json`) };
   await atomic(files.schemaFile, schema);
-  const mcp = name === "edit" ? { name: "clean_video", command: process.execPath, args: [new URL("./project-tools.mjs", import.meta.url).pathname, "--project", project.id, "--run", run.id], env: { CLEAN_VIDEO_REGISTRY: registry, CLEAN_VIDEO_PROJECTS_DIR: projectsRoot } } : null;
+  const mcp = name === "edit" ? { name: "clean_video", command: process.execPath, args: [new URL("./project-tools.mjs", import.meta.url).pathname, "--project", project.id, "--run", run.id], env: { CLEAN_VIDEO_REGISTRY: registry, CLEANTAKE_PROJECTS: projectsRoot } } : null;
   const label = name === "guidance" ? "Draft project guidance" : name === "choice-check" ? "Check protected choices" : run.mode === "ask" ? "Read project" : "Update video";
   const output = await command(provider.binary, provider.args({ ...files, sandbox, mcp }), prompt, label, provider.events());
   return provider.result({ ...files, output });
