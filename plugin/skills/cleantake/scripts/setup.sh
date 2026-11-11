@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the pinned Hyperframes engine and an isolated Python environment.
-# Last lines: HF=<hyperframes executable> PY=<python>.
+# Last lines: HF=<hyperframes executable> PY=<python> DOCS=<the engine's own docs>.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE="${CLEANTAKE_CACHE:-$HOME/.cache/cleantake}"
@@ -36,5 +36,5 @@ mkdir -p "$CACHE"
 [[ -x "$VENV/bin/python" ]] || python3 -m venv "$VENV"
 PY="$VENV/bin/python"
 "$PY" -c 'import sys; assert sys.version_info >= (3, 12), "Python 3.12 or newer is required; recreate the cache venv with a newer Python"'
-HF="$(node -e 'const p=require("path"); console.log(p.join(p.dirname(require.resolve("hyperframes/package.json",{paths:[process.argv[1]]})),"bin/hyperframes.mjs"))' "$ROOT")"
-printf 'HF=%s\nPY=%s\n' "$HF" "$PY"
+ENGINE="$(node -e 'console.log(require("path").dirname(require.resolve("hyperframes/package.json",{paths:[process.argv[1]]})))' "$ROOT")"
+printf 'HF=%s\nPY=%s\nDOCS=%s\n' "$ENGINE/bin/hyperframes.mjs" "$PY" "$ENGINE/dist/skills"

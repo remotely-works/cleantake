@@ -107,8 +107,8 @@ preferences; automatic choices are recorded with `--actor-kind ai`.
 
 ## Engine notes
 
-The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skills we use are in
-`references/hyperframes/`. Read the relevant one before authoring HTML or using an unfamiliar command.
+The renderer is Hyperframes (npm, Apache-2.0). Its docs ship inside the pinned package; `setup.sh` prints their
+folder as `DOCS`. Read the relevant one before authoring HTML or using an unfamiliar command.
 
 - Style a sub-composition root by **ID inside its `<template>`**. Root-class selectors are rejected, and host
   stylesheet rules do not reach imported scene roots. Use explicit classes for themed panels, never
@@ -127,10 +127,9 @@ The renderer is Hyperframes (npm, Apache-2.0). Vendored docs for the three skill
   `render` surfaces every `check` warning and writes `snapshot --review` sheets; `candidates/<c>.motion.json`
   is staged as the root's `index.motion.json`, because sidecars beside scene files are not discovered.
 - `hyperframes add` copies to the clipboard by default; always pass `--no-clipboard`.
-- When bumping `hyperframes`, refresh `skills/cleantake/references/hyperframes/` from
-  `node_modules/hyperframes/dist/skills/` (procedure in its README), then diff the docs for instructions that
-  install, sign in, upload, or send data, and add a row to `references/engine.md` § Overrides.
-- `skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
+- When bumping `hyperframes`, change it in both `plugin/skills/cleantake/package.json` and `clean_video_editor/package.json`, diff the new `dist/skills/` docs against the old ones for
+  instructions that install, sign in, upload, or send data, and add a row to `references/engine.md` § Overrides.
+- `plugin/skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
   sections. Every pack item must be a kept catalog item. `scripts/code_block.mjs` fills `code-*` blocks using the
   pinned `shiki` and `@shikijs/magic-move` in `plugin/skills/cleantake/package.json`.
 - `video_project.py gallery` (`scripts/gallery.py`, template `assets/gallery/index.html`) renders every kept item

@@ -205,7 +205,6 @@ plugin/skills/cleantake/
   SKILL.md                  the workflow
   scripts/                  setup, project CLI, copy checker, brand, narration
   references/               style, production, video types, voice, anti-patterns
-  references/hyperframes/   the three engine skills cleantake actually uses
   references/example-project/  the shape a video takes in your repo
   assets/                   template, looks, fonts, brand packs
 ```
@@ -216,7 +215,7 @@ production failure and the correction that worked, including several that passed
 ## Credits
 
 Rendered by [Hyperframes](https://github.com/heygen-com/hyperframes), Apache-2.0, whose documentation skills
-are vendored under `references/hyperframes/`. An earlier version of this workflow used
+ship inside the pinned package and are read from there. An earlier version of this workflow used
 [onetake](https://github.com/feitangyuan/onetake), which is no longer a dependency.
 
 cleantake's own files are MIT. Inter and Geist Mono are SIL OFL 1.1. Remotely's brand assets and Roobert are

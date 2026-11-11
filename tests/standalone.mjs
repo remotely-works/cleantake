@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,7 @@ const env = { ...process.env, CLEAN_VIDEO_URL: "http://127.0.0.1:9", DO_NOT_TRAC
 const setup = execFileSync("bash", [path.join(skill, "scripts/setup.sh")], { encoding: "utf8", env });
 const python = setup.match(/^PY=(.+)$/m)[1];
 assert(realpathSync(setup.match(/^HF=(.+)$/m)[1]).startsWith(realpathSync(skill)), "the engine must come from the copied plugin, not the repository");
+assert(existsSync(path.join(setup.match(/^DOCS=(.+)$/m)[1], "hyperframes/references/review.md")), "setup must print the engine docs the skill reads");
 const project = path.join(home, ".cleantake/standalone");
 
 function cleantake(...args) {

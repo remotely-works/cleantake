@@ -1,11 +1,8 @@
 # Post-render thumbnails
 
 A thumbnail is the still image that invites someone to play a completed film. It is not the opening scene.
-Make one for every rendered candidate, after watching that candidate. This is a required agent step, not a
-manual task for the user. Do not ask the user to choose a frame or run the thumbnail command.
-Resolve the thumbnail-only brand and prepare its assets using `thumbnail-brands.md` before composing it.
-Explicit choices win; otherwise Hindsight takes precedence over the Remotely organization match, with a
-generic fallback. Notion is an explicit reference choice, not the generic default.
+Make one for every rendered candidate, after watching that candidate. This is your step, not the user's:
+never ask them to choose a frame or run the command. Resolve its brand with `thumbnail-brands.md` first.
 
 ## Creative pass
 
@@ -16,15 +13,17 @@ generic fallback. Notion is an explicit reference choice, not the generic defaul
 3. Compose a still in `thumbnails/<candidate>/index.html`. Keep new assets under that candidate's directory.
    Use shipped local fonts. Give the root the film's aspect ratio, a one-second duration, and `data-no-timeline`.
    All content must be complete at time zero. Do not add motion, audio, remote assets, or a template wrapper.
-4. Run the thumbnail command below. It freezes the authored source and captures it with Hyperframes, then
+4. Preview it before it freezes: `"$HF" snapshot "$PROJECT/thumbnails/<c>" --at 0.5 --no-end --output "$PROJECT/out/thumbnail-preview"`.
+   Fix the layout there; after the next step, any change needs a new batch.
+5. Run the thumbnail command below. It freezes the authored source and captures it with Hyperframes, then
    exports a full-size JPG beside the candidate MP4. It rejects wrong aspect ratios and nearly uniform images.
-5. Inspect the JPG at full size and at about 320 pixels wide. Check the hook, copy, contrast, crop, and factual
+6. Inspect the JPG at full size and at about 320 pixels wide. Check the hook, copy, contrast, crop, and factual
    accuracy. Use the copy checker for every visible string. Technical checks do not prove creative quality.
    If it needs revision, keep the presented batch unchanged and seal a new batch.
 
 Every thumbnail needs a large, visible title. One strong payoff beats a collage of every feature. Design it
-after reviewing the film, then finalise the matching three-second title/index opening with the same title,
-visual assets, and brand direction. See `opening.md`. If that changes the working composition,
+after reviewing the film, then finalise the matching three-second opening with the same title and visual
+assets (`opening.md`). If that changes the working composition,
 seal a new batch and render it before presentation. Budget the opening inside the requested total length.
 The first-frame packager remains a fallback; it does not create or hold the opening for three seconds.
 

@@ -11,7 +11,7 @@ Use verified logo assets and licensed fonts accurately. Layout, background, medi
 /cleantake default-auto --brand remotely dark teaser no voice
 ```
 
-Brand and theme are separate starting preferences. Light/dark selects starter tokens, not a restriction on every scene. See `../references/production.md` for technical checks and creative guidance.
+Brand and theme are separate starting preferences. Light/dark selects starter tokens, not a restriction on every scene. See `../../../references/style.md` for creative guidance and `../../../references/taste.md` for the review checks.
 
 ```bash
 # PY is returned by scripts/setup.sh.

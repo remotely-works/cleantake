@@ -1,7 +1,7 @@
 # Building a move
 
 How to decide and build one animation in a film. The engine's measured defaults for eases, titles, cuts,
-holds, and transitions are in `hyperframes/hyperframes/references/motion.md`; read it before authoring
+holds, and transitions are in `$DOCS/hyperframes/references/motion.md`; read it before authoring
 motion. This file covers the decisions that come first. Several moves in one beat are `choreography.md`.
 
 A viewer watches a film once, at full speed, without controlling it. Motion is the main way to direct their
@@ -33,7 +33,7 @@ move while they are read.
 - Search the curated catalog for the move first: `$PY "$SKILL/scripts/video_project.py" catalog --query "<move>"`. A block that fits beats a
   hand-written tween.
 - Otherwise write one GSAP tween on the scene's paused, registered timeline. One move is one tween.
-- Other runtimes are allowed only as `hyperframes/hyperframes/references/runtimes.md` describes. Never use CSS
+- Other runtimes are allowed only as `$DOCS/hyperframes/references/runtimes.md` describes. Never use CSS
   transitions, clocks, or `requestAnimationFrame`; they do not seek, so preview and render disagree.
 
 ## 3 · Properties

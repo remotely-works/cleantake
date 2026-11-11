@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""tts_elevenlabs.py — ElevenLabs narration in the layout onetake's vo_tools.py reads.
+"""tts_elevenlabs.py — ElevenLabs narration for a cleantake film, one WAV per script line.
 
-One line of lines.txt = one VO line → <out>/t<i>.wav (48 kHz mono, edge silence trimmed), plus a joined
-<out>/<voice>.m4a to listen to. After this, onetake's `vo_tools.py words / plan / subs` run on <out> unchanged.
+One line of lines.txt = one spoken line → <out>/t<i>.wav (48 kHz mono, edge silence trimmed), plus a joined
+.m4a to listen to. In a project, lines.txt and <out> are both $PROJECT/audio/<candidate>/ (references/voice.md).
 
   export ELEVENLABS_API_KEY=...                                    # the user's own key; never written anywhere
   $PY tts_elevenlabs.py auditions                                  # the shared library: what you can play right now
   $PY tts_elevenlabs.py auditions --voice Caleb                    # its path; generates only if absent
   $PY tts_elevenlabs.py voices                                     # curated voices: name · id · styles
   $PY tts_elevenlabs.py voices --account                           # the account's voices: name · id · labels
-  $PY tts_elevenlabs.py tts vo/lines.txt --voice Rachel --out vo/rachel --sample     # audition: one joined m4a
-  $PY tts_elevenlabs.py tts vo/lines.txt --voice Rachel --out vo/rachel              # every line
-  $PY tts_elevenlabs.py tts vo/lines.txt --voice <id> --lines 2,4 --out vo/rachel    # redo some lines
+  $PY tts_elevenlabs.py tts "$A/lines.txt" --voice Darian --lines 1,3 --sample --out "$PROJECT/out/samples/darian"
+  $PY tts_elevenlabs.py tts "$A/lines.txt" --voice Darian --out "$A"                 # every line
+  $PY tts_elevenlabs.py tts "$A/lines.txt" --voice Darian --lines 2,4 --out "$A"     # redo some lines
 
 Auditions are cached in ~/.cache/cleantake/auditions (or $CLEANTAKE_CACHE), shared by every project on this
 machine. Check there before paying to re-audition a voice you have already heard.
