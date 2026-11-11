@@ -4,7 +4,7 @@
   "type": "module",
   "workspaces": [
     "clean_video_editor",
-    "skills/cleantake"
+    "plugin/skills/cleantake"
   ],
   "scripts": {
     "dev": "npm --workspace clean-video-editor run dev",
@@ -14,7 +14,7 @@
     "test:ui": "node clean_video_editor/scripts/run-tests.mjs",
     "test:agent": "node clean_video_editor/scripts/run-tests.mjs --agent=codex",
     "test:standalone": "node tests/standalone.mjs",
-    "clean_video": "node skills/cleantake/scripts/clean-video.mjs"
+    "clean_video": "node plugin/skills/cleantake/scripts/clean-video.mjs"
   },
   "overrides": {
     "hyperframes": "0.9.23",

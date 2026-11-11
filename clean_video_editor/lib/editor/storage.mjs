@@ -27,8 +27,8 @@ export const engine = existsSync(
   path.join(root, "node_modules/.bin/hyperframes"),
 )
   ? path.join(root, "node_modules/.bin/hyperframes")
-  : path.join(root, "skills/cleantake/node_modules/.bin/hyperframes");
-export const skill = path.join(root, "skills/cleantake");
+  : path.join(root, "plugin/skills/cleantake/node_modules/.bin/hyperframes");
+export const skill = path.join(root, "plugin/skills/cleantake");
 /** Return the folder of the skill's pinned npm dependency, searching the skill and its parent workspaces. */
 export function pinnedDependency(name) {
   const expected = JSON.parse(readFileSync(path.join(skill, "package.json"), "utf8")).dependencies[name];

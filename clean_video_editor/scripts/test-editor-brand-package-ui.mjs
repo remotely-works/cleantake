@@ -17,7 +17,7 @@ const directory = path.join(temporary, name);
 await mkdir(path.join(directory, "assets/fonts"), { recursive: true });
 await writeFile(path.join(directory, "BRAND.md"), "# Studio\n\nUse the supplied logo and Roobert typeface. Keep the treatment quiet.");
 await writeFile(path.join(directory, "assets/logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40"><rect width="100" height="40" fill="purple"/></svg>');
-await cp("skills/cleantake/assets/brands/remotely/assets/fonts/Roobert-SemiBold.otf", path.join(directory, "assets/fonts/Display.otf"));
+await cp("plugin/skills/cleantake/assets/brands/remotely/assets/fonts/Roobert-SemiBold.otf", path.join(directory, "assets/fonts/Display.otf"));
 const original = await readFile(path.join(project.directory, "index.html"));
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {

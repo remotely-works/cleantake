@@ -28,7 +28,7 @@ The editor has no authentication and listens on 127.0.0.1 only. Share-link contr
 
 Every source and guidance change takes the project writer lock, validates, and records a checkpoint. Subtitle visibility and presets, exact text replacement, audio gain and fades, and clip moves and trims use one deterministic executor shared by the UI and Clippy's project tools. Each operation verifies its result and supports undo and redo. Retryable failures roll back before each of at most three attempts; after that Clippy receives the request and the attempt diagnostics. Stale or ambiguous targets, invalid input, cancellation and protected choices stop immediately.
 
-One source description feeds the player, timeline, references and diffs. Each open editor polls a small status endpoint; that poll also records source edits made outside the editor and recovers interrupted runs, so only open projects are watched. Clients fetch full state only when the revision changes. Agents and scripts use `/api/editor` through `skills/cleantake/scripts/clean-video.mjs`.
+One source description feeds the player, timeline, references and diffs. Each open editor polls a small status endpoint; that poll also records source edits made outside the editor and recovers interrupted runs, so only open projects are watched. Clients fetch full state only when the revision changes. Agents and scripts use `/api/editor` through `plugin/skills/cleantake/scripts/clean-video.mjs`.
 
 ## Verification
 
