@@ -1,8 +1,9 @@
 # Video projects
 
 The contracts behind the commands in `SKILL.md`: what each one records and what it refuses. A video lives in
-`.cleantake/<video-slug>/` in the subject repository; its layout and what its `.gitignore` keeps are in
-`example-project/README.md`. HTML is the only timing source, and one engine install beside the skill serves every project.
+`$PROJECTS/<repo>/<video-slug>/` (the folder chosen at setup, `~/Cleantake-projects` by default); its layout and what its `.gitignore` keeps are in
+`example-project/README.md`. HTML is the only
+timing source, and one engine install beside the skill serves every project.
 
 ## Output mode
 

@@ -126,9 +126,13 @@ The strongest beat in a change video: the viewer sees the line, then sees what i
   `inline-highlight`, `dynamic-grid`, `confetti`, `success-check`, `vignette`, `grain-overlay`, `filmed-screen`,
   `parallax-zoom`, `motion-blur`. `number-wheel`'s documented tween animates `y` and fails lint
   (`gsap_css_transform_conflict`); tween `transform` instead.
-- Components read their own variables, not `brand.css`'s: `--bg`, `--surface`, `--border`, `--muted`, `--brand`,
-  `--accent` and `--font-mono`. Set them on the host from the film's tokens (`--font-mono: var(--mono)`). Unset,
-  `code-terminal-run` falls back to a system mono that the renderer replaced with a proportional face.
+- Components read their own variables (`--bg`, `--fg`, `--surface`, `--border`, `--muted`, `--brand`,
+  `--accent-2`, `--font-display`, `--font-body`, `--font-mono`). `brand.css` sets them from the film's look, so
+  components follow the brand; override one on a host to restyle a single block.
+- A block stops at its own length, whatever its host's `data-duration` says: `code-terminal-run` vanishes at 5 s
+  in an 8 s slot. After installing, set its length to the slot:
+  `$PY "$SKILL/scripts/video_project.py" fit "$PROJECT/compositions/components/<name>.html" --duration <slot>`.
+  Code blocks take `--duration` in `code_block.mjs` instead (`code-vocabulary.md`).
 - `add` calls `code-terminal-run` a paste-in, but it is a mountable `<template>` sub-composition: mount it like a block.
 - Many blocks ship white type for a dark ground (`cta-lockup`, `headline-slam`, `kinetic-type-swap`, the lower
   thirds). On a light film, give them a dark plate or restyle them.

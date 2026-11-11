@@ -7,7 +7,9 @@ license: MIT for cleantake's own files. Hyperframes is Apache-2.0. Brand and fon
 # cleantake
 
 Input: a repository and a request. Output: one or four playable films with matching thumbnails in
-`.cleantake/<video-slug>/`, with the decision that chose between them.
+`$PROJECTS/<repo>/<video-slug>/`, with the decision that chose between them. `$PROJECTS` is the films folder the
+user chose at setup, `~/Cleantake-projects` by default: outside the repository and visible in Finder. cleantake
+writes nothing into the subject repository.
 
 cleantake owns creative direction, evidence, casting, and review. Hyperframes owns timing, seeking, nested
 playback, audio mixing, capture, and encoding. § Docs by step, at the end, names what to read at each step.
@@ -35,7 +37,8 @@ Check for it once per session with `node "$SKILL/scripts/clean-video.mjs" capabi
 `apiVersion` other than 1 (see `CONTRACT.md` at the plugin root), means you present and revise without it. When it is running, edits made there land in the same working
 source; seal them as the next batch like any other edit. Before a revision, read the human's editor comments with
 `node "$SKILL/scripts/clean-video.mjs" context <project-id>` and treat them as feedback. Do not start, install or
-configure the editor yourself.
+configure the editor as your review tool. When the editor is itself the subject of the film, running it to capture
+real screens is evidence like any other product.
 
 ## 0 · Start from project state
 
@@ -43,7 +46,7 @@ Apply the **first** matching row. Do not evaluate lower rows.
 
 | State | Action |
 |---|---|
-| No `.cleantake/` project for this request | Fresh creation. Run every step below. |
+| No project for this request in `$PROJECTS/<repo>/` | Fresh creation. Run every step below. |
 | A project exists and `project.json` has a `selection` | An **edit of the chosen film**. Keep that parent and its locks. One focused revision. Go to § 5. |
 | A project exists, has batches, no selection | **Resume.** Re-present the latest complete review. If thumbnails are pending, finish § 5 without re-encoding completed films. |
 | A project exists with no batches | The brief and concepts survived an interruption. Continue from § 4. |
@@ -85,8 +88,20 @@ draft. In both modes, ask before choosing music or making the final export.
 
 ```bash
 SKILL="${CLAUDE_PLUGIN_ROOT}/skills/cleantake"   # or this skill's directory
-bash "$SKILL/scripts/setup.sh"                   # prints HF, PY and DOCS
+bash "$SKILL/scripts/setup.sh"                   # prints HF, PY, DOCS, PROJECTS and PROJECTS_SOURCE
 ```
+
+`PROJECTS` is where films go. `PROJECTS_SOURCE=default` means the user has not chosen a folder yet: ask once,
+offering `~/Cleantake-projects` (recommended: always writable, no macOS permission prompt, never offloaded by
+iCloud) or a folder they name, then save the answer, which every later session and the editor reuse:
+
+```bash
+bash "$SKILL/scripts/setup.sh" --projects "<folder>"
+```
+
+Pass on any warning it prints (a temporary folder is emptied by macOS; Documents and Desktop ask for permission
+and may be offloaded by iCloud). In `default-auto`, do not ask: use the default and say in the report where the
+film is and how to choose another folder. With `saved` or `env`, never ask. A new folder does not move existing films.
 
 Node 22+, Python 3.12+, FFmpeg and ffprobe. The engine and GSAP are pinned by `package-lock.json`; never
 fetch an unpinned engine. One install serves every video project.
@@ -125,7 +140,7 @@ between stages, then show the video and thumbnail for approval.
 | Length | 60 seconds total, including opening and closing |
 | Frame | Landscape, 16:9, 1920×1080 |
 | Theme | Light |
-| Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `.cleantake/templates/` or the owner's organization is not confirmation |
+| Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `$PROJECTS/<repo>/templates/`, the owner's organization, or a passing mention of a brand's colours or fonts is not confirmation. The thumbnail brand is resolved separately (`references/thumbnail-brands.md`), so a branded cover over a plain film is expected |
 | Language | English |
 | Narration | ElevenLabs, one speaker, Darian (`gOupLcAkjEnguROwi4oS`) |
 | Voice direction | Calm, conversational technical explanations |
@@ -143,10 +158,9 @@ in `default-auto`, pass no casting flags to `init`, because those record user lo
 
 ## 3 · Evidence
 
-Read the README, the domain docs, and the real entry points. For a video about a change, compare against the
-base branch (`git merge-base HEAD main`, or the PR's base): the working tree and `git diff`, including untracked
-files. A staged-only or committed-only diff is incomplete, and the "before" is the base, not an earlier commit
-on the same branch.
+Read the README, the domain docs, and the real entry points. For a video about a change, the "before" is what
+the change replaces (for a PR, its base), not an earlier commit on the same branch. Read the whole change,
+including uncommitted and untracked files: a staged-only or committed-only diff is incomplete.
 Run the product when it helps and capture real commands and screens into the project. Never read `.env` as
 evidence.
 
@@ -165,15 +179,16 @@ Write a short brief: subject, audience, before-state, three concrete benefits wi
 the call to action with its exact command or URL and where it came from (`references/cta.md`), brand/theme/type/language/length/frame, locks, cast policy, music approval, font fallbacks.
 
 ```bash
-PROJECT=.cleantake/<video-slug>
-$PY "$SKILL/scripts/video_project.py" init "$PROJECT" --brief "<brief>"
-# --brand <pack: the repo copy in .cleantake/templates/ wins; a bundled one is copied there on first use>
+PROJECT="$PROJECTS/$(basename "$(git rev-parse --show-toplevel)")/<video-slug>"
+$PY "$SKILL/scripts/video_project.py" init "$PROJECT" --brief "<brief>"   # run from the subject repository
+# --brand <pack: the copy in $PROJECTS/<repo>/templates/ wins; a bundled one is copied there on first use>
 # or --brand-dir <path>, --theme light|dark, --mode lucky,
 # --speaker-count 2 --voice-direction conversational --voices locked.json, --font-dir <licensed fonts>
 ```
 
-Every video lives in `.cleantake/<video-slug>/`. `init` writes a `.gitignore` that keeps source, decisions,
-and paid audio while dropping renders and derived files. Layout and rationale:
+`init` records the subject repository (`--repo`, default the current folder) in `project.json`, so evidence
+and file names still point at it. It also writes a `.gitignore` that keeps source, decisions, and paid audio
+and drops renders, for anyone who puts the projects folder under version control. Layout and rationale:
 `references/example-project/README.md`. The starter is wiring only, never a finished concept.
 
 ## 4 · Concepts
@@ -217,6 +232,16 @@ match host, inner composition, and timeline IDs. Use the engine as `references/e
 (`video_project.py catalog`, `references/catalog.json`) before hand-written motion, `capture` for real screens, word times from `transcribe`, and motion intent in
 `candidates/<c>.motion.json`. Follow `references/opening.md` for the 3s title/index and the visible left-to-right progress bar.
 Ship fonts, licences, GSAP, speech, and approved music. HTML timing stays authoritative; no competing JSON timeline.
+
+Look before you seal. `preview` stages the working candidate exactly as `render` will, runs `check`, and writes
+frames to `out/preview/<c>/` without sealing; a full render takes minutes, a preview seconds:
+
+```bash
+$PY "$SKILL/scripts/video_project.py" preview "$PROJECT" --candidate a            # the review set: scenes, seams, phone
+$PY "$SKILL/scripts/video_project.py" preview "$PROJECT" --candidate a --at 2.5,14  # only these instants
+```
+
+Fix what the frames and warnings show, then seal once:
 
 ```bash
 BATCH=$($PY "$SKILL/scripts/video_project.py" seal "$PROJECT" \
@@ -313,5 +338,5 @@ Read a doc when its step starts, not all at once. `$DOCS` is the engine's own do
 | 5 · Thumbnail | `references/thumbnails.md`, `references/thumbnail-brands.md` |
 | 6 · Decide, revise, deliver | `references/video-projects.md` (decisions, music approval, scene-only edits, final) |
 
-`assets/brands/` holds the `hindsight`, `notion` and `remotely` packs; `assets/template.html` is the wiring starter,
-not a finished film.
+`assets/brands/` holds the `hindsight`, `notion` and `remotely` packs; `assets/starter/` is the wiring starter
+`init` copies (a root with the progress bar and two scenes mounted from `compositions/`), not a finished film.

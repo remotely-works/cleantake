@@ -8,10 +8,19 @@ $PROJECT/audio/<c>/lines.txt       the spoken script, one breath per line; `#` l
 $PROJECT/audio/<c>/subs.txt        the same lines in their real spelling, for captions (only when they differ)
 $PROJECT/audio/<c>/speakers.json   roles and voices, only with several speakers
 $PROJECT/audio/<c>/t1.wav … tN.wav one 48 kHz mono WAV per line
+$PROJECT/audio/<c>/raw/t1.mp3 …      the paid ElevenLabs audio, kept; `rebuild` remakes the WAVs from it
 ```
 
-Place each WAV as a timed Hyperframes audio clip with a stable ID and `data-audio-group="voiceover"`, and
-author captions against the spoken words. The engine owns playback and mixing. `$PY` and `$HF` come from
+Place each WAV as a timed Hyperframes audio clip with a stable ID, `data-audio-group="voiceover"`, and a
+`data-duration` equal to the WAV's length (`tts` and `rebuild` print each one). Without it the engine runs the
+clip to the end of the film, and `check` warns `duplicate_audio_track` for every overlap:
+
+```html
+<audio id="vo-t1" class="clip" src="../audio/a/t1.wav" data-start="0.4" data-duration="2.31"
+       data-track-index="20" data-volume="1" data-audio-group="voiceover"></audio>
+```
+
+Author captions against the spoken words. The engine owns playback and mixing. `$PY` and `$HF` come from
 `setup.sh`. Commands below run from the subject repository with `T=$SKILL/scripts/tts_elevenlabs.py` and
 `A=$PROJECT/audio/a`.
 
@@ -50,7 +59,8 @@ voice to check it; `--refresh` is for a voice that really changed. If the voice 
 ask which voice to use (§ Other voices).
 
 **2. Sample, then generate.** Try two lines first, then the whole script. Samples go under `out/`, which is
-never sealed:
+never sealed. Skip the sample when the voice is already settled and its audition is in the library, as with the
+default in `default-auto`: a sample bills those lines twice.
 
 ```bash
 $PY "$T" tts "$A/lines.txt" --voice Darian --lines 1,3 --sample --out "$PROJECT/out/samples/darian"
@@ -58,8 +68,9 @@ $PY "$T" tts "$A/lines.txt" --voice Darian --out "$A"
 $PY "$T" tts "$A/lines.txt" --voice Darian --lines 2,4 --out "$A"     # redo some lines, numbers kept
 ```
 
-A 60 s script costs about 900 characters per full pass, so redo single lines with `--lines`. Each run also writes
-a joined `.m4a` to listen to.
+A 60 s script costs about 900 characters per full pass, so redo single lines with `--lines`. Each run keeps the
+provider MP3s in `$A/raw/` and writes a joined `.m4a` to listen to. Only `raw/` is tracked: after a clone,
+`$PY "$T" rebuild "$A"` remakes the WAVs for free.
 
 - Models (`--model`): `eleven_v4`, the default and most expressive; `eleven_v4_turbo`, faster and slightly
   flatter; `eleven_multilingual_v2`, steady and older.
@@ -111,7 +122,8 @@ The most authentic option: the user explaining their own work.
 
 - Give them `lines.txt` and ask for one file per line (`t1.m4a`, `t2.m4a`, …), recorded in a quiet room with
   the phone about 20 cm away.
-- Convert each to `$A/tN.wav` and trim the edge silence:
+- Keep their files in `$A/raw/`, which is tracked; the WAVs are not. Convert each to `$A/tN.wav` and trim
+  the edge silence:
   `ffmpeg -i tN.m4a -ac 1 -ar 48000 -af silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse "$A/tN.wav"`.
 - For one long take, transcribe it (below), cut at the pauses into one WAV per line, and check each cut's first
   and last word.
@@ -122,8 +134,10 @@ The most authentic option: the user explaining their own work.
 Get each line's word times from the engine, so each lead lands on its word (`choreography.md`):
 
 ```bash
-DO_NOT_TRACK=1 "$HF" transcribe "$A/t1.wav" --json --model small.en --dir "$PROJECT/out/words/t1"
-DO_NOT_TRACK=1 "$HF" transcribe "$A/t1.wav" --json --model small --language es --dir "$PROJECT/out/words/t1"
+for w in "$A"/t*.wav; do
+  DO_NOT_TRACK=1 "$HF" transcribe "$w" --json --model small.en --dir "$PROJECT/out/words/$(basename "$w" .wav)"
+done
+# Spanish: --model small --language es
 ```
 
 Each run writes `transcript.json` into `--dir`; the first downloads the Whisper model. Never pass

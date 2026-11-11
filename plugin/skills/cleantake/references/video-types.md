@@ -53,8 +53,7 @@ is a lie the viewer can usually feel.
 **Diff**, for work with no surface: the function that changed, the query that got an index, the config that
 fixed the outage. Show the actual lines. A backend change told only in prose is a slide deck with motion.
 
-The before is the base branch (`git merge-base HEAD main`, or the PR's base), not an earlier commit on the
-same branch. Never show something as removed that the base never had.
+The before is what the change replaces (for a PR, its base), not an earlier commit on the same branch. Never show something as removed that the base never had.
 
 Arc, at 30 s and at 60 s:
 

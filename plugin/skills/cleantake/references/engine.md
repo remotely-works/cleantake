@@ -18,8 +18,8 @@ and apply § Overrides below wherever they conflict with cleantake.
 
 **Paths.** In `candidates/<c>.html`, write paths relative to `candidates/` (`../compositions/s1.html`,
 `../styles/brand.css`); `render` rebases them when it stages the candidate as the root. Inside scene files under
-`compositions/`, write paths from the project root (`assets/…`, `media/…`). Check and render always use the same
-staged root, so never render a candidate file directly.
+`compositions/`, write paths from the project root (`assets/…`, `media/…`). `preview`, check and render all use
+the same staged root, so never render or snapshot a candidate file directly.
 
 ## By step
 
@@ -35,6 +35,7 @@ staged root, so never render a candidate file directly.
 | Author | `candidates/<c>.motion.json` | Motion intent that `check` asserts on the seeked timeline (below) |
 | Author | `data-motion-blur="on"` | Fast 2D moves, when the concept calls for a filmic smear |
 | Author | `media-treatment` | Grades, grain, and blur on footage, never CSS filters |
+| Author | `video_project.py preview --candidate <c>` (wraps `check` and `snapshot`) | Frames and warnings for the working source before sealing; a render takes minutes |
 | Check | `check --json` (run by `render`) | Contract errors and craft warnings: `line_unread`, `dead_stretch`, `text_below_floor`, `first_frame_empty`, contrast, motion |
 | Review | `snapshot --review` (run by `render`) | The beat sheet, seam strips, and phone sheet in `out/reviews/<batch>/<c>/` |
 | Review | `snapshot --range <a>,<b> --frames 8`, `keyframes --shot` | One move frame by frame, or its real path |

@@ -5,12 +5,15 @@ calls below and nothing else. CleanTake never requires any of them.
 
 ## Project folder
 
-A film is one folder, `.cleantake/<film>/` in the subject repository. CleanTake owns its layout:
+A film lives in `<projects>/<repo>/<film>/`, where `<projects>` is `CLEANTAKE_PROJECTS`, else `projects` in
+`${XDG_CONFIG_HOME:-~/.config}/cleantake/config.json` (written by `setup.sh --projects`), else `~/Cleantake-projects`,
+and `<repo>` names the subject repository. `project.json` § `subject` records that repository's path and remote.
+Cleantake writes nothing into the subject repository. It owns the film's layout:
 
 | Path | Meaning | Other tools may |
 |---|---|---|
 | `index.html`, `candidates/`, `compositions/`, `styles/`, `assets/`, `audio/`, `captions/` | the working source; HTML timing is authoritative | read and edit, under their own lock |
-| `project.json` | brief, batches, selection | read |
+| `project.json` | brief, subject repository, batches, selection | read |
 | `history/` | sealed batches, objects and decisions; immutable | read |
 | `out/` | renders, review sheets, review pages (`out/reviews/<batch>.html`) | read |
 | `thumbnails/` | thumbnail sources | read |
@@ -20,8 +23,8 @@ are ordinary working-source changes; CleanTake seals them into the next batch.
 
 ## Brand and brief library
 
-`.cleantake/templates/<name>/` in the subject repository holds its reusable brand kits and brief templates,
-shared by every film there.
+`<projects>/<repo>/templates/<name>/` holds that repository's reusable brand kits and brief templates, shared by
+every film about it.
 
 - `template.json`: `{ "schema": 2, "id": "<16 hex>", "kind": "brand" | "brief", "name": "...", "entry": "<file>" }`
 - the entry file (`BRAND.md`, `BRIEF.md` or `README.md`) holds the guidance text.
