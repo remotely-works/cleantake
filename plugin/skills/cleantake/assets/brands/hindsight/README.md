@@ -3,7 +3,7 @@
 The product's own look, not a palette with a logo on it. Select it with `--brand hindsight`.
 
 ```bash
-$PY "$SKILL/scripts/brand.py" --brand hindsight --theme light --out .cleantake/my-film
+$PY "$SKILL/scripts/brand.py" --brand hindsight --theme light --out "$PROJECTS/my-repo/my-film"
 ```
 
 Open **`house-style.html`** after that to see every component against the real sky, in both themes. Build

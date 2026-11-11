@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the pinned Hyperframes engine and an isolated Python environment.
-# Last lines: HF=<hyperframes executable> PY=<python> DOCS=<the engine's own docs>.
+# Last lines: HF=<hyperframes executable> PY=<python> DOCS=<the engine's own docs> PROJECTS=<the films folder>.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE="${CLEANTAKE_CACHE:-$HOME/.cache/cleantake}"
@@ -37,4 +37,6 @@ mkdir -p "$CACHE"
 PY="$VENV/bin/python"
 "$PY" -c 'import sys; assert sys.version_info >= (3, 12), "Python 3.12 or newer is required; recreate the cache venv with a newer Python"'
 ENGINE="$(node -e 'console.log(require("path").dirname(require.resolve("hyperframes/package.json",{paths:[process.argv[1]]})))' "$ROOT")"
-printf 'HF=%s\nPY=%s\nDOCS=%s\n' "$ENGINE/bin/hyperframes.mjs" "$PY" "$ENGINE/dist/skills"
+PROJECTS="${CLEANTAKE_PROJECTS:-$HOME/Cleantake-projects}"
+mkdir -p "$PROJECTS"
+printf 'HF=%s\nPY=%s\nDOCS=%s\nPROJECTS=%s\n' "$ENGINE/bin/hyperframes.mjs" "$PY" "$ENGINE/dist/skills" "$PROJECTS"
