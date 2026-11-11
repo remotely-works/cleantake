@@ -8,6 +8,7 @@ $PROJECT/audio/<c>/lines.txt       the spoken script, one breath per line; `#` l
 $PROJECT/audio/<c>/subs.txt        the same lines in their real spelling, for captions (only when they differ)
 $PROJECT/audio/<c>/speakers.json   roles and voices, only with several speakers
 $PROJECT/audio/<c>/t1.wav … tN.wav one 48 kHz mono WAV per line
+$PROJECT/audio/<c>/raw/t1.mp3 …      the paid ElevenLabs audio, kept; `rebuild` remakes the WAVs from it
 ```
 
 Place each WAV as a timed Hyperframes audio clip with a stable ID and `data-audio-group="voiceover"`, and
@@ -58,8 +59,9 @@ $PY "$T" tts "$A/lines.txt" --voice Darian --out "$A"
 $PY "$T" tts "$A/lines.txt" --voice Darian --lines 2,4 --out "$A"     # redo some lines, numbers kept
 ```
 
-A 60 s script costs about 900 characters per full pass, so redo single lines with `--lines`. Each run also writes
-a joined `.m4a` to listen to.
+A 60 s script costs about 900 characters per full pass, so redo single lines with `--lines`. Each run keeps the
+provider MP3s in `$A/raw/` and writes a joined `.m4a` to listen to. Only `raw/` is tracked: after a clone,
+`$PY "$T" rebuild "$A"` remakes the WAVs for free.
 
 - Models (`--model`): `eleven_v4`, the default and most expressive; `eleven_v4_turbo`, faster and slightly
   flatter; `eleven_multilingual_v2`, steady and older.
@@ -111,7 +113,8 @@ The most authentic option: the user explaining their own work.
 
 - Give them `lines.txt` and ask for one file per line (`t1.m4a`, `t2.m4a`, …), recorded in a quiet room with
   the phone about 20 cm away.
-- Convert each to `$A/tN.wav` and trim the edge silence:
+- Keep their files in `$A/raw/`, which is tracked; the WAVs are not. Convert each to `$A/tN.wav` and trim
+  the edge silence:
   `ffmpeg -i tN.m4a -ac 1 -ar 48000 -af silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse "$A/tN.wav"`.
 - For one long take, transcribe it (below), cut at the pauses into one WAV per line, and check each cut's first
   and last word.

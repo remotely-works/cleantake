@@ -31,6 +31,12 @@ function cleantake(...args) {
 }
 
 try {
+  const narration = path.join(home, "narration");
+  await mkdir(path.join(narration, "raw"), { recursive: true });
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "libmp3lame", path.join(narration, "raw/t1.mp3")]);
+  execFileSync(python, [path.join(skill, "scripts/tts_elevenlabs.py"), "rebuild", narration], { env, stdio: "pipe" });
+  assert(existsSync(path.join(narration, "t1.wav")), "setup must install what the narration tools import");
+
   cleantake("init", project, "--brief", "Standalone check", "--mode", "lucky");
   const concepts = path.join(home, "concepts.json");
   await writeFile(concepts, JSON.stringify({ a: {
