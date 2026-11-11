@@ -36,7 +36,8 @@ Check for it once per session with `node "$SKILL/scripts/clean-video.mjs" capabi
 `apiVersion` other than 1 (see `CONTRACT.md` at the plugin root), means you present and revise without it. When it is running, edits made there land in the same working
 source; seal them as the next batch like any other edit. Before a revision, read the human's editor comments with
 `node "$SKILL/scripts/clean-video.mjs" context <project-id>` and treat them as feedback. Do not start, install or
-configure the editor yourself.
+configure the editor as your review tool. When the editor is itself the subject of the film, running it to capture
+real screens is evidence like any other product.
 
 ## 0 · Start from project state
 
@@ -126,7 +127,7 @@ between stages, then show the video and thumbnail for approval.
 | Length | 60 seconds total, including opening and closing |
 | Frame | Landscape, 16:9, 1920×1080 |
 | Theme | Light |
-| Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `$PROJECTS/<repo>/templates/` or the owner's organization is not confirmation |
+| Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `$PROJECTS/<repo>/templates/`, the owner's organization, or a passing mention of a brand's colours or fonts is not confirmation. The thumbnail brand is resolved separately (`references/thumbnail-brands.md`), so a branded cover over a plain film is expected |
 | Language | English |
 | Narration | ElevenLabs, one speaker, Darian (`gOupLcAkjEnguROwi4oS`) |
 | Voice direction | Calm, conversational technical explanations |
@@ -144,10 +145,9 @@ in `default-auto`, pass no casting flags to `init`, because those record user lo
 
 ## 3 · Evidence
 
-Read the README, the domain docs, and the real entry points. For a video about a change, compare against the
-base branch (`git merge-base HEAD main`, or the PR's base): the working tree and `git diff`, including untracked
-files. A staged-only or committed-only diff is incomplete, and the "before" is the base, not an earlier commit
-on the same branch.
+Read the README, the domain docs, and the real entry points. For a video about a change, the "before" is what
+the change replaces (for a PR, its base), not an earlier commit on the same branch. Read the whole change,
+including uncommitted and untracked files: a staged-only or committed-only diff is incomplete.
 Run the product when it helps and capture real commands and screens into the project. Never read `.env` as
 evidence.
 

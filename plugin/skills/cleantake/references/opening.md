@@ -10,7 +10,9 @@ Do not simulate it by covering an encoded MP4 with an image for several seconds.
   The title is complete and readable from frame zero. Let the index settle quickly and remain readable.
 - Keep the index brief enough to read within three seconds. Prefer a few words per item, not sentences or
   a full table of contents. It must describe the actual film, not promise missing topics.
-- Reuse the thumbnail's title and visual assets. Reuse its brand only when the film uses the same pack; a
+- Choose the title once, in the brief: the opening shows it and the thumbnail later reuses the same words, so
+  no second batch is needed just to match them. Reuse the thumbnail's visual assets where they fit, and its brand
+  only when the film uses the same pack; a
   thumbnail-only brand never rethemes the film (`thumbnail-brands.md`). This is a composed opening, not a logo
   bumper or a one-frame thumbnail flash followed by an unrelated layout.
 - Budget these three seconds inside the requested film length. Retain real narration alignment and reading
