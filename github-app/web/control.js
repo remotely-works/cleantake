@@ -41,6 +41,15 @@ function displayJobs(jobs) {
       link.textContent = "Watch draft video";
       details.append(link);
     }
+    if (job.editorUrl) {
+      const link = document.createElement("a");
+      link.href = job.editorUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Open in clean_video";
+      link.title = "Editable project on this Mac";
+      details.append(document.createTextNode(" · "), link);
+    }
     const state = document.createElement("span");
     state.className = `state ${job.status}`;
     state.textContent = job.status;

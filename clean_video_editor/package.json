@@ -1,0 +1,41 @@
+{
+  "name": "clean-video-editor",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "install:ci": "npm ci --include=dev --include=optional --no-audit --no-fund",
+    "dev": "node scripts/run-app.mjs dev",
+    "build": "node scripts/run-app.mjs build",
+    "start": "node scripts/run-app.mjs start",
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hyperframes/core": "0.9.23",
+    "@hyperframes/parsers": "0.9.23",
+    "@tiptap/extension-placeholder": "^3.33.0",
+    "@tiptap/markdown": "^3.33.0",
+    "@tiptap/react": "^3.33.0",
+    "@tiptap/starter-kit": "^3.33.0",
+    "gsap": "3.15.0",
+    "hyperframes": "0.9.23",
+    "linkedom": "0.18.15",
+    "lucide-react": "^1.31.0",
+    "next": "16.3.4",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "sharp": "^0.35.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.3.4",
+    "typescript": "5.9.3"
+  },
+  "type": "module"
+}
