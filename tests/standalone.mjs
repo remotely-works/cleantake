@@ -21,6 +21,15 @@ const python = setup.match(/^PY=(.+)$/m)[1];
 assert(realpathSync(setup.match(/^HF=(.+)$/m)[1]).startsWith(realpathSync(skill)), "the engine must come from the copied plugin, not the repository");
 assert(existsSync(path.join(setup.match(/^DOCS=(.+)$/m)[1], "hyperframes/references/review.md")), "setup must print the engine docs the skill reads");
 assert.equal(setup.match(/^PROJECTS=(.+)$/m)[1], env.CLEANTAKE_PROJECTS, "setup must print the projects folder");
+{
+  const { CLEANTAKE_PROJECTS, ...unset } = env;
+  const chooser = { ...unset, XDG_CONFIG_HOME: path.join(home, "config") };
+  const runSetup = (...args) => execFileSync("bash", [path.join(skill, "scripts/setup.sh"), ...args], { encoding: "utf8", env: chooser, stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(runSetup(), /^PROJECTS_SOURCE=default$/m, "an unchosen folder must say so, so /cleantake asks once");
+  const chosen = path.join(home, "Chosen films");
+  assert.match(runSetup("--projects", chosen), new RegExp(`^PROJECTS=${realpathSync(home)}/Chosen films\nPROJECTS_SOURCE=saved$`, "m"));
+  assert.match(runSetup(), /^PROJECTS_SOURCE=saved$/m, "the chosen folder must persist for later runs");
+}
 const project = path.join(env.CLEANTAKE_PROJECTS, "repo/standalone");
 await mkdir(path.join(home, "repo"), { recursive: true });
 
