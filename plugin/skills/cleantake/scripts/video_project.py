@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 import uuid
@@ -179,11 +180,13 @@ def init(a):
         if pack:
             pack = adopt(pack, project.parent / 'templates')
         for name in ('candidates', 'compositions/shared', 'media/product', 'media/proof',
-                     'audio', 'captions', 'assets/vendor', 'out/previews', 'out/scenes', 'out/final'):
+                     'audio', 'captions', 'assets/vendor', 'out/previews', 'out/scenes', 'out/final', 'out/words'):
             (staged / name).mkdir(parents=True, exist_ok=True)
         shutil.copy2(dependency('gsap') / 'dist/gsap.min.js', staged / 'assets/vendor/gsap.min.js')
         (staged / '.gitignore').write_text(PROJECT_GITIGNORE)
-        template = (ROOT / 'assets/template.html').read_text()
+        template = (ROOT / 'assets/starter/candidate.html').read_text()
+        for scene in (ROOT / 'assets/starter/compositions').iterdir():
+            shutil.copy2(scene, staged / 'compositions' / scene.name)
         for candidate in (CANDIDATES if a.mode == 'variants' else ('a',)):
             (staged / f'candidates/{candidate}.html').write_text(template.replace('__CANDIDATE__', candidate))
         (staged / 'index.html').write_text(template.replace('__CANDIDATE__', 'main').replace('../', ''))
@@ -428,6 +431,56 @@ def stage_entry(staged, candidate):
     motion = staged / f'candidates/{candidate}.motion.json'
     if motion.is_file():
         shutil.copyfile(motion, staged / 'index.motion.json')
+
+
+def preview(a):
+    """Check and snapshot a candidate's working source, staged exactly as `render` stages it, without sealing.
+
+    Frames go to out/preview/<candidate>/: the review set by default, or only the `--at` times.
+    """
+    project = a.project.resolve()
+    if not (project / f'candidates/{a.candidate}.html').is_file():
+        raise ValueError(f'preview {a.candidate}: candidates/{a.candidate}.html does not exist')
+    folder = project / 'out/preview'
+    frames = folder / a.candidate
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='cleantake-preview-') as tmp:
+        staged = Path(tmp)
+        for path in source_files(project):
+            target = staged / path.relative_to(project)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+        stage_entry(staged, a.candidate)
+        check_log = folder / f'{a.candidate}-check.json'
+        run([engine(), 'check', str(staged), '--json'], log=check_log)
+        check = load(check_log)
+        if not check.get('ok') or check.get('browserSkipped'):
+            raise ValueError(f'{a.candidate}: browser check did not pass; inspect {check_log}')
+        report_findings(a.candidate, check, folder / f'{a.candidate}-findings.json')
+        command = [engine(), 'snapshot', str(staged), '--json', '--output', str(frames)]
+        command += ['--at', a.at, '--no-end'] if a.at else ['--review']
+        run(command, log=folder / f'{a.candidate}-snapshot.json')
+    print(f'{a.candidate}: frames in {frames}; nothing was sealed')
+
+
+def fit(a):
+    """Set an installed catalog block's own length to its host slot.
+
+    Blocks declare their length on the root (and components also on their metadata and inner clip), and
+    stop drawing when it ends, whatever the host's `data-duration` says. Every attribute that repeats the
+    root's length is rewritten.
+    """
+    text = a.block.read_text()
+    root = re.search(r'<[^>]*\bid="root"[^>]*>', text)
+    declared = re.search(r'data-duration="([\d.]+)"', root.group(0)) if root else None
+    if not declared:
+        raise ValueError(f'fit {a.block}: no root data-duration; is this an installed catalog block?')
+    old, new = declared.group(1), f'{a.duration:g}'
+    text, count = re.subn(rf'(data-(?:composition-)?duration=")({re.escape(old)})(")', rf'\g<1>{new}\g<3>', text)
+    a.block.write_text(text)
+    print(f'{a.block}: {old}s -> {new}s in {count} attribute(s)')
+    if a.duration < float(old):
+        print(f'{a.block}: shorter than its own {old}s; animation after {new}s is cut, so check the frames')
 
 
 def store_objects(project, files):
@@ -999,6 +1052,7 @@ def preferences(a):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__)
     subs = ap.add_subparsers(dest='command', required=True)
     p = subs.add_parser('init')
@@ -1027,6 +1081,15 @@ def main():
     p.add_argument('--picture-unchanged-from', metavar='BATCH',
                    help='a technical revision (sound, metadata, packaging) whose picture must match this batch\'s render')
     p.set_defaults(function=seal)
+    p = subs.add_parser('preview', help='check and snapshot a working candidate as render stages it, without sealing')
+    p.add_argument('project', type=Path)
+    p.add_argument('--candidate', choices=CANDIDATES, default='a')
+    p.add_argument('--at', help='comma-separated seconds; omit for the review set (scene starts, middles, seams, phone)')
+    p.set_defaults(function=preview)
+    p = subs.add_parser('fit', help="set an installed catalog block's own length to its host slot")
+    p.add_argument('block', type=Path)
+    p.add_argument('--duration', type=float, required=True, help="the host's data-duration in seconds")
+    p.set_defaults(function=fit)
     p = subs.add_parser('render')
     p.add_argument('project', type=Path)
     p.add_argument('--batch', required=True)
