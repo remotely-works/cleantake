@@ -1,0 +1,44 @@
+[
+  {
+    "id": "edit",
+    "name": "Edit",
+    "color": "#90adfa",
+    "category": "General",
+    "order": 0
+  },
+  {
+    "id": "graphics",
+    "name": "Graphics",
+    "color": "#bd96ed",
+    "category": "General",
+    "order": 1
+  },
+  {
+    "id": "important",
+    "name": "Important",
+    "color": "#f7af73",
+    "category": "General",
+    "order": 2
+  },
+  {
+    "id": "music",
+    "name": "Music",
+    "color": "#e995bc",
+    "category": "General",
+    "order": 3
+  },
+  {
+    "id": "sfx",
+    "name": "SFX",
+    "color": "#e9d37d",
+    "category": "General",
+    "order": 4
+  },
+  {
+    "id": "done",
+    "name": "Done",
+    "color": "#7dbd8c",
+    "category": "Completed",
+    "order": 0
+  }
+]
