@@ -15,8 +15,17 @@ if ! node - "$ROOT" <<'JS'
 const fs = require('fs'); const root = process.argv[2];
 try {
   const wanted = JSON.parse(fs.readFileSync(root + '/package.json')).dependencies;
+  const path = require('path');
   for (const [name, version] of Object.entries(wanted)) {
-    if (JSON.parse(fs.readFileSync(root + '/node_modules/' + name + '/package.json')).version !== version) process.exit(1);
+    let folder = root, found = false;
+    while (true) {
+      const file = path.join(folder, 'node_modules', name, 'package.json');
+      if (fs.existsSync(file) && JSON.parse(fs.readFileSync(file)).version === version) { found = true; break; }
+      const parent = path.dirname(folder);
+      if (parent === folder) break;
+      folder = parent;
+    }
+    if (!found) process.exit(1);
   }
 } catch { process.exit(1); }
 JS
@@ -27,4 +36,5 @@ mkdir -p "$CACHE"
 [[ -x "$VENV/bin/python" ]] || python3 -m venv "$VENV"
 PY="$VENV/bin/python"
 "$PY" -c 'import sys; assert sys.version_info >= (3, 12), "Python 3.12 or newer is required; recreate the cache venv with a newer Python"'
-printf 'HF=%s\nPY=%s\n' "$ROOT/node_modules/.bin/hyperframes" "$PY"
+HF="$(node -e 'const p=require("path"); console.log(p.join(p.dirname(require.resolve("hyperframes/package.json",{paths:[process.argv[1]]})),"bin/hyperframes.mjs"))' "$ROOT")"
+printf 'HF=%s\nPY=%s\n' "$HF" "$PY"

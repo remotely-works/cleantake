@@ -5,8 +5,20 @@ import json
 from pathlib import Path
 import shutil
 import sys
+import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def dependency(name):
+    """Locate the pinned dependency in a standalone install or parent workspace."""
+    expected = json.loads((ROOT / 'package.json').read_text())['dependencies'].get(name)
+    for parent in (ROOT, *ROOT.parents):
+        folder = parent / 'node_modules' / name
+        manifest = folder / 'package.json'
+        if manifest.is_file() and (not expected or json.loads(manifest.read_text())['version'] == expected):
+            return folder
+    raise ValueError(f'Missing pinned dependency {name}; run setup.sh')
 
 
 def contrast(a, b):
@@ -16,6 +28,27 @@ def contrast(a, b):
                    for c, w in zip(rgb, (.2126, .7152, .0722)))
     x, y = sorted((luminance(a), luminance(b)))
     return (y + .05) / (x + .05)
+
+
+def brand_pack(name, start):
+    """Return the repository's own copy of brand kit `name` found beside `start` or its parents, else the bundled preset."""
+    for folder in (start, *start.parents):
+        local = folder / 'templates' / name
+        if (local / 'look-light.json').is_file():
+            return local
+    return ROOT / 'assets/brands' / name
+
+
+def adopt(pack, library):
+    """Copy a bundled brand preset into a repository template library once, so CleanTake and clean_video share one copy."""
+    if pack.parent != ROOT / 'assets/brands':
+        return pack
+    target = library / pack.name
+    if not target.exists():
+        shutil.copytree(pack, target)
+        manifest = {'schema': 2, 'id': uuid.uuid4().hex[:16], 'kind': 'brand', 'name': pack.name.replace('-', ' ').title(), 'entry': 'README.md'}
+        (target / 'template.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    return target
 
 
 def prepare(out, *, pack=None, theme='light', font_dir=None):
@@ -111,7 +144,7 @@ def main():
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--font-dir', type=Path)
     a = ap.parse_args()
-    pack = a.brand_dir or (ROOT / 'assets/brands' / a.brand if a.brand else None)
+    pack = a.brand_dir or (brand_pack(a.brand, a.out.resolve()) if a.brand else None)
     if pack and not pack.is_dir():
         ap.error(f'select brand {pack}: no such pack; see assets/brands/ or pass --brand-dir')
     try:

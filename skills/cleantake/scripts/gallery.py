@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import webbrowser
 
-from brand import ROOT
+from brand import ROOT, dependency
 
 PREVIEW_SECONDS = 6.0
 GROUNDS = {'light': '#e9ebef', 'dark': '#15171c'}
@@ -16,7 +16,7 @@ SNIPPET_START = 0.4
 
 def cache_root():
     """Return the gallery cache folder for the installed engine version."""
-    version = json.loads((ROOT / 'node_modules/hyperframes/package.json').read_text())['version']
+    version = json.loads((dependency('hyperframes') / 'package.json').read_text())['version']
     base = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
     return base / 'cleantake' / 'gallery' / version
 
@@ -56,7 +56,7 @@ def pack_sections():
 
 def install(name, project, env):
     """Install one catalog item into the scratch project and return its HTML path."""
-    result = subprocess.run([ROOT / 'node_modules/.bin/hyperframes', 'add', name, '--dir', project, '--no-clipboard', '--json'],
+    result = subprocess.run([dependency('hyperframes') / 'bin/hyperframes.mjs', 'add', name, '--dir', project, '--no-clipboard', '--json'],
                             env=env, capture_output=True, text=True)
     if result.returncode:
         raise ValueError(f'hyperframes add {name} failed: {result.stderr.strip() or result.stdout.strip()}')
@@ -118,7 +118,7 @@ def render_preview(name, item, folder, overrides, env, kinds):
     raw = project / 'preview.mp4'
     log = folder / 'logs' / f'{name}.log'
     with log.open('w') as output:
-        result = subprocess.run([ROOT / 'node_modules/.bin/hyperframes', 'render', project, '-o', raw, '--quality', 'draft', '--fps', '24', '--quiet'],
+        result = subprocess.run([dependency('hyperframes') / 'bin/hyperframes.mjs', 'render', project, '-o', raw, '--quality', 'draft', '--fps', '24', '--quiet'],
                                 env=env, stdout=output, stderr=subprocess.STDOUT)
     if result.returncode or not raw.exists():
         raise ValueError(f'No preview at default settings. Log: logs/{name}.log')
@@ -139,9 +139,9 @@ def gallery(a):
     folder = cache_root()
     for sub in ('project/assets/vendor', 'media', 'posters', 'logs'):
         (folder / sub).mkdir(parents=True, exist_ok=True)
-    shutil.copy(ROOT / 'node_modules/gsap/dist/gsap.min.js', folder / 'project/assets/vendor/gsap.min.js')
+    shutil.copy(dependency('gsap') / 'dist/gsap.min.js', folder / 'project/assets/vendor/gsap.min.js')
     env = engine_env(folder)
-    listing = subprocess.run([ROOT / 'node_modules/.bin/hyperframes', 'catalog', '--json'], env=env, capture_output=True, text=True, check=True)
+    listing = subprocess.run([dependency('hyperframes') / 'bin/hyperframes.mjs', 'catalog', '--json'], env=env, capture_output=True, text=True, check=True)
     data = json.loads(listing.stdout)
     entries = {item['name']: item for item in (data if isinstance(data, list) else data.get('results', []))}
     kinds_path = folder / 'kinds.json'
