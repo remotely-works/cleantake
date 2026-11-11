@@ -11,12 +11,12 @@ Use verified logo assets and licensed fonts accurately. Layout, background, medi
 /cleantake default-auto --brand remotely dark teaser no voice
 ```
 
-Brand and theme are separate starting preferences. Light/dark selects starter tokens, not a restriction on every scene. See `../references/production.md` for technical checks and creative guidance.
+Brand and theme are separate starting preferences. Light/dark selects starter tokens, not a restriction on every scene. See `../../../references/style.md` for creative guidance and `../../../references/taste.md` for the review checks.
 
 ```bash
 # PY is returned by scripts/setup.sh.
 $PY "$SKILL/scripts/brand.py" --brand remotely --theme light \
-  --out .cleantake/my-film
+  --out "$PROJECTS/my-repo/my-film"
 ```
 
 The helper copies full fonts and brand assets and writes `styles/brand.css` plus `metadata/brand.json`. It does not replace authored HTML or a separate film stylesheet. Put scene-specific treatments in authored composition styles rather than treating generated defaults as locks.
@@ -96,7 +96,7 @@ Copy the folder and replace its guide, looks, CSS, assets, and licensed fonts as
 
 ```bash
 $PY "$SKILL/scripts/brand.py" --brand-dir /path/to/my-brand --theme light \
-  --out .cleantake/my-film
+  --out "$PROJECTS/my-repo/my-film"
 ```
 
 Keep the existing look token/type structure for helper compatibility. A new scene treatment does not require a new brand folder or a forced film-wide skin.

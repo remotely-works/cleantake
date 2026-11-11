@@ -3,25 +3,11 @@
 The type suggests pacing, frame, voice, and story shape. The user chooses the total video length separately;
 that choice overrides the suggested ranges below. One central idea is the default; variants need an explicit request.
 
-## Intake: video length
+## Length
 
-When the user has not supplied a duration, ask **"How long should the video be?"** in the initial intake round.
-Offer exactly four options, with the tool's built-in free-text entry for another duration:
-
-| Option | Total duration |
-|---|---|
-| 30s | 30 seconds |
-| 1min | 60 seconds |
-| 2min | 120 seconds |
-| 3min | 180 seconds |
-
-Keep length as a separate question. If the tool allows only four questions at once, combine related theme,
-type, and pace choices so length, narration, and music each keep their own question. Do not omit length.
-Do not add a fifth manual option when the tool already provides the custom-answer row.
-
-Skip this question when the user already stated or chose a duration, including a custom duration or range.
-Record it in the brief and constraints. It covers the whole film, including the three-second title/index
-opening and closing. Fit the arc and narration to it; do not silently replace it with the type's usual length.
+The user's length wins over the suggestions below and covers the whole film, including the three-second
+opening and the end card. In `/cleantake`, ask it as its own question (30s · 1min · 2min · 3min, plus the tool's
+free-text row) unless the user already gave one. Fit the arc and the narration to it.
 
 ## Type suggestions
 
@@ -40,12 +26,12 @@ landscape-4k or portrait-4k. Author the canvas for the intended frame from the s
 
 Goal: someone who has never seen the product understands what it does and why they'd want it, in one minute.
 
-Arc (times for ~60 s):
-1. **The situation** (0–8 s) — the concrete moment before the product: the messy file, the 12 manual steps, the
+Arc (times for ~60 s, after the three-second opening in `opening.md`):
+1. **The situation** (3–10 s) — the concrete moment before the product: the messy file, the 12 manual steps, the
    prompt you keep retyping. Shown, not described. One line of narration.
-2. **The turn** (8–14 s) — the product enters *through* that situation (the cursor reaches for it; the mess
+2. **The turn** (10–15 s) — the product enters *through* that situation (the cursor reaches for it; the mess
    becomes its input). Name it once.
-3. **Three key things** (14–48 s) — exactly three, each a cause → effect the viewer sees happen in the real
+3. **Three key things** (15–48 s) — exactly three, each a cause → effect the viewer sees happen in the real
    UI. Each one carries into the next (the result of one is the input of the next). ~10 s each, but vary it.
 4. **The proof** (48–55 s) — one real number or real output, held still.
 5. **End card** (55–60 s) — name, one line, and the call to action with its real command or URL (`cta.md`).
@@ -67,33 +53,28 @@ is a lie the viewer can usually feel.
 **Diff**, for work with no surface: the function that changed, the query that got an index, the config that
 fixed the outage. Show the actual lines. A backend change told only in prose is a slide deck with motion.
 
-Arc (times for ~30 s):
-1. **The before, held** (0–6 s) — the old state doing the thing badly. Long enough to register as a real
-   problem, not a strawman. One line of narration at most.
-2. **The turn** (6–10 s) — the change arrives. In visual mode a wipe, divider, or iris. In diff mode the diff
-   lands on the exact lines.
-3. **The after, in the same frame** (10–22 s) — the identical task in the new state. Same inputs, same camera,
-   same scale. Changing the framing between states hides the comparison instead of making it.
-4. **The number** (22–27 s) — what the change actually bought. One measurement, held still. Skip it rather
-   than invent it.
-5. **End card** (27–30 s) — what shipped, and the call to action to get it (`cta.md`).
+The before is what the change replaces (for a PR, its base), not an earlier commit on the same branch. Never show something as removed that the base never had.
 
-The engine ships blocks for both modes. Search the curated catalog before hand-authoring:
-`$PY "$SKILL/scripts/video_project.py" catalog --query "..."`,
-then `"$HF" add <name> --dir "$PROJECT" --no-clipboard`.
+Arc, at 30 s and at 60 s:
+
+| Beat | 30 s | 60 s | What it shows |
+|---|---|---|---|
+| **The before, held** | 0–6 s | 3–12 s | The old state doing the thing badly, long enough to read as a real problem. One line of narration at most. |
+| **The turn** | 6–10 s | 12–17 s | The change arrives: a wipe, divider, or iris in visual mode; the diff landing on the exact lines in diff mode. |
+| **The after, in the same frame** | 10–22 s | 17–42 s | The same task in the new state: same inputs, camera, and scale. At 60 s, give each benefit its own after-beat, and show what the change does, not only its code (`code-vocabulary.md`). |
+| **The number** | 22–27 s | 42–52 s | What the change bought, as one measurement or one real passing run, held still. Skip it rather than invent it. |
+| **End card** | 27–30 s | 52–60 s | What shipped, and the call to action to get it (`cta.md`). |
+
+At 60 s the first three seconds are the opening title and index (`opening.md`).
 
 | Mode | Reach for |
 |---|---|
 | Visual | `before-after-wipe`, `comparison-split`, `iris-reveal` |
-| Diff | `code-diff`, `code-morph`, `code-highlight`, `code-scroll` |
+| Diff | `code-diff`, `code-morph`, `code-highlight`, `code-scroll` (`code-vocabulary.md`) |
 | A command as the proof | `code-terminal-run`, `terminal-simulator` |
 
-`references/code-vocabulary.md` covers the `code-*` family in detail, including the rule that matters most:
-a film that is all code reads flat, so alternate code beats with a beat showing what the code *does*.
-
-Read the real change for evidence. Inspect the working tree and `git diff` including untracked files, and
-quote the actual lines. When variants are requested, candidates differ by what they compare and how they
-reveal it, not by swapping the wipe direction.
+Read the real change: the working tree and `git diff` against the base, including untracked files, and quote
+the actual lines. Variants differ by what they compare and how they reveal it, not by the wipe direction.
 
 ## Launch teaser — "this exists, and it's good"
 

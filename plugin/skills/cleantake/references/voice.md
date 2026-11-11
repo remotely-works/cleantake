@@ -1,205 +1,146 @@
 # Voice
 
-Four options. Every one ends in the same place: a folder `vo/<voice>/` with `t1.wav … tN.wav` (48 kHz mono, one per
-line of `vo/lines.txt`). Keep scripts/cast maps under the video project's metadata/casts/ and generated sound
-under assets/audio/. Place WAVs as Hyperframes audio clips with stable IDs, start/duration/track attributes,
-and captions authored against the spoken words. The framework owns playback and mixing.
+Three options: no voice, ElevenLabs (the default), or the user's own recording. Each ends the same way, in the
+candidate's audio folder:
 
-`$PY`, `$KPY` and `$HF` come from `scripts/setup.sh`'s last lines.
-
-The examples retain `vo/` as short notation for per-line narration. In new video projects, substitute
-`$PROJECT/metadata/casts/<candidate>/lines.txt` for `vo/lines.txt`, and put speaker/caption text beside it.
-Substitute `$PROJECT/assets/audio/<candidate>/<voice>/` for each `vo/<voice>/` output or audition folder.
-Keep all referenced sound inside assets/audio/ so the source archive retains it. Prefix helper scripts with
-`$SKILL/` when the subject is a different repository. Do not create a stray vo/ directory in the subject root.
-
-## Writing `vo/lines.txt`
-
-- One line = one breath, 6–16 words. Plain, spoken, present tense (style.md → Words). `#` lines are comments.
-- Run `python3 scripts/check_copy.py vo/lines.txt` — it must PASS.
-- Length follows the voice: ~2.6 words/s in English, ~2.8 in Spanish. A 60 s explainer is ~140 words, not 200.
-- Product names the voice will mispronounce: spell them as said in the line ("Notion" is fine, "kubectl" →
-  "cube control") and keep a `vo/subs.txt` with the same lines in their real spelling; use that spelling in
-  the authored captions instead of the phonetic speech script.
-
-## None — music and sound only
-
-Default for launch teasers. The picture has to carry the meaning alone: the three key things become three visible
-cause → effect beats with ≤ 5-word captions. Skip the rest of this file.
-
-## ElevenLabs — best quality (paid, the user's key)
-
-Needs `ELEVENLABS_API_KEY` in the user's environment. **Never ask for the key in chat, never write it to a file.**
-Before declaring the key missing, check whether the user supplied it in an existing project `.env`. If so,
-load only `ELEVENLABS_API_KEY` into the command's process environment without printing or copying it; do not
-execute the `.env` file. The CLI itself reads the process environment. If neither source has the key, tell the
-user to run `export ELEVENLABS_API_KEY=…` in their shell and restart the session, or pick another voice option.
-
-### Choose voices and speakers
-
-A speaker is a role in the script; a voice is the ElevenLabs voice assigned to it. Speaker count, voice direction
-(conversational, narration, character, social, educational, advertisement, entertainment), and specific voices
-are **independently automatic or user-locked**. Do not force a hands-off user through three manual decisions.
-Resolve unlocked axes from the concept and record them. Ask only about missing consequential choices or
-conflicts. Allow any number of speakers for interviews, dialogue, or character scenes. A locked host voice can
-coexist with automatic guest casting; two locked speakers can coexist with automatic voice direction/voices.
-
-Keep metadata/casting.json as policy and each candidate's resolved cast in its concept and speaker map. Never
-silently replace a locked voice. Use contextual auditions when the user wants voice alternatives; automatic
-casting is an AI decision, not human taste. Voice differences alone do not make four video concepts.
-
-Use [`elevenlabs-voices.json`](elevenlabs-voices.json) for the shortlist. It has voice IDs, gender, accent,
-delivery notes and library links across conversational, narration, characters, social media, educational,
-advertisement and entertainment styles. Each style has male and female choices, including verified American
-English choices. Some voices suit several styles. These are recommendations, not rigid roles.
-
-For a **Jan**, **Jan Carbonell** or **AI developer** speaker, use **Jan Carbonell**
-(`GWh5CaTULhi0UDAl43n9`) by default unless the user selects another voice. All three names resolve to the
-same voice. It is a private account voice: it works only with the owning account's API key, which the team
-shares separately, and returns `voice_not_found` for anyone else. Do not search the public marketplace or
-substitute another voice when the key cannot reach it. Accent, gender, language and delivery are unverified;
-do not infer them from a name.
-
-```bash
-$PY scripts/tts_elevenlabs.py tts vo/lines.txt --voice Jan --out vo/jan
-# --voice "Jan Carbonell" and --voice "AI developer" select the same voice.
-$PY scripts/tts_elevenlabs.py voices --account           # every voice this key can actually reach
+```text
+$PROJECT/audio/<c>/lines.txt       the spoken script, one breath per line; `#` lines are comments
+$PROJECT/audio/<c>/subs.txt        the same lines in their real spelling, for captions (only when they differ)
+$PROJECT/audio/<c>/speakers.json   roles and voices, only with several speakers
+$PROJECT/audio/<c>/t1.wav … tN.wav one 48 kHz mono WAV per line
+$PROJECT/audio/<c>/raw/t1.mp3 …      the paid ElevenLabs audio, kept; `rebuild` remakes the WAVs from it
 ```
 
-Any other personal voice works the same way: pass its ID. Add it to the catalog only if the team shares the
-account that owns it.
+Place each WAV as a timed Hyperframes audio clip with a stable ID, `data-audio-group="voiceover"`, and a
+`data-duration` equal to the WAV's length (`tts` and `rebuild` print each one). Without it the engine runs the
+clip to the end of the film, and `check` warns `duplicate_audio_track` for every overlap:
 
-Prefer American English when the accent is verified; offer British voices for contrast. Do not guess an
-unverified accent. Show 3–5 relevant choices per speaker with name, gender, accent and delivery notes. Let the
-user choose any catalog voice or a voice from their account. In `default-auto` mode, choose any unspecified voices and record the cast.
-
-**Availability:** ElevenLabs says its legacy default voices require an account created before March 2026 and
-expire on December 31, 2026. The catalog marks them and includes current Voice Library replacements. Prefer
-replacements for new projects; add them to **My Voices** through the catalog links if the account requires it.
-Plan limits can apply. Catalog replacement accents were verified by exact ID through the authenticated
-shared-voices API. A voice missing from My Voices can still be valid in the marketplace: check
-`GET /v1/shared-voices?search=<voice_id>` before calling it invalid. Add only exact matches, with the user's
-approval, and verify the added ID before generating audio. Never silently replace a selected voice.
-
-The catalog records `expires_on` when ElevenLabs announces a date. For marketplace voices, check the added
-voice's `sharing.disable_at_unix` for a removal date. A null expiry means no announced date, not permanent
-availability. `marketplace_notice_period_days` is a removal notice period; do not turn it into an expiry date.
-Audition before rendering the full script.
-
-```bash
-$PY scripts/tts_elevenlabs.py voices                              # curated choices; no key needed
-$PY scripts/tts_elevenlabs.py voices --category conversational --gender female --accent american
-$PY scripts/tts_elevenlabs.py voices --json                       # IDs and metadata as JSON
-$PY scripts/tts_elevenlabs.py voices --account                    # user's account voices; needs key
-$PY scripts/tts_elevenlabs.py tts vo/lines.txt --voice Maisie --lines 1,3 --sample --out vo/aud/maisie
-$PY scripts/tts_elevenlabs.py tts vo/lines.txt --voice Maisie --out vo/maisie
+```html
+<audio id="vo-t1" class="clip" src="../audio/a/t1.wav" data-start="0.4" data-duration="2.31"
+       data-track-index="20" data-volume="1" data-audio-group="voiceover"></audio>
 ```
 
-### Internal access labels
+Author captions against the spoken words. The engine owns playback and mixing. `$PY` and `$HF` come from
+`setup.sh`. Commands below run from the subject repository with `T=$SKILL/scripts/tts_elevenlabs.py` and
+`A=$PROJECT/audio/a`.
 
-`access_scope` is internal metadata. Do not show it in voice shortlists, the brief, subtitles or the film:
+## Write the lines
 
-- `public_marketplace`: from the public ElevenLabs Voice Library, even after adding it to My Voices.
-- `public_default`: an ElevenLabs premade voice; not a personal voice, with separate legacy access limits.
-- `private_account`: an unshared voice owned by the current account; not portable to another account.
-- `unknown`: provider evidence does not establish its origin; do not guess that it is private.
+- One line is one breath, 6–16 words: plain, spoken, present tense (`style.md` § Words).
+- Length follows the voice: about 2.6 words per second in English, 2.8 in Spanish. A 60 s film is about
+  140 words, not 200.
+- Write names the voice will mispronounce as they are said ("kubectl" → "cube control") and put the real
+  spelling in `subs.txt`, which the captions use.
+- Another language: write the lines in it rather than translating word for word, and pass `--lang es`.
+- `$PY "$SKILL/scripts/check_copy.py" "$A/lines.txt"` must pass before any audio is generated.
 
-The catalog has 12 marketplace voices, 16 public defaults and one private account voice. Listing a private
-voice neither makes it public nor grants another account access to it.
-`voices --account --json` classifies account voices for internal inspection. It uses exact marketplace matches
-for uncataloged shared voices, not account membership or the `professional` category. A copied voice can report
-`sharing.enabled_in_library=false` while its original is publicly listed. Private IDs stay in account output
-or the film's local cast; do not add them to the reusable shared catalog without an explicit request.
-Access scope is separate from current availability, plan limits and `expires_on`.
+## No voice
+
+The default for launch teasers. The picture carries the meaning alone: the key points become visible cause →
+effect beats with captions of five words or fewer. Skip the rest of this file.
+
+## ElevenLabs
+
+Needs `ELEVENLABS_API_KEY`. Never ask for it in chat and never write it to a file. If the shell lacks it, check
+the subject repository's `.env` and load that one value into the command's environment without printing,
+copying, or executing the file. If neither has it, ask the user to `export` it and restart, or to pick another
+option.
+
+**1. Check the voice.** The default is Darian (`gOupLcAkjEnguROwi4oS`), an American male baritone. Listening to
+the shared library costs nothing and needs no key; generating a voice that is not there yet costs credits:
+
+```bash
+$PY "$T" auditions                    # every voice already playable on this machine
+$PY "$T" auditions --voice Darian     # its sample; generated into the library only if absent
+```
+
+The library lives in `~/.cache/cleantake/auditions` and is shared by every project. Never re-audition a cached
+voice to check it; `--refresh` is for a voice that really changed. If the voice cannot be reached, say why and
+ask which voice to use (§ Other voices).
+
+**2. Sample, then generate.** Try two lines first, then the whole script. Samples go under `out/`, which is
+never sealed. Skip the sample when the voice is already settled and its audition is in the library, as with the
+default in `default-auto`: a sample bills those lines twice.
+
+```bash
+$PY "$T" tts "$A/lines.txt" --voice Darian --lines 1,3 --sample --out "$PROJECT/out/samples/darian"
+$PY "$T" tts "$A/lines.txt" --voice Darian --out "$A"
+$PY "$T" tts "$A/lines.txt" --voice Darian --lines 2,4 --out "$A"     # redo some lines, numbers kept
+```
+
+A 60 s script costs about 900 characters per full pass, so redo single lines with `--lines`. Each run keeps the
+provider MP3s in `$A/raw/` and writes a joined `.m4a` to listen to. Only `raw/` is tracked: after a clone,
+`$PY "$T" rebuild "$A"` remakes the WAVs for free.
+
+- Models (`--model`): `eleven_v4`, the default and most expressive; `eleven_v4_turbo`, faster and slightly
+  flatter; `eleven_multilingual_v2`, steady and older.
+- `eleven_v4` reads one audio tag at the start of a line (`[calm]`, `[warm]`, `[short pause]`). Keep it calm,
+  never `[excited]`, and keep tags out of captions and `copy.json`.
+
+### Other voices
+
+When the user wants a choice, offer 3–5 voices per speaker from `elevenlabs-voices.json` (name, gender, accent,
+delivery), auditioned on the same two lines. Prefer American English when the accent is verified; never guess an
+accent from a name.
+
+```bash
+$PY "$T" voices --category conversational --gender female --accent american    # curated; no key needed
+$PY "$T" voices --account                                                      # what this key can reach
+```
+
+Casting has three independent axes, each automatic or locked by the user: speaker count, voice direction
+(conversational, narration, character, social, educational, advertisement, entertainment), and specific voices.
+Resolve the unlocked ones from the concept, record them in each candidate's `casting`, and tag them AI. In
+`default-auto`, do not pass `--speaker-count`, `--voice-direction`, or `--voices` to `init`: those record user
+locks. Never silently replace a locked voice. Different voices alone do not make different concepts.
+
+- **Jan Carbonell** (`GWh5CaTULhi0UDAl43n9`; also "Jan" or "AI developer") is the default for a speaker by those
+  names. It is a private voice that only the owning account's key reaches; anyone else gets `voice_not_found`.
+  Do not substitute another voice for it.
+- **Availability.** ElevenLabs' legacy default voices need an account created before March 2026 and expire on
+  December 31, 2026. The catalog marks them and names replacements; prefer those. A voice missing from My
+  Voices may still be in the marketplace: check `GET /v1/shared-voices?search=<voice_id>` and add only an exact
+  match, with the user's approval. `expires_on`, or `sharing.disable_at_unix` for an added marketplace voice,
+  is the only removal date; a null means none announced, not permanent.
+- `access_scope` in the catalog (`public_marketplace`, `public_default`, `private_account`, `unknown`) is internal.
+  Never show it, and never add a private voice ID to the shared catalog without an explicit request.
 
 ### Several speakers
 
-Keep `vo/lines.txt` as spoken text only: no speaker labels. Put roles and assignments in `vo/speakers.json`:
+`lines.txt` stays spoken text only. Roles go in `$A/speakers.json`, one role per nonblank, noncomment line:
 
 ```json
-{
-  "speakers": {
-    "host": "Caleb",
-    "guest": "Maisie",
-    "character": "10NkTYmU7tSz3Kkl3Lex"
-  },
-  "lines": ["host", "guest", "character", "host"]
-}
+{ "speakers": { "host": "Caleb", "guest": "Maisie" }, "lines": ["host", "guest", "host"] }
 ```
 
-Values in `speakers` can be catalog names, account voice names or voice IDs. `lines` has exactly one role per
-nonblank, noncomment line in `vo/lines.txt`, in the same order. A voice can serve more than one role. Every role
-must be defined. Keep this map in sync when editing the script.
+Values are catalog names, account voice names, or IDs. Pass `--speakers "$A/speakers.json"` instead of
+`--voice`. Model, language, and delivery apply to every speaker in one command. Captions use the plain script.
+
+## The user's own recording
+
+The most authentic option: the user explaining their own work.
+
+- Give them `lines.txt` and ask for one file per line (`t1.m4a`, `t2.m4a`, …), recorded in a quiet room with
+  the phone about 20 cm away.
+- Keep their files in `$A/raw/`, which is tracked; the WAVs are not. Convert each to `$A/tN.wav` and trim
+  the edge silence:
+  `ffmpeg -i tN.m4a -ac 1 -ar 48000 -af silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse "$A/tN.wav"`.
+- For one long take, transcribe it (below), cut at the pauses into one WAV per line, and check each cut's first
+  and last word.
+- What they actually said is the script now: update `lines.txt` before timing and captions.
+
+## Word timing
+
+Get each line's word times from the engine, so each lead lands on its word (`choreography.md`):
 
 ```bash
-$PY scripts/tts_elevenlabs.py tts vo/lines.txt --speakers vo/speakers.json --lines 1,2 --sample --out vo/aud/cast
-$PY scripts/tts_elevenlabs.py tts vo/lines.txt --speakers vo/speakers.json --out vo/cast
-# Redo selected lines without changing their original numbers or assigned voices:
-$PY scripts/tts_elevenlabs.py tts vo/lines.txt --speakers vo/speakers.json --lines 2,4 --out vo/cast
+for w in "$A"/t*.wav; do
+  DO_NOT_TRACK=1 "$HF" transcribe "$w" --json --model small.en --dir "$PROJECT/out/words/$(basename "$w" .wav)"
+done
+# Spanish: --model small --language es
 ```
 
-`--voice` and `--speakers` are mutually exclusive. Both use the same per-line TTS path. Several speakers produce
-`vo/cast/t1.wav … tN.wav` and `vo/cast/cast.m4a`; the single-speaker layout stays unchanged. Optionally align
-`vo/cast` with `narration.py align`. Captions and word timing use the plain script, not role names.
-This is line-by-line speech, not a native dialogue-model request. Model, language and delivery settings apply
-to every speaker in that command.
-
-- Models: `eleven_v4` (default — most expressive), `eleven_v4_turbo` (faster, cheaper, slightly flatter),
-  `eleven_multilingual_v2` (steady, older). Pass `--model`.
-- v4 reads audio tags inside the text (`[calm]`, `[warm]`, `[short pause]`). One at the start of a line at most;
-  calm, never `[excited]`. Remove tags from `copy.json` subtitles.
-- **Audition from the shared library first.** It lives in `~/.cache/cleantake/auditions` (or `$CLEANTAKE_CACHE`)
-  and is shared by every project on this machine, so a voice you have heard before costs nothing to hear again.
-  Listing it needs no API key.
-
-  ```bash
-  $PY scripts/tts_elevenlabs.py auditions                 # every voice you can play right now
-  $PY scripts/tts_elevenlabs.py auditions --voice Caleb   # its path; generates into the library only if absent
-  ```
-
-  Never re-audition a cached voice to "check" it. `--refresh` exists for when a voice genuinely changed, and
-  it costs credits.
-- Audition 3–5 choices per speaker on the same two lines; play the joined `.m4a` files and let the user pick.
-  Start with calm, mid-pace delivery. Allow brighter social, ad and character reads when the user wants them;
-  the visual house style still applies.
-- Credits: a 60 s script is ~900 characters per full pass. Re-render single lines with `--lines` instead of
-  the whole script.
-- Spanish or another language: write the lines in that language (don't translate word for word) and pass
-  `--lang es`.
-
-## Kokoro — free, local, good
-
-`scripts/setup.sh --kokoro` once (downloads ~350 MB of model files to `~/.cache/kokoro`).
-
-```bash
-$KPY scripts/narration.py tts vo/lines.txt --voice af_heart --lang en-us --lines 1,3 --sample --out vo/aud
-$KPY scripts/narration.py tts vo/lines.txt --voice af_heart --lang en-us --out vo/af_heart
-```
-
-Good starting voices — English US: `af_heart`, `af_bella`, `am_michael`; English UK: `bf_emma`, `bm_george`;
-Spanish (`--lang es`): `ef_dora`, `em_alex`. Audition three.
-
-## Your own recording
-
-Best for authenticity: the user's own voice explaining their own thing.
-
-- Give the user `vo/lines.txt` and ask for **one file per line** (`t1.m4a`, `t2.m4a`, …) recorded in a quiet room,
-  phone held 20 cm away. Any format works.
-- Convert: `ffmpeg -i tN.m4a -ac 1 -ar 48000 vo/me/tN.wav` for each, then trim edge silence
-  (`-af silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`).
-- For one long take, first convert it to a temporary t1.wav and use `narration.py align` to find spoken boundaries.
-  Cut at the pauses with ffmpeg into one WAV per actual script line. Check each cut's first and last word.
-- Whatever they actually said is the script now: update `vo/lines.txt` to match before alignment and captions.
-
-## Then, for every voice
-
-```bash
-# Optional local word alignment; setup.sh --align installs faster-whisper.
-$PY scripts/narration.py align vo/<voice> --lang en --lead 0.5 --gap 0.45 --out metadata/voice-plan.json
-```
-
-The alignment JSON has each line's local words, suggested start, and measured duration. Whisper may mishear;
-check the real recording and correct captions. First use downloads the selected model; `--model tiny` is a
-smaller smoke check. This plan is authoring input only. Put final timing in HTML; never apply it over Studio
-edits automatically. Use the installed Hyperframes caption/audio contracts and keep speech audible under music.
-The film's length follows the voice and readable holds. No onetake helper is required.
+Each run writes `transcript.json` into `--dir`; the first downloads the Whisper model. Never pass
+`--engine heygen` (`engine.md` § Overrides). Whisper can mishear, so check each word against the script and take
+spelling from `subs.txt`. These times are authoring input: the final timing lives in the HTML, and they never
+overwrite edits made in the editor. Keep speech clearly audible under any music.

@@ -1,10 +1,10 @@
 # Example project
 
-The shape every video takes inside the user's repository. `video_project.py init` creates it; the files here
+The shape every video takes in the projects folder. `video_project.py init` creates it; the files here
 are real output from a sealed project, with the content swapped for a plausible subject.
 
 ```text
-.cleantake/acme-sync-explainer/
+~/Cleantake-projects/acme-sync/acme-sync-explainer/
   .gitignore              written by init; see below
   project.json            brief, locks, casting policy, batches, selection
   README.md               the brief, music attribution, how to read history/

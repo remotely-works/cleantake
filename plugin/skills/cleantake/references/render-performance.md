@@ -1,24 +1,20 @@
 # Render performance
 
 The engine captures a film by seeking its timeline frame by frame, so a heavy frame never drops. It slows
-the render, stutters Studio preview, and can make a frame come out wrong. Here, performance means two things:
+the render, stutters the preview, and can make a frame come out wrong. Here, performance means two things:
 every frame renders the same way every time, and a render finishes in reasonable time.
 
 Correctness comes first. A fast render of a frame that differs between preview and output is a failure.
 
 ## Determinism
 
-These make preview, check, and render disagree. Fix them before any speed work.
+Anything that makes preview, check, and render disagree comes before speed work. The engine's contract lists
+the causes (`$DOCS/hyperframes/SKILL.md` § Contract and `$DOCS/hyperframes/references/runtimes.md`: clocks, timers,
+`requestAnimationFrame`, unseeded randomness, layout measured in `onUpdate`, network fetches, `buildReady` for
+heavy setup). Two more seen in cleantake films:
 
-| Cause | Fix |
-|---|---|
-| CSS transitions, `Date.now()`, `requestAnimationFrame`, timers | Drive motion from the registered timeline or the `hf-seek` time |
-| Unseeded randomness | Seed it, or bake the values into the source |
-| Layout measured in `onUpdate` | Measure once before the timeline is built |
-| Two timelines writing one property | One owner per property |
-| Timeline registered before an async build finished | Register after the build; heavy setup uses `window.__hf.buildReady` |
-| Remote fonts, images, or scripts | Ship them locally in the project |
-| A detached render inheriting a tool call's temp dir | Set a stable `TMPDIR`, `TMP`, and `TEMP` (`anti-patterns.md`) |
+- Two timelines writing one property: give every property one owner.
+- A detached render inheriting a tool call's temp dir: set a stable `TMPDIR`, `TMP`, and `TEMP`.
 
 ## What costs render time
 
@@ -51,7 +47,7 @@ Work down this list. It is ordered by how often each item is the cause.
 1. List each heavy element with its driver, animated properties, and scene.
 2. Render once and read the stage timings. Compare `capture` against a scene with the suspect removed.
 3. Name the cause from the tables above before changing anything. "Seems faster" is not a diagnosis.
-4. Studio preview stutter alone is not a render fault. Check the rendered frames before changing motion.
+4. Preview stutter alone is not a render fault. Check the rendered frames before changing motion.
 
 Report each finding as:
 

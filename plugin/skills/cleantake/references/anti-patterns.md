@@ -18,12 +18,15 @@ authoring, and again before presenting. Most of these pass native checks, which 
 | Apply a reference document's page decoration across every scene | Treat a brand pack as a reference. White, black, real product UI, and footage are all valid. |
 | Fade and slide up every element on one curve, in one layout per scene | Pick a shot per scene from its evidence and a treatment per element (`motion-vocabulary.md`, `motion.md`). In a review of 26 local films, fade-up was the main move in every one, and none used a catalog block. |
 | Fade a card in, then fade its contents in a second later | One entrance per container (`choreography.md`). The gap shows an empty card in every scene. |
+| Fade each scene up from opacity 0 at its cut | Start each scene composed and move something into it. Fade-ins from 0 left blank frames on four seam strips of one film, and `check` passed. |
+| Rely on `brand.css` to style catalog components | Set the component's own variables on its host (`packs.md`). An unset `--font-mono` rendered a terminal in a proportional font, and only the frames showed it. |
 
 ## Verification
 
 | Don't | Instead |
 |---|---|
 | Trust a passing native check as proof the film is right | Watch the rendered MP4 and its scene midpoints. Checks have passed on films with wrong on-screen text and missing contrast treatments. |
+| Show something as removed that the base branch never had | Compare against the base (`video-types.md`). A film called services "gone" that existed only on the same branch. |
 | Copy-check only headlines and captions | Extract **every** visible string. A plain string holding `{h(n)}` instead of an f-string shipped wrong labels through a passing layout check. |
 | Rewrite real identifiers to satisfy the copy checker | Use `--allow`. Shell variables and quoted code are facts, not shouting. |
 | Merge the engine's stderr into `check --json` | Keep them in separate files. GPU diagnostics on stderr break JSON parsing. |
