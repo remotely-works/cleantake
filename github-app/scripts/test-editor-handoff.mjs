@@ -49,7 +49,7 @@ try {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, options = {}) => {
     const url = String(input);
-    assert.equal(options.headers["User-Agent"], "OpenAI File Downloader, XaiImageApiFetch/1.0");
+    assert.equal(options.headers["User-Agent"], "cleantake-github-app");
     if (url.endsWith("/access_tokens")) return Response.json({ token: "test-installation" });
     if (url.endsWith("/pulls/42")) return Response.json({ head: { sha: job.headSha }, state: "open", node_id: "pr-node" });
     if (url.includes("/comments?") || url.includes("/comments/") && options.method === "GET") return Response.json([]);

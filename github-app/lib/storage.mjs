@@ -4,7 +4,7 @@ import { connection } from "./runtime.mjs";
 export async function storageRequest(config, path, options = {}) {
   const response = await fetch(`${config.supabaseUrl}/storage/v1${path}`, {
     ...options,
-    headers: { apikey: config.supabaseServiceKey, Authorization: `Bearer ${config.supabaseServiceKey}`, "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0", ...options.headers },
+    headers: { apikey: config.supabaseServiceKey, Authorization: `Bearer ${config.supabaseServiceKey}`, "User-Agent": "cleantake-github-app", ...options.headers },
     signal: AbortSignal.timeout(180000), redirect: "error",
   });
   return response;

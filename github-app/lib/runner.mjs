@@ -11,7 +11,7 @@ async function cloud(path, body) {
   if (!config?.runnerToken) throw new Error("The local runner connection has not been configured.");
   const response = await fetch(`${config.workerUrl}${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { Authorization: `Bearer ${config.runnerToken}`, "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" },
+    headers: { Authorization: `Bearer ${config.runnerToken}`, "Content-Type": "application/json", "User-Agent": "cleantake-github-app" },
     body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30000), redirect: "error",
   });
   const text = await response.text();

@@ -17,7 +17,7 @@ export async function github(path, token, signal, body, method = body === undefi
   const response = await fetch(`https://api.github.com${path}`, {
     method, headers: {
       Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0", "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json", "User-Agent": "cleantake-github-app", "X-GitHub-Api-Version": "2022-11-28",
     },
     body: body === undefined ? undefined : JSON.stringify(body), signal, redirect: "manual",
   });
