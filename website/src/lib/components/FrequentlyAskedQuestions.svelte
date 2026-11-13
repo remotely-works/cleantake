@@ -1,9 +1,10 @@
 <section class="faq wrap" aria-labelledby="faq-heading">
   <h2 class="section-heading" id="faq-heading">Before you<br />get started.</h2>
   <div class="questions">
-    <details><summary>Do I need to know how to code?</summary><p>No. Describe the video or change you want. Your agent handles the video source. You need access to the project you want to explain and an agent that can work with it.</p></details>
+    <details><summary>Can I keep using my coding agent?</summary><p>Yes. Run CleanTake in Claude Code, Codex, or Pi. The skill reads your repository for context and saves video projects outside it. Setup includes the local editor for visual edits and feedback.</p></details>
+    <details><summary>Will it post a video on every PR automatically?</summary><p>Not with this setup. The local skill makes videos when you ask and never commits, pushes, or uploads them. PR-triggered videos use a separate GitHub App prototype, currently limited to an allowlisted pilot.</p></details>
     <details><summary>What do I need on my computer?</summary><p>A signed-in Claude Code, Codex, or Pi installation, plus Git, Node 22+, npm, Python 3.12+, FFmpeg, and ffprobe. The setup prompt asks your agent to check these and get your permission before installing missing tools. This release is tested on macOS. Repository access is required while CleanTake is private.</p></details>
-    <details><summary>Does this website run the editor?</summary><p>No. The editor opens in your browser but runs locally on your computer. The setup prompt can include it. The skill works without the editor; Clippy inside the editor currently uses Codex or Claude Code.</p></details>
+    <details><summary>Does this website run the editor?</summary><p>No. The editor opens in your browser but runs locally on your computer. The setup prompt installs both the skill and editor. You can still use the skill on its own; Clippy inside the editor currently uses Codex or Claude Code.</p></details>
     <details><summary>Do narration and music cost extra?</summary><p>They’re optional. Some choices use paid services, in addition to your existing agent account. The first-video example avoids paid narration and music.</p></details>
   </div>
 </section>

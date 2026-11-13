@@ -90,10 +90,14 @@ if (check) {
 
 // Git's file list excludes installed dependencies and ignored local data. Sort it so
 // every target copies the same reviewed source, including new non-ignored files.
+const sharedSkills = ["cleantake", "cleantake-setup"];
 const files = execFileSync("git", [
-  "ls-files", "--cached", "--others", "--exclude-standard", "-z", "plugin/skills/cleantake",
+  "ls-files", "--cached", "--others", "--exclude-standard", "-z",
+  ...sharedSkills.map(name => `plugin/skills/${name}`),
 ], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean).sort();
-if (!files.includes("plugin/skills/cleantake/SKILL.md")) throw new Error("Missing shared CleanTake skill");
+for (const name of sharedSkills) {
+  if (!files.includes(`plugin/skills/${name}/SKILL.md`)) throw new Error(`Missing shared skill: ${name}`);
+}
 for (const file of files) {
   if (/(^|\/)(node_modules|__pycache__|\.env[^/]*|\.DS_Store)(\/|$)|\.(pyc|pem)$/.test(file)) {
     throw new Error(`Refusing to package local data: ${file}`);

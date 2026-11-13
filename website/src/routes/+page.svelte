@@ -8,8 +8,8 @@
   import UseCases from '#lib/components/UseCases.svelte';
   import Workflow from '#lib/components/Workflow.svelte';
 
-  const title = 'CleanTake | Make a product video. Tell it what to change.';
-  const description = 'Create a product video with your AI agent, then refine it in the real CleanTake editor. No coding or editing experience needed. Copy a setup prompt for Claude Code, Codex, or Pi.';
+  const title = 'CleanTake | Videos for PRs, changelogs, and releases';
+  const description = 'Turn pull requests, commits, and release notes into videos for your team. Create with Claude Code, Codex, or Pi, then refine in the local CleanTake editor.';
 </script>
 
 <svelte:head>

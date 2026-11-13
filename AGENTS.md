@@ -1,6 +1,6 @@
 # Working on cleantake
 
-This repo ships the shared CleanTake **skill** as native Claude Code and Codex plugins and a Pi package,
+This repo ships the shared CleanTake **skill** and **setup skill** as native Claude Code and Codex plugins and a Pi package,
 the local clean_video editor in `clean_video_editor/`, a public SvelteKit site in `website/`, and a separate
 GitHub App prototype in `github-app/`. The website and GitHub App have separate runtimes; neither ships in `/cleantake`.
 
@@ -16,7 +16,8 @@ plugin/                          shared source and generated repository adapters
   commands/cleantake.md          the /cleantake slash command
   skills/cleantake/              the skill itself, self-contained
     SKILL.md  scripts/  references/  assets/  package.json  node_modules/
-clean_video_editor/              the optional local editor; depends on the plugin, never the reverse
+  skills/cleantake-setup/        setup and repair; reuses the video skill's bootstrap
+clean_video_editor/              the local editor; depends on the plugin, never the reverse
 website/                         public SvelteKit + TypeScript site; separate npm workspace and Worker
 github-app/                      the PR video GitHub App prototype
 dist/claude/ dist/codex/ dist/pi/ generated standalone native packages; ignored by Git
@@ -29,6 +30,15 @@ The plugin ships no hooks: cleantake's rules belong in SKILL.md and in the `.git
 not in a guard that is live in every session the user has.
 
 ## Setup
+
+For work on multiple repo components, use `npm ci --ignore-scripts --no-audit --no-fund` at the root.
+A workspace-scoped `npm ci`, including the source skill's bootstrap, can remove other workspaces' modules.
+Workspace executables can live in `website/node_modules/.bin`, not only the root `.bin`.
+
+`plugin/skills/cleantake-setup/SKILL.md` owns user installation and repair. Standard setup includes both the skill and editor.
+The README points agents to it before first install; all native exports include it beside the video skill.
+Reuse the existing `cleantake/scripts/setup.sh` for runtime checks. Keep website setup prompts to the goal,
+repository URL, and included editor; do not copy setup procedures or generic agent policy into the prompt.
 
 `npm run build:plugins` exports all native packages and refreshes the four small repository manifests.
 `npm run build:plugins -- --target codex` replaces only that dist target. `npm run check:plugins` fails on
@@ -214,7 +224,7 @@ folder as `DOCS`. Read the relevant one before authoring HTML or using an unfami
 
 ## clean_video editor
 
-`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk. Films live in `<films folder>/<repo>/<film>/`: the folder saved by `setup.sh --projects` in `~/.config/cleantake/config.json`, `~/Cleantake-projects` by default, and `CLEANTAKE_PROJECTS` overrides both. They sit beside each
+`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Install with `npm ci --workspace clean-video-editor --include-workspace-root=false --ignore-scripts --no-audit --no-fund`, then run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk. Films live in `<films folder>/<repo>/<film>/`: the folder saved by `setup.sh --projects` in `~/.config/cleantake/config.json`, `~/Cleantake-projects` by default, and `CLEANTAKE_PROJECTS` overrides both. They sit beside each
 repository's brand kits in `<repo>/templates/`; CleanTake writes nothing into the subject repository, and the editor
 opens only projects inside that folder.
 

@@ -5,13 +5,13 @@
 
 <section class="hero wrap" aria-labelledby="hero-title">
   <div class="hero-intro">
-    <h1 id="hero-title">Your project.<br class="mobile-break" /> Now on video.</h1>
-    <p>Describe the video to your AI agent. Refine the first cut in the CleanTake editor, with your words or hands-on controls.</p>
+    <h1 id="hero-title">Your next PR.<br class="mobile-break" /> Now on video.</h1>
+    <p>Turn pull requests and changelogs into short videos for your team. Make the first cut in your coding agent, then refine it in the editor.</p>
     <div class="hero-actions">
       <a class="button button-primary" href="#start">Set up CleanTake</a>
       <a class="button button-secondary" href="#editor">Explore the editor</a>
     </div>
-    <p class="hero-note">You don’t need to write code or have editing experience.</p>
+    <p class="hero-note">Works with Claude Code, Codex, and Pi.</p>
   </div>
   <SandBackdrop />
   <figure>

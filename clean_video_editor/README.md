@@ -7,7 +7,7 @@ The local Next.js editor for CleanTake projects and Clippy. Every video opens at
 From the repository root, with Node 22.13+, FFmpeg and the plugin dependencies installed:
 
 ```sh
-npm install
+npm ci --workspace clean-video-editor --include-workspace-root=false --ignore-scripts --no-audit --no-fund
 npm run dev
 ```
 

@@ -1,24 +1,24 @@
 <section class="use-cases" id="why" aria-labelledby="use-cases-heading">
   <div class="wrap">
     <div class="section-head">
-      <h2 class="section-heading" id="use-cases-heading">Give people<br />something to watch.</h2>
-      <p>For the work that’s easier to explain when you can show it. Make the video for your audience, whether you’re building the product or helping people use it.</p>
+      <h2 class="section-heading" id="use-cases-heading">Show the change.<br />Not just the diff.</h2>
+      <p>Show reviewers what changed, share a visual changelog with your team, or walk users through a release.</p>
     </div>
     <div class="outcomes">
       <article>
         <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="7" width="32" height="24" rx="4" /><path d="m17 14 9 5-9 6V14ZM14 36h12M20 31v5" /></svg>
-        <h3>Show how it works.</h3>
-        <p>Give customers a walkthrough they can follow. Explain a feature, answer a common question, or help someone get started.</p>
+        <h3>A walkthrough for every PR.</h3>
+        <p>Pair your PR with a short video of the change. Give reviewers the context behind the diff, without another meeting.</p>
       </article>
       <article>
         <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 5h20a2 2 0 0 1 2 2v28H8V7a2 2 0 0 1 2-2ZM13 13h14M13 20h8M13 27h14" /><path d="m25 18 4 4 7-8" /></svg>
-        <h3>Make the release clear.</h3>
-        <p>Show what changed and why it matters. Turn a release into a short video for your team, users, or next product update.</p>
+        <h3>A changelog your team can watch.</h3>
+        <p>Turn recent commits or release notes into a short update. Share the video in Slack so the team can see what shipped.</p>
       </article>
       <article>
         <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="3" width="22" height="34" rx="4" /><path d="m17 13 10 6-10 6V13ZM17 32h6" /></svg>
-        <h3>Put a launch in motion.</h3>
-        <p>Make an explainer, teaser, or vertical short. Choose the length and creative direction. Add narration if the video needs it.</p>
+        <h3>A demo for what you shipped.</h3>
+        <p>Walk through a new feature, explain an API change, or demo a release. Keep the editable project ready for the next iteration.</p>
       </article>
     </div>
   </div>

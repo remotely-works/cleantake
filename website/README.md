@@ -38,11 +38,13 @@ wrangler.jsonc                Worker, static assets, account, and domain route
 ```
 
 Sections own their component styles. Interactive state uses Svelte runes. The
-setup picker adapts one single-line prompt to Claude Code, Codex, or Pi and can
-include the optional editor. Copying the prompt does not install anything: the
-user pastes it into a local agent and approves the setup there. The prompt keeps
-private repository access, existing installs, permissions, and sandbox limits
-explicit. It does not generate a video or use paid services during setup.
+setup picker adapts one short request to Claude Code, Codex, or Pi: the goal,
+repository URL, and included editor. There is no editor opt-in; standard setup installs both. The repository README routes the agent to
+`plugin/skills/cleantake-setup/SKILL.md`, which owns discovery, installation,
+repair, and readiness checks. Keep procedures and generic agent policy out of
+the copied prompt. Copying does not install anything: the user pastes the request
+into a local agent and approves setup there. Private access remains explicit in
+the UI. Setup does not generate a video or use paid media.
 
 Clippy inside the editor supports Codex or Claude Code, not Pi. The Pi setup
 option states this limit and does not install another agent without permission.

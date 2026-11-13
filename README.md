@@ -11,10 +11,23 @@
 
 ## Install
 
-CleanTake supports **Claude Code, Codex, and Pi**. One shared [Agent Skills](https://agentskills.io/specification)
-folder supplies the workflow, scripts, references, and assets. A deterministic factory adds each harness's
-native packaging. The editor is optional. See [formats and compatibility](#formats-and-compatibility) for
-the shared convention and verification limits.
+CleanTake supports **Claude Code, Codex, and Pi**. Its shared [Agent Skills](https://agentskills.io/specification)
+provide setup and the video workflow. A deterministic factory adds each harness's native packaging.
+Setup includes the local editor; the video skill can also run on its own. See [formats and compatibility](#formats-and-compatibility) for the shared convention
+and verification limits.
+
+### Let your agent set it up
+
+Paste this into the agent you use:
+
+```text
+Set up CleanTake and its editor for this agent from https://github.com/remotely-works/cleantake.
+```
+
+**For the agent:** read [`cleantake-setup`](plugin/skills/cleantake-setup/SKILL.md) and follow it.
+It discovers the target agent and existing installation, runs CleanTake's own setup, and reports readiness.
+Setup includes both the skill and editor and does not make a video.
+The same setup skill can check or repair an installed copy. Use the steps below for manual installation.
 
 ### Before you start
 
@@ -100,7 +113,7 @@ Start Pi in the repository you want to explain, or use `/reload` in an existing 
 /skill:cleantake default-auto 30s no voice
 ```
 
-The generated Pi package exposes only the shared skill. It does not install the editor or an extension.
+The generated Pi package exposes the video skill and `cleantake-setup`. It does not bundle the editor or an extension.
 
 ### First-run setup
 
@@ -108,7 +121,7 @@ CleanTake runs its bundled `setup.sh` when needed. To choose the films folder be
 your agent: **“Use the cleantake skill, run setup, and save my films in `~/Cleantake-projects`.”**
 
 With `default-auto`, it uses that default folder without asking. Otherwise it asks you to choose once.
-The saved choice lives in `~/.config/cleantake/config.json` and is shared with the optional editor.
+The saved choice lives in `~/.config/cleantake/config.json` and is shared with the local editor.
 Avoid temporary folders, which macOS empties. A new folder choice does not move existing films.
 
 The first command above makes one 30-second draft with a matching thumbnail and no paid narration or music.
@@ -290,13 +303,13 @@ From then on CleanTake, its thumbnails, and the clean_video Brief panel all read
 To make a new one, copy a pack into that `templates/` folder under a new name and replace its looks, CSS, and assets.
 A brand pack is a starting reference, not a skin applied to every frame.
 
-## Optional clean_video editor
+## clean_video editor
 
 The local editor shows the same film sources with a timeline, layers, comments, history, and **Clippy** as
 its editing agent. It uses the same pinned Hyperframes 0.9.23 runtime. From the repository checkout:
 
 ```bash
-npm install
+npm ci --workspace clean-video-editor --include-workspace-root=false --ignore-scripts --no-audit --no-fund
 npm run dev
 ```
 
@@ -331,7 +344,7 @@ plugin/
     references/                       production guidance and example project
     assets/                           starter, fonts, brand packs
     package.json, package-lock.json   pinned rendering dependencies
-  CONTRACT.md                         boundary for the optional editor
+  CONTRACT.md                         boundary for the local editor
   commands/cleantake.md                thin Claude command
   .claude-plugin/plugin.json          generated Claude adapter
   .codex-plugin/plugin.json           generated Codex adapter

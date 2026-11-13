@@ -2,8 +2,7 @@
   import { createSetupPrompt, harnesses, installationUrl, manualInstallCommands, type Harness } from '#lib/installation.js';
   import CopyButton from './CopyButton.svelte';
   let harness = $state<Harness>(harnesses[0]);
-  let includeEditor = $state(true);
-  const prompt = $derived(createSetupPrompt(harness, includeEditor));
+  const prompt = $derived(createSetupPrompt(harness));
 </script>
 
 <section class="setup" id="start" aria-labelledby="install-heading">
@@ -28,12 +27,12 @@
           {/each}
         </div>
       </fieldset>
-      <label class="editor-option"><input type="checkbox" bind:checked={includeEditor} /><span>Include the visual editor<small>The skill also works on its own.</small></span></label>
-      {#if harness.id === 'pi' && includeEditor}<p class="pi-note">The skill runs in Pi. Clippy in the editor currently needs Codex or Claude Code.</p>{/if}
+      <p class="editor-included">Includes the CleanTake skill and local editor.</p>
+      {#if harness.id === 'pi'}<p class="pi-note">The skill runs in Pi. Clippy in the editor currently needs Codex or Claude Code.</p>{/if}
       <label class="prompt-label" for="setup-prompt">Your setup prompt</label>
       <textarea id="setup-prompt" readonly value={prompt} rows="5" spellcheck="false" aria-describedby="paste-help"></textarea>
       <div class="copy-action"><CopyButton text={prompt} label="Copy setup prompt" successMessage={`Setup prompt for ${harness.name} copied. Paste it into a local agent session.`} /></div>
-      <p class="paste-help" id="paste-help" role="status">Paste into {harness.name}. {includeEditor ? 'Includes the local editor.' : 'Installs the skill only.'}</p>
+      <p class="paste-help" id="paste-help" role="status">Paste into {harness.name} to set up the skill and editor.</p>
       <details class="manual-setup">
         <summary>Prefer manual setup?</summary>
         <div class="manual-content">
@@ -41,7 +40,7 @@
           <pre>{manualInstallCommands(harness)}</pre>
           <p>{harness.restart} Open the project you want to explain, then send:</p>
           <pre>{harness.firstVideo}</pre>
-          <p>CleanTake runs its bundled setup when needed. The editor has separate setup steps in the guide.</p>
+          <p>CleanTake runs its bundled setup when needed. Keep the editor terminal open; press Ctrl+C to stop it.</p>
         </div>
       </details>
     </div>
@@ -66,9 +65,7 @@
   .agent-options label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px; }
   .agent-options svg { flex-shrink: 0; width: 14px; height: 14px; opacity: 0; }
   .agent-options .chosen svg { opacity: 1; }
-  .editor-option { display: flex; align-items: start; gap: 10px; margin: 22px 0; font-size: 14px; cursor: pointer; }
-  .editor-option input { flex-shrink: 0; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
-  .editor-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+  .editor-included { margin: 22px 0; color: var(--muted); font-size: 14px; }
   .pi-note { padding: 12px 14px; border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 12px; }
   .prompt-label { display: block; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
   textarea { display: block; width: 100%; min-height: 140px; max-height: 460px; padding: 15px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; background: #fafaf8; color: var(--muted); font-size: 13px; line-height: 1.75; }
