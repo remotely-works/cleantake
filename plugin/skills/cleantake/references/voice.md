@@ -26,8 +26,9 @@ Author captions against the spoken words. The engine owns playback and mixing. `
 
 ## Choose the provider
 
-A narrated film never waits for an API key. Use ElevenLabs when `ELEVENLABS_API_KEY` is in the shell or in the
-subject repository's `.env` (§ ElevenLabs). Otherwise use Kokoro (§ Kokoro) and say in the report that the voice
+A narrated film never waits for an API key. A provider the user names wins. When the provider is automatic, use
+ElevenLabs when `ELEVENLABS_API_KEY` is in the shell or in the subject repository's `.env` (§ ElevenLabs).
+Otherwise use Kokoro (§ Kokoro) and say in the report that the voice
 is Kokoro because no ElevenLabs key was found. Ask the user only when they locked a specific ElevenLabs voice
 (such as Darian or Jan Carbonell) and no key exists: never replace a locked voice silently.
 

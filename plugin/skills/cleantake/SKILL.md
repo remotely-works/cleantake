@@ -129,10 +129,11 @@ user-locked, in any combination. Lock two speakers and let the voices vary, or l
 the rest. Ask only when a request leaves a real conflict. Record the policy and every resolved cast, and tag
 automatic choices as AI, not human taste.
 
-Audition from the shared library before generating anything: `$PY "$SKILL/scripts/tts_elevenlabs.py" auditions`
-lists every voice already playable on this machine, needs no API key, and costs nothing. Only an uncached
-voice is worth a paid call. With no ElevenLabs key, narrate with the free local Kokoro voice
-(`$PY "$SKILL/scripts/tts_kokoro.py"`); never stop only because a key is missing. See `references/voice.md`.
+With no ElevenLabs key, narrate with the free local Kokoro voice (`$PY "$SKILL/scripts/tts_kokoro.py"`), which
+needs no audition; never stop only because a key is missing. For ElevenLabs, audition from the shared library
+before generating anything: `$PY "$SKILL/scripts/tts_elevenlabs.py" auditions` lists every voice already
+playable on this machine, needs no API key, and costs nothing. Only an uncached voice is worth a paid call.
+See `references/voice.md`.
 
 ### Default-auto settings
 
