@@ -4,7 +4,8 @@
   "type": "module",
   "workspaces": [
     "clean_video_editor",
-    "plugin/skills/cleantake"
+    "plugin/skills/cleantake",
+    "website"
   ],
   "scripts": {
     "build:plugins": "node scripts/build-plugins.mjs",
@@ -16,7 +17,11 @@
     "test:ui": "node clean_video_editor/scripts/run-tests.mjs",
     "test:agent": "node clean_video_editor/scripts/run-tests.mjs --agent=codex",
     "test:standalone": "node tests/standalone.mjs",
-    "clean_video": "node plugin/skills/cleantake/scripts/clean-video.mjs"
+    "clean_video": "node plugin/skills/cleantake/scripts/clean-video.mjs",
+    "dev:website": "npm --workspace @cleantake/website run dev",
+    "check:website": "npm --workspace @cleantake/website run check",
+    "build:website": "npm --workspace @cleantake/website run build",
+    "deploy:website": "npm --workspace @cleantake/website run deploy"
   },
   "overrides": {
     "hyperframes": "0.9.23",

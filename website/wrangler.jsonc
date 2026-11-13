@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cleantake-website",
+  "account_id": "a850c332c7edd3359c4f5ba836f67f50",
+  "main": ".svelte-kit/cloudflare/_worker.js",
+  "compatibility_date": "2026-11-12",
+  "compatibility_flags": ["nodejs_als"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".svelte-kit/cloudflare"
+  },
+  "routes": [
+    { "pattern": "cleantake.dev/*", "zone_name": "cleantake.dev" }
+  ]
+}

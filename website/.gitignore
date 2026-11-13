@@ -1,0 +1,7 @@
+.svelte-kit/
+.wrangler/
+node_modules/
+build/
+.env
+.env.*
+!.env.example

@@ -1,8 +1,8 @@
 # Working on cleantake
 
 This repo ships the shared CleanTake **skill** as native Claude Code and Codex plugins and a Pi package,
-the local clean_video editor in `clean_video_editor/`, and a separate GitHub App prototype in `github-app/`.
-The skill and GitHub App have separate runtimes; the app is not part of `/cleantake`.
+the local clean_video editor in `clean_video_editor/`, a public SvelteKit site in `website/`, and a separate
+GitHub App prototype in `github-app/`. The website and GitHub App have separate runtimes; neither ships in `/cleantake`.
 
 ```
 scripts/build-plugins.mjs        deterministic packaging factory; standard library only
@@ -17,6 +17,7 @@ plugin/                          shared source and generated repository adapters
   skills/cleantake/              the skill itself, self-contained
     SKILL.md  scripts/  references/  assets/  package.json  node_modules/
 clean_video_editor/              the optional local editor; depends on the plugin, never the reverse
+website/                         public SvelteKit + TypeScript site; separate npm workspace and Worker
 github-app/                      the PR video GitHub App prototype
 dist/claude/ dist/codex/ dist/pi/ generated standalone native packages; ignored by Git
 tests/standalone.mjs             proves a plugin-only install makes a film
@@ -45,6 +46,26 @@ specific permissions or use an approved host terminal; never silently disable th
 inside the skill and a Python venv in `~/.cache/cleantake`. Needs Node 22+, Python 3.12+, FFmpeg and ffprobe.
 Paths inside the skill resolve from `scripts/`, two levels below the skill root, so `node_modules`,
 `package.json`, and `assets/` all live in `plugin/skills/cleantake/`. Keep them together.
+
+## Website
+
+`website/` is the `@cleantake/website` npm workspace and deploys as Cloudflare Worker `cleantake-website`.
+The public URLs are `https://cleantake.dev` and `https://cleantake-website.jan-carbonell.workers.dev`.
+From the repository root, use `npm run dev:website` (5173), `npm run check:website`,
+`npm run build:website`, and `npm run deploy:website`. After a build,
+`npm --workspace @cleantake/website run preview` runs the actual Cloudflare worker locally on 4173.
+SvelteKit 3 config lives in `website/vite.config.ts`; TypeScript extends `$app/tsconfig`, and `#lib/*`
+uses package imports. Keep the editor and skill independent of this workspace.
+The website uses Ramp-derived layout and regular-weight self-hosted DM Sans, with `#E4F222` as its
+only accent and near-black links/focus rings. Do not reintroduce blue or copy Ramp's brand assets.
+Keep colours inside authentic editor screenshots unchanged. Design references are in `website/README.md`.
+`website/src/lib/installation.ts` owns the Claude Code, Codex, and Pi setup prompts. Copying a prompt
+never installs software: the user pastes it into a local agent and approves setup there. Keep private
+repository access and the editor's Codex/Claude Code-only Clippy support explicit. Use real editor
+captures from isolated CleanTake-owned projects; image preparation is in `website/README.md`.
+Deployment uses Wrangler's login, which is separate from the `cf` CLI login. The `cleantake.dev/*`
+Worker route preserves the existing DNS records; do not replace it with a Custom Domain or delete DNS
+records without approval. Setup, verification, and deployment notes are in [`website/README.md`](website/README.md).
 
 ## GitHub App
 
