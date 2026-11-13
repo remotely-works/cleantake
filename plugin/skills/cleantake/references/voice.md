@@ -1,14 +1,14 @@
 # Voice
 
-Three options: no voice, ElevenLabs (the default), or the user's own recording. Each ends the same way, in the
-candidate's audio folder:
+Four options: no voice, ElevenLabs (the default when a key exists), Kokoro (free and local, the default when no
+key exists), or the user's own recording. Each ends the same way, in the candidate's audio folder:
 
 ```text
 $PROJECT/audio/<c>/lines.txt       the spoken script, one breath per line; `#` lines are comments
 $PROJECT/audio/<c>/subs.txt        the same lines in their real spelling, for captions (only when they differ)
 $PROJECT/audio/<c>/speakers.json   roles and voices, only with several speakers
 $PROJECT/audio/<c>/t1.wav … tN.wav one 48 kHz mono WAV per line
-$PROJECT/audio/<c>/raw/t1.mp3 …      the paid ElevenLabs audio, kept; `rebuild` remakes the WAVs from it
+$PROJECT/audio/<c>/raw/t1.mp3 …      the paid ElevenLabs audio (Kokoro: raw/t1.wav …), kept; `rebuild` remakes the WAVs from it
 ```
 
 Place each WAV as a timed Hyperframes audio clip with a stable ID, `data-audio-group="voiceover"`, and a
@@ -21,8 +21,15 @@ clip to the end of the film, and `check` warns `duplicate_audio_track` for every
 ```
 
 Author captions against the spoken words. The engine owns playback and mixing. `$PY` and `$HF` come from
-`setup.sh`. Commands below run from the subject repository with `T=$SKILL/scripts/tts_elevenlabs.py` and
-`A=$PROJECT/audio/a`.
+`setup.sh`. Commands below run from the subject repository with `T=$SKILL/scripts/tts_elevenlabs.py`,
+`K=$SKILL/scripts/tts_kokoro.py`, and `A=$PROJECT/audio/a`.
+
+## Choose the provider
+
+A narrated film never waits for an API key. Use ElevenLabs when `ELEVENLABS_API_KEY` is in the shell or in the
+subject repository's `.env` (§ ElevenLabs). Otherwise use Kokoro (§ Kokoro) and say in the report that the voice
+is Kokoro because no ElevenLabs key was found. Ask the user only when they locked a specific ElevenLabs voice
+(such as Darian or Jan Carbonell) and no key exists: never replace a locked voice silently.
 
 ## Write the lines
 
@@ -43,8 +50,8 @@ effect beats with captions of five words or fewer. Skip the rest of this file.
 
 Needs `ELEVENLABS_API_KEY`. Never ask for it in chat and never write it to a file. If the shell lacks it, check
 the subject repository's `.env` and load that one value into the command's environment without printing,
-copying, or executing the file. If neither has it, ask the user to `export` it and restart, or to pick another
-option.
+copying, or executing the file. If neither has it, use Kokoro (§ Kokoro) unless the user locked an ElevenLabs
+voice; then ask them to `export` the key and restart, or to pick another option.
 
 **1. Check the voice.** The default is Darian (`gOupLcAkjEnguROwi4oS`), an American male baritone. Listening to
 the shared library costs nothing and needs no key; generating a voice that is not there yet costs credits:
@@ -115,6 +122,24 @@ locks. Never silently replace a locked voice. Different voices alone do not make
 
 Values are catalog names, account voice names, or IDs. Pass `--speakers "$A/speakers.json"` instead of
 `--voice`. Model, language, and delivery apply to every speaker in one command. Captions use the plain script.
+
+## Kokoro
+
+Free, local, and needs no key or account: the pinned Hyperframes engine's `tts` command with Kokoro-82M. The
+default voice is `af_heart` (American English, female, the clearest Kokoro voice). Others: `am_michael`,
+`am_adam` (American male), `bf_emma`, `bm_george` (British), `ef_dora` (Spanish); `$HF tts --list` lists them all.
+
+```bash
+$PY "$K" "$A/lines.txt" --voice af_heart --out "$A"
+$PY "$K" "$A/lines.txt" --voice af_heart --lines 2,4 --out "$A"        # redo some lines, numbers kept
+$PY "$K" "$A/lines.txt" --speakers "$A/speakers.json" --out "$A"       # several speakers, Kokoro voice IDs
+```
+
+The first run downloads the model (about 340 MB) into `~/.cache/hyperframes/tts`. If the script says
+`kokoro-onnx is not installed`, run the install command it prints once (free, into the cleantake environment)
+and run it again. There is no audition library and no sample step: a line costs nothing, so listen to the real
+lines and redo any with `--lines`. Kokoro ignores ElevenLabs audio tags; keep `[calm]` and similar out of the
+lines. For Spanish, use a Spanish voice such as `ef_dora`; `--lang` overrides the language from the voice prefix.
 
 ## The user's own recording
 

@@ -23,7 +23,8 @@ the shared convention and verification limits.
 - Node 22+, npm, Python 3.12+, FFmpeg, and ffprobe. On macOS: `brew install ffmpeg node python`.
 
 Tested on macOS. Setup installs the pinned Hyperframes engine beside the skill and an isolated Python
-environment in `~/.cache/cleantake`. You do not need an ElevenLabs key for a video without narration.
+environment in `~/.cache/cleantake`. You do not need an ElevenLabs key: without one, narration uses the free
+local Kokoro voice.
 
 ### Build the native packages
 
@@ -161,12 +162,13 @@ the pinned engine and Python packages.
 | Theme | Light · Dark · Mixed · Your product's own colours |
 | Type | Explainer · Before and after · Launch teaser · Feature walkthrough · Social short (9:16) |
 | Length | 30s · 1min · 2min · 3min · Type a custom duration |
-| Voice | None · ElevenLabs · Your own recording |
+| Voice | None · ElevenLabs · Kokoro (free, local) · Your own recording |
 
 `/cleantake` asks what kind of video you want. It skips questions you have already answered.
 
 `/cleantake default-auto` starts with [these settings](plugin/skills/cleantake/SKILL.md#default-auto-settings): one minute,
-landscape, light theme, English, Darian’s male voice from ElevenLabs, and no music. It works until the draft is ready for review.
+landscape, light theme, English, Darian’s male voice from ElevenLabs (or the free local Kokoro voice `af_heart`
+when no ElevenLabs key is set), and no music. It works until the draft is ready for review.
 For PRs, it shows what changed. For products, it explains how they work.
 Every film ends with one call to action. `/cleantake` proposes two or three, each with the real command or URL
 from your repository; `default-auto` shows how to try the product (its URL, package, or command).
@@ -252,7 +254,9 @@ Codex. See [operations](github-app/operations.md) for setup and recovery. The `/
 
 ElevenLabs narration uses your own account and can cost money. Set `ELEVENLABS_API_KEY` in the shell before
 starting your agent, or put it in the subject project's `.env`. CleanTake never asks for it in chat, prints
-it, copies it, or executes `.env`. `no voice` needs no narration key.
+it, copies it, or executes `.env`. Without a key, narration uses Kokoro through the pinned Hyperframes engine's
+`tts` command: free, local, and keyless (`tts_kokoro.py`; the first run downloads a 340 MB model).
+`no voice` needs no narration at all.
 
 Ask your agent to list educational voices, or female American voices, with the skill's bundled
 `tts_elevenlabs.py voices` command. It uses the Python environment printed by setup; you do not need to find

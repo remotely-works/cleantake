@@ -131,7 +131,8 @@ automatic choices as AI, not human taste.
 
 Audition from the shared library before generating anything: `$PY "$SKILL/scripts/tts_elevenlabs.py" auditions`
 lists every voice already playable on this machine, needs no API key, and costs nothing. Only an uncached
-voice is worth a paid call. See `references/voice.md`.
+voice is worth a paid call. With no ElevenLabs key, narrate with the free local Kokoro voice
+(`$PY "$SKILL/scripts/tts_kokoro.py"`); never stop only because a key is missing. See `references/voice.md`.
 
 ### Default-auto settings
 
@@ -148,7 +149,7 @@ between stages, then show the video and thumbnail for approval.
 | Theme | Light |
 | Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `$PROJECTS/<repo>/templates/`, the owner's organization, or a passing mention of a brand's colours or fonts is not confirmation. The thumbnail brand is resolved separately (`references/thumbnail-brands.md`), so a branded cover over a plain film is expected |
 | Language | English |
-| Narration | ElevenLabs, one speaker, Darian (`gOupLcAkjEnguROwi4oS`) |
+| Narration | One speaker. ElevenLabs Darian (`gOupLcAkjEnguROwi4oS`) when `ELEVENLABS_API_KEY` is set; otherwise Kokoro `af_heart`, free and local (`voice.md` § Kokoro) |
 | Voice direction | Calm, conversational technical explanations |
 | Music | None |
 | Visual approach | The pack for the video type (`packs.md`: `developer` for changes, `product` for explainers, `launch` for teasers, `editorial` for non-technical updates) and a shot per scene from the evidence, recorded as AI |
@@ -156,7 +157,8 @@ between stages, then show the video and thumbnail for approval.
 | Review | `check` warnings fixed or justified, review sheets read, then the film opened with `studio` |
 
 Darian is an American male baritone. Follow `voice.md` to check access and use an existing voice sample.
-If the voice is unavailable, explain why and ask which voice to use. Ask before adding a voice to the account.
+With no key in the shell or the subject's `.env`, do not ask: use Kokoro and say so in the report. If a key
+exists but Darian is unavailable, explain why and ask which voice to use. Ask before adding a voice to the account.
 
 When editing a selected video, keep the user’s previous choices unless they ask to change them.
 Record the settings used in the brief, including changes to these defaults. Mark decisions made by the agent as AI:
