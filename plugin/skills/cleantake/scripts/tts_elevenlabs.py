@@ -37,7 +37,9 @@ def catalog():
 def key():
     k = os.environ.get("ELEVENLABS_API_KEY")
     if not k:
-        sys.exit("tts_elevenlabs: set ELEVENLABS_API_KEY in your shell first (the skill never asks for the key itself)")
+        sys.exit("tts_elevenlabs: no ELEVENLABS_API_KEY in this shell (the skill never asks for the key itself). "
+                 "Narrate free instead: $PY \"$SKILL/scripts/tts_kokoro.py\" lines.txt --voice af_heart --out <dir> "
+                 "(references/voice.md § Kokoro)")
     return k
 
 
@@ -192,9 +194,9 @@ def cmd_tts(a):
 
 
 def cmd_rebuild(a):
-    """Remake every <out>/t<i>.wav from the provider audio kept in <out>/raw/, without calling the API."""
+    """Remake every <out>/t<i>.wav from the audio kept in <out>/raw/ (ElevenLabs MP3 or Kokoro WAV), without calling the API."""
     import soundfile as sf
-    raw = sorted(Path(a.out, "raw").glob("t*.mp3"), key=lambda f: int(f.stem[1:]))
+    raw = sorted((f for f in Path(a.out, "raw").glob("t*") if f.suffix in (".mp3", ".wav")), key=lambda f: int(f.stem[1:]))
     if not raw:
         sys.exit(f"tts_elevenlabs: no provider audio in {Path(a.out, 'raw')}")
     for mp3 in raw:
