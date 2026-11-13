@@ -183,6 +183,7 @@ def cmd_tts(a):
             raw = Path(a.out) / "raw"
             raw.mkdir(exist_ok=True)
             (raw / f"t{i}.mp3").write_bytes(mp3)
+            (raw / f"t{i}.wav").unlink(missing_ok=True)  # a Kokoro take of this line is now stale
             sf.write(os.path.join(a.out, f"t{i}.wav"), x, SR)
         parts += [x, np.zeros(int(0.45 * SR), np.float32)]
         print(f"  t{i}  {speaker}  {durs[-1]:.2f}s  {lines[i - 1][:70]}", file=sys.stderr)
@@ -197,6 +198,9 @@ def cmd_rebuild(a):
     """Remake every <out>/t<i>.wav from the audio kept in <out>/raw/ (ElevenLabs MP3 or Kokoro WAV), without calling the API."""
     import soundfile as sf
     raw = sorted((f for f in Path(a.out, "raw").glob("t*") if f.suffix in (".mp3", ".wav")), key=lambda f: int(f.stem[1:]))
+    stems = [f.stem for f in raw]
+    if len(stems) != len(set(stems)):
+        sys.exit(f"tts_elevenlabs: {Path(a.out, 'raw')} has both an .mp3 and a .wav for one line; delete the stale one and rerun")
     if not raw:
         sys.exit(f"tts_elevenlabs: no provider audio in {Path(a.out, 'raw')}")
     for mp3 in raw:

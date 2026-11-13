@@ -12,7 +12,7 @@ as tts_elevenlabs.py, so word timing, captions and `tts_elevenlabs.py rebuild` w
 Voices: `$HF tts --list`. The first run downloads the Kokoro model (about 340 MB) into ~/.cache/hyperframes/tts.
 Needs the kokoro-onnx package in this Python; if it is missing, the script prints the one install command.
 """
-import argparse, importlib.util, json, os, subprocess, sys
+import argparse, importlib.util, json, os, subprocess, sys, tempfile
 from pathlib import Path
 
 from tts_elevenlabs import SR, decode, read_lines, trim
@@ -75,15 +75,20 @@ def main():
     import soundfile as sf
     total = 0.0
     for i in pick:
-        cmd = ["node", hf, "tts", lines[i - 1], "--voice", cast[i - 1], "--output", str(raw / f"t{i}.wav")]
-        cmd += ["--lang", a.lang] if a.lang else []
-        cmd += ["--speed", str(a.speed)] if a.speed else []
-        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        # Pass the line as a file, so text such as "notes.txt" or "--help" is spoken, not read as a path or option.
+        with tempfile.TemporaryDirectory() as tmp:
+            text = Path(tmp) / "line.txt"
+            text.write_text(lines[i - 1], encoding="utf-8")
+            cmd = ["node", hf, "tts", "--text-file", str(text), "--voice", cast[i - 1], "--output", str(raw / f"t{i}.wav")]
+            cmd += ["--lang", a.lang] if a.lang else []
+            cmd += ["--speed", str(a.speed)] if a.speed else []
+            r = subprocess.run(cmd, capture_output=True, text=True, env=env)
         if r.returncode:
             sys.exit(f"tts_kokoro: Hyperframes tts failed on line {i} ({cast[i - 1]}):\n{(r.stdout + r.stderr)[-600:]}\n"
                      f"Check the voice ID against `node {hf} tts --list`.")
         x = trim(decode((raw / f"t{i}.wav").read_bytes()))
         sf.write(Path(a.out) / f"t{i}.wav", x, SR)
+        (raw / f"t{i}.mp3").unlink(missing_ok=True)  # an ElevenLabs take of this line is now stale
         total += len(x) / SR
         print(f"  t{i}  {cast[i - 1]}  {len(x) / SR:.2f}s  {lines[i - 1][:70]}", file=sys.stderr)
     print("kokoro", "lines", pick, f"total {total:.1f}s →", a.out)
