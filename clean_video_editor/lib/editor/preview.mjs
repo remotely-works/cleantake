@@ -19,6 +19,8 @@ import {
   safeFile,
 } from "./storage.mjs";
 
+const previewSchema = 13;
+
 const inflight = new Map();
 export function refresh(project) {
   if (!inflight.has(project.id))
@@ -33,7 +35,7 @@ export async function build(project) {
   const hash = await signature(project);
   const old = await json(meta(project, "preview.json"));
   if (
-    old?.schema === 12 &&
+    old?.schema === previewSchema &&
     (old?.sourceHash === hash || old?.failedHash === hash)
   )
     return old;
@@ -63,7 +65,7 @@ export async function build(project) {
     const { duration, width, height, scenes, elements, subtitles, transcripts } = await sourceDescription(project.directory, html);
     html = withBridge(html, "/api/editor/projects/" + project.id + "/files/");
     const info = {
-      schema: 12,
+      schema: previewSchema,
       sourceHash: hash,
       revision: hash.slice(0, 12),
       duration,
@@ -82,10 +84,10 @@ export async function build(project) {
     await atomic(meta(project, "preview.json"), info);
     return info;
   } catch (error) {
-    if (await signature(project) !== hash) return { ...old, schema: 12, error: String(error.message), at: now() };
+    if (await signature(project) !== hash) return { ...old, schema: previewSchema, error: String(error.message), at: now() };
     const failed = {
       ...old,
-      schema: 12,
+      schema: previewSchema,
       failedHash: hash,
       error: String(error.message),
       at: now(),
@@ -106,11 +108,11 @@ async function buildCheckpointPreview(project, id) {
   const saved = await json(path.join(directory, "checkpoint.json"));
   if (!saved) throw new Error("Version not found");
   const cached = await json(path.join(directory, "preview.json"));
-  if (cached?.schema === 12) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
+  if (cached?.schema === previewSchema) return { info: cached, html: await readFile(path.join(directory, "preview.html"), "utf8") };
   const html = await bundleToSingleHtml(path.join(directory, "source"), {
     runtime: "inline", inlineAssets: false, stampHfIds: true, staticGuard: true,
   });
-  const info = { schema: 12, revision: saved.signature.slice(0, 12), ...await sourceDescription(path.join(directory, "source"), html) };
+  const info = { schema: previewSchema, revision: saved.signature.slice(0, 12), ...await sourceDescription(path.join(directory, "source"), html) };
   await atomic(path.join(directory, "preview.html"), html);
   await atomic(path.join(directory, "preview.json"), info);
   return { info, html };

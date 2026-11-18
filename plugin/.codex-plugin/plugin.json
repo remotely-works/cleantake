@@ -1,6 +1,6 @@
 {
   "name": "cleantake",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Make a creative video about the current project. Reads the real repository for evidence, makes one focused video, with variations only on request, and renders with Hyperframes. Ships the project CLI, brand packs, a no-hype copy gate, and guardrails that keep video work out of your git history.",
   "author": {
     "name": "Remotely",
