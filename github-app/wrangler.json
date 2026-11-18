@@ -12,8 +12,6 @@
   "vars": {
     "ALLOWED_REPOSITORIES": "remotely-works/cleantake",
     "VIDEO_REPOSITORIES": "remotely-works/cleantake",
-    "SUPABASE_ORIGIN": "https://serjjaqhulmwznjbwdek.supabase.co",
-    "STORAGE_BUCKET": "cleantake-pr-videos",
     "PUBLIC_ORIGIN": "https://cleantake-github-app.jan-carbonell.workers.dev"
   },
   "durable_objects": {
@@ -54,6 +52,12 @@
       "image_build_context": "..",
       "instance_type": "standard-4",
       "max_instances": 1
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "VIDEOS",
+      "bucket_name": "cleantake-pr-videos"
     }
   ]
 }

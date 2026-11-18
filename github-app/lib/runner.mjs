@@ -64,14 +64,14 @@ export async function runNextJob(state, { request = cloud, readConnection = conn
       const receipt = await produceVideo(job.repository, job.number, job.headSha, progress,
         { duration: job.profile?.duration, theme: job.profile?.theme, ...job.request });
       await progress("Uploading the private video and thumbnail");
-      const result = await uploadVideo(receipt);
+      const result = await uploadVideo(receipt, job);
       await progress("Publishing the video link");
       await request(`/api/jobs/${job.id}/complete`, { leaseId: job.leaseId, result });
     });
     return job;
   } catch (error) {
     const config = await readConnection().catch(() => null);
-    const secrets = [config?.runnerToken, config?.supabaseServiceKey, process.env.GH_TOKEN, process.env.GITHUB_TOKEN, await voiceKey().catch(() => null)];
+    const secrets = [config?.runnerToken, process.env.GH_TOKEN, process.env.GITHUB_TOKEN, await voiceKey().catch(() => null)];
     state.error = publicFailure(error, secrets).replaceAll(root, "<repo>/").replaceAll(homedir(), "<home>");
     if (!job) state.connected = false;
     if (job) await request(`/api/jobs/${job.id}/failed`, { leaseId: job.leaseId, error: state.error, failureStage: job.progress }).catch(notification => console.error("Cleantake failure notification:", publicFailure(notification, secrets)));

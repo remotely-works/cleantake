@@ -41,10 +41,10 @@ try {
   const database = new DatabaseSync(":memory:");
   const context = { storage: { sql: { exec(query, ...bindings) { const statement = database.prepare(query); const rows = statement.columns().length ? statement.all(...bindings) : (statement.run(...bindings), []); return { toArray: () => rows }; } } }, blockConcurrencyWhile: (operation) => operation() };
   const jobs = new VideoJobs(context);
-  const env = { VIDEO_JOBS: { idFromName: () => "jan", get: () => jobs }, RUNNER_TOKEN: "test-runner", SUPABASE_ORIGIN: "https://storage.example", STORAGE_BUCKET: "videos", GITHUB_APP_ID: "1", GITHUB_APP_PRIVATE_KEY: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ format: "pem", type: "pkcs8" }) };
+  const env = { VIDEO_JOBS: { idFromName: () => "jan", get: () => jobs }, RUNNER_TOKEN: "test-runner", VIDEOS: { head: async key => key.startsWith(`remotely-works-cleantake/pr-42/${job.headSha}/`) ? { key } : null }, GITHUB_APP_ID: "1", GITHUB_APP_PRIVATE_KEY: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ format: "pem", type: "pkcs8" }) };
   const job = { id: "a".repeat(64), repository: "remotely-works/cleantake", repositoryId: 1, number: 42, installationId: 2, title: "Typed layers", profile: requestProfile({ duration, theme: "dark" }), headSha: "b".repeat(40), status: "running", leaseId: "lease", notificationId: "notice", createdAt: Date.now() };
   jobs.save(job);
-  const result = { videoUrl: `https://storage.example/storage/v1/object/sign/videos/remotely-works-cleantake/pr-42/${job.headSha}/${"c".repeat(64)}.mp4?token=video`, thumbnailUrl: `https://storage.example/storage/v1/object/sign/videos/remotely-works-cleantake/pr-42/${job.headSha}/${"d".repeat(64)}.jpg?token=thumbnail`, videoSha256: "c".repeat(64), thumbnailSha256: "d".repeat(64), expiresAt: Date.now() + 604800000, duration, width: 1920, height: 1080, editorProjectId: connected.editorProjectId, editorUrl: connected.editorUrl };
+  const result = { videoSha256: "c".repeat(64), thumbnailSha256: "d".repeat(64), expiresAt: Date.now() + 604800000, duration, width: 1920, height: 1080, editorProjectId: connected.editorProjectId, editorUrl: connected.editorUrl };
   const posted = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, options = {}) => {

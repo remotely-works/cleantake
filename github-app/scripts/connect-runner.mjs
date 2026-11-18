@@ -20,7 +20,7 @@ async function waitFor(check, timeout = 30000) {
 try {
   await requireOperator();
   const config = await connection();
-  if (!config?.supabaseServiceKey || !config.runnerToken) throw new Error("Run setup-storage.mjs first.");
+  if (!config?.runnerToken) throw new Error("Run setup-runner.mjs first.");
   const bridgeEnv = config.plannerUrl ? { ...process.env, CLEANTAKE_PLANNER_URL: config.plannerUrl, CLEANTAKE_PLANNER_TOKEN: config.runnerToken } : process.env;
   const bridge = bridgeConfiguration(bridgeEnv);
   const app = join(root, "github-app");

@@ -41,7 +41,7 @@ export async function startControl({ port = 8790, jobs = async () => [], submit,
       }
       if (url.pathname === "/api/status" && request.method === "GET") {
         const [bridge, connected] = await Promise.all([bridgeStatus(), connection()]);
-        return json({ operator: { name: operator.name, githubLogin: operator.githubLogin }, bridge, profile, repositories: operator.repositories, storageConfigured: Boolean(connected?.supabaseUrl), runner: runnerStatus(), canSubmit: Boolean(submit) });
+        return json({ operator: { name: operator.name, githubLogin: operator.githubLogin }, bridge, profile, repositories: operator.repositories, storageConfigured: Boolean(connected?.runnerToken), runner: runnerStatus(), canSubmit: Boolean(submit) });
       }
       if (url.pathname === "/api/jobs" && request.method === "GET") return json(await jobs());
       if (url.pathname === "/api/jobs" && request.method === "POST") {
