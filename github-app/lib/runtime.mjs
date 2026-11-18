@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,15 +19,14 @@ function projectsFolder() {
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const skill = join(root, "plugin/skills/cleantake");
 export const projects = projectsFolder();
-export const cache = join(homedir(), ".cache/cleantake/operator-runner");
+export const cache = join(homedir(), ".cache/cleantake/github-app");
 export const python = join(homedir(), ".cache/cleantake/venv/bin/python");
-export const operator = JSON.parse(await readFile(new URL("../operator.json", import.meta.url), "utf8"));
 export const activity = { production: false };
 const children = new Set();
 export function stopChildren() { for (const child of children) { try { process.kill(-child.pid, "SIGTERM"); } catch {} } }
 
 export async function environment() {
-  const names = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"];
+  const names = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "CONTAINER", "PUPPETEER_EXECUTABLE_PATH", "PRODUCER_HEADLESS_SHELL_PATH"];
   const env = Object.fromEntries(names.filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]]));
   const temporary = join(cache, "tmp");
   await mkdir(temporary, { recursive: true, mode: 0o700 });
@@ -64,17 +63,6 @@ export async function github(path) {
   return JSON.parse((await run("gh", ["api", path], { env })).stdout);
 }
 
-export async function requireOperator() {
-  const user = await github("user");
-  if (user.id !== operator.githubId || user.login !== operator.githubLogin) throw new Error(`Sign in to GitHub as ${operator.githubLogin} on this Mac.`);
-  return { name: operator.name, githubLogin: user.login };
-}
-
-export async function connection() {
-  try { return JSON.parse(await readFile(join(cache, "connection.json"), "utf8")); }
-  catch (error) { if (error.code === "ENOENT") return null; throw error; }
-}
-
 export async function saveJSON(path, value) {
   await writeFile(path, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
 }
@@ -85,16 +73,4 @@ export async function voiceKey() {
   const value = contents.match(/^\s*(?:export\s+)?ELEVENLABS_API_KEY\s*=\s*(.*?)\s*$/m)?.[1]?.replace(/^(["'])(.*)\1$/, "$2");
   if (!value) throw new Error("Set ELEVENLABS_API_KEY in the project .env with access to the configured narration voice.");
   return value;
-}
-
-/** Serializes this Mac's production jobs. A killed process leaves a lock for the operator to inspect. */
-export async function serial(operation) {
-  await mkdir(cache, { recursive: true, mode: 0o700 });
-  const lock = join(cache, "active.lock");
-  try { await mkdir(lock, { mode: 0o700 }); }
-  catch (error) { if (error.code === "EEXIST") throw new Error(`A job is already active. Inspect ${lock}/pid before removing a stale lock.`); throw error; }
-  try {
-    await writeFile(join(lock, "pid"), String(process.pid), { mode: 0o600 });
-    return await operation();
-  } finally { await rm(lock, { recursive: true, force: true }); }
 }

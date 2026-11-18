@@ -2,8 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { enqueueVideo, notifyJob, videoAPI, videoEnabled } from "./video-api.mjs";
 import { triggerMention } from "./mentions.mjs";
-import { bridgeStatusAPI, plannerAPI } from "./planner-api.mjs";
 export { VideoJobs } from "./jobs.mjs";
+export { Renderer } from "./renderer.mjs";
 
 const maxBodyBytes = 1024 * 1024;
 
@@ -33,9 +33,7 @@ async function readBody(request) {
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
-    if (path === "/api/plan") return plannerAPI(request, env);
-    if (path === "/api/bridge/status") return bridgeStatusAPI(request, env);
-    if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env, ctx);
+    if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env);
     if (path === "/health" && request.method === "GET") {
       return Response.json({ app: "cleantake", status: "ok" });
     }

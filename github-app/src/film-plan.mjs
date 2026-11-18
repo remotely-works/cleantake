@@ -1,33 +1,13 @@
-// Pure planning contract shared by the local renderer and hosted Worker.
+// Pure planning contract: the film prompt, its JSON schema, and plan validation.
 import { profile } from "../profile.mjs";
 import { sourceLines, changedLines } from "./pr-evidence.mjs";
 import { normalizeRequest, videoTiming } from "./video-request.mjs";
-
-const quotable = lines => [...new Set(lines.map(line => line.trim()).filter(line => line.length >= 10 && line.length <= 160 && !/^(import |export |[{}]|#)/.test(line)))];
-const spread = (lines, limit) => {
-  const count = Math.min(limit, lines.length);
-  return Array.from({ length: count }, (_, index) => lines[Math.floor(index * (lines.length - 1) / Math.max(1, count - 1))]);
-};
 
 export function filmSchema(context) {
   const request = normalizeRequest(context.videoRequest);
   const { scenes } = videoTiming(request.duration);
   const short = { type: "string", maxLength: 110 };
-  const evidence = context.files.map(file => {
-    const quotes = spread(quotable(sourceLines(file)), 8);
-    const removed = spread(quotable(changedLines(file, "-")), 6);
-    const added = spread(quotable(changedLines(file, "+")), 6);
-    return {
-      type: "object", additionalProperties: false,
-      required: ["headline", "message", "narration", "evidencePath", "codeQuote", "removedLine", "addedLine"],
-      properties: {
-        headline: { type: "string", maxLength: 64 }, message: short,
-        narration: { type: "string", maxLength: 320 },
-        evidencePath: { type: "string", enum: [file.path] }, codeQuote: { type: "string", enum: ["", ...quotes] },
-        removedLine: { type: "string", enum: ["", ...removed] }, addedLine: { type: "string", enum: ["", ...added] },
-      },
-    };
-  });
+  const line = { type: "string", maxLength: 160 };
   return {
     type: "object", additionalProperties: false, required: ["title", "subtitle", "scenes", "limitations"],
     properties: {
@@ -35,7 +15,16 @@ export function filmSchema(context) {
       limitations: { type: "array", items: { type: "string" } },
       scenes: {
         type: "array", minItems: scenes, maxItems: scenes,
-        items: { anyOf: evidence },
+        items: {
+          type: "object", additionalProperties: false,
+          required: ["headline", "message", "narration", "evidencePath", "codeQuote", "removedLine", "addedLine"],
+          properties: {
+            headline: { type: "string", maxLength: 64 }, message: short,
+            narration: { type: "string", maxLength: 320 },
+            evidencePath: { type: "string", enum: [...new Set(context.files.map(file => file.path))] },
+            codeQuote: line, removedLine: line, addedLine: line,
+          },
+        },
       },
     },
   };
@@ -52,9 +41,9 @@ export function filmRequest(context) {
     "This is a change explainer, not a product advertisement. Explain only facts supported by the supplied patches.",
     request.duration === 30 ? "Each scene needs a clear short headline, one message, and 14–17 natural spoken words. Total narration: 42–51 words. Keep speech within each 6.5-second slot." : "Each scene needs a clear short headline, one message, and 20–25 natural spoken words. Total narration: 100–125 words.",
     "The film closes on a fixed end card with the call to action, so the fifth scene should lead into it rather than repeat it.",
-    "Choose each scene's evidencePath and codeQuote from the matching schema variant. Quotes are fixed verbatim source options: do not shorten, paraphrase, or move them to another path. An empty quote is allowed.",
+    "Copy each codeQuote, removedLine, and addedLine as one whole line from the patch of that scene's evidencePath, without the leading diff marker. Code is checked character for character against that patch: do not shorten, paraphrase, join lines, or take a line from another path. An empty string is allowed.",
     "Preserve quoted code exactly, including its operators and punctuation. Prefer meaningful changed conditions or configuration over imports.",
-    "A removedLine and/or addedLine selects a diff shot. Prefer it for before-state and change scenes, leaving codeQuote empty. A codeQuote alone selects a highlighted quote. No code selects a statement. Removed and added lines must come from the matching schema variant, verbatim.",
+    "A removedLine and/or addedLine selects a diff shot. Prefer it for before-state and change scenes, leaving codeQuote empty. A codeQuote alone selects a highlighted quote. No code selects a statement. A removedLine must be a line the patch removes (marked -), and an addedLine a line it adds (marked +).",
     "Use common words and active sentences. Keep prose free of hype, emoji, shouting, exclamation marks, or invented results.",
     "Do not claim a feature was deployed, a test passed, or a live screen was inspected unless the patch itself is the subject of that limited claim.",
     "Disclose omitted files and patch-only evidence in limitations. Do not narrate a generic file inventory.",

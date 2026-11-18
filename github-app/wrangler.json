@@ -4,17 +4,61 @@
   "account_id": "a850c332c7edd3359c4f5ba836f67f50",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-03",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
     "ALLOWED_REPOSITORIES": "remotely-works/cleantake",
     "VIDEO_REPOSITORIES": "remotely-works/cleantake",
-    "SUPABASE_ORIGIN": "https://serjjaqhulmwznjbwdek.supabase.co",
-    "STORAGE_BUCKET": "cleantake-pr-videos"
+    "PUBLIC_ORIGIN": "https://cleantake-github-app.jan-carbonell.workers.dev"
   },
   "durable_objects": {
-    "bindings": [{ "name": "VIDEO_JOBS", "class_name": "VideoJobs" }]
+    "bindings": [
+      {
+        "name": "VIDEO_JOBS",
+        "class_name": "VideoJobs"
+      },
+      {
+        "name": "RENDERER",
+        "class_name": "Renderer"
+      }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VideoJobs"] }]
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "VideoJobs"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Renderer"
+      ]
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "Renderer",
+      "image": "./renderer.Dockerfile",
+      "image_build_context": "..",
+      "instance_type": "standard-4",
+      "max_instances": 5,
+      "observability": {
+        "enabled": true
+      }
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "VIDEOS",
+      "bucket_name": "cleantake-pr-videos"
+    }
+  ],
+  "triggers": {
+    "crons": []
+  }
 }

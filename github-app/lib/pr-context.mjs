@@ -1,11 +1,9 @@
-import { github, operator, requireOperator } from "./runtime.mjs";
+import { github } from "./runtime.mjs";
 import { boundContext } from "../src/pr-evidence.mjs";
 
 const excluded = /(^|\/)(\.env(?:\..*)?|\.dev\.vars(?:\..*)?|auth\.json|credentials(?:\.json)?|secrets?\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|uv\.lock|poetry\.lock|Cargo\.lock|Gemfile\.lock|[^/]*\.(?:pem|key|p12|pfx))$/i;
 
 export async function collectPR(repository, number, expectedSha, maxBytes = 60000) {
-  await requireOperator();
-  if (!operator.repositories.includes(repository) || repository.split("/")[0] !== operator.organization) throw new Error(`Repository ${repository} is not enabled.`);
   if (!Number.isSafeInteger(Number(number)) || Number(number) < 1) throw new Error("Supply a positive PR number.");
   if (!(await github(`repos/${repository}`)).private) throw new Error("This runner is restricted to private repositories.");
   const pr = await github(`repos/${repository}/pulls/${number}`);

@@ -25,8 +25,8 @@ export async function github(path, token, signal, body, method = body === undefi
   return response.json();
 }
 
-export async function installationToken(job, env, signal) {
-  const result = await github(`/app/installations/${job.installationId}/access_tokens`, appJwt(env), signal, { repository_ids: [job.repositoryId], permissions: { pull_requests: "write" } });
+export async function installationToken(job, env, signal, permissions = { pull_requests: "write" }) {
+  const result = await github(`/app/installations/${job.installationId}/access_tokens`, appJwt(env), signal, { repository_ids: [job.repositoryId], permissions });
   return result.token;
 }
 
@@ -34,9 +34,7 @@ export function videoComment(job) {
   const selected = job.profile ?? profile;
   const request = job.trigger ? `\n\nRequested by @${job.trigger.login}: [manual trigger](${job.trigger.url}).` : "";
   if (job.error) return `${marker(job)}\n### Video generation failed\nI couldn't finish this request while ${String(job.failureStage ?? "generating the video").toLowerCase()}.\n\n${failureBlock(job.error)}\n\nSource: \`${job.headSha.slice(0, 12)}\`. Fix the cause, then post a new \`@cleantake\` comment to retry the current PR head.${request}`;
-  const editor = job.result?.editorUrl ? `[Open in clean_video](${job.result.editorUrl}) · ` : "";
-  const localNote = editor ? "\n\nThe editor link opens the editable project on Jan’s Mac while clean_video is running." : "";
-  if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n${editor}[Watch the ${selected.duration}-second video](${job.watchUrl})\n\n${selected.narrator} narration · ${selected.theme} theme · ${selected.music ? "Music" : "No music"}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This signed viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${localNote}${request}`;
+  if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n[Watch the ${selected.duration}-second video](${job.watchUrl})\n\n${selected.narrator} narration · ${selected.theme} theme · ${selected.music ? "Music" : "No music"}${job.result.planning ? ` · Planned with ${job.result.planning.model}` : ""}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${request}`;
   const configuration = [
     `theme: ${selected.theme}`, `duration_seconds: ${selected.duration}`,
     `resolution: ${selected.width}x${selected.height}`, `language: ${selected.language}`,
@@ -45,7 +43,7 @@ export function videoComment(job) {
     ...(job.request?.focus ? [`focus: ${JSON.stringify(job.request.focus)}`] : []),
     `planning_model: ${planning.model}`, `reasoning_effort: ${planning.reasoningEffort}`,
   ].join("\n");
-  return `${marker(job)}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate ${selected.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.${request}`;
+  return `${marker(job)}\n### Preparing your PR video\nQueued for rendering. Cleantake will read the PR changes, plan the film, generate ${selected.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. This does not block merging.${request}`;
 }
 
 export function supersededFailure(comment, job, appId, latestUrl) {

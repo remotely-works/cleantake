@@ -1,0 +1,11 @@
+**
+!plugin/
+plugin/**/node_modules/
+!assets/app-icons/
+!github-app/
+github-app/node_modules/
+github-app/.dev.vars*
+github-app/.wrangler/
+**/.env
+**/.env.*
+**/.DS_Store

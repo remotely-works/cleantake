@@ -85,26 +85,15 @@ From `github-app/`, use `npm ci`, `npm run dev`, `npm run check`, and `npm run d
 `npm run check` checks syntax and builds without deployment. The Worker uses GitHub App credentials,
 not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
 The repository allowlist defaults to `remotely-works/cleantake`; never widen it or installation access
-without approval. The Worker queues and publishes jobs; the Mac renders. No GitHub Action is involved.
-`npm run analyze-pr -- remotely-works/cleantake <pr-number>` runs the separate Jan-only, analysis-only
-local pilot through the configured ai-api-sub-bridge endpoint. It does not generate or publish a video;
-see `github-app/README.md` for scope, limits, receipt paths, and lock recovery.
-Jan's Mac runs the control page and queue poller as user LaunchAgent `works.remotely.cleantake` at
-`http://127.0.0.1:8790`. `node scripts/connect-runner.mjs` from `github-app/` deploys and connects it;
-setup, private storage, logs, and stop commands are in [`github-app/operations.md`](github-app/operations.md).
-For foreground development, stop the service before `npm start`. The control page checks the bridge
-connection; this app must never launch Codex, expose ChatGPT sign-in, or use local login as a fallback.
+without approval. The Worker records and publishes jobs; each job runs in its own Cloudflare Container
+(`Renderer`, `github-app/renderer.Dockerfile`), and the Worker stores videos in private R2.
+No GitHub Action is involved. We pay for planning and narration through Worker secrets.
+`npm run check` and `npm run deploy` build the renderer image with Docker; with no local disk room,
+prefix them with `DOCKER_HOST=ssh://agentic-mac`. Hosted setup is in [`github-app/operations.md`](github-app/operations.md).
+No PR video work runs on a Mac. Planning uses OpenRouter only
+(`github-app/src/openrouter.mjs`, zero data retention); this app must never launch Codex or expose ChatGPT sign-in.
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail
 under `<films folder>/<repo>/` using the core project CLI. It retains paid narration and freezes sources normally.
-
-## AI Bridge boundary
-
-The separate `remotely-works/ai-api-sub-bridge` repo owns the generic host API, web-safe client,
-Codex login/execution, setup CLI, local service, and stable networking. This repo pins
-its client package and owns PR policy, evidence, film planning/validation, rendering,
-and publishing. Do not duplicate the host runtime or use a sibling checkout path.
-The app-specific live check is `npm run prove-bridge` from `github-app/`; its receipt
-is private and its synthetic input does not prove production webhook delivery.
 
 ## Two audiences, two rulebooks
 

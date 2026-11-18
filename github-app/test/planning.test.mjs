@@ -1,19 +1,10 @@
 import test from 'node:test';
 import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { requestCodexJSON, requestFilmPlan } from '../src/codex-bridge.mjs';
 import worker from '../src/worker.js';
 import { filmSchema, validateFilm } from '../src/film-plan.mjs';
 import { sceneShot, callToAction } from '../lib/composition.mjs';
 import { boundContext } from '../src/pr-evidence.mjs';
-
-test('hosted Worker route requires authentication and preserves repository allowlist', async () => {
-  const env = { RUNNER_TOKEN: 'test-token', CODEX_BRIDGE_URL: 'https://example.com', CODEX_BRIDGE_TOKEN: 'secret', ALLOWED_REPOSITORIES: 'remotely-works/cleantake' };
-  const request = (context, token) => new Request('https://app.example/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(context) });
-  assert.equal((await worker.fetch(request({}, null), env, {})).status, 401);
-  assert.equal((await worker.fetch(request({ repository: 'other/repo' }, 'test-token'), env, {})).status, 403);
-  assert.equal((await worker.fetch(request({ repository: 'remotely-works/cleantake', files: [] }, 'test-token'), env, {})).status, 400);
-});
 
 test('large PRs retain whole source patches within budget and disclose every omission', () => {
   const small = { path: 'src/ready.js', patch: '+const ready = true;' };
@@ -27,30 +18,19 @@ test('large PRs retain whole source patches within budget and disclose every omi
   assert.throws(() => boundContext({ files: [large], skipped: [] }, 600), /No complete PR patch/);
 });
 
-test('bridge plans retain removed and added evidence for PR shots and the update end card', () => {
+test('plans retain removed and added evidence for PR shots and the update end card', () => {
   const context = { videoRequest: { duration: 60 }, repository: 'remotely-works/cleantake', files: [{ path: 'src/test.js', patch: '--- a/src/test.js\n+++ b/src/test.js\n-const ready = false;\n+const ready = true;' }] };
   const scene = { headline: 'Change', message: 'Ready', narration: Array(22).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: '', removedLine: 'const ready = false;', addedLine: 'const ready = true;' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
-  const variant = filmSchema(context).properties.scenes.items.anyOf[0];
-  assert.deepEqual(variant.properties.removedLine.enum, ['', scene.removedLine]);
-  assert.deepEqual(variant.properties.addedLine.enum, ['', scene.addedLine]);
+  const item = filmSchema(context).properties.scenes.items;
+  assert.deepEqual(item.properties.evidencePath.enum, ['src/test.js']);
+  assert.equal(JSON.stringify(item).includes(scene.addedLine), false);
   assert.equal(validateFilm(context, plan), plan);
   assert.equal(sceneShot(scene), 'diff');
   assert.equal(callToAction(context).kind, 'update');
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, removedLine: scene.addedLine })) }), /not removed/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: scene.removedLine })) }), /not added/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(({ removedLine, ...s }) => s) }), /5-scene/);
-});
-
-test('hosted planner client never needs a ChatGPT credential', async () => {
-  const result = await requestFilmPlan({ repository: 'remotely-works/cleantake' }, {
-    url: 'https://cleantake.example', token: 'application-token', fetcher: async (url, options) => {
-      assert.equal(String(url), 'https://cleantake.example/api/plan');
-      assert.equal(options.headers.Authorization, 'Bearer application-token');
-      return Response.json({ plan: { scenes: [] }, authentication: 'codex-chatgpt', usage: { output_tokens: 1 } });
-    },
-  });
-  assert.equal(result.authentication, 'codex-chatgpt');
 });
 
 test('remote film plans are validated before paid narration or rendering', () => {
