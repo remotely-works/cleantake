@@ -1,15 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { cache, operator, projects, python, root, run, saveJSON, skill } from "./runtime.mjs";
+import { cache, hosted, operator, projects, python, root, run, saveJSON, skill } from "./runtime.mjs";
 import { collectPR, sourceLines } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
-import { connectEditor } from "./editor.mjs";
 import { narration } from "./narration.mjs";
 import { callToAction, compose, coverHTML, sceneShot } from "./composition.mjs";
 import { filmVersion } from "../profile.mjs";
 import { normalizeRequest, requestProfile, videoTiming } from "../src/video-request.mjs";
 
+const connectEditor = async receipt => hosted ? receipt : (await import("./editor.mjs")).connectEditor(receipt);
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
 const projectCommand = (args, options = {}) => run(python, [join(skill, "scripts/video_project.py"), ...args], options);
@@ -119,7 +119,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
     generatedAt: new Date().toISOString(), limitations: plan.limitations,
   };
-  await progress("Opening the editable project in clean_video");
+  if (!hosted) await progress("Opening the editable project in clean_video");
   const connected = await connectEditor(receipt);
   await saveJSON(receiptPath, connected);
   await progress("Video, thumbnail and editor are ready");

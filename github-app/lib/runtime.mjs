@@ -23,11 +23,13 @@ export const cache = join(homedir(), ".cache/cleantake/operator-runner");
 export const python = join(homedir(), ".cache/cleantake/venv/bin/python");
 export const operator = JSON.parse(await readFile(new URL("../operator.json", import.meta.url), "utf8"));
 export const activity = { production: false };
+/** True inside the hosted renderer container, which has no local editor and no signed-in GitHub user. */
+export const hosted = process.env.CLEANTAKE_HOSTED === "1";
 const children = new Set();
 export function stopChildren() { for (const child of children) { try { process.kill(-child.pid, "SIGTERM"); } catch {} } }
 
 export async function environment() {
-  const names = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"];
+  const names = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "CONTAINER", "PUPPETEER_EXECUTABLE_PATH", "PRODUCER_HEADLESS_SHELL_PATH"];
   const env = Object.fromEntries(names.filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]]));
   const temporary = join(cache, "tmp");
   await mkdir(temporary, { recursive: true, mode: 0o700 });
