@@ -9,7 +9,7 @@ ARG FFMPEG_SHA256_AMD64=26d2ecd0cefba99f9d1ea92252a3a4f743a58df4c1c3cf9f8bbaaa40
 ARG FFMPEG_SHA256_ARM64=d72cc324cb65dd92a9ffe699cc95ccbacfef4def8d3ad9fe2b5164a6a71b9595
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl unzip xz-utils chromium gh \
+    ca-certificates curl unzip xz-utils chromium gh git \
     libgbm1 libnss3 libatk-bridge2.0-0 libdrm2 libxcomposite1 \
     libxdamage1 libxrandr2 libcups2 libasound2 libpangocairo-1.0-0 \
     libxshmfence1 libgtk-3-0 libsndfile1 \
