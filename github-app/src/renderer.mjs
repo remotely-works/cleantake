@@ -42,6 +42,9 @@ export class Renderer {
         },
       });
       await container.setInactivityTimeout(deadline);
+      this.ctx.waitUntil(container.monitor().then(
+        () => console.log(`Cleantake renderer ${job.id.slice(0, 8)} exited`),
+        error => console.error(`Cleantake renderer ${job.id.slice(0, 8)} stopped:`, error.exitCode ?? "", error.message)));
       await this.ctx.storage.put("startedAt", Date.now());
       await this.ctx.storage.setAlarm(Date.now() + deadline);
       return "started";

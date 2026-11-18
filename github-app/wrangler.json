@@ -46,7 +46,10 @@
       "image": "./renderer.Dockerfile",
       "image_build_context": "..",
       "instance_type": "standard-4",
-      "max_instances": 5
+      "max_instances": 5,
+      "observability": {
+        "enabled": true
+      }
     }
   ],
   "r2_buckets": [
@@ -54,5 +57,8 @@
       "binding": "VIDEOS",
       "bucket_name": "cleantake-pr-videos"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": []
+  }
 }
