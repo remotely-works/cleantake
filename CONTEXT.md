@@ -27,7 +27,9 @@ _Avoid_: Opening scene, first frame
 
 **Cleantake GitHub App**: The installable pull request integration, separate from the video-making plugin.
 
-**Operator runner**: Jan's local tool and Mac service for PR change analyses and narrated draft videos with ChatGPT-authenticated Codex.
+**Operator runner**: An optional Mac service that leases PR video jobs like the hosted renderer; it is not installed now.
+
+**Hosted renderer**: The Cloudflare Container that renders queued PR video jobs and uploads them to private R2.
 
 **PR video job**: A request for one draft film and thumbnail about a particular pull request head.
 

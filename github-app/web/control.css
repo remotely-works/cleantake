@@ -17,7 +17,7 @@ h2 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.3px; }
 button { border: 1px solid transparent; border-radius: 6px; padding: 11px 17px; background: #0969da; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 button:disabled { background: #d8dee4; color: #59636e; cursor: not-allowed; }
 .connection[data-connected="false"] { border-color: #b42318; }
-.connection[data-connected="false"] #bridge-status { color: #b42318; }
+.connection[data-connected="false"] #planner-status { color: #b42318; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #2088e7; outline-offset: 3px; }
 .subtle { background: transparent; border-color: #d8dee4; color: #1f2328; padding: 7px 12px; }
 .production, main > section:last-of-type { padding-top: 32px; }

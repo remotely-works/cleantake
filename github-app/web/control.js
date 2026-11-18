@@ -62,19 +62,19 @@ async function refresh() {
   try {
     const state = await api("/api/status");
     element("operator").textContent = `${state.operator.name}'s production desk`;
-    element("bridge-status").textContent = state.bridge.connected ? `Planning through ${state.bridge.provider} · ${state.bridge.model}` : state.bridge.error;
-    element("bridge-status").setAttribute("role", state.bridge.connected ? "status" : "alert");
-    element("bridge-status").closest("section").dataset.connected = String(state.bridge.connected);
+    element("planner-status").textContent = state.planner.connected ? `Planning through ${state.planner.provider} · ${state.planner.model}` : state.planner.error;
+    element("planner-status").setAttribute("role", state.planner.connected ? "status" : "alert");
+    element("planner-status").closest("section").dataset.connected = String(state.planner.connected);
     busy = state.runner.running;
-    element("submit").disabled = !state.bridge.connected || !state.canSubmit;
+    element("submit").disabled = !state.planner.connected || !state.canSubmit;
     element("runner-status").textContent = state.runner.error ?? (busy ? "Producing a video…" : state.runner.connected ? "Runner ready" : "Webhook connection not configured");
-    element("automatic").textContent = !state.bridge.connected ? "Planning is unavailable until ai-api-sub-bridge or the OpenRouter fallback is available. Failed requests require an explicit retry." : state.runner.connected ? "New Cleantake PRs are queued automatically. This Mac must remain online." : "Automatic PR videos are not connected yet.";
+    element("automatic").textContent = !state.planner.connected ? "Planning is unavailable until OPENROUTER_API_KEY is configured. Failed requests require an explicit retry." : state.runner.connected ? "New Cleantake PRs are queued automatically. This Mac must remain online." : "Automatic PR videos are not connected yet.";
     displayJobs(await api("/api/jobs"));
   } catch (error) {
     element("runner-status").textContent = error.message;
-    element("bridge-status").textContent = `Cannot verify planning: ${error.message}`;
-    element("bridge-status").setAttribute("role", "alert");
-    element("bridge-status").closest("section").dataset.connected = "false";
+    element("planner-status").textContent = `Cannot verify planning: ${error.message}`;
+    element("planner-status").setAttribute("role", "alert");
+    element("planner-status").closest("section").dataset.connected = "false";
     element("submit").disabled = true;
   }
 }
@@ -89,7 +89,7 @@ element("generate").addEventListener("submit", async event => {
   } catch (error) { element("job-message").textContent = error.message; }
   finally { await refresh(); }
 });
-element("check-bridge").addEventListener("click", refresh);
+element("check-planner").addEventListener("click", refresh);
 element("refresh").addEventListener("click", refresh);
 refresh();
 setInterval(refresh, 10000);

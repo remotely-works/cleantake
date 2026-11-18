@@ -3,7 +3,7 @@ import { collectPR } from "./pr-context.mjs";
 import { produceVideo } from "./video.mjs";
 import { uploadVideo } from "./storage.mjs";
 import { homedir } from "node:os";
-import { bridgeStatus } from "./bridge.mjs";
+import { plannerStatus } from "./planner.mjs";
 import { publicFailure } from "../failure.mjs";
 
 async function cloud(path, body) {
@@ -27,8 +27,8 @@ export async function listJobs() {
 }
 
 export async function submitPR(repository, number) {
-  const bridge = await bridgeStatus();
-  if (!bridge.connected) throw new Error(bridge.error);
+  const planner = await plannerStatus();
+  if (!planner.connected) throw new Error(planner.error);
   const context = await collectPR(repository, Number(number));
   return cloud("/api/jobs", {
     repository, number: context.number, title: context.title, repositoryId: context.repositoryId,
@@ -41,7 +41,7 @@ export async function submitPR(repository, number) {
  * Failures are reported to the Worker and kept in `state.error`; this function does not throw.
  * A hosted lease carries a short-lived GitHub token, which is set as GH_TOKEN only for that job.
  */
-export async function runNextJob(state, { request = cloud, readConnection = connection, checkBridge = bridgeStatus, withLock = serial } = {}) {
+export async function runNextJob(state, { request = cloud, readConnection = connection, checkPlanner = plannerStatus, withLock = serial } = {}) {
   let job;
   try {
     if (!(await readConnection())) { state.error = "Run the private storage and runner setup."; return null; }
@@ -59,8 +59,8 @@ export async function runNextJob(state, { request = cloud, readConnection = conn
         return request(`/api/jobs/${job.id}/progress`, { leaseId: job.leaseId, progress: message });
       };
       await progress("Checking planning providers");
-      const bridge = await checkBridge();
-      if (!bridge.connected) throw new Error(bridge.error);
+      const planner = await checkPlanner();
+      if (!planner.connected) throw new Error(planner.error);
       const receipt = await produceVideo(job.repository, job.number, job.headSha, progress,
         { duration: job.profile?.duration, theme: job.profile?.theme, ...job.request });
       await progress("Uploading the private video and thumbnail");

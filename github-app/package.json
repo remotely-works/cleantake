@@ -9,13 +9,9 @@
     "check": "node scripts/check.mjs && wrangler deploy --dry-run",
     "analyze-pr": "node scripts/analyze-pr.mjs",
     "start": "node scripts/serve.mjs",
-    "render-pr": "node scripts/render-pr.mjs",
-    "prove-bridge": "node scripts/prove-bridge.mjs"
+    "render-pr": "node scripts/render-pr.mjs"
   },
   "devDependencies": {
     "wrangler": "4.156.2"
-  },
-  "dependencies": {
-    "@remotely-works/ai-bridge": "github:remotely-works/ai-api-sub-bridge#c8123377d81afdbe284f2690acaaf0da31b78920"
   }
 }

@@ -4,7 +4,6 @@ plugin/**/node_modules/
 !assets/app-icons/
 !github-app/
 github-app/node_modules/
-!github-app/node_modules/@remotely-works/
 github-app/.dev.vars*
 github-app/.wrangler/
 **/.env

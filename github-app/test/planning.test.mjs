@@ -1,14 +1,14 @@
 import test from 'node:test';
 import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { requestFilmPlan } from '../src/planning-providers.mjs';
+import { requestFilmPlan } from '../lib/planner.mjs';
 import worker from '../src/worker.js';
 import { filmSchema, validateFilm } from '../src/film-plan.mjs';
 import { sceneShot, callToAction } from '../lib/composition.mjs';
 import { boundContext } from '../src/pr-evidence.mjs';
 
 test('hosted Worker route requires authentication and preserves repository allowlist', async () => {
-  const env = { RUNNER_TOKEN: 'test-token', CODEX_BRIDGE_URL: 'https://example.com', CODEX_BRIDGE_TOKEN: 'secret', ALLOWED_REPOSITORIES: 'remotely-works/cleantake' };
+  const env = { RUNNER_TOKEN: 'test-token', OPENROUTER_API_KEY: 'secret', ALLOWED_REPOSITORIES: 'remotely-works/cleantake' };
   const request = (context, token) => new Request('https://app.example/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(context) });
   assert.equal((await worker.fetch(request({}, null), env, {})).status, 401);
   assert.equal((await worker.fetch(request({ repository: 'other/repo' }, 'test-token'), env, {})).status, 403);
@@ -27,7 +27,7 @@ test('large PRs retain whole source patches within budget and disclose every omi
   assert.throws(() => boundContext({ files: [large], skipped: [] }, 600), /No complete PR patch/);
 });
 
-test('bridge plans retain removed and added evidence for PR shots and the update end card', () => {
+test('plans retain removed and added evidence for PR shots and the update end card', () => {
   const context = { videoRequest: { duration: 60 }, repository: 'remotely-works/cleantake', files: [{ path: 'src/test.js', patch: '--- a/src/test.js\n+++ b/src/test.js\n-const ready = false;\n+const ready = true;' }] };
   const scene = { headline: 'Change', message: 'Ready', narration: Array(22).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: '', removedLine: 'const ready = false;', addedLine: 'const ready = true;' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };

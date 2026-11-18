@@ -43,7 +43,7 @@ export function videoComment(job) {
     `narrator: ${selected.narrator}`, `music: ${selected.music}`,
     ...(job.request?.title ? [`title: ${JSON.stringify(job.request.title)}`] : []),
     ...(job.request?.focus ? [`focus: ${JSON.stringify(job.request.focus)}`] : []),
-    `planning_model: ${planning[0].model}`, `fallback_model: ${planning[1].model}`, `reasoning_effort: ${planning[0].reasoningEffort}`,
+    `planning_model: ${planning.model}`, `reasoning_effort: ${planning.reasoningEffort}`,
   ].join("\n");
   return `${marker(job)}\n### Preparing your PR video\nQueued for rendering. Cleantake will read the PR changes, plan the film, generate ${selected.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. This does not block merging.${request}`;
 }

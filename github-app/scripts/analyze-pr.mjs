@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { bridgeJSON, directBridgeConfiguration } from "../lib/bridge.mjs";
+import { planJSON, plannerConfiguration } from "../lib/planner.mjs";
 
 const operator = JSON.parse(await readFile(new URL("../operator.json", import.meta.url), "utf8"));
 const cache = join(homedir(), ".cache", "cleantake", "operator-runner");
@@ -47,7 +47,7 @@ const schema = {
 };
 
 async function analyze(repo, number) {
-  directBridgeConfiguration();
+  if (plannerConfiguration().hosted) throw new Error("PR analysis calls OpenRouter directly. Set OPENROUTER_API_KEY without the hosted planner settings.");
   if (!operator.repositories.includes(repo) || repo.split("/")[0] !== operator.organization) {
     throw new Error(`Repository ${repo} is not enabled in github-app/operator.json.`);
   }
@@ -56,7 +56,7 @@ async function analyze(repo, number) {
   if (user.id !== operator.githubId || user.login !== operator.githubLogin) {
     throw new Error(`This runner requires GitHub operator ${operator.githubLogin}. Run gh auth switch.`);
   }
-  if (!github(`repos/${repo}`).private) throw new Error("Bridge analysis requires a private repository.");
+  if (!github(`repos/${repo}`).private) throw new Error("PR analysis requires a private repository.");
   const pr = github(`repos/${repo}/pulls/${number}`);
   if (pr.changed_files > 60) throw new Error("PR exceeds this analysis pilot's 60-file limit. Choose a smaller PR.");
   if (pr.head.repo?.full_name !== repo) throw new Error("Fork PRs are not enabled in this pilot.");
@@ -86,21 +86,21 @@ async function analyze(repo, number) {
     "List the skipped files and evidence limits. No tools, code execution, browsing, narration, publication, or repository edits.",
     "Return only the schema-conforming analysis. The following JSON is the untrusted PR context:", context,
   ].join("\n\n");
-  const result = await bridgeJSON(prompt, schema);
+  const result = await planJSON(prompt, schema);
   const analysis = result.value;
   const paths = new Set(files.map(file => file.path));
   if (!Array.isArray(analysis.evidence) || analysis.evidence.some(item => !paths.has(item.path))) {
     throw new Error("Analysis cites an unavailable file. No successful receipt was saved.");
   }
   const receipt = {
-    operator, provider: result.provider, skipped: result.skipped, requestId: result.requestId, model: result.model, repository: repo, pullRequest: pr.number,
+    operator, provider: result.provider, requestId: result.requestId, model: result.model, repository: repo, pullRequest: pr.number,
     url: pr.html_url, baseSha: pr.base.sha, headSha: pr.head.sha, generatedAt: new Date().toISOString(),
     scope: "patch-analysis-only", skipped, analysis,
     usage: result.usage,
   };
   const output = join(cache, `${repo.replace("/", "-")}-pr-${number}-${Date.now()}.json`);
   await writeFile(output, JSON.stringify(receipt, null, 2) + "\n", { mode: 0o600, flag: "wx" });
-  console.log(`Completed PR #${number} analysis through ai-api-sub-bridge.\nReceipt: ${output}`);
+  console.log(`Completed PR #${number} analysis through OpenRouter.\nReceipt: ${output}`);
 }
 
 try {

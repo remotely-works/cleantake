@@ -50,13 +50,11 @@ The app uses **Play**: [1024px PNG](../assets/app-icons/play.png) and
 [SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 
-## Bridge-backed PR analysis
+## PR analysis
 
 `operator.json` binds this pilot to Jan Carbonell (`jcllobet`) and `remotely-works/cleantake`.
 From `github-app/`, run `npm run analyze-pr -- remotely-works/cleantake <number>` for manual
-analysis. This command requires server-side `CODEX_BRIDGE_URL` and `CODEX_BRIDGE_TOKEN`, and
-uses `OPENROUTER_API_KEY` as the fallback when it is set. It sends bounded patches through
-ai-api-sub-bridge, or OpenRouter when the bridge is unavailable; it never starts Codex or signs into ChatGPT.
+analysis. This command requires `OPENROUTER_API_KEY` and sends bounded patches to OpenRouter.
 
 The analysis command accepts private, same-repository PRs, at most 60 files and 24 KB of
 eligible patch context. It excludes credential files, lock files, binaries, and unavailable
@@ -67,7 +65,7 @@ The command does not generate narration, render videos, or publish results.
 
 From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>`.
 It produces one 30-second, light, 1080p draft with the default ElevenLabs River voice and no music.
-The ChatGPT step receives bounded patches with tools disabled; trusted templates and Cleantake's
+The planning step sends bounded patches to OpenRouter; trusted templates and Cleantake's
 existing `init`, `seal`, `render`, and `thumbnail` commands create the actual film.
 Each scene's shot follows its evidence: a removed or added patch line becomes a diff (the old line is struck
 through, the new one appears), a single quoted line gets a highlight, and a scene without code is a large
@@ -81,84 +79,42 @@ It registers the same editable source directory in clean_video and attaches the 
 initial version. The printed receipt includes `editorUrl` and `editorProjectId`; cached runs reuse the
 same project without overwriting subsequent human or Clippy edits. Registration works offline from the
 editor server; run `npm run dev` at the repository root to open the local link on port 5292.
-The automatic bridge carries that link through upload, job completion, the PR comment, and the watch
+A Mac runner carries that link through upload, job completion, the PR comment, and the watch
 page. A localhost link opens on the viewer's machine, so only Mac-runner videos have it; hosted
 container videos have no editor link.
 `node scripts/test-editor-handoff.mjs` tests registration, retained renders, safe links, retries and
 Worker publication with a simulated GitHub endpoint.
 It does not publish by itself. The automatic runner calls the same producer for queued webhook jobs.
 
-## Planning providers
+## Planning
 
-Planning uses [AI API Sub Bridge](https://github.com/remotely-works/ai-api-sub-bridge), a separate
-host service with an OpenAI-compatible API. Only that host runs Codex and signs into ChatGPT.
-Repository installers and CleanTake's hosted app do not sign in with ChatGPT.
+The hosted Worker plans every PR video with `anthropic/claude-haiku-5.5` through OpenRouter,
+using its `OPENROUTER_API_KEY` secret (`profile.mjs` sets the model and medium reasoning).
+Requests use strict JSON-schema output and require zero data retention
+(`provider: {zdr: true, data_collection: "deny"}`), because they contain private PR patches.
+The plan, the job record, and the finished PR comment name the model. A plan costs about $0.001.
 
-When the bridge is unavailable, planning falls back to OpenRouter with the same Chat Completions
-request. `profile.mjs` sets the order and models: `gpt-6.1-sol` through the bridge, then
-`anthropic/claude-haiku-5.5` through OpenRouter, both with medium reasoning. The bridge counts as
-unavailable when `GET /v1/models` does not answer within seven seconds, or when a request is
-unreachable, times out, or returns `408`, `409`, `429`, or `5xx`. Authentication and request errors
-(other `4xx`) stop without a fallback. OpenRouter requests require zero data retention
-(`provider: {zdr: true, data_collection: "deny"}`), because the fallback sends private PR patches
-to OpenRouter and its model provider. The plan, the job record, and the finished PR comment name
-the model that planned the video.
+The Worker's private `POST /api/plan` route accepts bounded PR context for already allowed
+repositories, builds the film prompt and schema, calls OpenRouter, and validates the result.
+The renderer uses it through `CLEANTAKE_PLANNER_URL` (app origin) and `CLEANTAKE_PLANNER_TOKEN`
+(the private `RUNNER_TOKEN`), so the container holds no model key. A local run without those
+settings calls OpenRouter directly with `OPENROUTER_API_KEY`. Missing settings are an error;
+nothing falls back to a local Codex or ChatGPT login.
 
-**AI Bridge owns:** installation, host configuration, login, Codex execution, generic
-HTTP authentication/client, service lifecycle, and stable connection documentation.
-**CleanTake owns:** GitHub installation and allowlists, PR evidence, film prompts and
-schema validation, rendering, narration, storage, and bot publication.
-
-CleanTake imports `@remotely-works/ai-bridge/client` from a full commit pinned in
-`package.json` and the lockfile. `npm ci` requires GitHub access to that private repo.
-There is no sibling-checkout dependency and no local path to the bridge's code.
-Set up the host using the bridge repo's instructions; configure a stable HTTPS origin
-using its [networking guide](https://github.com/remotely-works/ai-api-sub-bridge/blob/main/docs/networking.md).
-A cloud app cannot reach the host through `127.0.0.1`.
-
-Choose one server-side configuration:
-
-- **Direct bridge:** set `CODEX_BRIDGE_URL` (the bridge origin or path prefix, without `/v1`),
-  `CODEX_BRIDGE_TOKEN`, and optionally `OPENROUTER_API_KEY` on the renderer process.
-  The existing PR planning step calls the providers without a local Codex installation or ChatGPT login.
-- **Hosted app relay:** set those secrets on the Cloudflare Worker. Its private
-  `POST /api/plan` route accepts bounded PR context for already allowed repositories,
-  builds the app's film prompt/schema, calls the providers in order, and validates the result.
-  Set `CLEANTAKE_PLANNER_URL` (app origin) and `CLEANTAKE_PLANNER_TOKEN` (the existing
-  private `RUNNER_TOKEN`) on the renderer to use the relay in the PR workflow.
-
-Use `npx wrangler secret put CODEX_BRIDGE_URL`, `npx wrangler secret put CODEX_BRIDGE_TOKEN`,
-and `npx wrangler secret put OPENROUTER_API_KEY` to configure the relay, then deploy normally.
-No ChatGPT token, bridge config file, or tunnel credential is uploaded to the app.
-Keep bearer tokens in server secrets, never browser code. Failed requests never fall back
-to local Codex. Missing settings are an error, even when this Mac has an existing ChatGPT login.
-
-PR events still enter the durable queue. The renderer leases a job, collects bounded
-patches, obtains the plan over HTTP, and performs its existing rendering/publishing.
-This integration adds remote planning, not remote rendering. Private-repository and
-installation allowlists are unchanged. Installing on another repo does not enable it.
-
-`npm test` covers app authentication, allowlists, and film validation. `npm run check`
-builds the Worker. To verify against a running bridge, provide `CODEX_BRIDGE_URL` and
-`CODEX_BRIDGE_TOKEN`, then run `npm run prove-bridge`. This consumes real subscription
-usage. With `OPENROUTER_API_KEY` and `PROVE_PROVIDER=openrouter`, the same proof points the
-Worker at a closed bridge port and checks that OpenRouter plans instead, for about $0.001. The actual renderer entry point calls the actual Worker handler in a separate
-local HTTP process; both callers have no Codex on PATH or OpenAI credentials supplied.
-The PR patch is explicitly synthetic, so this is not proof of a deployed webhook or
-rendered video. Private receipts go to `.cleantake/bridge-proof/` in the repo root.
+`npm test` covers app authentication, allowlists, planning requests, and film validation.
+`npm run check` builds the Worker and the renderer image.
 
 ## Local control page
 
 On a Mac with the optional runner, open <http://127.0.0.1:8790>. Its user LaunchAgent keeps it running.
 For foreground development, stop that service first and run `npm start` from `github-app/`.
-The page shows the live ai-api-sub-bridge connection and production jobs. It contains no
-ChatGPT sign-in or reconnect flow; authentication belongs only to the separate bridge host.
+The page shows the planning connection and production jobs. It contains no ChatGPT sign-in.
 
-Missing configuration, connection failures, expired host login, and quota errors fail explicitly.
-Queued jobs publish bridge failures before narration or rendering. The page binds to loopback,
+Missing configuration and OpenRouter failures fail explicitly.
+Queued jobs publish planning failures before narration or rendering. The page binds to loopback,
 checks its origin and session token, and still requires the GitHub operator in `operator.json`.
-The authenticated Worker `GET /api/bridge/status` relays a read-only bridge connection check.
-No inference is consumed by that check. Reload the page after a service restart.
+The authenticated Worker `GET /api/planner/status` reports whether planning is configured,
+without consuming inference. Reload the page after a service restart.
 
 ## Setup and deployment
 

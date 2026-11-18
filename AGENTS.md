@@ -91,25 +91,15 @@ No GitHub Action is involved. We pay for planning and narration through Worker s
 `npm run check` and `npm run deploy` build the renderer image with Docker; with no local disk room,
 prefix them with `DOCKER_HOST=ssh://agentic-mac`. Hosted setup is in [`github-app/operations.md`](github-app/operations.md).
 `npm run analyze-pr -- remotely-works/cleantake <pr-number>` runs the separate Jan-only, analysis-only
-local pilot through the configured ai-api-sub-bridge endpoint. It does not generate or publish a video;
+local pilot through OpenRouter (`OPENROUTER_API_KEY`). It does not generate or publish a video;
 see `github-app/README.md` for scope, limits, receipt paths, and lock recovery.
 An optional Mac runner (control page and queue poller, user LaunchAgent `works.remotely.cleantake` at
-`http://127.0.0.1:8790`) can also lease jobs; it is off on the agentic MacBook. `node scripts/setup-runner.mjs`
+`http://127.0.0.1:8790`) can also lease jobs; it is not installed anywhere now. `node scripts/setup-runner.mjs`
 and `node scripts/connect-runner.mjs` from `github-app/` set it up; logs and stop commands are in operations.md.
-For foreground development, stop the service before `npm start`. The control page checks the bridge
-connection; this app must never launch Codex, expose ChatGPT sign-in, or use local login as a fallback.
-When the bridge is unavailable, planning falls back to OpenRouter (`OPENROUTER_API_KEY`, zero data retention).
+For foreground development, stop the service before `npm start`. Planning uses OpenRouter only
+(`github-app/src/openrouter.mjs`, zero data retention); this app must never launch Codex or expose ChatGPT sign-in.
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail
 under `<films folder>/<repo>/` using the core project CLI. It retains paid narration and freezes sources normally.
-
-## AI Bridge boundary
-
-The separate `remotely-works/ai-api-sub-bridge` repo owns the generic OpenAI-compatible host API,
-web-safe client, Codex login/execution, setup CLI, local service, and stable networking. This repo pins
-its client package and owns PR policy, evidence, film planning/validation, the provider order and
-OpenRouter fallback (`github-app/src/planning-providers.mjs`), rendering, and publishing. Do not duplicate the host runtime or use a sibling checkout path.
-The app-specific live check is `npm run prove-bridge` from `github-app/`; its receipt
-is private and its synthetic input does not prove production webhook delivery.
 
 ## Two audiences, two rulebooks
 

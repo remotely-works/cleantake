@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { bridgeStatus } from "./bridge.mjs";
+import { plannerStatus } from "./planner.mjs";
 import { connection, operator, profile, requireOperator, root } from "./runtime.mjs";
 
 export async function startControl({ port = 8790, jobs = async () => [], submit, runnerStatus = () => ({ running: false }) } = {}) {
@@ -17,7 +17,7 @@ export async function startControl({ port = 8790, jobs = async () => [], submit,
     const json = (value, status = 200) => { response.writeHead(status, { "Content-Type": "application/json" }); response.end(JSON.stringify(value)); };
     try {
       if (request.headers.host !== `127.0.0.1:${listenPort}`) return json({ error: "Use the 127.0.0.1 control-page URL." }, 403);
-      if (url.pathname === "/api/login") return json({ error: "Local ChatGPT sign-in has been removed. Configure ai-api-sub-bridge; sign-in belongs only on the bridge host." }, 410);
+      if (url.pathname === "/api/login") return json({ error: "Local ChatGPT sign-in has been removed. Planning uses OpenRouter." }, 410);
       if (request.method === "POST") {
         const supplied = Buffer.from(request.headers["x-cleantake-session"] ?? "");
         const expected = Buffer.from(csrf);
@@ -40,8 +40,8 @@ export async function startControl({ port = 8790, jobs = async () => [], submit,
         return response.end(await readFile(path));
       }
       if (url.pathname === "/api/status" && request.method === "GET") {
-        const [bridge, connected] = await Promise.all([bridgeStatus(), connection()]);
-        return json({ operator: { name: operator.name, githubLogin: operator.githubLogin }, bridge, profile, repositories: operator.repositories, storageConfigured: Boolean(connected?.runnerToken), runner: runnerStatus(), canSubmit: Boolean(submit) });
+        const [planner, connected] = await Promise.all([plannerStatus(), connection()]);
+        return json({ operator: { name: operator.name, githubLogin: operator.githubLogin }, planner, profile, repositories: operator.repositories, storageConfigured: Boolean(connected?.runnerToken), runner: runnerStatus(), canSubmit: Boolean(submit) });
       }
       if (url.pathname === "/api/jobs" && request.method === "GET") return json(await jobs());
       if (url.pathname === "/api/jobs" && request.method === "POST") {

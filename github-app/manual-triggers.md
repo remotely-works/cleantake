@@ -16,13 +16,13 @@ A mention requests the current PR head, which the app fetches from GitHub. The c
 duration, theme, title, focus, and editorial instructions as shown below; it cannot choose another
 revision, execute tools, or override the repository allowlist. The default is one 30-second,
 1920×1080 light-theme video, English, River narration, no music, and a matching thumbnail.
-Planning uses `gpt-6.1-sol` with medium reasoning through Jan's Codex-managed ChatGPT login. When that
-bridge is unavailable, it uses `anthropic/claude-haiku-5.5` through OpenRouter with zero data retention.
+Planning uses `anthropic/claude-haiku-5.5` with medium reasoning through OpenRouter, with zero data retention.
+Rendering runs in a hosted Cloudflare Container; we pay for planning and narration.
 
 The app posts one response for the request:
 
 1. A working message names the source revision and shows the settings. Generation waits for this
-   acknowledgement. The job stays queued while the Mac is offline. An unavailable bridge produces an explicit failure; restore the bridge and post a new request.
+   acknowledgement. A planning failure is reported explicitly; fix the cause and post a new request.
 2. On success, the same response becomes the video link.
 3. On failure, the same response explains the failed step and includes a bounded, redacted error
    in a code block. Closed or fork PRs fail before model or narration calls.
@@ -63,8 +63,8 @@ request only Pull requests write.
 
 Check the requester's repository access and use a new, unquoted conversation comment. For delivery
 errors, inspect the app's Recent deliveries, repair the cause, then redeliver that same webhook.
-GitHub does not retry failed deliveries automatically. See [operations](operations.md) for the Mac,
-ChatGPT connection, queue, retained media, and private-storage recovery steps.
+GitHub does not retry failed deliveries automatically. See [operations](operations.md) for the renderer,
+planning, queue, and private-storage recovery steps.
 
 The watch link needs no GitHub login. Anyone holding it can view until its seven-day expiry.
 Do not publish viewing capabilities, storage links, credentials, or private runner diagnostics.

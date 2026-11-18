@@ -132,7 +132,7 @@ export async function videoAPI(request, env, ctx) {
     const result = input.result;
     if (!result || !Number.isFinite(result.duration) || !Number.isFinite(result.expiresAt) || Math.abs(result.duration - (job.profile?.duration ?? 60)) > 0.15 || result.width !== 1920 || result.height !== 1080 || result.expiresAt <= Date.now() || result.expiresAt > Date.now() + 605100000) throw new Error("Invalid video receipt.");
     if ((result.editorUrl || result.editorProjectId) && !validEditorLink(result.editorUrl, result.editorProjectId)) throw new Error("Invalid local editor link.");
-    if (result.planning !== undefined && (!planning.some(entry => entry.provider === result.planning?.provider) || !/^[\w./:-]{1,80}$/.test(result.planning?.model ?? ""))) throw new Error("Invalid planning record.");
+    if (result.planning !== undefined && (result.planning?.provider !== planning.provider || !/^[\w./:-]{1,80}$/.test(result.planning?.model ?? ""))) throw new Error("Invalid planning record.");
     await verifyArtifacts(env, job, result);
     const watchToken = job.watchToken ?? randomBytes(32).toString("hex");
     const watchUrl = `${url.origin}/watch/${id}?token=${watchToken}`;

@@ -15,7 +15,7 @@ Patch context is bounded to 60 changed files and 60 KB for videos; this is not a
 When all eligible patches do not fit, whole patch files are selected within that limit,
 with source files first. Every omitted file is listed in the planning context so the film
 can disclose its limits; patches are never truncated into misleading partial lines.
-Only approved repositories may send their eligible patch text to Jan's ChatGPT account.
+Only approved repositories send their eligible patch text to OpenRouter, with zero data retention.
 
 ## Hosted renderer
 
@@ -28,7 +28,7 @@ and thumbnail to the Worker, and exits once the queue stays empty. A failed star
 seconds while announced jobs wait; the cron also starts it for any announced queued job.
 
 Worker secrets: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `RUNNER_TOKEN`,
-`CODEX_BRIDGE_URL`, `CODEX_BRIDGE_TOKEN`, `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY`. We pay for
+`OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY`. We pay for
 planning and narration; installing organizations supply no keys.
 
 Deploy from `github-app/` with `npx wrangler deploy`. It builds the amd64 renderer image with Docker,
@@ -66,10 +66,8 @@ Logs are `server.log` and `server.stderr.log` in the same cache. To stop until n
 launchctl bootout "gui/$(id -u)/works.remotely.cleantake"
 ```
 
-Planning is pinned to `gpt-6.1-sol` with `model_reasoning_effort="medium"`, not Codex's default.
-When the bridge is unavailable or its ChatGPT usage is limited, the Worker plans with
-`anthropic/claude-haiku-5.5` through OpenRouter instead (zero data retention, about $0.001 per plan).
-Narration consumes ElevenLabs credit.
+The Worker plans with `anthropic/claude-haiku-5.5` through OpenRouter (zero data retention, about
+$0.001 per plan). Narration consumes ElevenLabs credit.
 
 ## Event to delivery
 
@@ -79,11 +77,11 @@ Narration consumes ElevenLabs credit.
    the author's original PR description. Its own comment describes the work and shows the video
    and planning settings as fenced YAML, sourced from `profile.mjs`.
    The Worker then starts the renderer container.
-3. The renderer leases one job at a time and verifies the expected head again. If every planning
-   provider is unavailable, the job fails explicitly.
-4. Tool-disabled Codex plans five evidence-backed scenes. Exact source quotes, trusted escaped HTML,
+3. The renderer leases one job at a time and verifies the expected head again. If OpenRouter
+   planning fails, the job fails explicitly.
+4. OpenRouter plans five evidence-backed scenes with strict JSON-schema output. Exact source quotes, trusted escaped HTML,
    River narration, and the existing Cleantake project commands produce and verify actual media.
-   The model selects verbatim quotes from file-specific options. Authored prose passes its tone check
+   Quoted lines must match the pinned patch exactly before narration starts. Authored prose passes its tone check
    before paid narration; rendered source code and file identifiers must match pinned patch literals,
    rather than being rewritten to satisfy prose punctuation rules.
 5. The renderer uploads the packaged MP4 and thumbnail to the Worker, which stores them in private R2.
@@ -149,7 +147,7 @@ is pinned in `wrangler.json`; the GitHub App remains owned by `jcllobet`.
 
 Before switching the GitHub App webhook, provision `GITHUB_APP_ID`,
 `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `RUNNER_TOKEN`,
-`CODEX_BRIDGE_URL`, `CODEX_BRIDGE_TOKEN`, and `OPENROUTER_API_KEY` on the new Worker. Verify an authenticated
+`OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` on the new Worker. Verify an authenticated
 plan with real, allowed PR evidence, then connect the renderer and test publication.
 Update the existing app's webhook URL and matching webhook secret only after the
 new instance is ready. No installation transfer or broader repository access is needed.
