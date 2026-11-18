@@ -28,7 +28,7 @@ Repositories outside `VIDEO_REPOSITORIES` do not start production or post commen
 
 The app is registered under the personal account with public installation availability, which is
 required to install a personally owned app on an organization. Installation access alone does not
-activate production: the Worker allowlists and the renderer's `operator.json` check keep the pilot limited to
+activate production: the Worker's repository allowlists keep the pilot limited to
 **`remotely-works/cleantake`**, even when more repositories are selected in GitHub.
 
 The app needs **Pull requests: Read and write**, **Issues: Read** for comment webhooks, and automatic
@@ -51,21 +51,10 @@ The app uses **Play**: [1024px PNG](../assets/app-icons/play.png) and
 [SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 
-## PR analysis
-
-`operator.json` binds this pilot to Jan Carbonell (`jcllobet`) and `remotely-works/cleantake`.
-From `github-app/`, run `npm run analyze-pr -- remotely-works/cleantake <number>` for manual
-analysis. This command requires `OPENROUTER_API_KEY` and sends bounded patches to OpenRouter.
-
-The analysis command accepts private, same-repository PRs, at most 60 files and 24 KB of
-eligible patch context. It excludes credential files, lock files, binaries, and unavailable
-patches. Private receipts and the production lock stay under `~/.cache/cleantake/operator-runner/`.
-The command does not generate narration, render videos, or publish results.
-
 ## Manual PR video
 
 From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>` to render one
-draft locally with the same producer the container uses. It needs `gh` signed in as the operator,
+draft locally with the same producer the container uses. It needs `gh` with access to the repository,
 `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` (or that one value in the repository `.env`). It produces
 one 30-second, light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
 Trusted templates and Cleantake's existing `init`, `seal`, `render`, and `thumbnail` commands create the film.
@@ -115,8 +104,7 @@ expires. `npm run check` checks JavaScript syntax and builds the Worker without 
 deployments. Both commands need Docker; see [operations](operations.md) for building on another machine.
 
 Do not expand access without approval. Video production requires installation access, both
-`ALLOWED_REPOSITORIES` and `VIDEO_REPOSITORIES` in `wrangler.json`, and the `operator.json`
-allowlist. [Operations](operations.md) documents the renderer and private storage.
+`ALLOWED_REPOSITORIES` and `VIDEO_REPOSITORIES` in `wrangler.json`. [Operations](operations.md) documents the renderer and private storage.
 
 ## Local use
 

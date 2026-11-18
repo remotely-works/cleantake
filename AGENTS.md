@@ -90,9 +90,6 @@ without approval. The Worker records and publishes jobs; each job runs in its ow
 No GitHub Action is involved. We pay for planning and narration through Worker secrets.
 `npm run check` and `npm run deploy` build the renderer image with Docker; with no local disk room,
 prefix them with `DOCKER_HOST=ssh://agentic-mac`. Hosted setup is in [`github-app/operations.md`](github-app/operations.md).
-`npm run analyze-pr -- remotely-works/cleantake <pr-number>` runs the separate Jan-only, analysis-only
-local pilot through OpenRouter (`OPENROUTER_API_KEY`). It does not generate or publish a video;
-see `github-app/README.md` for scope, limits, receipt paths, and lock recovery.
 No PR video work runs on a Mac. Planning uses OpenRouter only
 (`github-app/src/openrouter.mjs`, zero data retention); this app must never launch Codex or expose ChatGPT sign-in.
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail

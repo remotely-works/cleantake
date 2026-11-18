@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { cache, hosted, operator, projects, python, root, run, saveJSON, skill } from "./runtime.mjs";
+import { cache, projects, python, root, run, saveJSON, skill } from "./runtime.mjs";
 import { collectPR, sourceLines } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
 import { narration } from "./narration.mjs";
@@ -37,13 +37,13 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   context.videoRequest = request;
   const profileHash = createHash("sha256").update(JSON.stringify({ profile, request, baseSha: context.baseSha, filmVersion })).digest("hex").slice(0, 12);
   const project = join(projects, repository.split("/")[1], `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
-  const receiptPath = join(project, "out/operator-video.json");
+  const receiptPath = join(project, "out/pr-video.json");
   if (await exists(receiptPath)) {
     const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
     if (await digest(receipt.video) !== receipt.videoSha256 || await digest(receipt.thumbnail) !== receipt.thumbnailSha256) throw new Error("A retained video changed. Restore the original artifacts before retrying.");
     return receipt;
   }
-  if (!hosted) await run("bash", [join(skill, "scripts/setup.sh")], { timeout: 180000 });
+  if (!(await exists(python))) await run("bash", [join(skill, "scripts/setup.sh")], { timeout: 180000 });
   await mkdir(cache, { recursive: true, mode: 0o700 });
   if (!(await exists(join(project, "project.json")))) {
     const voices = join(cache, `voices-${randomUUID()}.json`);
@@ -111,7 +111,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   if (Math.abs(Number(media.format.duration) - profile.duration) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match the requested duration and narrated 1080p profile.");
   const receipt = {
     repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, title: context.title,
-    operator: operator.githubLogin, planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model }, profile, request, project, batch,
+    planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model }, profile, request, project, batch,
     video, thumbnail, videoSha256: await digest(video), thumbnailSha256: await digest(thumbnail),
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
     generatedAt: new Date().toISOString(), limitations: plan.limitations,

@@ -1,4 +1,4 @@
-// Pure planning contract shared by the local renderer and hosted Worker.
+// Pure planning contract: the film prompt, its JSON schema, and plan validation.
 import { profile } from "../profile.mjs";
 import { sourceLines, changedLines } from "./pr-evidence.mjs";
 import { normalizeRequest, videoTiming } from "./video-request.mjs";

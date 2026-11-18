@@ -44,7 +44,6 @@ ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
     PRODUCER_HEADLESS_SHELL_PATH=/usr/local/bin/chrome-headless-shell \
     CONTAINER=true \
-    CLEANTAKE_HOSTED=1 \
     CLEANTAKE_PROJECTS=/work/films \
     DO_NOT_TRACK=1
 
