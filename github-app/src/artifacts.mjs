@@ -9,7 +9,7 @@ export function artifactKey(job, kind, sha256) {
 }
 
 /**
- * Stores one artifact for a leased job in the private R2 bucket. R2 rejects the write when the
+ * Stores one artifact for a running job in the private R2 bucket. R2 rejects the write when the
  * body's SHA-256 differs from the `X-Cleantake-Sha256` header.
  */
 export async function storeArtifact(request, env, job, kind) {

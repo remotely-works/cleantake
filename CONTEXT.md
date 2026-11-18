@@ -27,9 +27,7 @@ _Avoid_: Opening scene, first frame
 
 **Cleantake GitHub App**: The installable pull request integration, separate from the video-making plugin.
 
-**Operator runner**: An optional Mac service that leases PR video jobs like the hosted renderer; it is not installed now.
-
-**Hosted renderer**: The Cloudflare Container that renders queued PR video jobs and uploads them to private R2.
+**Hosted renderer**: The Cloudflare Container that runs one PR video job: it plans, narrates, renders, and uploads to private R2, then exits.
 
 **PR video job**: A request for one draft film and thumbnail about a particular pull request head.
 
@@ -44,7 +42,7 @@ _Avoid_: Opening scene, first frame
 - Each **Manual trigger** creates at most one **PR video job**, even if its webhook is delivered again.
 - Each **PR video job** names one pull request head and one production profile.
 - Each **Manual trigger** has one bot response that changes from working to a video link or failure.
-- The **Operator runner** produces or reuses one **Candidate** in a **Batch** and one **Thumbnail** for a **PR video job**.
+- The **Hosted renderer** produces one **Candidate** in a **Batch** and one **Thumbnail** for a **PR video job**.
 - The **Cleantake GitHub App** publishes a time-limited viewing link to the produced **Candidate** and **Thumbnail**.
 - Each **Batch** contains one **Candidate** by default; four **Candidates** require an explicit variants request.
 - Each rendered **Candidate** needs one **Thumbnail** before presentation and selection.

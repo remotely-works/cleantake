@@ -9,7 +9,6 @@ import { callToAction, compose, coverHTML, sceneShot } from "./composition.mjs";
 import { filmVersion } from "../profile.mjs";
 import { normalizeRequest, requestProfile, videoTiming } from "../src/video-request.mjs";
 
-const connectEditor = async receipt => hosted ? receipt : (await import("./editor.mjs")).connectEditor(receipt);
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
 const projectCommand = (args, options = {}) => run(python, [join(skill, "scripts/video_project.py"), ...args], options);
@@ -42,9 +41,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   if (await exists(receiptPath)) {
     const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
     if (await digest(receipt.video) !== receipt.videoSha256 || await digest(receipt.thumbnail) !== receipt.thumbnailSha256) throw new Error("A retained video changed. Restore the original artifacts before retrying.");
-    const connected = await connectEditor(receipt);
-    await saveJSON(receiptPath, connected);
-    return connected;
+    return receipt;
   }
   if (!hosted) await run("bash", [join(skill, "scripts/setup.sh")], { timeout: 180000 });
   await mkdir(cache, { recursive: true, mode: 0o700 });
@@ -119,9 +116,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
     generatedAt: new Date().toISOString(), limitations: plan.limitations,
   };
-  if (!hosted) await progress("Opening the editable project in clean_video");
-  const connected = await connectEditor(receipt);
-  await saveJSON(receiptPath, connected);
-  await progress("Video, thumbnail and editor are ready");
-  return connected;
+  await saveJSON(receiptPath, receipt);
+  await progress("Video and thumbnail are ready");
+  return receipt;
 }

@@ -85,18 +85,15 @@ From `github-app/`, use `npm ci`, `npm run dev`, `npm run check`, and `npm run d
 `npm run check` checks syntax and builds without deployment. The Worker uses GitHub App credentials,
 not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
 The repository allowlist defaults to `remotely-works/cleantake`; never widen it or installation access
-without approval. The Worker queues and publishes jobs; a Cloudflare Container (`Renderer`,
-`github-app/renderer.Dockerfile`) renders them and the Worker stores videos in private R2.
+without approval. The Worker records and publishes jobs; each job runs in its own Cloudflare Container
+(`Renderer`, `github-app/renderer.Dockerfile`), and the Worker stores videos in private R2.
 No GitHub Action is involved. We pay for planning and narration through Worker secrets.
 `npm run check` and `npm run deploy` build the renderer image with Docker; with no local disk room,
 prefix them with `DOCKER_HOST=ssh://agentic-mac`. Hosted setup is in [`github-app/operations.md`](github-app/operations.md).
 `npm run analyze-pr -- remotely-works/cleantake <pr-number>` runs the separate Jan-only, analysis-only
 local pilot through OpenRouter (`OPENROUTER_API_KEY`). It does not generate or publish a video;
 see `github-app/README.md` for scope, limits, receipt paths, and lock recovery.
-An optional Mac runner (control page and queue poller, user LaunchAgent `works.remotely.cleantake` at
-`http://127.0.0.1:8790`) can also lease jobs; it is not installed anywhere now. `node scripts/setup-runner.mjs`
-and `node scripts/connect-runner.mjs` from `github-app/` set it up; logs and stop commands are in operations.md.
-For foreground development, stop the service before `npm start`. Planning uses OpenRouter only
+No PR video work runs on a Mac. Planning uses OpenRouter only
 (`github-app/src/openrouter.mjs`, zero data retention); this app must never launch Codex or expose ChatGPT sign-in.
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail
 under `<films folder>/<repo>/` using the core project CLI. It retains paid narration and freezes sources normally.

@@ -37,8 +37,7 @@ Pushing commits does **not** request another video. Post a new mention to reques
 Editing an old comment does not create a request. Redelivering its webhook also does not create a
 request, even if the PR head changed after the original comment.
 
-Each new trigger comment has a separate job and response. An unchanged head, base, and request reuses retained media;
-notification retries do not rerun paid generation. If the source changes during generation or
+Each new trigger comment has a separate job, container, and response, and renders from the start. If the source changes during generation or
 publication, the job stops rather than presenting a film as a review of the new head.
 
 After a failure, fix the reported cause and post a new mention. Do not put credential values in

@@ -258,10 +258,10 @@ copy: FAIL — 4 fail, 0 warn
 
 ## GitHub App prototype
 
-The separate [GitHub App](github-app/README.md) queues a one-minute PR video on Jan's Mac and posts a
-seven-day private viewing link as `cleantake-pr[bot]`. The pilot is limited to this repository: light theme,
-Jan narration, and no music. The [local control page](http://127.0.0.1:8790) connects ChatGPT through
-Codex. See [operations](github-app/operations.md) for setup and recovery. The `/cleantake` plugin is unchanged.
+The separate [GitHub App](github-app/README.md) renders a 30-second PR video in a hosted Cloudflare Container
+and posts a seven-day private viewing link as `cleantake-pr[bot]`. Planning uses OpenRouter and narration
+uses ElevenLabs; we pay for both. The pilot is limited to this repository. See
+[operations](github-app/operations.md) for setup and recovery. The `/cleantake` plugin is unchanged.
 
 ## Optional narration
 
