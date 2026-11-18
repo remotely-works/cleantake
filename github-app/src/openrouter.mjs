@@ -9,7 +9,7 @@ export async function requestJSON(prompt, schema, env, { fetcher = fetch } = {})
   let response;
   try {
     response = await fetcher("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(120000),
+      method: "POST", redirect: "manual", signal: AbortSignal.timeout(120000),
       headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: planning.model, reasoning_effort: planning.reasoningEffort,
@@ -19,6 +19,7 @@ export async function requestJSON(prompt, schema, env, { fetcher = fetch } = {})
       }),
     });
   } catch { throw new Error("OpenRouter is unreachable or timed out."); }
+  if (response.status >= 300 && response.status < 400) throw new Error(`OpenRouter returned a redirect (HTTP ${response.status}).`);
   let result;
   try { result = await response.json(); } catch { throw new Error(`OpenRouter returned invalid JSON (HTTP ${response.status}).`); }
   const content = result?.choices?.[0]?.message?.content;
