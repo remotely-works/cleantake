@@ -2,7 +2,7 @@
 # Browser, FFmpeg, and font setup follow hyperframes/dist/docker/Dockerfile.render.
 FROM node:22.23.4-bookworm-slim
 
-ARG TARGETARCH=amd64
+ARG TARGETARCH
 ARG PLAYWRIGHT_VERSION=1.61.1
 ARG FFMPEG_RELEASE=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-02-28-12-59
 ARG FFMPEG_BUILD=ffmpeg-n8.0.1-66-g27b8d1a017
