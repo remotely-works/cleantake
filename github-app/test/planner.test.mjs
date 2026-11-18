@@ -60,7 +60,8 @@ function rendererFixture(start) {
       put: async (key, value) => { if (typeof key === 'object') for (const [k, v] of Object.entries(key)) storage.set(k, v); else storage.set(key, value); },
       setAlarm: async time => { alarms.push(time); },
     },
-    container: { running: false, start: options => { start(options); started.push(options); }, setInactivityTimeout: async () => {} },
+    waitUntil: () => {},
+    container: { running: false, start: options => { start(options); started.push(options); }, setInactivityTimeout: async () => {}, monitor: () => new Promise(() => {}) },
   };
   const env = {
     PUBLIC_ORIGIN: 'https://app.example', OPENROUTER_API_KEY: 'openrouter-key', ELEVENLABS_API_KEY: 'voice-key', GITHUB_APP_ID: '1',
