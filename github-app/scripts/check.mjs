@@ -11,5 +11,5 @@ async function check(folder) {
     }
   }
 }
-for (const folder of ["src", "lib", "scripts", "web"]) await check(folder);
+for (const folder of ["src", "lib", "scripts"]) await check(folder);
 console.log("JavaScript syntax checks passed.");

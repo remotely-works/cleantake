@@ -29,9 +29,3 @@ export async function requestJSON(prompt, schema, env, { fetcher = fetch } = {})
   }
   return { value: JSON.parse(content), usage: result.usage, provider: "openrouter", model: result.model, requestId: result.id };
 }
-
-export function plannerStatus(env) {
-  return env.OPENROUTER_API_KEY
-    ? { connected: true, provider: "openrouter", model: planning.model }
-    : { connected: false, provider: "openrouter", error: "Planning is not configured. Set OPENROUTER_API_KEY." };
-}

@@ -40,18 +40,13 @@
       ]
     }
   ],
-  "triggers": {
-    "crons": [
-      "*/5 * * * *"
-    ]
-  },
   "containers": [
     {
       "class_name": "Renderer",
       "image": "./renderer.Dockerfile",
       "image_build_context": "..",
       "instance_type": "standard-4",
-      "max_instances": 1
+      "max_instances": 5
     }
   ],
   "r2_buckets": [

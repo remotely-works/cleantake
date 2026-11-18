@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
@@ -41,10 +42,10 @@ test('requested title and three-scene narration are validated before billing', (
 
 test('queue identity includes instructions and base revision; receipt cannot substitute a 60s film', async () => {
   const captured = [];
-  const env = { VIDEO_REPOSITORIES: context.repository, RUNNER_TOKEN: 'fixture', VIDEO_JOBS: {
+  const env = { VIDEO_REPOSITORIES: context.repository, VIDEO_JOBS: {
     idFromName: value => value,
     get: () => ({ fetch: async request => {
-      if (request.method === 'GET') return Response.json({ ...captured[0], id: 'a'.repeat(64) });
+      if (request.method === 'GET') return Response.json({ ...captured[0], id: 'a'.repeat(64), status: 'running', renderSecretHash: createHash('sha256').update('fixture').digest('hex') });
       const value = await request.json(); captured.push(value); return Response.json(value);
     } }),
   } };
@@ -57,6 +58,8 @@ test('queue identity includes instructions and base revision; receipt cannot sub
   assert.equal(new Set(captured.map(j => j.id)).size, 3);
   const response = await videoAPI(new Request(`https://app.example/api/jobs/${'a'.repeat(64)}/complete`, { method: 'POST', headers: { Authorization: 'Bearer fixture' }, body: JSON.stringify({ result: { duration: 60, width: 1920, height: 1080, expiresAt: Date.now() + 10000 } }) }), env, {});
   assert.equal(response.status, 400);
+  const forged = await videoAPI(new Request(`https://app.example/api/jobs/${'a'.repeat(64)}/complete`, { method: 'POST', headers: { Authorization: 'Bearer another-job' }, body: '{}' }), env);
+  assert.equal(forged.status, 401);
 });
 
 test('30s dark composition has a complete timeline and matching cover', async () => {

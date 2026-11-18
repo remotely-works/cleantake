@@ -72,12 +72,6 @@ export async function requireOperator() {
   return { name: operator.name, githubLogin: user.login };
 }
 
-export async function connection() {
-  if (hosted) return process.env.CLEANTAKE_WORKER_URL && process.env.RUNNER_TOKEN ? { workerUrl: process.env.CLEANTAKE_WORKER_URL, runnerToken: process.env.RUNNER_TOKEN } : null;
-  try { return JSON.parse(await readFile(join(cache, "connection.json"), "utf8")); }
-  catch (error) { if (error.code === "ENOENT") return null; throw error; }
-}
-
 export async function saveJSON(path, value) {
   await writeFile(path, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
 }

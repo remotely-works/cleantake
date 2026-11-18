@@ -1,66 +1,71 @@
 import { jobStore } from "./jobs.mjs";
+import { installationToken } from "./github.mjs";
+import { failJob } from "./video-api.mjs";
+import { publicFailure } from "../failure.mjs";
 
-const inactivityTimeout = 60 * 60 * 1000;
+const deadline = 45 * 60 * 1000;
+const retryDelay = 30000;
+const maxStarts = 10;
 
-/** Owns the single hosted renderer container. The container drains the job queue, then exits. */
+/**
+ * Owns the container for one PR video job, named by the job ID. Retries a failed start every
+ * 30 seconds, for example during a container rollout, and fails the job after 45 minutes.
+ */
 export class Renderer {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
-    if (ctx.container?.running) void ctx.blockConcurrencyWhile(() => ctx.container.setInactivityTimeout(inactivityTimeout));
   }
 
-  async fetch() {
-    try { return Response.json({ renderer: await this.wake() }); }
-    catch (error) {
-      await this.ctx.storage.setAlarm(Date.now() + 30000);
-      return Response.json({ error: `${error.message} Retrying in 30 seconds.` }, { status: 503 });
-    }
+  async fetch(request) {
+    if (!(await this.ctx.storage.get("job"))) await this.ctx.storage.put({ job: await request.json(), starts: 0 });
+    return Response.json({ renderer: await this.start() });
   }
 
-  /** Retries a failed start while announced jobs are still queued, for example during a container rollout. */
-  async alarm() {
-    const jobs = await (await jobStore(this.env, "/list")).json();
-    if (!jobs.some(job => job.status === "queued" && job.commentUrl)) return;
-    try { await this.wake(); }
-    catch (error) {
-      console.error("Cleantake renderer start retry failed:", error.message);
-      await this.ctx.storage.setAlarm(Date.now() + 60000);
-    }
-  }
-
-  async wake() {
+  async start() {
     const container = this.ctx.container;
-    if (!container) throw new Error("The renderer container is not configured.");
-    if (container.running) return "running";
-    if (!this.env.PUBLIC_ORIGIN || !this.env.RUNNER_TOKEN || !this.env.ELEVENLABS_API_KEY) throw new Error("Set PUBLIC_ORIGIN, RUNNER_TOKEN, and ELEVENLABS_API_KEY for the hosted renderer.");
-    container.start({
-      entrypoint: ["node", "github-app/scripts/container.mjs"],
-      enableInternet: true,
-      env: {
-        CLEANTAKE_WORKER_URL: this.env.PUBLIC_ORIGIN, RUNNER_TOKEN: this.env.RUNNER_TOKEN,
-        CLEANTAKE_PLANNER_URL: this.env.PUBLIC_ORIGIN, CLEANTAKE_PLANNER_TOKEN: this.env.RUNNER_TOKEN,
-        ELEVENLABS_API_KEY: this.env.ELEVENLABS_API_KEY,
-      },
-    });
-    await container.setInactivityTimeout(inactivityTimeout);
-    this.ctx.waitUntil(container.monitor().then(() => console.log("Cleantake renderer drained the queue"), error => console.error("Cleantake renderer stopped:", error.message)));
-    return "started";
+    const job = await this.ctx.storage.get("job");
+    if (container?.running || await this.ctx.storage.get("startedAt")) return "running";
+    const starts = (await this.ctx.storage.get("starts")) + 1;
+    await this.ctx.storage.put("starts", starts);
+    try {
+      if (!container) throw new Error("The renderer container is not configured.");
+      for (const name of ["PUBLIC_ORIGIN", "OPENROUTER_API_KEY", "ELEVENLABS_API_KEY"]) if (!this.env[name]) throw new Error(`Set ${name} for the hosted renderer.`);
+      const githubToken = await installationToken(job, this.env, AbortSignal.timeout(10000), { pull_requests: "read" });
+      container.start({
+        entrypoint: ["node", "github-app/scripts/render-job.mjs"],
+        enableInternet: true,
+        env: {
+          JOB: JSON.stringify({ id: job.id, repository: job.repository, number: job.number, headSha: job.headSha, request: job.request, profile: job.profile, startedAt: Date.now() }),
+          GH_TOKEN: githubToken, RENDER_SECRET: job.renderSecret, CLEANTAKE_WORKER_URL: this.env.PUBLIC_ORIGIN,
+          OPENROUTER_API_KEY: this.env.OPENROUTER_API_KEY, ELEVENLABS_API_KEY: this.env.ELEVENLABS_API_KEY,
+        },
+      });
+      await container.setInactivityTimeout(deadline);
+      await this.ctx.storage.put("startedAt", Date.now());
+      await this.ctx.storage.setAlarm(Date.now() + deadline);
+      return "started";
+    } catch (error) {
+      console.error(`Cleantake renderer start ${starts} failed:`, error.message);
+      if (starts < maxStarts) { await this.ctx.storage.setAlarm(Date.now() + retryDelay); return "retrying"; }
+      await failJob(this.env, job.id, publicFailure(error), "Starting the hosted renderer");
+      return "failed";
+    }
+  }
+
+  async alarm() {
+    if (!(await this.ctx.storage.get("startedAt"))) { await this.start(); return; }
+    const job = await this.ctx.storage.get("job");
+    const current = await (await jobStore(this.env, `/job/${job.id}`)).json();
+    if (current.status === "running") await failJob(this.env, job.id, "The hosted renderer did not finish within 45 minutes.", current.progress);
+    if (this.ctx.container?.running) await this.ctx.container.destroy();
   }
 }
 
-/** Starts the hosted renderer when it is configured; does nothing for Mac-only deployments. */
-export async function wakeRenderer(env) {
-  if (!env.RENDERER) return "disabled";
-  const response = await env.RENDERER.get(env.RENDERER.idFromName("renderer")).fetch("https://renderer.internal/wake", { method: "POST" });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
-  return result.renderer;
-}
-
-/** Starts the renderer when an announced job is still queued, for jobs queued while it was exiting. */
-export async function wakeForQueuedJobs(env) {
-  const jobs = await (await jobStore(env, "/list")).json();
-  if (jobs.some(job => job.status === "queued" && job.commentUrl)) return wakeRenderer(env);
-  return "idle";
+/** Starts the container for one announced job. Returns "started", "retrying", "running", or "failed". */
+export async function startRenderer(env, job, renderSecret) {
+  const response = await env.RENDERER.get(env.RENDERER.idFromName(job.id)).fetch("https://renderer.internal/start", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...job, renderSecret }),
+  });
+  return (await response.json()).renderer;
 }

@@ -8,7 +8,6 @@
     "deploy": "wrangler deploy",
     "check": "node scripts/check.mjs && wrangler deploy --dry-run",
     "analyze-pr": "node scripts/analyze-pr.mjs",
-    "start": "node scripts/serve.mjs",
     "render-pr": "node scripts/render-pr.mjs"
   },
   "devDependencies": {

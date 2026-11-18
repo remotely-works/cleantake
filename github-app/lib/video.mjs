@@ -46,7 +46,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     await saveJSON(receiptPath, connected);
     return connected;
   }
-  await run("bash", [join(skill, "scripts/setup.sh")], { timeout: 180000 });
+  if (!hosted) await run("bash", [join(skill, "scripts/setup.sh")], { timeout: 180000 });
   await mkdir(cache, { recursive: true, mode: 0o700 });
   if (!(await exists(join(project, "project.json")))) {
     const voices = join(cache, `voices-${randomUUID()}.json`);

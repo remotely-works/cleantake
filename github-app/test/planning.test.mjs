@@ -1,19 +1,10 @@
 import test from 'node:test';
 import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { requestFilmPlan } from '../lib/planner.mjs';
 import worker from '../src/worker.js';
 import { filmSchema, validateFilm } from '../src/film-plan.mjs';
 import { sceneShot, callToAction } from '../lib/composition.mjs';
 import { boundContext } from '../src/pr-evidence.mjs';
-
-test('hosted Worker route requires authentication and preserves repository allowlist', async () => {
-  const env = { RUNNER_TOKEN: 'test-token', OPENROUTER_API_KEY: 'secret', ALLOWED_REPOSITORIES: 'remotely-works/cleantake' };
-  const request = (context, token) => new Request('https://app.example/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(context) });
-  assert.equal((await worker.fetch(request({}, null), env, {})).status, 401);
-  assert.equal((await worker.fetch(request({ repository: 'other/repo' }, 'test-token'), env, {})).status, 403);
-  assert.equal((await worker.fetch(request({ repository: 'remotely-works/cleantake', files: [] }, 'test-token'), env, {})).status, 400);
-});
 
 test('large PRs retain whole source patches within budget and disclose every omission', () => {
   const small = { path: 'src/ready.js', patch: '+const ready = true;' };
@@ -40,18 +31,6 @@ test('plans retain removed and added evidence for PR shots and the update end ca
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, removedLine: scene.addedLine })) }), /not removed/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: scene.removedLine })) }), /not added/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(({ removedLine, ...s }) => s) }), /5-scene/);
-});
-
-test('hosted planner client never needs a ChatGPT credential', async () => {
-  const result = await requestFilmPlan({ repository: 'remotely-works/cleantake' }, {
-    url: 'https://cleantake.example', token: 'application-token', fetcher: async (url, options) => {
-      assert.equal(String(url), 'https://cleantake.example/api/plan');
-      assert.equal(options.headers.Authorization, 'Bearer application-token');
-      return Response.json({ plan: { scenes: [] }, provider: 'openrouter', model: 'anthropic/claude-haiku-5.5', usage: { completion_tokens: 1 } });
-    },
-  });
-  assert.equal(result.provider, 'openrouter');
-  await assert.rejects(requestFilmPlan({}, { url: 'https://cleantake.example', token: 'application-token', fetcher: async () => Response.json({ plan: {}, provider: 'unknown', usage: {} }) }), /Invalid CleanTake planning receipt/);
 });
 
 test('remote film plans are validated before paid narration or rendering', () => {

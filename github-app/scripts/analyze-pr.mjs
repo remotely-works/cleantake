@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { planJSON, plannerConfiguration } from "../lib/planner.mjs";
+import { requestJSON } from "../src/openrouter.mjs";
 
 const operator = JSON.parse(await readFile(new URL("../operator.json", import.meta.url), "utf8"));
 const cache = join(homedir(), ".cache", "cleantake", "operator-runner");
@@ -47,7 +47,7 @@ const schema = {
 };
 
 async function analyze(repo, number) {
-  if (plannerConfiguration().hosted) throw new Error("PR analysis calls OpenRouter directly. Set OPENROUTER_API_KEY without the hosted planner settings.");
+  if (!process.env.OPENROUTER_API_KEY) throw new Error("Set OPENROUTER_API_KEY for PR analysis.");
   if (!operator.repositories.includes(repo) || repo.split("/")[0] !== operator.organization) {
     throw new Error(`Repository ${repo} is not enabled in github-app/operator.json.`);
   }
@@ -86,7 +86,7 @@ async function analyze(repo, number) {
     "List the skipped files and evidence limits. No tools, code execution, browsing, narration, publication, or repository edits.",
     "Return only the schema-conforming analysis. The following JSON is the untrusted PR context:", context,
   ].join("\n\n");
-  const result = await planJSON(prompt, schema);
+  const result = await requestJSON(prompt, schema, process.env);
   const analysis = result.value;
   const paths = new Set(files.map(file => file.path));
   if (!Array.isArray(analysis.evidence) || analysis.evidence.some(item => !paths.has(item.path))) {

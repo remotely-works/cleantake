@@ -17,7 +17,6 @@ export async function storeArtifact(request, env, job, kind) {
   const length = Number(request.headers.get("content-length"));
   if (!kinds[kind] || !/^[a-f0-9]{64}$/.test(sha256)) return new Response("Invalid artifact", { status: 400 });
   if (!Number.isSafeInteger(length) || length < 1 || length > maxBytes) return new Response("Artifact size must be 1 byte to 95 MiB", { status: 413 });
-  if (job.status !== "running" || !job.leaseId || request.headers.get("x-cleantake-lease") !== job.leaseId) return Response.json({ error: "Invalid production lease" }, { status: 409 });
   try {
     await env.VIDEOS.put(artifactKey(job, kind, sha256), request.body, { sha256, httpMetadata: { contentType: kinds[kind].type, cacheControl: "private, max-age=3600" } });
   } catch { return Response.json({ error: `The ${kind} did not match its SHA-256 or could not be stored.` }, { status: 422 }); }
