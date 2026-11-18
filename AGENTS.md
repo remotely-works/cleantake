@@ -115,8 +115,9 @@ unmaintainable. Keep them separate.
 
 ## Rules for working here
 
-- **Committing is normal work.** This is our repo. Bump `version` in `plugin/manifest.json` for any
-  released change, then run `npm run build:plugins`, `npm run check:plugins`,
+- **Committing is normal work.** This is our repo. Every PR merged into `main` bumps `version` in
+  `plugin/manifest.json`: `0.N+1.0` for a major change, `0.X.N+1` for a minor one. Stay below `1.0.0`
+  until a human decides otherwise. Then run `npm run build:plugins`, `npm run check:plugins`,
   `claude plugin validate . --strict`, and `claude plugin validate plugin --strict` before you do.
 - **Never commit a secret.** `.env` stays untracked and out of the transcript. When a script needs a
   credential, load that one value into the child process.
