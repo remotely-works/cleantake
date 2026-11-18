@@ -2,7 +2,6 @@
 # Browser, FFmpeg, and font setup follow hyperframes/dist/docker/Dockerfile.render.
 FROM node:22.23.4-bookworm-slim
 
-ARG TARGETARCH
 ARG PLAYWRIGHT_VERSION=1.61.1
 ARG FFMPEG_RELEASE=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-02-28-12-59
 ARG FFMPEG_BUILD=ffmpeg-n8.0.1-66-g27b8d1a017
@@ -19,17 +18,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fontconfig \
     && rm -rf /var/lib/apt/lists/* && apt-get clean && fc-cache -fv
 
-RUN case "$TARGETARCH" in \
+RUN case "$(dpkg --print-architecture)" in \
       amd64) FF_ARCH=linux64; FF_SHA256="$FFMPEG_SHA256_AMD64" ;; \
       arm64) FF_ARCH=linuxarm64; FF_SHA256="$FFMPEG_SHA256_ARM64" ;; \
-      *) echo "unsupported TARGETARCH '$TARGETARCH'" >&2; exit 1 ;; \
+      *) echo "unsupported architecture $(dpkg --print-architecture)" >&2; exit 1 ;; \
     esac \
     && curl -fsSL -o /tmp/ffmpeg.tar.xz "$FFMPEG_RELEASE/$FFMPEG_BUILD-$FF_ARCH-gpl-8.0.tar.xz" \
     && echo "$FF_SHA256  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/ffmpeg.tar.xz -C /usr/local/bin --strip-components=2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe' \
     && rm /tmp/ffmpeg.tar.xz
 
-RUN if [ "$TARGETARCH" = "amd64" ]; then \
+RUN if [ "$(dpkg --print-architecture)" = "amd64" ]; then \
       npx --yes @puppeteer/browsers install chrome-headless-shell@stable --path /root/.cache/puppeteer; \
     else \
       npx --yes playwright-core@${PLAYWRIGHT_VERSION} install chromium-headless-shell; \
