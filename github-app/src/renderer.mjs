@@ -12,7 +12,21 @@ export class Renderer {
 
   async fetch() {
     try { return Response.json({ renderer: await this.wake() }); }
-    catch (error) { return Response.json({ error: error.message }, { status: 503 }); }
+    catch (error) {
+      await this.ctx.storage.setAlarm(Date.now() + 30000);
+      return Response.json({ error: `${error.message} Retrying in 30 seconds.` }, { status: 503 });
+    }
+  }
+
+  /** Retries a failed start while announced jobs are still queued, for example during a container rollout. */
+  async alarm() {
+    const jobs = await (await jobStore(this.env, "/list")).json();
+    if (!jobs.some(job => job.status === "queued" && job.commentUrl)) return;
+    try { await this.wake(); }
+    catch (error) {
+      console.error("Cleantake renderer start retry failed:", error.message);
+      await this.ctx.storage.setAlarm(Date.now() + 60000);
+    }
   }
 
   async wake() {

@@ -3,9 +3,9 @@
 This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
-A new private, same-repository PR in the Cleantake pilot queues a 30-second video on Jan's Mac.
+A new private, same-repository PR in the Cleantake pilot queues a 30-second video, rendered in a Cloudflare Container.
 The app updates its bot comment with a private, seven-day viewing link and an **Open in clean_video** link when the draft is ready.
-The Mac reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
+The renderer reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
@@ -82,7 +82,8 @@ initial version. The printed receipt includes `editorUrl` and `editorProjectId`;
 same project without overwriting subsequent human or Clippy edits. Registration works offline from the
 editor server; run `npm run dev` at the repository root to open the local link on port 5292.
 The automatic bridge carries that link through upload, job completion, the PR comment, and the watch
-page. A localhost link opens on the viewer's machine, so for now it is intended for Jan's Mac.
+page. A localhost link opens on the viewer's machine, so only Mac-runner videos have it; hosted
+container videos have no editor link.
 `node scripts/test-editor-handoff.mjs` tests registration, retained renders, safe links, retries and
 Worker publication with a simulated GitHub endpoint.
 It does not publish by itself. The automatic runner calls the same producer for queued webhook jobs.
@@ -148,7 +149,7 @@ rendered video. Private receipts go to `.cleantake/bridge-proof/` in the repo ro
 
 ## Local control page
 
-Open <http://127.0.0.1:8790> on this Mac. The installed user LaunchAgent keeps it running.
+On a Mac with the optional runner, open <http://127.0.0.1:8790>. Its user LaunchAgent keeps it running.
 For foreground development, stop that service first and run `npm start` from `github-app/`.
 The page shows the live ai-api-sub-bridge connection and production jobs. It contains no
 ChatGPT sign-in or reconnect flow; authentication belongs only to the separate bridge host.
@@ -224,9 +225,9 @@ and installation tokens are not logged by the app.
 - [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
 PR comments contain a link to the Cloudflare Worker’s `/watch/<job-id>` page.
-The MP4 and thumbnail stay in private Supabase storage and play through signed URLs;
+The MP4 and thumbnail stay in the private R2 bucket and play through the watch page's token-checked routes;
 they are never attached to the GitHub comment. GitHub attachment size limits therefore
-do not apply. Storage retains its separate 49 MB artifact limit.
+do not apply. Each uploaded artifact is limited to 95 MiB.
 
 After a successful run, the bot marks its earlier failed attempts on that PR as
 superseded and links to the successful video. Original errors stay in collapsed
