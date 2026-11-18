@@ -41,7 +41,7 @@ export async function mutateTimeline(project, input) {
       const html = stampHfIdsInPlace(original);
       const { document } = parseHTML(/^\s*(?:<!doctype|<html)/i.test(html) ? html : `<html><head></head><body>${html}</body></html>`);
       walkCompositionDescendants(document, (node) => {
-        const sameId = node.getAttribute("data-hf-id") === element.id;
+        const sameId = node.getAttribute("data-hf-id") === (element.hfId ?? element.id);
         const sameSource = element.sourceId && node.id === element.sourceId;
         if (!sameId && !sameSource) return;
         if (node.hasAttribute("data-composition-id")) return;

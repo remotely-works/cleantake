@@ -77,7 +77,7 @@ function attribute(source, node, name, value) {
   source.edits.push(previous ? { start: previous.start, end: previous.end, text } : { start: tag.bodyEnd, end: tag.bodyEnd, text: " " + text });
 }
 function targetNode(source, target) {
-  const matches = source.nodes.filter((node) => target.sourceId ? node.id === target.sourceId : node.getAttribute("data-hf-id") === target.id);
+  const matches = source.nodes.filter((node) => target.sourceId ? node.id === target.sourceId : node.getAttribute("data-hf-id") === (target.hfId ?? target.id));
   if (!matches.length) fail("TARGET_MISSING", "The selected source target no longer exists", { targetId: target.id });
   if (matches.length !== 1) fail("TARGET_AMBIGUOUS", "The target is not unique in its source", { targetId: target.id });
   return matches[0];
@@ -160,7 +160,7 @@ export async function prepareOperation(project, input) {
     const source = await read(target.sourceLocation.file), tag = source.spans.get(node);
     const end = source.text.toLowerCase().indexOf(`</${node.tagName.toLowerCase()}`, tag?.end);
     if (!tag || end < tag.end) fail("UNSUPPORTED_STRUCTURE", "Cannot locate the text boundary");
-    attribute(source, node, "data-hf-id", target.id);
+    attribute(source, node, "data-hf-id", target.hfId ?? target.id);
     source.edits.push({ start: tag.end, end, text: escape(input.text) });
   } else if (input.type === "audio.set") {
     if (node.tagName !== "AUDIO") fail("INVALID_ARGUMENT", "Select an audio clip");

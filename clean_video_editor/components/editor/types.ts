@@ -74,6 +74,7 @@ export type ElementInfo = Selection & {
   hidden?: boolean;
   sourceLocation?: { file: string; line: number };
   sourceId?: string;
+  hfId?: string | null;
   start: number;
   duration: number;
   track: number;

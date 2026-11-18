@@ -60,22 +60,36 @@ export function describeSource(html) {
         el.getAttribute("data-composition-id") +
         '"]',
     }));
-  const elements = [
+  const nodes = [
     ...document.querySelectorAll(
       "h1,h2,h3,video,audio,img,[data-track-index]",
     ),
-  ]
-    .filter(
-      (el) =>
-        el !== root &&
-        !el.hasAttribute("data-composition-id") &&
-        !["SCRIPT", "STYLE"].includes(el.tagName),
-    )
-    .map((el, i) => {
+  ].filter(
+    (el) =>
+      el !== root &&
+      !el.hasAttribute("data-composition-id") &&
+      !["SCRIPT", "STYLE"].includes(el.tagName),
+  );
+  const hfCounts = new Map();
+  for (const el of nodes) {
+    const hfId = el.getAttribute("data-hf-id");
+    if (hfId) hfCounts.set(hfId, (hfCounts.get(hfId) || 0) + 1);
+  }
+  const usedIds = new Map();
+  const uniqueId = (base) => {
+    const count = (usedIds.get(base) || 0) + 1;
+    usedIds.set(base, count);
+    return count === 1 ? base : base + "~" + count;
+  };
+  const elements = nodes.map((el, i) => {
       const comp = el.closest("[data-composition-id]");
       const tag = el.tagName.toLowerCase();
+      const hfId = el.getAttribute("data-hf-id");
+      const scene = comp?.getAttribute("data-composition-id");
+      const shared = hfId && hfCounts.get(hfId) > 1 && scene;
       return {
-        id: el.getAttribute("data-hf-id") || el.id || "element-" + i,
+        id: uniqueId(shared ? scene + "/" + hfId : hfId || el.id || "element-" + i),
+        hfId,
         name:
           el.getAttribute("data-name") ||
           el.getAttribute("aria-label") ||
@@ -102,8 +116,8 @@ export function describeSource(html) {
         text: ["h1", "h2", "h3", "p"].includes(tag)
           ? el.textContent.trim()
           : null,
-        selector: el.getAttribute("data-hf-id")
-          ? '[data-hf-id="' + el.getAttribute("data-hf-id") + '"]'
+        selector: hfId
+          ? (shared ? '[data-composition-id="' + scene + '"] ' : "") + '[data-hf-id="' + hfId + '"]'
           : el.id
             ? "#" + el.id
             : tag,
@@ -135,7 +149,7 @@ export async function sourceDescription(directory, html) {
     walkCompositionDescendants(document, (node) => {
       const composition = node.getAttribute("data-composition-id");
       const scene = node.closest("[data-composition-id]")?.getAttribute("data-composition-id");
-      const matches = targets.filter((target) => composition ? !target.tag && target.id === composition : target.tag && (target.sourceId && target.sourceId === node.id || target.id === node.getAttribute("data-hf-id")) && (!scene || target.sceneId === scene));
+      const matches = targets.filter((target) => composition ? !target.tag && target.id === composition : target.tag && (target.sourceId && target.sourceId === node.id || (target.hfId ?? target.id) === node.getAttribute("data-hf-id")) && (!scene || target.sceneId === scene));
       if (matches.length !== 1) return;
       const target = matches[0];
       const identity = node.id ? `id="${node.id}"` : `data-composition-id="${composition}"`;
