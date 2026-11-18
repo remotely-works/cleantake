@@ -31,9 +31,9 @@ test('bridge plans retain removed and added evidence for PR shots and the update
   const context = { videoRequest: { duration: 60 }, repository: 'remotely-works/cleantake', files: [{ path: 'src/test.js', patch: '--- a/src/test.js\n+++ b/src/test.js\n-const ready = false;\n+const ready = true;' }] };
   const scene = { headline: 'Change', message: 'Ready', narration: Array(22).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: '', removedLine: 'const ready = false;', addedLine: 'const ready = true;' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
-  const variant = filmSchema(context).properties.scenes.items.anyOf[0];
-  assert.deepEqual(variant.properties.removedLine.enum, ['', scene.removedLine]);
-  assert.deepEqual(variant.properties.addedLine.enum, ['', scene.addedLine]);
+  const item = filmSchema(context).properties.scenes.items;
+  assert.deepEqual(item.properties.evidencePath.enum, ['src/test.js']);
+  assert.equal(JSON.stringify(item).includes(scene.addedLine), false);
   assert.equal(validateFilm(context, plan), plan);
   assert.equal(sceneShot(scene), 'diff');
   assert.equal(callToAction(context).kind, 'update');
