@@ -54,7 +54,7 @@ function panel(id, item, shot) {
   const rows = shot === "quote"
     ? `<div id="${id}-row" class="row quote"><div id="${id}-band" class="band"></div><code id="${id}-code">${html(item.codeQuote)}</code></div>`
     : [
-      item.removedLine ? `<div id="${id}-removed" class="row removed"><code>${html(item.removedLine)}</code><div id="${id}-strike" class="strike"></div></div>` : "",
+      item.removedLine ? `<div id="${id}-removed" class="row removed"><code>${html(item.removedLine)}</code><div id="${id}-strike" class="strike" data-layout-allow-occlusion></div></div>` : "",
       item.addedLine ? `<div id="${id}-added" class="row added"><code>${html(item.addedLine)}</code></div>` : "",
     ].join("");
   return `<div id="${id}-panel" class="panel"><div class="path">${html(item.evidencePath)}</div>${rows}</div>`;
