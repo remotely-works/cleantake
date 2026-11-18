@@ -73,6 +73,7 @@ export async function requireOperator() {
 }
 
 export async function connection() {
+  if (hosted) return process.env.CLEANTAKE_WORKER_URL && process.env.RUNNER_TOKEN ? { workerUrl: process.env.CLEANTAKE_WORKER_URL, runnerToken: process.env.RUNNER_TOKEN } : null;
   try { return JSON.parse(await readFile(join(cache, "connection.json"), "utf8")); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
 }

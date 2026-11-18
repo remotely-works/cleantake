@@ -26,7 +26,7 @@ export class VideoJobs {
         if (previous && (!input.retry || ["queued", "running"].includes(previous.status) || (previous.status === "ready" && previous.published && previous.result?.expiresAt > Date.now()))) return Response.json(previous);
         if ((previous?.failedAttempts ?? 0) >= 5) return Response.json({ error: "Five production attempts reached. Inspect the failure before starting another revision." }, { status: 409 });
         return Response.json(this.save({
-          ...input, retry: undefined, status: input.error ? "failed" : "queued", progress: input.error ? "Manual request rejected" : "Waiting for Jan's Mac", error: input.error ?? null,
+          ...input, retry: undefined, status: input.error ? "failed" : "queued", progress: input.error ? "Manual request rejected" : "Waiting for the renderer", error: input.error ?? null,
           notificationId: crypto.randomUUID(), announcementUntil: Date.now() + 30000,
           attempts: (previous?.attempts ?? 0) + 1, failedAttempts: previous?.failedAttempts ?? 0, createdAt: previous?.createdAt ?? Date.now(), published: false,
         }), { headers: { "x-cleantake-created": "1" } });
@@ -40,12 +40,12 @@ export class VideoJobs {
       if (path === "/lease") {
         for (const row of this.sql.exec("SELECT body FROM jobs WHERE status = 'running'").toArray()) {
           const job = JSON.parse(row.body);
-          if (job.leaseUntil < Date.now()) this.save({ ...job, status: "failed", error: "The Mac's lease expired. Inspect the runner and retry explicitly." });
+          if (job.leaseUntil < Date.now()) this.save({ ...job, status: "failed", error: "The renderer's lease expired. Inspect the renderer and retry explicitly." });
         }
         const row = this.sql.exec("SELECT body FROM jobs WHERE status = 'queued' AND json_extract(body,'$.commentUrl') IS NOT NULL ORDER BY created LIMIT 1").toArray()[0];
         if (!row) return Response.json(null);
         const job = JSON.parse(row.body);
-        return Response.json(this.save({ ...job, status: "running", leaseId: crypto.randomUUID(), leaseUntil: Date.now() + 2700000, progress: "Starting on Jan's Mac" }));
+        return Response.json(this.save({ ...job, status: "running", leaseId: crypto.randomUUID(), leaseUntil: Date.now() + 2700000, progress: "Starting the renderer" }));
       }
       const match = path.match(/^\/job\/([a-f0-9]{64})(?:\/(progress|complete|failed|published))?$/);
       if (!match) return Response.json({ error: "Not found" }, { status: 404 });

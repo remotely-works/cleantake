@@ -25,8 +25,8 @@ export async function github(path, token, signal, body, method = body === undefi
   return response.json();
 }
 
-export async function installationToken(job, env, signal) {
-  const result = await github(`/app/installations/${job.installationId}/access_tokens`, appJwt(env), signal, { repository_ids: [job.repositoryId], permissions: { pull_requests: "write" } });
+export async function installationToken(job, env, signal, permissions = { pull_requests: "write" }) {
+  const result = await github(`/app/installations/${job.installationId}/access_tokens`, appJwt(env), signal, { repository_ids: [job.repositoryId], permissions });
   return result.token;
 }
 
@@ -45,7 +45,7 @@ export function videoComment(job) {
     ...(job.request?.focus ? [`focus: ${JSON.stringify(job.request.focus)}`] : []),
     `planning_model: ${planning[0].model}`, `fallback_model: ${planning[1].model}`, `reasoning_effort: ${planning[0].reasoningEffort}`,
   ].join("\n");
-  return `${marker(job)}\n### Preparing your PR video\nQueued on Jan's Mac. Cleantake will read the PR changes, plan the film, generate ${selected.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. The job waits while the Mac is offline; this does not block merging.${request}`;
+  return `${marker(job)}\n### Preparing your PR video\nQueued for rendering. Cleantake will read the PR changes, plan the film, generate ${selected.narrator}'s narration, then render and upload the video and thumbnail.\n\n\`\`\`yaml\n${configuration}\n\`\`\`\n\nSource: \`${job.headSha.slice(0, 12)}\`. I'll update this comment with the viewing link when it's ready. This does not block merging.${request}`;
 }
 
 export function supersededFailure(comment, job, appId, latestUrl) {

@@ -4,6 +4,8 @@ import { enqueueVideo, notifyJob, videoAPI, videoEnabled } from "./video-api.mjs
 import { triggerMention } from "./mentions.mjs";
 import { bridgeStatusAPI, plannerAPI } from "./planner-api.mjs";
 export { VideoJobs } from "./jobs.mjs";
+export { Renderer } from "./renderer.mjs";
+import { wakeForQueuedJobs } from "./renderer.mjs";
 
 const maxBodyBytes = 1024 * 1024;
 
@@ -100,5 +102,9 @@ export default {
       console.error("Cleantake PR processing failed:", error.message);
       return new Response("PR processing failed; redeliver this webhook after recovery", { status: 502 });
     }
+  },
+
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(wakeForQueuedJobs(env).catch(error => console.error("Cleantake renderer wake failed:", error.message)));
   },
 };

@@ -2,6 +2,7 @@ import { validEditorLink } from "../editor-link.mjs";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { jobStore } from "./jobs.mjs";
+import { wakeRenderer } from "./renderer.mjs";
 import { github, installationToken, publishJob } from "./github.mjs";
 import { publicFailure } from "../failure.mjs";
 import { filmVersion, planning } from "../profile.mjs";
@@ -31,10 +32,12 @@ export async function notifyJob(job, env) {
     if (!failed.ok) return failed;
     return notifyJob(await failed.json(), env);
   }
-  return jobStore(env, `/job/${job.id}/published`, {
+  const published = await jobStore(env, `/job/${job.id}/published`, {
     leaseId: job.leaseId, notificationId: job.notificationId,
     publication: job.error ? "failed" : job.status, commentUrl: comment.html_url,
   });
+  if (published.ok && job.status === "queued" && !job.error) await wakeRenderer(env).catch(error => console.error("Cleantake renderer wake failed:", error.message));
+  return published;
 }
 
 async function page(request, env, id) {
@@ -66,7 +69,15 @@ export async function videoAPI(request, env, ctx) {
     if (url.pathname === "/api/jobs/lease" && request.method === "POST") {
       const pending = await (await jobStore(env, "/unannounced")).json();
       if (pending) ctx.waitUntil(notifyJob(pending, env).catch(error => console.error("Cleantake notification retry failed:", publicFailure(error))));
-      return jobStore(env, "/lease", {});
+      const hosted = (await request.clone().json().catch(() => ({})))?.hosted === true;
+      const leased = await jobStore(env, "/lease", {});
+      const job = hosted && leased.ok ? await leased.clone().json() : null;
+      if (!job) return leased;
+      try { return Response.json({ ...job, githubToken: await installationToken(job, env, AbortSignal.timeout(10000), { pull_requests: "read" }) }); }
+      catch (error) {
+        await jobStore(env, `/job/${job.id}/failed`, { leaseId: job.leaseId, error: publicFailure(error), failureStage: "Authorizing the hosted renderer" });
+        throw error;
+      }
     }
     const text = request.method === "POST" ? await request.text() : "{}";
     if (text.length > 20000) return new Response("Request too large", { status: 413 });
