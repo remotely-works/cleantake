@@ -58,8 +58,7 @@ try {
     environment.CLEANTAKE_PLANNER_URL = bridge.url;
     environment.CLEANTAKE_PLANNER_TOKEN = bridge.token;
   } else {
-    environment.CODEX_BRIDGE_URL = bridge.url;
-    environment.CODEX_BRIDGE_TOKEN = bridge.token;
+    for (const name of ["CODEX_BRIDGE_URL", "CODEX_BRIDGE_TOKEN", "OPENROUTER_API_KEY"]) if (process.env[name]) environment[name] = process.env[name];
   }
   const variables = Object.entries(environment).map(([key, value]) => `<key>${key}</key><string>${escape(value)}</string>`).join("");
   const plist = join(agents, "works.remotely.cleantake.plist");

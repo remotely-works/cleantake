@@ -54,8 +54,9 @@ Change the app avatar in its GitHub settings to update its identity beside PR co
 
 `operator.json` binds this pilot to Jan Carbonell (`jcllobet`) and `remotely-works/cleantake`.
 From `github-app/`, run `npm run analyze-pr -- remotely-works/cleantake <number>` for manual
-analysis. This command requires server-side `CODEX_BRIDGE_URL` and `CODEX_BRIDGE_TOKEN`.
-It sends bounded patches through ai-api-sub-bridge; it never starts Codex or signs into ChatGPT.
+analysis. This command requires server-side `CODEX_BRIDGE_URL` and `CODEX_BRIDGE_TOKEN`, and
+uses `OPENROUTER_API_KEY` as the fallback when it is set. It sends bounded patches through
+ai-api-sub-bridge, or OpenRouter when the bridge is unavailable; it never starts Codex or signs into ChatGPT.
 
 The analysis command accepts private, same-repository PRs, at most 60 files and 24 KB of
 eligible patch context. It excludes credential files, lock files, binaries, and unavailable
@@ -86,11 +87,21 @@ page. A localhost link opens on the viewer's machine, so for now it is intended 
 Worker publication with a simulated GitHub endpoint.
 It does not publish by itself. The automatic runner calls the same producer for queued webhook jobs.
 
-## Private Codex bridge
+## Planning providers
 
-The app requires [AI API Sub Bridge](https://github.com/remotely-works/ai-api-sub-bridge), a separate
-host service. Only that host runs Codex and signs into ChatGPT. Repository installers
-and CleanTake's hosted app do not sign in with ChatGPT.
+Planning uses [AI API Sub Bridge](https://github.com/remotely-works/ai-api-sub-bridge), a separate
+host service with an OpenAI-compatible API. Only that host runs Codex and signs into ChatGPT.
+Repository installers and CleanTake's hosted app do not sign in with ChatGPT.
+
+When the bridge is unavailable, planning falls back to OpenRouter with the same Chat Completions
+request. `profile.mjs` sets the order and models: `gpt-6.1-sol` through the bridge, then
+`anthropic/claude-haiku-5.5` through OpenRouter, both with medium reasoning. The bridge counts as
+unavailable when `GET /v1/models` does not answer within seven seconds, or when a request is
+unreachable, times out, or returns `408`, `409`, `429`, or `5xx`. Authentication and request errors
+(other `4xx`) stop without a fallback. OpenRouter requests require zero data retention
+(`provider: {zdr: true, data_collection: "deny"}`), because the fallback sends private PR patches
+to OpenRouter and its model provider. The plan, the job record, and the finished PR comment name
+the model that planned the video.
 
 **AI Bridge owns:** installation, host configuration, login, Codex execution, generic
 HTTP authentication/client, service lifecycle, and stable connection documentation.
@@ -106,21 +117,20 @@ A cloud app cannot reach the host through `127.0.0.1`.
 
 Choose one server-side configuration:
 
-- **Direct bridge:** set `CODEX_BRIDGE_URL` (origin, without `/ask`) and
-  `CODEX_BRIDGE_TOKEN` on the renderer process. The existing PR planning step calls
-  the bridge without a local Codex installation or ChatGPT login.
-- **Hosted app relay:** set those two secrets on the Cloudflare Worker. Its private
+- **Direct bridge:** set `CODEX_BRIDGE_URL` (the bridge origin or path prefix, without `/v1`),
+  `CODEX_BRIDGE_TOKEN`, and optionally `OPENROUTER_API_KEY` on the renderer process.
+  The existing PR planning step calls the providers without a local Codex installation or ChatGPT login.
+- **Hosted app relay:** set those secrets on the Cloudflare Worker. Its private
   `POST /api/plan` route accepts bounded PR context for already allowed repositories,
-  builds the app's film prompt/schema, calls the bridge, and validates the result.
+  builds the app's film prompt/schema, calls the providers in order, and validates the result.
   Set `CLEANTAKE_PLANNER_URL` (app origin) and `CLEANTAKE_PLANNER_TOKEN` (the existing
   private `RUNNER_TOKEN`) on the renderer to use the relay in the PR workflow.
 
-Use `npx wrangler secret put CODEX_BRIDGE_URL` and
-`npx wrangler secret put CODEX_BRIDGE_TOKEN` to configure the relay, then deploy normally.
+Use `npx wrangler secret put CODEX_BRIDGE_URL`, `npx wrangler secret put CODEX_BRIDGE_TOKEN`,
+and `npx wrangler secret put OPENROUTER_API_KEY` to configure the relay, then deploy normally.
 No ChatGPT token, bridge config file, or tunnel credential is uploaded to the app.
-Keep bearer tokens in server secrets, never browser code. Partially configured or
-failed remote requests do not fall back to local Codex or API billing. Missing remote
-settings are an error, even when this Mac has an existing ChatGPT login.
+Keep bearer tokens in server secrets, never browser code. Failed requests never fall back
+to local Codex. Missing settings are an error, even when this Mac has an existing ChatGPT login.
 
 PR events still enter the durable queue. The renderer leases a job, collects bounded
 patches, obtains the plan over HTTP, and performs its existing rendering/publishing.
@@ -130,7 +140,8 @@ installation allowlists are unchanged. Installing on another repo does not enabl
 `npm test` covers app authentication, allowlists, and film validation. `npm run check`
 builds the Worker. To verify against a running bridge, provide `CODEX_BRIDGE_URL` and
 `CODEX_BRIDGE_TOKEN`, then run `npm run prove-bridge`. This consumes real subscription
-usage. The actual renderer entry point calls the actual Worker handler in a separate
+usage. With `OPENROUTER_API_KEY` and `PROVE_PROVIDER=openrouter`, the same proof points the
+Worker at a closed bridge port and checks that OpenRouter plans instead, for about $0.001. The actual renderer entry point calls the actual Worker handler in a separate
 local HTTP process; both callers have no Codex on PATH or OpenAI credentials supplied.
 The PR patch is explicitly synthetic, so this is not proof of a deployed webhook or
 rendered video. Private receipts go to `.cleantake/bridge-proof/` in the repo root.

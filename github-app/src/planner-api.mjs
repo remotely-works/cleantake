@@ -1,16 +1,16 @@
 import { timingSafeEqual } from 'node:crypto';
-import { readBridgeStatus, requestCodexJSON } from './codex-bridge.mjs';
+import { completeJSON, planningProviders, planningStatus } from './planning-providers.mjs';
 import { filmRequest, validateFilm } from './film-plan.mjs';
 import { normalizeRequest } from './video-request.mjs';
 
-/** Optional private hosted planning API. Only the bridge host signs in to ChatGPT. */
+/** Private hosted planning API. Tries ai-api-sub-bridge, then OpenRouter when the bridge is unavailable. */
 export async function plannerAPI(request, env) {
   const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
   if (!env.RUNNER_TOKEN) return json({ error: 'Planner authentication is not configured.' }, 503);
   const supplied = Buffer.from(request.headers.get('authorization') ?? ''), expected = Buffer.from(`Bearer ${env.RUNNER_TOKEN}`);
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return json({ error: 'Unauthorized.' }, 401);
   if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
-  if (!env.CODEX_BRIDGE_URL || !env.CODEX_BRIDGE_TOKEN) return json({ error: 'Private Codex bridge is not configured.' }, 503);
+  if (!planningProviders(env).length) return json({ error: 'No planning provider is configured.' }, 503);
   if (!(request.headers.get('content-type') ?? '').startsWith('application/json')) return json({ error: 'Use application/json.' }, 415);
   let context;
   try {
@@ -36,16 +36,15 @@ export async function plannerAPI(request, env) {
   let stage = 'request';
   try {
     const { prompt, schema } = filmRequest(context);
-    stage = 'bridge';
-    const result = await requestCodexJSON(prompt, schema, { url: env.CODEX_BRIDGE_URL, token: env.CODEX_BRIDGE_TOKEN });
+    stage = 'provider';
+    const result = await completeJSON(prompt, schema, env, { log: event => console.warn(JSON.stringify(event)) });
     stage = 'validation';
-    return json({ plan: validateFilm(context, result.value), usage: result.usage, authentication: result.authentication, model: result.model, requestId: result.requestId });
+    return json({ plan: validateFilm(context, result.value), usage: result.usage, provider: result.provider, model: result.model, requestId: result.requestId, skipped: result.skipped });
   } catch (error) {
-    const detail = stage === 'bridge' && /^Codex bridge (failed \(HTTP \d+, [a-z_]+\)|returned invalid JSON \(HTTP \d+\)|returned an invalid subscription receipt)\./.test(error?.message ?? '')
-      ? error.message : 'Request could not complete.';
+    const detail = error?.name === 'ChatAPIError' ? error.message : 'Request could not complete.';
     console.warn(JSON.stringify({ event: 'planner_failed', stage, detail }));
     // No upstream bodies, prompts, machine paths, or secrets in public errors.
-    return json({ error: 'Private Codex planning failed. Check bridge availability, login, usage limits, and the PR evidence.' }, 502);
+    return json({ error: 'Planning failed. Check provider availability, usage limits, and the PR evidence.' }, 502);
   }
 }
 
@@ -55,6 +54,5 @@ export async function bridgeStatusAPI(request, env) {
   const supplied = Buffer.from(request.headers.get('authorization') ?? ''), expected = Buffer.from(`Bearer ${env.RUNNER_TOKEN}`);
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return json({ error: 'Unauthorized.' }, 401);
   if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405);
-  try { return json(await readBridgeStatus({ url: env.CODEX_BRIDGE_URL, token: env.CODEX_BRIDGE_TOKEN })); }
-  catch { return json({ error: 'ai-api-sub-bridge is unavailable. Check the connection and bridge host sign-in. No local fallback is available.' }, 503); }
+  return json(await planningStatus(env));
 }

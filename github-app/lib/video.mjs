@@ -60,7 +60,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   let plan;
   if (await exists(planPath)) plan = JSON.parse(await readFile(planPath, "utf8"));
   else {
-    await progress("Writing the evidence-based film plan with ChatGPT");
+    await progress("Writing the evidence-based film plan");
     plan = await planFilm(context);
     await saveJSON(planPath, plan);
   }
@@ -114,7 +114,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   if (Math.abs(Number(media.format.duration) - profile.duration) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match the requested duration and narrated 1080p profile.");
   const receipt = {
     repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, title: context.title,
-    operator: operator.githubLogin, authentication: "codex-chatgpt", profile, request, project, batch,
+    operator: operator.githubLogin, planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model }, profile, request, project, batch,
     video, thumbnail, videoSha256: await digest(video), thumbnailSha256: await digest(thumbnail),
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
     generatedAt: new Date().toISOString(), limitations: plan.limitations,

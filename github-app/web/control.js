@@ -62,17 +62,17 @@ async function refresh() {
   try {
     const state = await api("/api/status");
     element("operator").textContent = `${state.operator.name}'s production desk`;
-    element("bridge-status").textContent = state.bridge.connected ? `Connected through ai-api-sub-bridge${state.bridge.model ? ` · ${state.bridge.model}` : ""}` : state.bridge.error;
+    element("bridge-status").textContent = state.bridge.connected ? `Planning through ${state.bridge.provider} · ${state.bridge.model}` : state.bridge.error;
     element("bridge-status").setAttribute("role", state.bridge.connected ? "status" : "alert");
     element("bridge-status").closest("section").dataset.connected = String(state.bridge.connected);
     busy = state.runner.running;
     element("submit").disabled = !state.bridge.connected || !state.canSubmit;
     element("runner-status").textContent = state.runner.error ?? (busy ? "Producing a video…" : state.runner.connected ? "Runner ready" : "Webhook connection not configured");
-    element("automatic").textContent = !state.bridge.connected ? "Planning is unavailable until the bridge connection is restored. Failed requests require an explicit retry." : state.runner.connected ? "New Cleantake PRs are queued automatically. This Mac must remain online." : "Automatic PR videos are not connected yet.";
+    element("automatic").textContent = !state.bridge.connected ? "Planning is unavailable until ai-api-sub-bridge or the OpenRouter fallback is available. Failed requests require an explicit retry." : state.runner.connected ? "New Cleantake PRs are queued automatically. This Mac must remain online." : "Automatic PR videos are not connected yet.";
     displayJobs(await api("/api/jobs"));
   } catch (error) {
     element("runner-status").textContent = error.message;
-    element("bridge-status").textContent = `Cannot verify ai-api-sub-bridge: ${error.message}`;
+    element("bridge-status").textContent = `Cannot verify planning: ${error.message}`;
     element("bridge-status").setAttribute("role", "alert");
     element("bridge-status").closest("section").dataset.connected = "false";
     element("submit").disabled = true;

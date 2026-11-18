@@ -16,7 +16,8 @@ A mention requests the current PR head, which the app fetches from GitHub. The c
 duration, theme, title, focus, and editorial instructions as shown below; it cannot choose another
 revision, execute tools, or override the repository allowlist. The default is one 30-second,
 1920×1080 light-theme video, English, River narration, no music, and a matching thumbnail.
-Planning uses `gpt-6.1-sol` with medium reasoning through Jan's Codex-managed ChatGPT login.
+Planning uses `gpt-6.1-sol` with medium reasoning through Jan's Codex-managed ChatGPT login. When that
+bridge is unavailable, it uses `anthropic/claude-haiku-5.5` through OpenRouter with zero data retention.
 
 The app posts one response for the request:
 

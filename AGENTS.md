@@ -94,15 +94,16 @@ Jan's Mac runs the control page and queue poller as user LaunchAgent `works.remo
 setup, private storage, logs, and stop commands are in [`github-app/operations.md`](github-app/operations.md).
 For foreground development, stop the service before `npm start`. The control page checks the bridge
 connection; this app must never launch Codex, expose ChatGPT sign-in, or use local login as a fallback.
+When the bridge is unavailable, planning falls back to OpenRouter (`OPENROUTER_API_KEY`, zero data retention).
 `npm run render-pr -- remotely-works/cleantake <pr-number>` produces a real 30-second draft and thumbnail
 under `<films folder>/<repo>/` using the core project CLI. It retains paid narration and freezes sources normally.
 
 ## AI Bridge boundary
 
-The separate `remotely-works/ai-api-sub-bridge` repo owns the generic host API, web-safe client,
-Codex login/execution, setup CLI, local service, and stable networking. This repo pins
-its client package and owns PR policy, evidence, film planning/validation, rendering,
-and publishing. Do not duplicate the host runtime or use a sibling checkout path.
+The separate `remotely-works/ai-api-sub-bridge` repo owns the generic OpenAI-compatible host API,
+web-safe client, Codex login/execution, setup CLI, local service, and stable networking. This repo pins
+its client package and owns PR policy, evidence, film planning/validation, the provider order and
+OpenRouter fallback (`github-app/src/planning-providers.mjs`), rendering, and publishing. Do not duplicate the host runtime or use a sibling checkout path.
 The app-specific live check is `npm run prove-bridge` from `github-app/`; its receipt
 is private and its synthetic input does not prove production webhook delivery.
 

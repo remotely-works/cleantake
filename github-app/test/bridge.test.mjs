@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { requestCodexJSON, requestFilmPlan } from '../src/codex-bridge.mjs';
+import { requestFilmPlan } from '../src/planning-providers.mjs';
 import worker from '../src/worker.js';
 import { filmSchema, validateFilm } from '../src/film-plan.mjs';
 import { sceneShot, callToAction } from '../lib/composition.mjs';
@@ -47,10 +47,11 @@ test('hosted planner client never needs a ChatGPT credential', async () => {
     url: 'https://cleantake.example', token: 'application-token', fetcher: async (url, options) => {
       assert.equal(String(url), 'https://cleantake.example/api/plan');
       assert.equal(options.headers.Authorization, 'Bearer application-token');
-      return Response.json({ plan: { scenes: [] }, authentication: 'codex-chatgpt', usage: { output_tokens: 1 } });
+      return Response.json({ plan: { scenes: [] }, provider: 'openrouter', model: 'anthropic/claude-haiku-5.5', usage: { completion_tokens: 1 } });
     },
   });
-  assert.equal(result.authentication, 'codex-chatgpt');
+  assert.equal(result.provider, 'openrouter');
+  await assert.rejects(requestFilmPlan({}, { url: 'https://cleantake.example', token: 'application-token', fetcher: async () => Response.json({ plan: {}, provider: 'unknown', usage: {} }) }), /Invalid CleanTake planning receipt/);
 });
 
 test('remote film plans are validated before paid narration or rendering', () => {

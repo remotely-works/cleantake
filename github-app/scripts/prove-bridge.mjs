@@ -11,15 +11,19 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const bridgeURL = process.env.CODEX_BRIDGE_URL ?? 'http://127.0.0.1:8788';
 const token = process.env.CODEX_BRIDGE_TOKEN;
 const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-const status = await (await fetch(`${bridgeURL}/status`, { headers })).json();
-assert.equal(status.connected, true); assert.equal(status.authentication, 'codex-chatgpt');
-const unauthorized = await fetch(`${bridgeURL}/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: 'Should never reach Codex.' }) });
+const expectedProvider = process.env.PROVE_PROVIDER ?? 'ai-api-sub-bridge';
+const models = await fetch(`${bridgeURL}/v1/models`, { headers });
+assert.equal(models.status, 200, 'The bridge host is not signed in to ChatGPT.');
+const status = await models.json();
+const unauthorized = await fetch(`${bridgeURL}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: 'Should never reach Codex.' }] }) });
 assert.equal(unauthorized.status, 401);
 console.log('PASS: host uses ChatGPT; unauthenticated HTTP request rejected.');
 
 const clientHome = await mkdtemp(join(tmpdir(), 'bridge-client-'));
 // No Codex on PATH, no CODEX_HOME, and no OpenAI/API/ChatGPT tokens in the caller.
-const clientEnv = { PATH: '/no-codex-installed', HOME: clientHome, BRIDGE_URL: bridgeURL, BRIDGE_TOKEN: token };
+const clientEnv = { PATH: '/no-codex-installed', HOME: clientHome, BRIDGE_TOKEN: token,
+  // The openrouter proof points the Worker at a closed port so the bridge is unavailable.
+  ...(expectedProvider === 'openrouter' ? { BRIDGE_URL: 'http://127.0.0.1:9', OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY } : { BRIDGE_URL: bridgeURL }) };
 const nonce = randomBytes(10).toString('hex');
 let app;
 try {
@@ -58,20 +62,20 @@ try {
   const rendererResult = JSON.parse(rendererOutput);
   const plan = rendererResult.hostedReceipt;
   assert.equal(rendererResult.httpStatus, 200, JSON.stringify(plan));
-  assert.equal(plan.authentication, 'codex-chatgpt');
+  assert.equal(plan.provider, expectedProvider);
   assert.equal(rendererResult.plan.scenes.length, videoTiming().scenes);
   assert.deepEqual(rendererResult.plan.scenes, plan.plan.scenes);
-  assert.ok(plan.usage.output_tokens > 0);
+  assert.ok(plan.usage.completion_tokens > 0);
   const receipt = {
-    verifiedAt: new Date().toISOString(), scope: 'Live ChatGPT inference over HTTP; CleanTake Worker handler hosted locally, not a deployed GitHub webhook or rendered video.',
+    verifiedAt: new Date().toISOString(), scope: `Live ${expectedProvider} inference over HTTP; CleanTake Worker handler hosted locally, not a deployed GitHub webhook or rendered video.`,
     host: status, client: { codexOnPath: false, openaiCredentialsSupplied: false },
     unauthorizedRequestStatus: unauthorized.status,
     cleantake: { httpStatus: rendererResult.httpStatus, fixture: context, result: plan,
-      rendererRoutingCheck: 'Actual planFilm entry point -> actual Worker handler -> bridge /ask -> live ChatGPT inference. Neither renderer nor Worker received OpenAI credentials or had Codex on PATH.' },
+      rendererRoutingCheck: `Actual planFilm entry point -> actual Worker handler -> ${expectedProvider} /v1/chat/completions -> live inference. Neither renderer nor Worker received OpenAI credentials or had Codex on PATH.` },
   };
   await mkdir(join(root, '../.cleantake/bridge-proof'), { recursive: true, mode: 0o700 });
   await writeFile(join(root, '../.cleantake/bridge-proof/receipt.json'), JSON.stringify(receipt, null, 2) + '\n', { mode: 0o600 });
-  console.log(JSON.stringify({ proof: 'PASS', authentication: plan.authentication, model: plan.model, scenes: plan.plan.scenes.length, usage: plan.usage, receipt: join(root, '../.cleantake/bridge-proof/receipt.json') }, null, 2));
+  console.log(JSON.stringify({ proof: 'PASS', provider: plan.provider, skipped: plan.skipped, model: plan.model, scenes: plan.plan.scenes.length, usage: plan.usage, receipt: join(root, '../.cleantake/bridge-proof/receipt.json') }, null, 2));
 } finally {
   if (app && app.exitCode === null) { const exited = new Promise(resolve => app.once('exit', resolve)); app.kill('SIGTERM'); await exited; }
   await rm(clientHome, { recursive: true, force: true });

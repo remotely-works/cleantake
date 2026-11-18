@@ -93,7 +93,7 @@ async function analyze(repo, number) {
     throw new Error("Analysis cites an unavailable file. No successful receipt was saved.");
   }
   const receipt = {
-    operator, authentication: result.authentication, requestId: result.requestId, model: result.model, repository: repo, pullRequest: pr.number,
+    operator, provider: result.provider, skipped: result.skipped, requestId: result.requestId, model: result.model, repository: repo, pullRequest: pr.number,
     url: pr.html_url, baseSha: pr.base.sha, headSha: pr.head.sha, generatedAt: new Date().toISOString(),
     scope: "patch-analysis-only", skipped, analysis,
     usage: result.usage,

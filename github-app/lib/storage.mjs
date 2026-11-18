@@ -35,5 +35,5 @@ export async function uploadVideo(receipt) {
     if (typeof relative !== "string") throw new Error("Supabase did not return a signed artifact URL.");
     signed[`${kind}Url`] = relative.startsWith("http") ? relative : `${config.supabaseUrl}${relative.startsWith("/storage/v1/") ? "" : "/storage/v1"}${relative}`;
   }
-  return { ...signed, expiresAt: Date.now() + 604800000, videoSha256: receipt.videoSha256, thumbnailSha256: receipt.thumbnailSha256, duration: receipt.duration, width: receipt.width, height: receipt.height, editorUrl: receipt.editorUrl, editorProjectId: receipt.editorProjectId };
+  return { ...signed, expiresAt: Date.now() + 604800000, videoSha256: receipt.videoSha256, thumbnailSha256: receipt.thumbnailSha256, duration: receipt.duration, width: receipt.width, height: receipt.height, editorUrl: receipt.editorUrl, editorProjectId: receipt.editorProjectId, planning: receipt.planning };
 }

@@ -49,7 +49,9 @@ Open <http://127.0.0.1:8790> to check the live bridge connection. There is no lo
 Finish OpenAI's flow in the browser; only Codex handles the resulting credentials and refreshes.
 The page receives connection status, not OAuth tokens. Do not reconnect during production.
 Planning is pinned to `gpt-6.1-sol` with `model_reasoning_effort="medium"`, not Codex's default.
-There is no API-billing fallback. ChatGPT usage limits stop the job. Narration consumes ElevenLabs credit.
+When the bridge is unavailable or its ChatGPT usage is limited, the Worker plans with
+`anthropic/claude-haiku-5.5` through OpenRouter instead (zero data retention, about $0.001 per plan).
+Narration consumes ElevenLabs credit.
 
 The LaunchAgent runs while Jan is logged into macOS. It restarts after a crash and at the next login;
 it does not keep a sleeping Mac awake. Logs are `server.log` and `server.stderr.log` in the private
@@ -140,7 +142,7 @@ is pinned in `wrangler.json`; the GitHub App remains owned by `jcllobet`.
 
 Before switching the GitHub App webhook, provision `GITHUB_APP_ID`,
 `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `RUNNER_TOKEN`,
-`CODEX_BRIDGE_URL`, and `CODEX_BRIDGE_TOKEN` on the new Worker. Verify an authenticated
+`CODEX_BRIDGE_URL`, `CODEX_BRIDGE_TOKEN`, and `OPENROUTER_API_KEY` on the new Worker. Verify an authenticated
 plan with real, allowed PR evidence, then connect the renderer and test publication.
 Update the existing app's webhook URL and matching webhook secret only after the
 new instance is ready. No installation transfer or broader repository access is needed.

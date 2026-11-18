@@ -58,7 +58,7 @@ export function startRunner({ request = cloud, readConnection = connection, chec
           job.progress = message;
           return request(`/api/jobs/${job.id}/progress`, { leaseId: job.leaseId, progress: message });
         };
-        await progress("Checking ai-api-sub-bridge");
+        await progress("Checking planning providers");
         const bridge = await checkBridge();
         if (!bridge.connected) throw new Error(bridge.error);
         const receipt = await produceVideo(job.repository, job.number, job.headSha, progress,

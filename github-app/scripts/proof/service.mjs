@@ -6,6 +6,7 @@ const env = {
   RUNNER_TOKEN: process.env.APP_CALLER_TOKEN,
   CODEX_BRIDGE_URL: process.env.BRIDGE_URL,
   CODEX_BRIDGE_TOKEN: process.env.BRIDGE_TOKEN,
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
   ALLOWED_REPOSITORIES: 'remotely-works/cleantake',
 };
 const server = createServer(async (req, res) => {

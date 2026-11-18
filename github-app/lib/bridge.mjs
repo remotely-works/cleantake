@@ -1,5 +1,4 @@
-import { readBridgeStatus, requestCodexJSON } from "../src/codex-bridge.mjs";
-import { planning } from "../profile.mjs";
+import { completeJSON, planningProviders, planningStatus, requestPlanningStatus } from "../src/planning-providers.mjs";
 
 export function bridgeConfiguration(env = process.env) {
   if (env.CLEANTAKE_PLANNER_URL || env.CLEANTAKE_PLANNER_TOKEN) {
@@ -10,23 +9,21 @@ export function bridgeConfiguration(env = process.env) {
 }
 
 export function directBridgeConfiguration(env = process.env) {
-  if (!env.CODEX_BRIDGE_URL || !env.CODEX_BRIDGE_TOKEN) throw new Error("ai-api-sub-bridge is not configured. Set CODEX_BRIDGE_URL and CODEX_BRIDGE_TOKEN, or the hosted planner URL and credential. Local ChatGPT sign-in is not supported.");
-  return { url: env.CODEX_BRIDGE_URL, token: env.CODEX_BRIDGE_TOKEN, hosted: false };
+  if (!planningProviders(env).length) throw new Error("Planning is not configured. Set CODEX_BRIDGE_URL and CODEX_BRIDGE_TOKEN for ai-api-sub-bridge, OPENROUTER_API_KEY for the fallback, or the hosted planner URL and credential. Local ChatGPT sign-in is not supported.");
+  return { hosted: false };
 }
 
 export async function bridgeStatus({ env = process.env, fetcher = fetch } = {}) {
   try {
-    return { ...await readBridgeStatus({ ...bridgeConfiguration(env), fetcher }), provider: "ai-api-sub-bridge", remote: true };
+    const configuration = bridgeConfiguration(env);
+    const status = configuration.hosted ? await requestPlanningStatus({ ...configuration, fetcher }) : await planningStatus(env, { fetcher });
+    return { ...status, remote: true };
   } catch (error) {
-    return { connected: false, provider: "ai-api-sub-bridge", remote: true, error: error.message };
+    return { connected: false, providers: [], remote: true, error: error.message };
   }
 }
 
 export async function bridgeJSON(prompt, schema, { env = process.env, fetcher = fetch } = {}) {
-  const configuration = directBridgeConfiguration(env);
-  try { return await requestCodexJSON(prompt, schema, { ...configuration, reasoningEffort: planning.reasoningEffort, fetcher }); }
-  catch (error) {
-    if (error.message?.startsWith("Codex bridge")) throw error;
-    throw new Error("ai-api-sub-bridge request failed. Check the connection and bridge host. No local fallback is available.");
-  }
+  directBridgeConfiguration(env);
+  return completeJSON(prompt, schema, env, { fetcher });
 }
