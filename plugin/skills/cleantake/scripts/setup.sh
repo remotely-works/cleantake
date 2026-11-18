@@ -5,7 +5,7 @@
 # Last lines: HF=<hyperframes executable> PY=<python> DOCS=<the engine's own docs> PROJECTS=<the films folder>
 # PROJECTS_SOURCE=<env|saved|default>. With `default`, the user has not chosen a folder yet.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CACHE="${CLEANTAKE_CACHE:-$HOME/.cache/cleantake}"
 VENV="$CACHE/venv"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/cleantake/config.json"
