@@ -140,6 +140,15 @@ verification, while Chrome and a browser-fingerprinted fetch returned the site.
 Use a real browser to distinguish an edge client filter from an application
 failure. Do not weaken the zone's security settings just to satisfy a CLI probe.
 
+## Film pages
+
+`/films/the-door` is a public, `noindex` page that plays `static/films/the-door.mp4`.
+The player loads the film from `/films/the-door/video`, not from the static file.
+Workers static assets answer a `Range` request with the whole file, and Safari does
+not play a video without `206 Partial Content`. The endpoint reads the asset and
+returns the requested byte range. Check it with
+`curl -sI -H "Range: bytes=0-1" https://cleantake.dev/films/the-door/video`.
+
 ## Deploy
 
 Deployment uses **Wrangler**, not the separate `cf` CLI authentication store.

@@ -9,3 +9,7 @@
 
 /images/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/films/*
+  Cache-Control: public, max-age=3600
+  X-Robots-Tag: noindex
