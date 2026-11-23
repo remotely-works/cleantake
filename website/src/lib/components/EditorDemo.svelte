@@ -6,12 +6,12 @@
 <section class="editor-section wrap" id="editor" aria-labelledby="editor-heading">
   <div class="editor-story">
     <h2 class="section-heading" id="editor-heading">Select what you mean.<br />Say what to change.</h2>
-    <p class="section-copy">Select a title, scene, or time range. Tell Clippy what to change, adjust the timing yourself, or leave a note on the exact frame.</p>
+    <p class="section-copy">Select a title, a scene, or a time range. Then ask Clippy for a change, adjust the timing yourself, or leave a note on the exact frame.</p>
     <div class="editor-controls" role="group" aria-label="Explore real editor screenshots">
       <button class:active={view === 'selected'} aria-pressed={view === 'selected'} onclick={() => view = 'selected'}>Ask for an edit</button>
       <button class:active={view === 'feedback'} aria-pressed={view === 'feedback'} onclick={() => view = 'feedback'}>Leave a note</button>
     </div>
-    <div class="editor-detail"><h3>Change your mind.</h3><p>Compare versions and return to an earlier cut. The editable project stays with you.</p></div>
+    <div class="editor-detail"><h3>Change your mind.</h3><p>Compare versions and go back to any earlier cut.</p><p class="clippy-note">Clippy works with Claude Code and Codex.</p></div>
   </div>
   <figure>
     <div class="editor-frame">
@@ -42,6 +42,7 @@
   .editor-detail { margin-top: 27px; }
   h3 { margin: 0 0 7px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
   .editor-detail p { max-width: 420px; margin: 0; color: var(--muted); font-size: 13px; }
+  .editor-detail .clippy-note { margin-top: 12px; font-size: 12px; }
   @keyframes frame-in { from { opacity: 0.6; } to { opacity: 1; } }
   @media (max-width: 1000px) { .editor-section { gap: 35px; } h2 { font-size: 36px; } .section-copy { font-size: 15px; } }
   @media (max-width: 620px) {

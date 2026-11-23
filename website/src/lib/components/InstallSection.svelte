@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createSetupPrompt, harnesses, installationUrl, manualInstallCommands, type Harness } from '#lib/installation.js';
+  import { createSetupPrompt, harnesses, installationUrl, manualInstallCommands, repositoryUrl, type Harness } from '#lib/installation.js';
   import CopyButton from './CopyButton.svelte';
   let harness = $state<Harness>(harnesses[0]);
   const prompt = $derived(createSetupPrompt(harness));
@@ -8,11 +8,11 @@
 <section class="setup" id="start" aria-labelledby="install-heading">
   <div class="wrap setup-grid">
     <div class="setup-intro">
-      <h2 class="section-heading" id="install-heading">Let your agent<br />handle setup.</h2>
-      <p>Choose the agent on your computer. Copy the prompt and paste it into a local session. It checks the requirements and sets up CleanTake with your permission.</p>
-      <p class="setup-expectation">One click copies the instructions. Your agent runs them after you paste and approve them.</p>
-      <p class="access-note">CleanTake is currently private. You need access to the GitHub repository before you can install it.</p>
-      <a class="text-link" href={installationUrl} target="_blank" rel="noopener noreferrer">Read the setup guide<span class="sr-only"> (opens GitHub in a new tab)</span></a>
+      <h2 class="section-heading" id="install-heading">Set up in<br />one paste.</h2>
+      <p>Choose your agent and copy the prompt. Paste it into your agent. It checks what your computer needs and asks before it installs anything.</p>
+      <p class="setup-expectation">Copying the prompt installs nothing. Your agent runs it after you paste and approve it.</p>
+      <p class="access-note">CleanTake is open source under the MIT License.</p>
+      <a class="text-link" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View on GitHub<span class="sr-only"> (opens in a new tab)</span></a>
     </div>
     <div class="setup-panel">
       <fieldset>
@@ -27,12 +27,14 @@
           {/each}
         </div>
       </fieldset>
-      <p class="editor-included">Includes the CleanTake skill and local editor.</p>
-      {#if harness.id === 'pi'}<p class="pi-note">The skill runs in Pi. Clippy in the editor currently needs Codex or Claude Code.</p>{/if}
+      <p class="editor-included">Sets up CleanTake and its editor.</p>
+      {#if harness.id === 'pi'}<p class="pi-note">CleanTake makes videos in Pi. Clippy in the editor needs Claude Code or Codex.</p>{/if}
       <label class="prompt-label" for="setup-prompt">Your setup prompt</label>
       <textarea id="setup-prompt" readonly value={prompt} rows="5" spellcheck="false" aria-describedby="paste-help"></textarea>
-      <div class="copy-action"><CopyButton text={prompt} label="Copy setup prompt" successMessage={`Setup prompt for ${harness.name} copied. Paste it into a local agent session.`} /></div>
-      <p class="paste-help" id="paste-help" role="status">Paste into {harness.name} to set up the skill and editor.</p>
+      <div class="copy-action"><CopyButton text={prompt} label="Copy setup prompt" successMessage={`Setup prompt for ${harness.name} copied. Paste it into ${harness.name}.`} /></div>
+      <p class="paste-help" id="paste-help" role="status">Paste into {harness.name} to set up CleanTake and its editor.</p>
+      <p class="first-video-label">Then open your project and send:</p>
+      <pre class="first-video">{harness.firstVideo}</pre>
       <details class="manual-setup">
         <summary>Prefer manual setup?</summary>
         <div class="manual-content">
@@ -72,6 +74,7 @@
   .copy-action { display: grid; margin-top: 16px; }
   .copy-action :global(.copy) { width: 100%; }
   .paste-help { margin: 11px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+  .first-video-label { margin: 24px 0 10px; font-size: 13px; font-weight: 600; }
   .manual-setup { margin-top: 24px; padding-top: 19px; border-top: 1px solid var(--line); font-size: 13px; }
   summary { width: fit-content; font-weight: 500; }
   .manual-content p { margin: 16px 0 12px; color: var(--muted); font-size: 12px; }
