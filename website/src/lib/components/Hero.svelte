@@ -1,30 +1,30 @@
 <script lang="ts">
+  import { repositoryUrl } from '#lib/installation.js';
   import RealEditorImage from './RealEditorImage.svelte';
   import SandBackdrop from './SandBackdrop.svelte';
 </script>
 
 <section class="hero wrap" aria-labelledby="hero-title">
   <div class="hero-intro">
-    <h1 id="hero-title">Your next PR.<br class="mobile-break" /> Now on video.</h1>
-    <p>Turn pull requests and changelogs into short videos for your team. Make the first cut in your coding agent, then refine it in the editor.</p>
+    <h1 id="hero-title">Explain your change on video,<br class="mobile-break" /> without recording it.</h1>
+    <p>For engineers who use Claude Code, Codex, or Pi: ask your agent for a video, and CleanTake builds it from your project’s real code.</p>
     <div class="hero-actions">
       <a class="button button-primary" href="#start">Set up CleanTake</a>
-      <a class="button button-secondary" href="#editor">Explore the editor</a>
+      <a class="button button-secondary" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View on GitHub<span class="sr-only"> (opens in a new tab)</span></a>
     </div>
-    <p class="hero-note">Works with Claude Code, Codex, and Pi.</p>
   </div>
   <SandBackdrop />
   <figure>
     <div class="product-stage"><RealEditorImage priority /></div>
     <figcaption>
-      <span>The real CleanTake editor, running locally.</span>
+      <span>The real CleanTake editor.</span>
       <a href="/images/editor-selected-v1-1600.webp" target="_blank" rel="noopener noreferrer">View full size<span class="sr-only"> (opens in a new tab)</span></a>
     </figcaption>
   </figure>
   <div class="deliverables" aria-label="What you keep">
     <span>MP4 + matching thumbnail</span>
     <span>Editable project files</span>
-    <span>Your choice of agent</span>
+    <span>Saved outside your repository</span>
   </div>
 </section>
 
@@ -36,7 +36,6 @@
   .mobile-break { display: none; }
   .hero-intro > p { max-width: 650px; margin: 24px 0 0; color: var(--muted); font-size: 20px; line-height: 1.5; text-wrap: pretty; }
   .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-  .hero-intro > .hero-note { margin-top: 15px; font-size: 12px; }
   figure { margin: 0; }
   .product-stage { overflow: hidden; padding: 40px 40px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
   .product-stage :global(img) { border-radius: 10px 10px 0 0; box-shadow: 0 12px 35px #0c0a081a; }
@@ -52,7 +51,6 @@
     .mobile-break { display: block; }
     .hero-intro { margin-bottom: 32px; }
     .hero-intro > p { margin-top: 21px; font-size: 18px; }
-    .hero-intro > .hero-note { max-width: 290px; font-size: 11px; }
     .hero-actions { gap: 8px; margin-top: 25px; }
     .hero-actions .button { padding-inline: 15px; font-size: 13px; }
     .product-stage { padding: 16px 12px 0; border-radius: 9px; }

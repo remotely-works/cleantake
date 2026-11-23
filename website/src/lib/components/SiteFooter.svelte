@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { installationUrl, repositoryUrl } from '#lib/installation.js';
+  import { repositoryUrl } from '#lib/installation.js';
   import Brand from './Brand.svelte';
 </script>
 
 <footer class="footer">
   <div class="wrap">
-    <div class="footer-brand"><Brand compact /><p>Make and edit the video for your project.</p></div>
-    <div class="footer-links"><a href={installationUrl} target="_blank" rel="noopener noreferrer">Setup guide</a><a href={repositoryUrl} target="_blank" rel="noopener noreferrer">GitHub</a><a href="#start">Get CleanTake</a></div>
+    <div class="footer-brand"><Brand compact /><p>CleanTake by Remotely · MIT License © Remotely Works</p></div>
+    <div class="footer-links"><a href="#start">Set up CleanTake</a><a href={repositoryUrl} target="_blank" rel="noopener noreferrer">GitHub</a></div>
   </div>
 </footer>
 

@@ -2,14 +2,16 @@
   import EditorDemo from '#lib/components/EditorDemo.svelte';
   import Hero from '#lib/components/Hero.svelte';
   import FrequentlyAskedQuestions from '#lib/components/FrequentlyAskedQuestions.svelte';
+  import Problem from '#lib/components/Problem.svelte';
+  import Trust from '#lib/components/Trust.svelte';
   import InstallSection from '#lib/components/InstallSection.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNavigation from '#lib/components/SiteNavigation.svelte';
   import UseCases from '#lib/components/UseCases.svelte';
   import Workflow from '#lib/components/Workflow.svelte';
 
-  const title = 'CleanTake | Videos for PRs, changelogs, and releases';
-  const description = 'Turn pull requests, commits, and release notes into videos for your team. Create with Claude Code, Codex, or Pi, then refine in the local CleanTake editor.';
+  const title = 'CleanTake | Explain your change on video, without recording it';
+  const description = 'Ask Claude Code, Codex, or Pi for a short video of a pull request, changelog, or release. CleanTake builds it from your project’s real code.';
 </script>
 
 <svelte:head>
@@ -38,9 +40,11 @@
 <div class="page-frame">
   <main id="main" tabindex="-1">
     <Hero />
-    <EditorDemo />
+    <Problem />
     <UseCases />
     <Workflow />
+    <EditorDemo />
+    <Trust />
     <InstallSection />
     <FrequentlyAskedQuestions />
   </main>

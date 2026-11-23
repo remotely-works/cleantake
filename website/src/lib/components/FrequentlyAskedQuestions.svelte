@@ -1,11 +1,10 @@
 <section class="faq wrap" aria-labelledby="faq-heading">
-  <h2 class="section-heading" id="faq-heading">Before you<br />get started.</h2>
+  <h2 class="section-heading" id="faq-heading">Questions</h2>
   <div class="questions">
-    <details><summary>Can I keep using my coding agent?</summary><p>Yes. Run CleanTake in Claude Code, Codex, or Pi. The skill reads your repository for context and saves video projects outside it. Setup includes the local editor for visual edits and feedback.</p></details>
-    <details><summary>Will it post a video on every PR automatically?</summary><p>Not with this setup. The local skill makes videos when you ask and never commits, pushes, or uploads them. PR-triggered videos use a separate GitHub App prototype, currently limited to an allowlisted pilot.</p></details>
-    <details><summary>What do I need on my computer?</summary><p>A signed-in Claude Code, Codex, or Pi installation, plus Git, Node 22+, npm, Python 3.12+, FFmpeg, and ffprobe. The setup prompt asks your agent to check these and get your permission before installing missing tools. This release is tested on macOS. Repository access is required while CleanTake is private.</p></details>
-    <details><summary>Does this website run the editor?</summary><p>No. The editor opens in your browser but runs locally on your computer. The setup prompt installs both the skill and editor. You can still use the skill on its own; Clippy inside the editor currently uses Codex or Claude Code.</p></details>
-    <details><summary>Do narration and music cost extra?</summary><p>They’re optional. Some choices use paid services, in addition to your existing agent account. The first-video example avoids paid narration and music.</p></details>
+    <details><summary>Is it open source? Can I contribute?</summary><p>Yes. The code is on GitHub under the MIT License. Issues and pull requests are welcome.</p></details>
+    <details><summary>What does it cost?</summary><p>The code is free to use under the MIT License. To run it, you need your own Claude Code, Codex, or Pi account. ElevenLabs voices and music can cost extra. The local Kokoro voice is free, and so are videos with no voice.</p></details>
+    <details><summary>What do I need on my computer?</summary><p>Git, Node 22+, npm, Python 3.12+, FFmpeg, and ffprobe. The setup prompt checks for these and asks before it installs anything. CleanTake is tested on macOS.</p></details>
+    <details><summary>Will it make a video for every pull request automatically?</summary><p>No. You get a video when you ask your agent for one. A separate GitHub App that makes pull request videos automatically is in pilot.</p></details>
   </div>
 </section>
 
