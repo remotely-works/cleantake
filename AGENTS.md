@@ -66,8 +66,9 @@ From the repository root, use `npm run dev:website` (5173), `npm run check:websi
 `npm --workspace @cleantake/website run preview` runs the actual Cloudflare worker locally on 4173.
 SvelteKit 3 config lives in `website/vite.config.ts`; TypeScript extends `$app/tsconfig`, and `#lib/*`
 uses package imports. Keep the editor and skill independent of this workspace.
-The website uses Ramp-derived layout and regular-weight self-hosted DM Sans, with `#E4F222` as its
-only accent and near-black links/focus rings. Do not reintroduce blue or copy Ramp's brand assets.
+The website follows the Remotely Products Design System's CleanTake landing: self-hosted Roobert
+(titles), Inter (body), and IBM Plex Mono (overlines), with `#E4F222` as its only accent and
+near-black links/focus rings. Do not reintroduce blue.
 Keep colours inside authentic editor screenshots unchanged. Design references are in `website/README.md`.
 The brand reference for CleanTake as a Remotely product is [`docs/design-system.md`](docs/design-system.md), the Remotely
 Products Design System; CleanTake is its reference example (theme, mark, lockup, landing). Read it before a website, brand,

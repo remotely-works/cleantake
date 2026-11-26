@@ -69,7 +69,7 @@
 <span class="sr-only" role="status">{message}</span>
 
 <style>
-  .copy { display: inline-flex; justify-content: center; align-items: center; gap: 9px; min-height: 48px; padding: 12px 20px; border: 0; border-radius: 6px; background: var(--accent); color: var(--ink); font-size: 15px; font-weight: 400; transition: background 180ms; }
+  .copy { display: inline-flex; justify-content: center; align-items: center; gap: 9px; min-height: 48px; padding: 12px 20px; border: 0; border-radius: 6px; background: var(--accent); color: var(--ink); font-size: 15px; font-weight: 500; transition: background 180ms; }
   .copy:hover { background: var(--accent-hover); }
   .copy:disabled { opacity: 0.7; }
   svg { flex-shrink: 0; width: 18px; height: 18px; }

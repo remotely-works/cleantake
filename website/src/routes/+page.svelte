@@ -1,8 +1,8 @@
 <script lang="ts">
   import EditorDemo from '#lib/components/EditorDemo.svelte';
   import Hero from '#lib/components/Hero.svelte';
+  import Features from '#lib/components/Features.svelte';
   import FrequentlyAskedQuestions from '#lib/components/FrequentlyAskedQuestions.svelte';
-  import Problem from '#lib/components/Problem.svelte';
   import Trust from '#lib/components/Trust.svelte';
   import InstallSection from '#lib/components/InstallSection.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -40,13 +40,13 @@
 <div class="page-frame">
   <main id="main" tabindex="-1">
     <Hero />
-    <Problem />
     <UseCases />
     <Workflow />
+    <Features />
     <EditorDemo />
+    <FrequentlyAskedQuestions />
     <Trust />
     <InstallSection />
-    <FrequentlyAskedQuestions />
   </main>
   <SiteFooter />
 </div>

@@ -1,5 +1,8 @@
 <section class="faq wrap" aria-labelledby="faq-heading">
-  <h2 class="section-heading" id="faq-heading">Questions</h2>
+  <div>
+    <p class="overline">Questions</p>
+    <h2 class="section-heading" id="faq-heading">Before you set it up.</h2>
+  </div>
   <div class="questions">
     <details><summary>Is it open source? Can I contribute?</summary><p>Yes. The code is on GitHub under the MIT License. Issues and pull requests are welcome.</p></details>
     <details><summary>What does it cost?</summary><p>The code is free to use under the MIT License. To run it, you need your own Claude Code, Codex, or Pi account. ElevenLabs voices and music can cost extra. The local Kokoro voice is free, and so are videos with no voice.</p></details>
@@ -9,7 +12,7 @@
 </section>
 
 <style>
-  .faq { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 90px; padding-block: 83px; }
+  .faq { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 90px; padding-block: 83px; border-top: 1px solid var(--line); }
   details { padding: 22px 0; border-bottom: 1px solid var(--line); }
   details:first-child { padding-top: 7px; }
   summary { position: relative; padding-right: 34px; list-style: none; font-size: 16px; font-weight: 500; }

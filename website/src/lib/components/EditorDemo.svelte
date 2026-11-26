@@ -5,6 +5,7 @@
 
 <section class="editor-section wrap" id="editor" aria-labelledby="editor-heading">
   <div class="editor-story">
+    <p class="overline">The editor</p>
     <h2 class="section-heading" id="editor-heading">Select what you mean.<br />Say what to change.</h2>
     <p class="section-copy">Select a title, a scene, or a time range. Then ask Clippy for a change, adjust the timing yourself, or leave a note on the exact frame.</p>
     <div class="editor-controls" role="group" aria-label="Explore real editor screenshots">
@@ -40,7 +41,7 @@
   figcaption p { min-height: 40px; margin: 0 0 9px; }
   figcaption a { text-decoration: underline; text-underline-offset: 3px; }
   .editor-detail { margin-top: 27px; }
-  h3 { margin: 0 0 7px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+  h3 { margin: 0 0 7px; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
   .editor-detail p { max-width: 420px; margin: 0; color: var(--muted); font-size: 13px; }
   .editor-detail .clippy-note { margin-top: 12px; font-size: 12px; }
   @keyframes frame-in { from { opacity: 0.6; } to { opacity: 1; } }

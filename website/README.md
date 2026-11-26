@@ -58,23 +58,27 @@ Cloudflare adapter expects `_headers` in the workspace root, not `static/`.
 
 ## Design and images
 
-The design takes its layout and visual rhythm from [Ramp](https://ramp.com/) and
-[Glass](https://ramp.com/glass): a left-aligned hero, regular-weight sans headings,
-large product panels, compact controls, neutral surfaces, and a dark footer.
-Ramp's measured yellow `#E4F222` is the only site accent. Text, links, and focus
-rings use near-black `#0C0A08`; yellow is not used as text on white.
+The site follows the Remotely Products Design System, which uses CleanTake as
+its reference product. Copy follows that system's CleanTake landing: every
+section has an uppercase overline, a sentence-case title, and short body text.
+Card and step titles have no final full stop. The footer says “A Remotely
+product” and links Remotely to remotely.works. `#E4F222` is the only accent.
+Text, links, and focus rings use near-black `#0C0A08`; lime is never text on white.
 
-DM Sans is the one self-hosted font family. It replaces the condensed display
-face and keeps the lighter treatment without copying Ramp's Lausanne font files.
-The CleanTake brand and real editor images stay its own; there is no Ramp logo,
-artwork, or claim of affiliation. Colours inside the real screenshots are not
+Type is self-hosted, as the design system specifies: Roobert SemiBold 600 for
+the hero and section titles, Roobert Regular 400 for card and step titles,
+Inter 400 for body text, Inter 500 for buttons and labels, and IBM Plex Mono 400
+for overlines and code. Remotely holds the Roobert licence. The CleanTake brand
+and real editor images stay its own. Colours inside the real screenshots are not
 retouched to match the website.
 
 `SandBackdrop.svelte` draws the hero's sand effect with native Canvas 2D, with
 no animation library. Three loose clusters labelled footage, b-roll, and takes
-move in a shared wave, then gather into the CleanTake mark and wordmark. It plays
-once for 4.8 seconds of visible playback, settles, and stops drawing. Replay is
-explicit; there is no idle loop. The product image no longer has an entrance
+move in a shared wave, then gather into the CleanTake mark and wordmark. It sits
+beside the subheadline and buttons (below them under 900px). It autoplays in a
+loop: 4.8 seconds of motion, a 3-second hold with no redraws, then it restarts.
+It has no controls. It stops while off screen or in a hidden tab, and shows the
+settled wordmark when the user prefers reduced motion. The product image no longer has an entrance
 animation, so the sand is the hero's one moving element.
 
 The canvas paints at up to 30 fps, caps the grain count at 1,400 (800 on narrow

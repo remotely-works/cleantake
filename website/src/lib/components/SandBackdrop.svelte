@@ -7,12 +7,12 @@
   };
 
   const duration = 4.8;
+  const cycle = duration + 3;
   let canvas: HTMLCanvasElement;
   let ready = $state(false);
   let running = $state(false);
   let reducedMotion = $state(false);
   let phase = $state<'chaos' | 'forming' | 'ordered'>('chaos');
-  let play: (() => void) | undefined;
 
   onMount(() => {
     const context = canvas.getContext('2d');
@@ -38,7 +38,7 @@
       if (!ink) return;
 
       const fontSize = Math.min(88, width * 0.16);
-      ink.font = `600 ${fontSize}px "DM Sans", Arial, sans-serif`;
+      ink.font = `600 ${fontSize}px Roobert, Arial, sans-serif`;
       ink.textAlign = 'center';
       ink.textBaseline = 'middle';
       ink.fillText('cleantake', width * 0.53, height * 0.45);
@@ -116,7 +116,7 @@
         context.fill();
       }
 
-      context.font = '11px "DM Sans", Arial, sans-serif';
+      context.font = '11px Inter, Arial, sans-serif';
       context.textAlign = 'center';
       context.fillStyle = '#6b6a64';
       const labelOpacity = Math.max(0, 1 - seconds / 1.8);
@@ -137,18 +137,20 @@
     function tick(now: number) {
       frame = 0;
       if (disposed || !visible || document.hidden || !running || reducedMotion) return;
-      elapsed = Math.min(duration, elapsed + (now - previousTime) / 1000);
+      const before = elapsed;
+      elapsed += (now - previousTime) / 1000;
       previousTime = now;
-      if (now - lastPaint >= 1000 / 30 || elapsed >= duration) {
-        draw(elapsed);
+      if (elapsed >= cycle) {
+        elapsed = 0;
+        phase = 'chaos';
+      }
+      const settling = before < duration || elapsed < before;
+      if (settling && (now - lastPaint >= 1000 / 30 || elapsed >= duration)) {
+        draw(Math.min(elapsed, duration));
         lastPaint = now;
       }
       if (elapsed > 0.6 && phase === 'chaos') phase = 'forming';
-      if (elapsed >= duration) {
-        running = false;
-        phase = 'ordered';
-        return;
-      }
+      if (elapsed >= duration) phase = 'ordered';
       frame = requestAnimationFrame(tick);
     }
 
@@ -183,7 +185,7 @@
       }
     }
 
-    play = () => {
+    function play() {
       if (!ready || reducedMotion) return;
       stop();
       elapsed = 0;
@@ -191,7 +193,8 @@
       running = true;
       draw(0);
       resume();
-    };
+    }
+
 
     function visibilityChanged() {
       if (document.hidden) stop();
@@ -216,7 +219,7 @@
       resize();
       ready = true;
       if (reducedMotion) draw(duration);
-      else play?.();
+      else play();
     });
 
     return () => {
@@ -226,7 +229,6 @@
       viewportObserver.disconnect();
       motion.removeEventListener('change', setMotion);
       document.removeEventListener('visibilitychange', visibilityChanged);
-      play = undefined;
     };
   });
 </script>
@@ -234,23 +236,11 @@
 <div class="sand-scene" data-phase={phase} data-running={running} data-ready={ready} data-reduced-motion={reducedMotion}>
   <canvas bind:this={canvas} aria-hidden="true"></canvas>
   {#if !ready}<span class="fallback" aria-hidden="true">cleantake</span>{/if}
-  {#if ready && !reducedMotion}
-    <button onclick={() => play?.()} aria-label="Replay the footage-to-video particle animation">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 7a6 6 0 1 1 0 6M4 3v4h4" /></svg>
-      Replay
-    </button>
-  {/if}
 </div>
 
 <style>
-  .sand-scene { position: absolute; z-index: 0; top: 140px; right: -20px; width: 42%; height: 220px; pointer-events: none; }
+  .sand-scene { position: relative; z-index: 0; width: 100%; height: 200px; pointer-events: none; }
   canvas { display: block; width: 100%; height: 100%; }
-  .fallback { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 38px; font-weight: 600; opacity: 0.35; }
-  button { position: absolute; right: 0; bottom: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; pointer-events: auto; }
-  button:hover { background: var(--surface); color: var(--ink); }
-  svg { width: 15px; height: 15px; }
-  @media (max-width: 1199px) {
-    .sand-scene { position: relative; top: auto; right: auto; width: 100%; height: 180px; margin: -20px 0 20px; }
-  }
-  @media (max-width: 620px) { .sand-scene { height: 150px; margin-top: -15px; } }
+  .fallback { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 600 38px/1 var(--display); opacity: 0.35; }
+  @media (max-width: 620px) { .sand-scene { height: 150px; } }
 </style>

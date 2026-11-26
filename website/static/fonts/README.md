@@ -1,11 +1,14 @@
 # Website fonts
 
-The website uses one self-hosted Latin-subset WOFF2 family:
+The website self-hosts the Remotely Products Design System's typefaces as WOFF2:
 
-- DM Sans, variable weights 400–700: https://fonts.google.com/specimen/DM+Sans
+- `roobert-semibold.woff2`, `roobert-regular.woff2`: Roobert, from the design
+  system package. Remotely holds the licence. The regular file was converted from
+  the package's OTF with `fonttools ttLib.woff2 compress`.
+- `inter-latin-400.woff2`, `inter-latin-500.woff2`: Inter Latin subset from
+  `@fontsource/inter` 5.3.0. SIL Open Font License, in `inter-OFL.txt`.
+- `ibm-plex-mono-latin-400.woff2`: IBM Plex Mono Latin subset from
+  `@fontsource/ibm-plex-mono` 5.3.0. SIL Open Font License, in
+  `ibm-plex-mono-OFL.txt`.
 
-Regular-weight headings and body text use the same family. The website does not
-call Google Fonts at runtime or use Ramp's Lausanne font files.
-
-DM Sans uses the SIL Open Font License, included as `dm-sans-OFL.txt`. The source
-file came from the Google Fonts CSS API and the google/fonts repository.
+The website makes no third-party font requests.
