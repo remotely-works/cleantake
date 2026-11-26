@@ -116,7 +116,7 @@ fetch an unpinned engine. One install serves every video project.
 
 Ask about theme, video type, voice, and music together. Skip anything the user
 already answered. Ask about length separately: **30s · 1min · 2min · 3min**, or a custom length.
-A length is a target with a margin of one sixth either way (30s means 25–35 s); see `references/video-types.md` § Length.
+A length is a target with a margin of one sixth either way, at most 15 s (30s means 25–35 s; 3min means 2:45–3:15); see `references/video-types.md` § Length.
 With `/cleantake default-auto`, ask only if you need an answer to continue, such as when the chosen voice is unavailable.
 See `references/video-types.md` and `references/voice.md`. Record language, total length, and frame in the brief.
 In `/cleantake`, read the evidence first, then ask three questions in one round: **length**, **Visual approach**

@@ -10,14 +10,14 @@ opening and the end card. In `/cleantake`, ask it as its own question (30s · 1m
 free-text row) unless the user already gave one. Fit the arc and the narration to it.
 
 A stated length is a target, not an exact duration. Any finished length within one sixth of the target,
-either way, is on target:
+either way, is on target, and the margin is never more than 15 s:
 
 | Target | Accepted range |
 |---|---|
 | 30s | 25–35 s |
 | 1min | 50–70 s |
-| 2min | 1:40–2:20 |
-| 3min | 2:30–3:30 |
+| 2min | 1:45–2:15 |
+| 3min | 2:45–3:15 |
 
 Use the range to keep copy that works and to make edits without padding or cutting to hit the exact number.
 Do not stretch holds or squeeze narration only to move toward the target. Hold an exact length only when the
