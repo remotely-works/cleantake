@@ -1,9 +1,8 @@
 <script lang="ts">
   import EditorDemo from '#lib/components/EditorDemo.svelte';
   import Hero from '#lib/components/Hero.svelte';
+  import Features from '#lib/components/Features.svelte';
   import FrequentlyAskedQuestions from '#lib/components/FrequentlyAskedQuestions.svelte';
-  import Problem from '#lib/components/Problem.svelte';
-  import Trust from '#lib/components/Trust.svelte';
   import InstallSection from '#lib/components/InstallSection.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNavigation from '#lib/components/SiteNavigation.svelte';
@@ -17,7 +16,7 @@
 <svelte:head>
   <title>{title}</title>
   <meta name="description" content={description} />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#f5f4f1" />
   <link rel="canonical" href="https://cleantake.dev/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="CleanTake" />
@@ -36,23 +35,14 @@
 
 <a class="skip-link" href="#main">Skip to content</a>
 <div id="top"></div>
-<header class="masthead"><SiteNavigation /></header>
-<div class="page-frame">
-  <main id="main" tabindex="-1">
-    <Hero />
-    <Problem />
-    <UseCases />
-    <Workflow />
-    <EditorDemo />
-    <Trust />
-    <InstallSection />
-    <FrequentlyAskedQuestions />
-  </main>
-  <SiteFooter />
-</div>
-
-<style>
-  .masthead { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--white); }
-  .page-frame { background: var(--ink); }
-  main { border-radius: 0 0 24px 24px; background: var(--white); }
-</style>
+<SiteNavigation />
+<main id="main" tabindex="-1">
+  <Hero />
+  <UseCases />
+  <Workflow />
+  <Features />
+  <EditorDemo />
+  <FrequentlyAskedQuestions />
+  <InstallSection />
+</main>
+<SiteFooter />

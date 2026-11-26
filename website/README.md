@@ -58,23 +58,39 @@ Cloudflare adapter expects `_headers` in the workspace root, not `static/`.
 
 ## Design and images
 
-The design takes its layout and visual rhythm from [Ramp](https://ramp.com/) and
-[Glass](https://ramp.com/glass): a left-aligned hero, regular-weight sans headings,
-large product panels, compact controls, neutral surfaces, and a dark footer.
-Ramp's measured yellow `#E4F222` is the only site accent. Text, links, and focus
-rings use near-black `#0C0A08`; yellow is not used as text on white.
+The site follows [`docs/design-system.md`](../docs/design-system.md), the Remotely
+Products Design System, and its CleanTake landing: hero, What to make, a dark How
+it works, Make it yours, The editor, Questions, and set-up, over a dark footer.
+Every section has an uppercase overline, a sentence-case title, and short body
+text; card and step titles have no final full stop.
 
-DM Sans is the one self-hosted font family. It replaces the condensed display
-face and keeps the lighter treatment without copying Ramp's Lausanne font files.
-The CleanTake brand and real editor images stay its own; there is no Ramp logo,
-artwork, or claim of affiliation. Colours inside the real screenshots are not
+- Grid: 1248px content with 32px side margins (24px on phones); breakpoints at
+  991px and 640px. Sections are padded 120px, 96px, then 80px.
+- Surfaces alternate white and `#F5F4F1`; cards take the opposite surface and a
+  32px radius. How it works is the one dark (`#0C0A08`) block besides the footer.
+- Buttons are pills with label only: near-black primary, light secondary, 60px
+  in the hero and set-up card, 46px in the nav. Hover dims to 80% opacity.
+- `#E4F222` appears only as the underline behind the hero title and the What to
+  make and The editor titles. `#8C9A00` marks chip dots.
+- The glass nav pill hides on scroll down and returns on scroll up; on phones
+  the lockup stacks and a round menu button opens the links.
+- The lockup is the two-bar mark, `cleantake`, and “by Remotely”. The footer
+  says “A Remotely product” and links Remotely to remotely.works.
+
+Type is self-hosted, as the design system specifies: Roobert SemiBold 600 for
+the hero and section titles, Roobert Regular 400 for card and step titles,
+Inter 400 for body text, Inter 500 for buttons and labels, and IBM Plex Mono 400
+for overlines and code. Remotely holds the Roobert licence. The CleanTake brand
+and real editor images stay its own. Colours inside the real screenshots are not
 retouched to match the website.
 
 `SandBackdrop.svelte` draws the hero's sand effect with native Canvas 2D, with
 no animation library. Three loose clusters labelled footage, b-roll, and takes
-move in a shared wave, then gather into the CleanTake mark and wordmark. It plays
-once for 4.8 seconds of visible playback, settles, and stops drawing. Replay is
-explicit; there is no idle loop. The product image no longer has an entrance
+move in a shared wave, then gather into the CleanTake mark and wordmark. It sits
+beside the subheadline and buttons (below them under 992px). It autoplays in a
+loop: 4.8 seconds of motion, a 3-second hold with no redraws, then it restarts.
+It has no controls. It stops while off screen or in a hidden tab, and shows the
+settled wordmark when the user prefers reduced motion. The product image no longer has an entrance
 animation, so the sand is the hero's one moving element.
 
 The canvas paints at up to 30 fps, caps the grain count at 1,400 (800 on narrow
@@ -100,6 +116,11 @@ and 1600 px WebP variants. The existing editor dependency `sharp` can encode the
 it is not a website dependency. Strip image metadata and check the pictures for
 private paths or data before publishing. Bump the `v1` image filename suffix when
 replacing a capture, and update `RealEditorImage.svelte` and full-size links.
+
+The three use-case cards use 800 × 560 WebP crops of the 1600 px captures, cut at the
+10:7 card ratio: `use-case-walkthrough` (x 65, y 78, 930 × 651 of `editor-selected`),
+`use-case-changelog` (x 192, y 510, 687 × 481 of `editor-selected`), and `use-case-demo`
+(x 26, y 0, 1280 × 896 of `editor-selected-detail`). Recut them when the captures change.
 
 The hero image has high fetch priority; close-ups load lazily, and the feedback
 image loads only when selected. Native `srcset` sizes the assets for the screen.
