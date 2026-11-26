@@ -117,6 +117,11 @@ it is not a website dependency. Strip image metadata and check the pictures for
 private paths or data before publishing. Bump the `v1` image filename suffix when
 replacing a capture, and update `RealEditorImage.svelte` and full-size links.
 
+The three use-case cards use 800 × 560 WebP crops of the 1600 px captures, cut at the
+10:7 card ratio: `use-case-walkthrough` (x 65, y 78, 930 × 651 of `editor-selected`),
+`use-case-changelog` (x 192, y 510, 687 × 481 of `editor-selected`), and `use-case-demo`
+(x 26, y 0, 1280 × 896 of `editor-selected-detail`). Recut them when the captures change.
+
 The hero image has high fetch priority; close-ups load lazily, and the feedback
 image loads only when selected. Native `srcset` sizes the assets for the screen.
 Fonts cache for one year and images for one day. There is no autoplay video,

@@ -17,9 +17,9 @@
           <a class="button button-lg button-light" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View on GitHub<span class="sr-only"> (opens in a new tab)</span></a>
         </div>
         <ul class="deliverables" aria-label="What you keep">
-          <li><LineIcon name="video" />MP4 + matching thumbnail</li>
-          <li><LineIcon name="file" />Editable project files</li>
-          <li><LineIcon name="folder" />Saved outside your repository</li>
+          <li><LineIcon name="video" size={20} />MP4 + matching thumbnail</li>
+          <li><LineIcon name="file" size={20} />Editable project files</li>
+          <li><LineIcon name="folder" size={20} />Saved outside your repository</li>
         </ul>
       </div>
       <SandBackdrop />
@@ -37,7 +37,6 @@
   .actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
   .deliverables { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; font-weight: 500; }
   .deliverables li { display: inline-flex; align-items: center; gap: 8px; }
-  .deliverables :global(.line-icon) { width: 20px; height: 20px; }
   .product-frame { width: 100%; margin-top: 40px; padding: 48px 48px 0; overflow: hidden; border-radius: 32px; background: var(--frame); }
   .product-frame :global(img) { border-radius: 16px 16px 0 0; box-shadow: 0 8px 24px rgb(43 42 65 / 0.12); }
   @media (max-width: 991px) { .hero { padding: 152px 0 96px; } .hero-row { grid-template-columns: 1fr; gap: 16px; } .product-frame { padding: 32px 32px 0; } }
