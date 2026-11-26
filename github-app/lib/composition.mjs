@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { profile } from "../profile.mjs";
-import { videoTiming } from "../src/video-request.mjs";
+import { sceneSecondsFor } from "../src/video-request.mjs";
 
 const html = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const openingSeconds = 3;
@@ -147,8 +147,14 @@ h1 {position:absolute;left:192px;right:192px;top:286px;margin:0;font-family:var(
 </div><script>const tl=gsap.timeline({paused:true});tl.fromTo('.agenda span',{color:'#d0d7de'},{color:'#59636e',duration:.3,stagger:.12,ease:'none'},.2);window.__timelines.opening=tl;</script></template>`;
 }
 
+/**
+ * Write the film's scenes and root composition. All scenes share one slot sized for the longest
+ * narration clip (`sceneSecondsFor`), so the film can run longer than requested, within its accepted range,
+ * and each voice still ends inside its scene. Returns that slot in seconds.
+ */
 export async function compose(project, context, plan, clips, selectedProfile = profile) {
-  const { sceneSeconds } = videoTiming(selectedProfile.duration);
+  const sceneSeconds = sceneSecondsFor(selectedProfile.duration, clips.map(clip => clip.duration));
+  const total = Number((openingSeconds + plan.scenes.length * sceneSeconds + endSeconds).toFixed(3));
   const folder = join(project, "compositions/shared");
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, "opening.html"), themed(opening(context, plan), selectedProfile.theme));
@@ -166,12 +172,13 @@ export async function compose(project, context, plan, clips, selectedProfile = p
   const source = themed(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(plan.title)}</title>
 <script src="../assets/vendor/gsap.min.js"></script><link rel="stylesheet" href="../styles/brand.css">
 <style>html,body{margin:0}#root{position:relative;width:100%;height:100%;overflow:hidden}.ground{position:absolute;inset:0;background:#fff}.video-progress{position:absolute;left:0;right:0;bottom:0;height:6px;z-index:30;background:#d8dee4}#progress-fill{width:100%;height:100%;background:#303943;opacity:1;transform-origin:left center}</style></head><body>
-<div id="root" data-composition-id="a" data-start="0" data-duration="${selectedProfile.duration}" data-width="1920" data-height="1080"><div class="ground"></div>${hosts}${audio}<div class="video-progress" aria-label="Video progress"><div id="progress-fill"></div></div></div>
+<div id="root" data-composition-id="a" data-start="0" data-duration="${total}" data-width="1920" data-height="1080"><div class="ground"></div>${hosts}${audio}<div class="video-progress" aria-label="Video progress"><div id="progress-fill"></div></div></div>
 <script>const duration=Number(document.getElementById('root').dataset.duration);const tl=gsap.timeline({paused:true});tl.fromTo('#progress-fill',{scaleX:0},{scaleX:1,duration,ease:'none'},0);window.__timelines.a=tl;</script></body></html>`, selectedProfile.theme);
   await writeFile(join(project, "candidates/a.html"), source);
   await writeFile(join(project, "candidates/a.motion.json"), motion(plan, sceneSeconds));
   await writeFile(join(project, "index.motion.json"), motion(plan, sceneSeconds));
   await writeFile(join(project, "index.html"), source.replaceAll('"../', '"'));
+  return sceneSeconds;
 }
 
 export function coverHTML(context, plan, selectedProfile = profile) {

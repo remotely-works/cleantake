@@ -7,7 +7,7 @@ import { planFilm } from "./film-plan.mjs";
 import { narration } from "./narration.mjs";
 import { callToAction, compose, coverHTML, sceneShot } from "./composition.mjs";
 import { filmVersion } from "../profile.mjs";
-import { normalizeRequest, requestProfile, videoTiming } from "../src/video-request.mjs";
+import { normalizeRequest, requestProfile } from "../src/video-request.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
@@ -67,7 +67,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   await progress(`Generating ${profile.narrator}'s narration`);
   const clips = await narration(project, plan.scenes, profile);
   await copyFile(join(root, "assets/app-icons/play.svg"), join(project, "assets/cleantake.svg"));
-  await compose(project, context, plan, clips, profile);
+  const sceneSeconds = await compose(project, context, plan, clips, profile);
   await saveJSON(join(project, "metadata/concepts.json"), {
     a: {
       title: plan.title,
@@ -100,7 +100,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   await saveJSON(join(cover, "metadata/brand-choice.json"), { brand: "remotely", selection: "repository", repository, reason: "The verified subject belongs to remotely-works; preserve the requested theme and Cleantake's own blue icon." });
   await checkCopy(project, context);
   await progress("Composing the matching thumbnail and packaging frame zero");
-  await projectCommand(["thumbnail", project, "--batch", batch, "--candidate", "a", "--at", String(3 + videoTiming(profile.duration).sceneSeconds * 1.5), "--reason", "The middle evidence scene connects the PR's claimed result to an exact source excerpt; the cover uses that film's title and visual direction."], { timeout: 300000 });
+  await projectCommand(["thumbnail", project, "--batch", batch, "--candidate", "a", "--at", String(3 + sceneSeconds * 1.5), "--reason", "The middle evidence scene connects the PR's claimed result to an exact source excerpt; the cover uses that film's title and visual direction."], { timeout: 300000 });
   const thumbnails = JSON.parse(await readFile(join(project, "history/batches", batch, "thumbnails.json"), "utf8"));
   const packaged = thumbnails.a;
   if (!packaged.playback) throw new Error("The thumbnail did not produce a packaged video.");

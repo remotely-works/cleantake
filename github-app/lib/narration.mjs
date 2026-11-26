@@ -6,7 +6,7 @@ import { videoTiming } from "../src/video-request.mjs";
 
 export async function narration(project, scenes, selectedProfile = defaultProfile) {
   const profile = selectedProfile;
-  const { voiceRoom } = videoTiming(profile.duration);
+  const { maxVoiceRoom } = videoTiming(profile.duration);
   const folder = join(project, "audio/a");
   await mkdir(join(folder, "raw"), { recursive: true });
   const key = await voiceKey();
@@ -28,8 +28,8 @@ export async function narration(project, scenes, selectedProfile = defaultProfil
     }
     const info = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-of", "json", raw])).stdout);
     const duration = Number(info.format.duration);
-    const speed = Math.max(1, duration / voiceRoom);
-    if (!Number.isFinite(duration) || duration <= 0 || speed > 1.22) throw new Error(`Narration line ${index + 1} does not fit its scene. Keep the paid raw audio and shorten the script.`);
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error(`Narration line ${index + 1} has no readable audio from ElevenLabs.`);
+    const speed = Math.max(1, duration / maxVoiceRoom);
     const env = await environment();
     await run("ffmpeg", ["-v", "error", "-y", "-i", raw, "-af", `atempo=${speed},loudnorm=I=-16:TP=-1.5:LRA=11`, "-ar", "48000", "-ac", "1", wave], { env, timeout: 120000 });
     const decoded = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-of", "json", wave])).stdout);

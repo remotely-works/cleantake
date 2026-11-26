@@ -20,11 +20,32 @@ export function requestProfile(request) {
   return { ...profile, duration: value.duration, theme: value.theme };
 }
 
+const fixedSeconds = 3 + 4;
+const voiceLead = 0.8;
+const voiceTail = 0.35;
+
+/** Return the accepted finished length for a requested duration: one sixth either way, at most 15 seconds. */
+export function acceptedRange(duration) {
+  const margin = Math.min(duration / 6, 15);
+  return [duration - margin, duration + margin];
+}
+
+/**
+ * Return the scene count and slot sizes for a requested duration. Every scene shares one slot:
+ * `sceneSeconds` by default, growing to at most `maxSceneSeconds` so the film stays in `acceptedRange`.
+ * `maxVoiceRoom` is the longest narration line that fits the largest slot.
+ */
 export function videoTiming(duration = profile.duration) {
   if (![30, 60].includes(duration)) throw new Error("Unsupported video duration.");
   const scenes = duration === 30 ? 3 : 5;
-  const sceneSeconds = (duration - 3 - 4) / scenes;
-  return { scenes, sceneSeconds, voiceRoom: sceneSeconds - 0.8 - 0.35 };
+  const sceneSeconds = (duration - fixedSeconds) / scenes;
+  const maxSceneSeconds = (acceptedRange(duration)[1] - fixedSeconds) / scenes;
+  return { scenes, sceneSeconds, maxSceneSeconds, maxVoiceRoom: maxSceneSeconds - voiceLead - voiceTail };
+}
+
+/** Return the shared scene slot that holds the longest narration clip, never below the default slot. */
+export function sceneSecondsFor(duration, clipDurations) {
+  return Math.max(videoTiming(duration).sceneSeconds, voiceLead + Math.max(...clipDurations) + voiceTail);
 }
 
 export function parseVideoRequest(body) {

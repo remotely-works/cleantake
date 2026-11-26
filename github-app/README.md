@@ -61,7 +61,10 @@ Trusted templates and Cleantake's existing `init`, `seal`, `render`, and `thumbn
 Each scene's shot follows its evidence: a removed or added patch line becomes a diff (the old line is struck
 through, the new one appears), a single quoted line gets a highlight, and a scene without code is a large
 statement whose words ink in with the narration. `candidates/a.motion.json` lets `check` assert that each
-title and panel arrives in time and stays in frame. No other voice is substituted. Paid MP3s, the film plan,
+title and panel arrives in time and stays in frame. All scenes share one slot sized for the longest
+narration line, so a 30-second request can finish anywhere from 25 to 35 seconds (60 seconds: 50 to 70)
+and every line ends inside its scene. Only a line longer than the largest slot is sped up to fit; the
+Worker rejects a finished video outside that range. No other voice is substituted. Paid MP3s, the film plan,
 frozen batches, and packaged outputs are retained under `<films folder>/<repo>/pr-<repository>-<number>-<head>/`;
 local retries reuse completed work. The command verifies duration, 1920×1080 dimensions, an audio stream,
 and artifact hashes.
