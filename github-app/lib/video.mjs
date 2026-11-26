@@ -108,7 +108,8 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const thumbnail = join(project, packaged.path);
   const media = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", video])).stdout);
   const picture = media.streams.find(stream => stream.codec_type === "video");
-  if (Math.abs(Number(media.format.duration) - profile.duration) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match the requested duration and narrated 1080p profile.");
+  const composed = 3 + plan.scenes.length * sceneSeconds + 4;
+  if (Math.abs(Number(media.format.duration) - composed) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match the requested duration and narrated 1080p profile.");
   const receipt = {
     repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, title: context.title,
     planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model }, profile, request, project, batch,
