@@ -18,7 +18,7 @@ Use what the user already told you. Don’t ask again. For example, “use Remot
 | `--brand <name>`, "use our brand" | brand pack under `assets/brands/`; `--brand-dir` for one outside the package |
 | "light", "dark" | starting theme, which can still vary per scene |
 | "explainer", "teaser", "walkthrough", "short", "vertical" | type and frame; see `references/video-types.md` |
-| "30s", "1min", "2min", "3min", or another stated duration | total film length, including the opening; skip the length question |
+| "30s", "1min", "2min", "3min", or another stated duration | target film length, including the opening, with the margin in `video-types.md` § Length; skip the length question |
 | "variants", "alternatives", `--mode variants` | four materially different candidates, only on explicit request |
 | "feeling lucky" | one candidate |
 | "no voice", "with elevenlabs", "in Spanish" | narration provider and language |

@@ -116,6 +116,7 @@ fetch an unpinned engine. One install serves every video project.
 
 Ask about theme, video type, voice, and music together. Skip anything the user
 already answered. Ask about length separately: **30s · 1min · 2min · 3min**, or a custom length.
+A length is a target with a margin of one sixth either way, at most 15 s (30s means 25–35 s; 3min means 2:45–3:15); see `references/video-types.md` § Length.
 With `/cleantake default-auto`, ask only if you need an answer to continue, such as when the chosen voice is unavailable.
 See `references/video-types.md` and `references/voice.md`. Record language, total length, and frame in the brief.
 In `/cleantake`, read the evidence first, then ask three questions in one round: **length**, **Visual approach**
@@ -144,7 +145,7 @@ between stages, then show the video and thumbnail for approval.
 | Audience | Developers |
 | Output | One focused video (`lucky`) |
 | Type | Before and after for a PR or change; explainer for a product or repository |
-| Length | 60 seconds total, including opening and closing |
+| Length | About 60 seconds total (50–70 s), including opening and closing |
 | Frame | Landscape, 16:9, 1920×1080 |
 | Theme | Light |
 | Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `$PROJECTS/<repo>/templates/`, the owner's organization, or a passing mention of a brand's colours or fonts is not confirmation. The thumbnail brand is resolved separately (`references/thumbnail-brands.md`), so a branded cover over a plain film is expected |

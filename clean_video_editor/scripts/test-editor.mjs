@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -236,24 +237,43 @@ try {
   assert.equal(
     spawnSync("ffmpeg", [
       "-v", "error", "-y", "-f", "lavfi", "-i",
-      "color=c=black:s=32x32:d=0.1", "-c:v", "libx264", rendered,
+      "color=c=black:s=32x32:d=180", "-c:v", "libx264", rendered,
     ]).status,
     0,
   );
   const beforeImport = (await state(p)).current.id;
-  await writeFile(path.join(p.directory, "index.html"), original.replace("Select something.", "Imported update."));
+  const liveEntry = await readFile(path.join(p.directory, "index.html"), "utf8");
+  const mismatch = await api(new Request("http://localhost/api/editor/projects", {
+    method: "POST", body: JSON.stringify({ directory: p.directory, renderFile: "out/completed.mp4" }),
+  }));
+  assert.equal(mismatch.status, 400);
+  assert.match((await mismatch.json()).error, /render duration/);
+  const selected = original.replace(/data-duration="[^"]+"/, 'data-duration="180"').replace("Select something.", "Imported update.");
+  const candidateEntry = { html: selected, previousHash: createHash("sha256").update(liveEntry).digest("hex") };
   const imported = await api(new Request("http://localhost/api/editor/projects", {
     method: "POST",
-    body: JSON.stringify({ directory: p.directory, renderFile: "out/completed.mp4" }),
+    body: JSON.stringify({ directory: p.directory, candidateEntry, renderFile: "out/completed.mp4" }),
   }));
   assert.equal(imported.status, 201);
   const importedState = await state(p);
   assert.notEqual(importedState.current.id, beforeImport);
+  assert.equal(importedState.preview.duration, 180);
+  assert.equal(await readFile(path.join(p.directory, "index.html"), "utf8"), selected);
+  const repeat = await api(new Request("http://localhost/api/editor/projects", {
+    method: "POST", body: JSON.stringify({ directory: p.directory, candidateEntry, renderFile: "out/completed.mp4" }),
+  }));
+  assert.equal(repeat.status, 201);
+  assert.equal((await state(p)).current.id, importedState.current.id);
   assert.equal(importedState.export.checkpointId, importedState.current.id);
   const download = await api(new Request("http://localhost/api/editor/projects/" + p.id + "/download"));
   assert.equal(download.status, 200);
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), await readFile(rendered));
   await writeFile(path.join(p.directory, "index.html"), original.replace("Select something.", "Changed after export."));
+  const stale = await api(new Request("http://localhost/api/editor/projects", {
+    method: "POST", body: JSON.stringify({ directory: p.directory, candidateEntry, renderFile: "out/completed.mp4" }),
+  }));
+  assert.equal(stale.status, 409);
+  assert.match(await readFile(path.join(p.directory, "index.html"), "utf8"), /Changed after export/);
   assert.equal((await request(p, "download")).status, 400);
   assert.equal((await request(p, "clipboard", {})).status, 400);
   await checkpoint(p, "Later version");
