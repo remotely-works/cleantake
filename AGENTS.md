@@ -69,6 +69,10 @@ uses package imports. Keep the editor and skill independent of this workspace.
 The website uses Ramp-derived layout and regular-weight self-hosted DM Sans, with `#E4F222` as its
 only accent and near-black links/focus rings. Do not reintroduce blue or copy Ramp's brand assets.
 Keep colours inside authentic editor screenshots unchanged. Design references are in `website/README.md`.
+The brand reference for CleanTake as a Remotely product is [`docs/design-system.md`](docs/design-system.md), the Remotely
+Products Design System; CleanTake is its reference example (theme, mark, lockup, landing). Read it before a website, brand,
+or logo change. Where it differs from the website rules above (for example DM Sans against Roobert and Inter), ask before
+changing either. It is a read-only copy of the [source artifact](https://claude.ai/artifact/6FjXL1o5pMGBd7Rp63Zvwq?sk=Wki1H0pa9uQOEcLxhUMMpg#readme) (needs a claude.ai sign-in), taken 2026-11-26. Change the artifact, then copy it again; do not edit the copy.
 `website/src/lib/installation.ts` owns the Claude Code, Codex, and Pi setup prompts. Copying a prompt
 never installs software: the user pastes it into a local agent and approves setup there. Keep private
 repository access and the editor's Codex/Claude Code-only Clippy support explicit. Use real editor
