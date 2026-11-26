@@ -35,7 +35,8 @@ is Kokoro because no ElevenLabs key was found. Ask the user only when they locke
 
 - One line is one breath, 6–16 words: plain, spoken, present tense (`style.md` § Words).
 - Length follows the voice: about 2.6 words per second in English, 2.8 in Spanish. A 60 s film is about
-  140 words, not 200.
+  140 words, not 200. Let the script settle anywhere in the accepted range (`video-types.md` § Length)
+  rather than trimming or padding good lines to hit the target exactly.
 - Write names the voice will mispronounce as they are said ("kubectl" → "cube control") and put the real
   spelling in `subs.txt`, which the captions use.
 - Another language: write the lines in it rather than translating word for word, and pass `--lang es`.

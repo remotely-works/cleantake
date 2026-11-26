@@ -9,6 +9,20 @@ The user's length wins over the suggestions below and covers the whole film, inc
 opening and the end card. In `/cleantake`, ask it as its own question (30s · 1min · 2min · 3min, plus the tool's
 free-text row) unless the user already gave one. Fit the arc and the narration to it.
 
+A stated length is a target, not an exact duration. Any finished length within one sixth of the target,
+either way, is on target:
+
+| Target | Accepted range |
+|---|---|
+| 30s | 25–35 s |
+| 1min | 50–70 s |
+| 2min | 1:40–2:20 |
+| 3min | 2:30–3:30 |
+
+Use the range to keep copy that works and to make edits without padding or cutting to hit the exact number.
+Do not stretch holds or squeeze narration only to move toward the target. Hold an exact length only when the
+user asks for one, for example "exactly 30s" or a fixed slot length.
+
 ## Type suggestions
 
 | type | suggested length | frame | voice default | subtitles | hit burst |
@@ -65,7 +79,8 @@ Arc, at 30 s and at 60 s:
 | **The number** | 22–27 s | 42–52 s | What the change bought, as one measurement or one real passing run, held still. Skip it rather than invent it. |
 | **End card** | 27–30 s | 52–60 s | What shipped, and the call to action to get it (`cta.md`). |
 
-At 60 s the first three seconds are the opening title and index (`opening.md`).
+At 60 s the first three seconds are the opening title and index (`opening.md`). For another length in the
+accepted range, scale the beats to the film's actual duration.
 
 | Mode | Reach for |
 |---|---|

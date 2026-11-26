@@ -47,7 +47,7 @@ with `ease: 'none'` runs over the root's `data-duration` on the composition's pa
 3. Seek to the start, midpoint, and final frame: the bar is empty, half, and nearly full, with no visible numbers.
    Seek backward and forward: it follows elapsed time without resetting at scene boundaries, and reaches the
    exact bottom and both side edges.
-4. Verify the requested duration, narration alignment, copy, reading time, and bar contrast after any revision.
+4. Verify the duration is in the accepted range (`video-types.md` § Length), and verify narration alignment, copy, reading time, and bar contrast after any revision.
 
 First-frame packaging is a compatibility fallback for hosts that sample frame zero. It does not author the
 three-second opening or the bar; both must already exist in the checked composition.
