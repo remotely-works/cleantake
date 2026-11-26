@@ -1,53 +1,65 @@
-<section class="use-cases" id="why" aria-labelledby="use-cases-heading">
+<script lang="ts">
+  const cases = [
+    {
+      title: 'Pull request walkthrough',
+      text: 'Show reviewers why the change exists before they read the diff.',
+      image: 'editor-selected-v1', width: 172, left: -7, top: -12,
+      alt: 'A video scene open in the real CleanTake editor.',
+      tag: 'MP4 + matching thumbnail', tagAt: 'bottom-right'
+    },
+    {
+      title: 'Team changelog',
+      text: 'Give teammates a short video of what shipped.',
+      image: 'editor-selected-v1', width: 233, left: -28, top: -106,
+      alt: 'The CleanTake timeline with scene, text, and audio tracks.',
+      tag: '30 seconds to 3 minutes', tagAt: 'top-left'
+    },
+    {
+      title: 'Release demo',
+      text: 'Walk users through a new feature, step by step.',
+      image: 'editor-selected-detail-v1', width: 125, left: -2, top: 0,
+      alt: 'Clippy in the CleanTake editor with an edit request.',
+      tag: 'Editable project files', tagAt: 'bottom-left'
+    }
+  ];
+</script>
+
+<section class="use-cases section" id="why" aria-labelledby="use-cases-heading">
   <div class="wrap">
-    <div class="section-head">
-      <div>
-        <p class="overline">What to make</p>
-        <h2 class="section-heading" id="use-cases-heading">Explaining a change takes longer than making it.</h2>
-      </div>
-      <p>Reviewers read the diff without the context behind it. Teammates miss what shipped. A clean demo means a screen recorder, retakes, and an editor nobody on the team knows.</p>
+    <div class="heading">
+      <p class="overline">What to make</p>
+      <h2 class="section-heading" id="use-cases-heading">Explaining a change takes <span class="mark">longer than making it.</span></h2>
+      <p class="lede">Reviewers read the diff without the context behind it. Teammates miss what shipped. A clean demo means a screen recorder, retakes, and an editor nobody on the team knows.</p>
     </div>
-    <div class="outcomes">
-      <article>
-        <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="7" width="32" height="24" rx="4" /><path d="m17 14 9 5-9 6V14ZM14 36h12M20 31v5" /></svg>
-        <h3>Pull request walkthrough</h3>
-        <p>Show reviewers why the change exists before they read the diff.</p>
-      </article>
-      <article>
-        <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 5h20a2 2 0 0 1 2 2v28H8V7a2 2 0 0 1 2-2ZM13 13h14M13 20h8M13 27h14" /><path d="m25 18 4 4 7-8" /></svg>
-        <h3>Team changelog</h3>
-        <p>Give teammates a short video of what shipped.</p>
-      </article>
-      <article>
-        <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="3" width="22" height="34" rx="4" /><path d="m17 13 10 6-10 6V13ZM17 32h6" /></svg>
-        <h3>Release demo</h3>
-        <p>Walk users through a new feature, step by step.</p>
-      </article>
+    <div class="cards">
+      {#each cases as item}
+        <article>
+          <div class="frame">
+            <img src={`/images/${item.image}-1200.webp`} alt={item.alt} loading="lazy" decoding="async" style:width={`${item.width}%`} style:left={`${item.left}%`} style:top={`${item.top}%`} />
+            <span class={`chip fragment ${item.tagAt}`}><i></i>{item.tag}</span>
+          </div>
+          <div class="text">
+            <h3 class="title-3">{item.title}</h3>
+            <p class="body-2">{item.text}</p>
+          </div>
+        </article>
+      {/each}
     </div>
   </div>
 </section>
 
 <style>
-  .use-cases { padding: 88px 0; background: var(--white); }
-  .section-head { display: grid; grid-template-columns: 1.15fr 0.85fr; align-items: end; gap: 72px; }
-  .section-head > p { max-width: 440px; margin: 0 0 4px; color: var(--muted); line-height: 1.8; }
-  .outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 48px; }
-  article { padding: 32px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-  svg { width: 28px; height: 28px; margin-bottom: 24px; color: var(--ink); }
-  h3 { margin: 0 0 15px; font: 400 26px/1.2 var(--display); letter-spacing: -0.02em; }
-  article p { max-width: 470px; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.65; }
-  article:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: 40px 0.8fr 1.2fr; align-items: center; gap: 24px; }
-  article:last-child svg, article:last-child h3 { margin: 0; }
-  @media (max-width: 900px) { article { padding: 26px; } .section-head { gap: 36px; } }
-  @media (max-width: 620px) {
-    .use-cases { padding: 56px 0; }
-    .section-head { grid-template-columns: 1fr; gap: 20px; }
-    .section-head > p { font-size: 15px; }
-    .outcomes { grid-template-columns: 1fr; gap: 16px; margin-top: 31px; }
-    article, article:last-child { display: block; padding: 24px; }
-    h3 { font-size: 23px; }
-    article p { font-size: 15px; }
-    svg, article:last-child svg { margin-bottom: 18px; }
-    article:last-child h3 { margin-bottom: 15px; }
-  }
+  .use-cases { background: var(--white); }
+  .wrap { display: flex; flex-direction: column; gap: 56px; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  article { display: flex; flex-direction: column; gap: 16px; padding: 12px 12px 32px; border-radius: 32px; background: var(--surface); }
+  .frame { position: relative; aspect-ratio: 10 / 7; overflow: hidden; border-radius: 24px; background: var(--frame); }
+  .frame img { position: absolute; display: block; max-width: none; height: auto; }
+  .fragment { position: absolute; z-index: 1; height: auto; padding: 8px 12px; border-radius: 16px; font-size: 13px; line-height: 18px; box-shadow: 0 8px 24px rgb(43 42 65 / 0.12); }
+  .top-left { left: 16px; top: 16px; }
+  .bottom-left { left: 16px; bottom: 16px; }
+  .bottom-right { right: 16px; bottom: 16px; }
+  .text { display: flex; flex-direction: column; gap: 12px; padding: 8px 20px 0; }
+  @media (max-width: 991px) { .cards { grid-template-columns: minmax(0, 560px); } }
+  @media (max-width: 640px) { .wrap { gap: 40px; } }
 </style>
