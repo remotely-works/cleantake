@@ -45,8 +45,10 @@ there is no editor, and CleanTake continues without it. The calls are:
 | Call | Purpose |
 |---|---|
 | `GET /api/editor/capabilities` | `{ "apiVersion": 1, "engineVersion": "0.9.23", ... }`; CleanTake uses an editor only when `apiVersion` is 1 |
-| `POST /api/editor/projects` `{ directory, name, renderFile? }` | register a film folder, optionally attaching a verified MP4 inside it; returns `{ id }` |
+| `POST /api/editor/projects` `{ directory, name, renderFile?, candidateEntry? }` | register a film folder, optionally attaching a verified MP4 inside it; returns `{ id }` |
 | `GET /api/editor/projects/<id>` | the project state, including human comments in `messages` |
 | `POST /api/editor/projects/<id>/run` `{ text, mode }` and `POST .../cancel` | start or cancel the editor's own agent |
 
 Changing any of these in a way an existing caller would notice increases `apiVersion`.
+
+Editors advertising `candidateEntry: true` accept `{ html, previousHash }`. CleanTake supplies the same rebased entry HTML used by the renderer and the SHA-256 of the working index. The editor checkpoints a changed entry before attaching the render and verifies its duration against the active timeline.

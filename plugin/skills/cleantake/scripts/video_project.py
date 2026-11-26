@@ -912,15 +912,18 @@ def final(a):
     print(image)
 
 
-def editor_unavailable(origin):
+def editor_unavailable(origin, *, needs_candidate_entry=False):
     """Return why the clean_video editor cannot be used (see CONTRACT.md), or None when it speaks API version 1."""
     try:
         with urllib.request.urlopen(origin + '/api/editor/capabilities', timeout=5) as response:
-            version = json.load(response).get('apiVersion')
+            capabilities = json.load(response)
+            version = capabilities.get('apiVersion')
     except (urllib.error.URLError, TimeoutError, ValueError):
         return 'clean_video is not running (start it with `npm run dev` from the cleantake repository to edit there)'
     if version != 1:
         return f'clean_video speaks editor API version {version}, and this CleanTake needs version 1'
+    if needs_candidate_entry and not capabilities.get('candidateEntry'):
+        return 'this editor cannot open a candidate-specific timeline; update the editor to edit this film'
     return None
 
 
@@ -934,19 +937,36 @@ def studio(a):
         raise ValueError(f'{a.candidate}: candidate is not in this batch')
     receipts = load(folder / 'renders.json') if (folder / 'renders.json').exists() else {}
     rendered = receipts.get(a.candidate)
-    source_matches = all((project / relative).is_file() and digest(project / relative) == expected
-                         for relative, expected in record['source_files'].items())
-    if rendered and source_matches:
+    files = record['source_files']
+    entry = f'candidates/{a.candidate}.html'
+
+    def sealed_entry(relative):
+        return as_index(read_object(project, record, relative).decode('utf-8'), relative)
+
+    timeline = sealed_entry(entry)
+    live_bytes = (project / 'index.html').read_bytes()
+    live_entry = live_bytes.decode('utf-8')
+    live_hash = hashlib.sha256(live_bytes).hexdigest()
+    dependencies_match = all((project / path).is_file() and digest(project / path) == expected
+                             for path, expected in files.items() if path != 'index.html')
+    managed_entry = (live_hash == files['index.html'] or
+                     any(live_entry == sealed_entry(f'candidates/{c}.html') for c in record['candidates']))
+    if dependencies_match and managed_entry:
+        registration['candidateEntry'] = {'html': timeline, 'previousHash': live_hash}
+    if rendered and 'candidateEntry' in registration:
         movie = project / rendered['path']
         if not movie.is_file() or digest(movie) != rendered['sha256']:
             raise ValueError('The completed render has changed; restore it before opening it in clean_video')
         thumbnails = verified_thumbnails(project, record, receipts, required=False)
         registration['renderFile'] = thumbnails.get(a.candidate, {}).get('playback', {}).get('path', rendered['path'])
-    reason = editor_unavailable(origin)
+    if 'candidateEntry' in registration:
+        reason = editor_unavailable(origin, needs_candidate_entry=live_entry != timeline)
+    else:
+        reason = 'the working sources have changed since this candidate was sealed'
     if reason is None:
         payload = json.dumps(registration).encode()
         request = urllib.request.Request(origin + '/api/editor/projects', data=payload, headers={'Content-Type': 'application/json'})
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=90) as response:
             url = origin + '/projects/' + json.load(response)['id']
         label = 'clean_video'
     else:

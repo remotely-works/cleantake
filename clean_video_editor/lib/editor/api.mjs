@@ -196,6 +196,7 @@ async function dispatch(request) {
         editor: "clean_video",
         live: true,
         entry: "index.html",
+        candidateEntry: true,
       });
     if (bits[0] === "bridge.js")
       return new Response(bridge, {
@@ -208,7 +209,19 @@ async function dispatch(request) {
         const project = input.directory
           ? await registerProject(path.resolve(input.directory), input.name)
           : await createProject(input.name || "Untitled film");
-        if (input.renderFile) await attachRender(project, input.renderFile);
+        const entry = input.candidateEntry;
+        if (entry) {
+          if (typeof entry.html !== "string" || !/^[a-f0-9]{64}$/.test(entry.previousHash)) throw new Error("Invalid candidate entry");
+          const index = path.join(project.directory, "index.html");
+          if (await readFile(index, "utf8") !== entry.html) {
+            await applyChange(project, { text: "Open Cleantake candidate" }, async () => {
+              if (createHash("sha256").update(await readFile(index)).digest("hex") !== entry.previousHash)
+                throw Object.assign(new Error("The editor timeline changed; reopen the candidate"), { status: 409 });
+              await atomic(index, entry.html);
+            }, { record: false });
+          }
+        }
+        if (input.renderFile) await attachRender(project, input.renderFile, entry?.html);
         return reply(project, 201);
       }
     }

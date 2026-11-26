@@ -13,6 +13,8 @@ import {
 } from "node:fs/promises";
 import { existsSync, createReadStream, readFileSync } from "node:fs";
 import os from "node:os";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import path from "node:path";
 import { parseHTML } from "linkedom";
 import { fileURLToPath } from "node:url";
@@ -311,14 +313,30 @@ export async function recordExport(project, file, checkpointId) {
   return render;
 }
 /** Attach a completed MP4 inside the project to its current version, under the writer lock. */
-export async function attachRender(project, file) {
+export async function attachRender(project, file, expectedEntry) {
   const resolved = await safeFile(project.directory, path.relative(project.directory, path.resolve(project.directory, file)));
   if (path.extname(resolved).toLowerCase() !== ".mp4") throw new Error("The completed render must be an MP4");
   const run = { id: uid(), kind: "attach-render", status: "working", at: now(), pid: process.pid };
   await acquire(project, run);
   let status = "failed";
   try {
-    const render = await recordExport(project, resolved, (await json(meta(project, "current.json"))).id);
+    const current = await json(meta(project, "current.json"));
+    if (expectedEntry !== undefined && await readFile(path.join(project.directory, "index.html"), "utf8") !== expectedEntry)
+      throw new Error("The selected candidate differs from the editor timeline");
+    const { stdout } = await promisify(execFile)("ffprobe", [
+      "-v", "error", "-select_streams", "v:0", "-show_entries",
+      "stream=duration,avg_frame_rate:format=duration", "-of", "json", resolved,
+    ]);
+    const probe = JSON.parse(stdout);
+    const video = probe.streams?.[0];
+    const [frames, seconds] = (video?.avg_frame_rate || "").split("/").map(Number);
+    const duration = Number(video?.duration) || Number(probe.format?.duration);
+    const frameSeconds = frames > 0 && seconds > 0 ? seconds / frames : 1 / 30;
+    const timelineDuration = current.duration ?? (await versionDimensions(project.directory)).duration;
+    if (!video || !(duration > 0 && Math.abs(duration - timelineDuration) <= frameSeconds + 0.001))
+      throw new Error("The render duration does not match the editor timeline");
+    if (current.signature !== await signature(project)) throw new Error("The project changed since its last checkpoint");
+    const render = await recordExport(project, resolved, current.id);
     status = "completed";
     return render;
   } finally { await release(project, { ...run, status, endedAt: now() }); }
