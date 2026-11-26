@@ -427,13 +427,3 @@ export async function copyText(text: string, notify: (text: string) => void) {
     notify("Clipboard unavailable. Select and copy the link.");
   }
 }
-export function ago(value: string) {
-  const minutes = Math.floor((Date.now() - new Date(value).getTime()) / 60000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m ago`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
-  return new Date(value).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-}

@@ -3,6 +3,7 @@ import { Check, ChevronDown, Clock3, Code2 } from "lucide-react";
 import { Menu, MenuItem } from "./ui";
 import { VersionChanges } from "./VersionChanges";
 import { VersionThumbnail } from "./VersionThumbnail";
+import { useHydrated, useMinute } from "./clock";
 import type { Checkpoint, Entry, VersionDiff } from "./types";
 
 type Props = {
@@ -21,14 +22,17 @@ type Props = {
   onChatCompare: (id: string) => void;
   onRestore: (id: string) => void;
 };
-function age(value: string) {
-  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
+function age(value: string, now: number | null) {
+  if (now === null) return "";
+  const minutes = Math.max(0, Math.floor((now - new Date(value).getTime()) / 60000));
   if (!minutes) return "Just now";
   if (minutes < 60) return `${minutes}m ago`;
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
   return `${Math.floor(minutes / 1440)}d ago`;
 }
 export function VersionHistory({ projectId, versions, messages, currentId, selectedId, busy, diffs, loading, review, onLoadChanges, onSelect, onCompare, onChatCompare, onRestore }: Props) {
+  const now = useMinute();
+  const hydrated = useHydrated();
   const currentIndex = versions.findIndex((version) => version.id === currentId);
   const currentNumber = currentIndex < 0 ? null : versions.length - currentIndex;
   return (
@@ -56,7 +60,7 @@ export function VersionHistory({ projectId, versions, messages, currentId, selec
                 <div className="editor-version-top">
                   <span className="editor-version-number">v{number}</span>
                   {current && <span className="editor-version-current">Current</span>}
-                  <time dateTime={version.at} title={new Date(version.at).toLocaleString()}><Clock3 size={12} />{age(version.at)}</time>
+                  <time dateTime={version.at} title={hydrated ? new Date(version.at).toLocaleString() : undefined}><Clock3 size={12} />{age(version.at, now)}</time>
                 </div>
                 <VersionThumbnail projectId={projectId} versionId={version.id} number={number} duration={version.duration || 0}
                   selected={selected} comments={comments} onSelect={() => onSelect(current ? null : version.id)} />

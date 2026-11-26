@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AppNavigation } from "../AppNavigation";
 import { TemplateLibrary } from "./TemplateLibrary";
 import type { BriefTemplate } from "./types";
+import { useHydrated } from "./clock";
 import "./editor.css";
 type Project = {
   id: string;
@@ -19,6 +20,7 @@ export function Library({ projects, folderId, templates = [] }: { projects: Proj
   const folder = folders.find((item) => item.id === folderId);
   const visibleProjects = folderId ? projects.filter((project) => project.folder?.id === folderId) : projects;
   const router = useRouter();
+  const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function create() {
@@ -84,7 +86,7 @@ export function Library({ projects, folderId, templates = [] }: { projects: Proj
                   <p className="library-update">{project.lastUpdate}</p>
                 )}
                 <small>
-                  {new Date(project.createdAt).toLocaleDateString()} · Open
+                  {hydrated && `${new Date(project.createdAt).toLocaleDateString()} · `}Open
                   project →
                 </small>
               </div>

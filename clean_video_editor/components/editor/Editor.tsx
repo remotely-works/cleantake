@@ -31,6 +31,7 @@ import { AnnotatedPreview } from "./AnnotatedPreview";
 import { DrawingAttachment } from "./DrawingAttachment";
 import type { EditorState, ElementInfo, Stroke, DrawingContext, ChatReference, Entry } from "./types";
 import { subtitleOperation } from "@/lib/editor/slash-commands.mjs";
+import { useHydrated } from "./clock";
 import "./editor.css";
 const stamp = (t: number) =>
   `${Math.floor(t / 60)
@@ -41,6 +42,7 @@ const stamp = (t: number) =>
 export function Editor({ initial }: { initial: EditorState }) {
   const [store] = useState(() => new EditorStore(initial));
   useSyncExternalStore(store.subscribe, store.getSnapshot, () => 0);
+  const hydrated = useHydrated();
   const data = store.data;
   const preview = store.preview;
   const viewingHistory = Boolean(store.viewedCheckpoint);
@@ -523,7 +525,7 @@ export function Editor({ initial }: { initial: EditorState }) {
                   <header>
                     {entry.author || (entry.role === "assistant" ? "✦ Clippy" : "You")}
                     <time>
-                      {new Date(entry.at).toLocaleTimeString([], {
+                      {hydrated && new Date(entry.at).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
