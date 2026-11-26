@@ -6,6 +6,7 @@ import defaultLabels from "@/lib/editor/default-labels.json";
 import { formatFeedbackTime } from "./FeedbackTiming";
 import { referenceNames } from "./chat-references";
 import type { ChatReference, Entry } from "./types";
+import { useHydrated } from "./clock";
 
 const reviewerColors = ["#b4a1d5", "#8ebfcb", "#c6ad7c", "#8db698", "#d5a0aa", "#9aaee1", "#c2ba8b", "#b1aa9d"];
 export function feedbackAvatarColors(entries: Entry[]) {
@@ -23,6 +24,7 @@ export function FeedbackComment({ entry, projectId, color, disabled, hasRequeste
   onReply?: () => void; onDone?: () => void; onViewEdit?: () => void;
   onAddToChat?: () => void;
 }) {
+  const hydrated = useHydrated();
   const author = entry.author || "You";
   const selection = entry.selection;
   const references = (entry.references || []).filter((reference) =>
@@ -31,7 +33,7 @@ export function FeedbackComment({ entry, projectId, color, disabled, hasRequeste
   const text = entry.demo ? (entry.text || "").replace(/^\[Demo(?: · AI voice)?\]\s*/, "") : entry.text || "";
   const time = selection ? `${formatFeedbackTime(selection.time ?? selection.start ?? 0)}${selection.end !== undefined ? `–${formatFeedbackTime(selection.end)}` : ""}` : "";
   return <div className={`editor-message comment editor-feedback-comment${entry.replyTo ? " editor-feedback-reply-message" : ""}`}>
-    <header title={`Posted ${new Date(entry.at).toLocaleString()}`}>
+    <header title={hydrated ? `Posted ${new Date(entry.at).toLocaleString()}` : undefined}>
       <span className="editor-feedback-author"><Avatar name={author} color={color} size={21} /><span>{author}</span></span>
       {!!entry.tags?.length && <span className="editor-feedback-tags">{entry.tags.map((id) => {
         const label = defaultLabels.find((item) => item.id === id);
