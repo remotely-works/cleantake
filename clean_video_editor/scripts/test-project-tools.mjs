@@ -29,7 +29,7 @@ try {
   const changed = (await call("tools/call", { name: "replace_text", arguments: { revision: inspected.revision, targetId: target.id, expectedText: target.expectedText, text: "Changed through a tool" } })).result;
   assert.equal(changed.isError, undefined);
   assert.equal(changed.structuredContent.attempts.length, 1);
-  assert((await readFile(path.join(project.directory, "index.html"), "utf8")).includes("Changed through a tool"));
+  assert((await readFile(path.join(project.directory, "scenes/opening.html"), "utf8")).includes("Changed through a tool"));
   await atomic(meta(project, "run.json"), { ...run, mode: "ask" });
   const denied = (await call("tools/call", { name: "replace_text", arguments: { targetId: target.id, expectedText: "Changed through a tool", text: "Must not happen" } })).result;
   assert.equal(denied.isError, true);

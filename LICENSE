@@ -20,8 +20,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This license covers cleantake's own files only. The active Hyperframes engine
-is a separate Apache-2.0 work (https://github.com/heygen-com/hyperframes).
+This license covers cleantake's own files only. The active Nanoframes engine
+is a separate MIT work (https://github.com/jcllobet/nanoframes).
 The historical workflow used onetake: Copyright (c) 2026 Patrick,
 PolyForm Noncommercial 1.0.0 (https://github.com/feitangyuan/onetake).
 Engine adoption does not relicense existing third-party material.

@@ -52,8 +52,8 @@ Native entry points are `/cleantake`, `$cleantake:cleantake` (Codex's plugin-qua
 Codex sandbox checks can discover/init successfully but block npm networking or headless Chrome. Ask for
 specific permissions or use an approved host terminal; never silently disable the sandbox.
 
-`bash plugin/skills/cleantake/scripts/setup.sh` prints `HF` and `PY`. It installs the pinned `hyperframes` npm tree
-inside the skill and a Python venv in `~/.cache/cleantake`. Needs Node 22+, Python 3.12+, FFmpeg and ffprobe.
+`bash plugin/skills/cleantake/scripts/setup.sh` prints `NF`, `PY`, `DOCS`, `KITS`, `PROJECTS`, and `PROJECTS_SOURCE`. It installs the pinned `nanoframes` npm tree
+inside the skill (or honors `NANOFRAMES_DIR` for local development) and a Python venv in `~/.cache/cleantake`. Needs Node 22+, Chrome/Chromium (`CHROME_PATH`), Python 3.12+, FFmpeg and ffprobe.
 Paths inside the skill resolve from `scripts/`, two levels below the skill root, so `node_modules`,
 `package.json`, and `assets/` all live in `plugin/skills/cleantake/`. Keep them together.
 
@@ -150,43 +150,33 @@ preferences; automatic choices are recorded with `--actor-kind ai`.
 
 ## Engine notes
 
-The renderer is Hyperframes (npm, Apache-2.0). Its docs ship inside the pinned package; `setup.sh` prints their
-folder as `DOCS`. Read the relevant one before authoring HTML or using an unfamiliar command.
+The renderer is **Nanoframes** (`github:jcllobet/nanoframes`, MIT, pinned by commit SHA). Its docs and kits
+ship inside the pinned package; `setup.sh` prints them as `DOCS` and `KITS`. Read the relevant doc before
+authoring HTML scenes or using an unfamiliar command.
 
-- Style a sub-composition root by **ID inside its `<template>`**. Root-class selectors are rejected, and host
-  stylesheet rules do not reach imported scene roots. Use explicit classes for themed panels, never
-  style-attribute substrings, which animation can reserialize.
-- Keep each scene's captions inside that scene.
-- Give timed speech clips one `data-audio-group="voiceover"` and carve the bed against that group, not a
-  hand-maintained clip list.
-- **Check and render the same rebased index.** Preflight can resolve `data-composition-src` from the project
-  root, so a direct `render --composition candidates/b.html` can pass a check the staged entry failed.
-- Keep `check --json` stdout and GPU diagnostic stderr in separate files. Merging them breaks JSON parsing.
+- Every scene is a local sandboxed `.html` document (`scenes/*.html`) with optional external seekable motion
+  modules (`scenes/*-motion.js`). No inline `<script>`, no `<canvas>` drawing inside scene docs, no GSAP,
+  and no wall-clock CSS animations.
+- `film.mjs` + `edit/shot-plan.json` are the authoritative timeline (`size`, `fps`, `scenes[]`, `audio[]`),
+  including manual edits in `clean_video`. `project.json` holds the brief, batches, and selection, never a
+  competing timeline.
+- Author at `1920×1080` (`30 fps`) by default; record macOS demos at native Retina/4K (`nanoframes record`)
+  and deliver 4K masters (`3840×2160`) with `final --resolution landscape-4k` (`--scale 2`) + `nanoframes audit`.
+- Map real product repos into `storyboard/screens.json` + `@2x` captures, round-trip through FigCraft
+  (`video_project.py storyboard push|pull|kit`), and pull sharp assets into `assets/screens/`.
+- Narration defaults to `nanoframes narrate` (ElevenLabs `eleven_v3` with restrained emotional tags + `--words`
+  alignment, Kokoro offline fallback) + `nanoframes speech` → `edit/speech.json` + `edit/speech-cues.json`.
+- Search and fetch cohesive SFX from the 111-FLAC + CC0 library via `video_project.py sfx list|search|get`.
+  Music remains opt-in (ask before adding); when approved, score from `music/manifest.json` after Rough 1.
+- `video_project.py preview` runs `nanoframes check --json`, `boards`, and optional `sample` without sealing.
+- `render` runs `check`, `boards`, `rough` (draft) or `render --scale 1` (looks), and `review`.
+  `seal --picture-unchanged-from` runs `nanoframes compare` on render. `video_project.py reference` runs
+  `nanoframes study` + `teardown shots|audio`. All run with `DO_NOT_TRACK=1`.
+- When bumping `nanoframes`, update the pinned commit SHA in root `package.json`,
+  `plugin/skills/cleantake/package.json`, and `clean_video_editor/package.json`, and regenerate both lockfiles.
+- `scripts/code_block.mjs` fills code blocks using pinned `shiki` and `@shikijs/magic-move`.
 - FFmpeg loudness analysis writes its JSON object among stderr progress lines. Use `JSONDecoder.raw_decode`.
-- Detached browser jobs must get a stable `TMPDIR`/`TMP`/`TEMP`. Inheriting a tool call's temp dir makes
-  Puppeteer fail `mkdtemp` with `ENOENT` after the call ends.
-- `hyperframes compare` renders variants into one labeled sheet. Check it before hand-rolling a review page.
-- `plugin/skills/cleantake/references/engine.md` maps each cleantake step to the engine feature it should use.
-  `render` surfaces every `check` warning and writes `snapshot --review` sheets; `candidates/<c>.motion.json`
-  is staged as the root's `index.motion.json`, because sidecars beside scene files are not discovered.
-- `hyperframes add` copies to the clipboard by default; always pass `--no-clipboard`.
-- When bumping `hyperframes`, change it in both `plugin/skills/cleantake/package.json` and `clean_video_editor/package.json`, diff the new `dist/skills/` docs against the old ones for
-  instructions that install, sign in, upload, or send data, and add a row to `references/engine.md` § Overrides.
-- `plugin/skills/cleantake/references/packs.md` is the single source for packs; `video_project.py` parses its `### \`name\``
-  sections. Every pack item must be a kept catalog item. `scripts/code_block.mjs` fills `code-*` blocks using the
-  pinned `shiki` and `@shikijs/magic-move` in `plugin/skills/cleantake/package.json`.
-- `video_project.py preview` stages a working candidate like `render`, runs `check` and `snapshot`, and seals nothing.
-- `video_project.py gallery` (`scripts/gallery.py`, template `assets/gallery/index.html`) renders every kept item
-  with default settings into `~/.cache/cleantake/gallery/<engine version>/` and opens a local page grouped by pack.
-  Defect notes, dark-ground items, and demo markup for style-only snippets live in `catalog.json` § `gallery`.
-  After an engine bump, run it once and add notes for anything that renders wrong or fails.
-- `plugin/skills/cleantake/references/catalog.json` curates the engine catalog (104 kept of 448 at v0.9.23; every item
-  labelled). After an engine bump, run `video_project.py catalog` and label any item it lists as not reviewed.
-- `render` measures pacing with `measure events`; `seal --picture-unchanged-from` runs `diff` on technical
-  revisions and blocks review when the picture moved; `video_project.py reference` turns a reference film
-  into numbers. All run with `DO_NOT_TRACK=1` and write engine scratch files into a temporary directory.
-- HTML timing is authoritative, including manual edits in clean_video. `project.json` holds the brief, batches, and
-  selection, never a competing scene timeline.
+- Detached browser jobs must get a stable `TMPDIR`/`TMP`/`TEMP`.
 - Thumbnails are a required post-render creative pass, not first-frame extraction. Sources freeze separately
   from the film batch so they do not affect scene-only edits. Review posters, selection gates, and final JPG
   delivery are described in `plugin/skills/cleantake/references/thumbnails.md`. Covers default to a large title,
@@ -198,8 +188,8 @@ folder as `DOCS`. Read the relevant one before authoring HTML or using an unfami
   renders stay unchanged. Packaging verifies video timing, frame count, audio packets/timestamps, and image
   similarity before accepting an output. It does not prepend a hold or create a second scene timeline.
 - Verify thumbnail changes with an isolated one-second project: `init --mode lucky`, `seal`, `render`,
-  `thumbnail`, `decide --actor-kind test`, then `final`. Use a static `data-no-timeline` thumbnail composition
-  at the film's aspect ratio. Confirm the review's poster loads and the final receipt links both file hashes.
+  `thumbnail`, `decide --actor-kind test`, then `final`. Confirm the review's poster loads and the final
+  receipt links both file hashes.
 
 ## Creative rules learned the hard way
 
@@ -217,7 +207,7 @@ folder as `DOCS`. Read the relevant one before authoring HTML or using an unfami
 
 ## clean_video editor
 
-`clean_video_editor/` is the integrated local Next.js editor. It pins its own `hyperframes` and `gsap` to the same versions as the skill and reads only `catalog.json` from the plugin, at `CLEANTAKE_SKILL` (default `plugin/skills/cleantake`). Install with `npm ci --workspace clean-video-editor --include-workspace-root=false --ignore-scripts --no-audit --no-fund`, then run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk. Films live in `<films folder>/<repo>/<film>/`: the folder saved by `setup.sh --projects` in `~/.config/cleantake/config.json`, `~/Cleantake-projects` by default, and `CLEANTAKE_PROJECTS` overrides both. They sit beside each
+`clean_video_editor/` is the integrated local Next.js editor. It pins its own `nanoframes` to the same revision as the skill and opens Nanoframes projects (`film.mjs`, `edit/shot-plan.json`, `scenes/*.html`) inside the projects folder. Install with `npm ci --workspace clean-video-editor --include-workspace-root=false --ignore-scripts --no-audit --no-fund`, then run `npm run dev` from the repository root; the editor listens on 5292. It has no database: projects, checkpoints and comments live on disk. Films live in `<films folder>/<repo>/<film>/`: the folder saved by `setup.sh --projects` in `~/.config/cleantake/config.json`, `~/Cleantake-projects` by default, and `CLEANTAKE_PROJECTS` overrides both. They sit beside each
 repository's brand kits in `<repo>/templates/`; CleanTake writes nothing into the subject repository, and the editor
 opens only projects inside that folder.
 

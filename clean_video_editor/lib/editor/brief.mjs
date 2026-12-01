@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { parseHTML } from "linkedom";
+import path from "node:path";
 import { atomic, json, meta, now, uid, safeFile, messages, message } from "./storage.mjs";
 import { briefTemplates } from "./brief-templates.mjs";
 import { applyChange } from "./changes.mjs";
@@ -31,16 +32,23 @@ async function targetValue(project, scope, property) {
     : preview.elements.find((item) => item.id === scope.id);
   if (!target) throw fail("The protected layer no longer exists.");
   if (property === "text") {
-    const { document } = parseHTML(await readFile(meta(project, "preview.html"), "utf8"));
-    const node = document.querySelector(target.selector);
-    if (!node) throw fail("The protected text no longer exists.");
-    return node.textContent.replace(/\s+/g, " ").trim();
+    if (target.sourceLocation?.file?.endsWith(".html")) {
+      const html = await readFile(await safeFile(project.directory, target.sourceLocation.file), "utf8");
+      const { document } = parseHTML(html);
+      const node = document.querySelector(target.sourceLocation.selector);
+      if (!node) throw fail("The protected text no longer exists.");
+      return node.textContent.replace(/\s+/g, " ").trim();
+    }
+    if (typeof target.text === "string") return target.text.replace(/\s+/g, " ").trim();
+    throw fail("The protected text no longer exists.");
   }
   if (property === "mediaSource") {
     if (!target.source) throw fail("This layer has no media source to protect.");
     let hash = null;
     if (!/^(?:https?:|data:|blob:|\/)/.test(target.source)) {
-      const file = await safeFile(project.directory, decodeURIComponent(target.source.split(/[?#]/)[0]));
+      const baseDir = target.sourceLocation?.file ? path.dirname(target.sourceLocation.file) : ".";
+      const resolvedRel = path.normalize(path.join(baseDir, decodeURIComponent(target.source.split(/[?#]/)[0])));
+      const file = await safeFile(project.directory, resolvedRel);
       hash = createHash("sha256").update(await readFile(file)).digest("hex");
     }
     return { source: target.source, hash };

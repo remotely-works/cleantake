@@ -15,7 +15,10 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   projectsRoot,
+  engineName,
   engineVersion,
+  engineSrcDir,
+  engineKitsDir,
   uid,
   now,
   atomic,
@@ -32,7 +35,6 @@ import {
   signature,
   catalog,
   safeFile,
-  pinnedDependency,
   attachRender,
 } from "./storage.mjs";
 import { refresh, checkpointPreview } from "./preview.mjs";
@@ -47,6 +49,7 @@ import { versionDiff } from "./version-diff.mjs";
 import { undoChatTurn, redoChatTurn } from "./chat-history.mjs";
 import { generateLayerNames, renameLayer } from "./layer-names.mjs";
 import { resolveReferences } from "./references.mjs";
+import { readStoryboard, saveStoryboardSelection } from "./storyboard.mjs";
 const reply = (value, status = 200) => Response.json(value, { status });
 const clean = (s) =>
   String(s).replace(
@@ -73,14 +76,38 @@ export async function summaries() {
 }
 export async function createProject(name) {
   const directory = path.join(projectsRoot, "clean_video", uid());
+  await mkdir(path.join(directory, "edit"), { recursive: true });
+  await mkdir(path.join(directory, "page"), { recursive: true });
+  await mkdir(path.join(directory, "scenes"), { recursive: true });
   await mkdir(path.join(directory, "assets"), { recursive: true });
-  await cp(
-    path.join(pinnedDependency("gsap"), "dist/gsap.min.js"),
-    path.join(directory, "assets/gsap.min.js"),
+  await cp(path.join(engineKitsDir, "motion.js"), path.join(directory, "page/motion.js"));
+  await writeFile(
+    path.join(directory, "film.mjs"),
+    `import { readFileSync } from "node:fs";\nexport default JSON.parse(readFileSync(new URL("./edit/shot-plan.json", import.meta.url), "utf8"));\n`,
   );
   await writeFile(
-    path.join(directory, "index.html"),
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="assets/gsap.min.js"></script><style>body{margin:0}#film{position:relative;width:1920px;height:1080px;overflow:hidden;background:#f3f0e9;color:#243a31;font-family:Arial,sans-serif}.scene{position:absolute;inset:0;padding:120px}h1{font-size:120px;line-height:1.05;letter-spacing:-5px;max-width:1300px}p{font-size:42px}.label{font-size:26px;letter-spacing:4px}#closing{background:#243a31;color:#f3f0e9}</style></head><body><main id="film" data-composition-id="film" data-duration="16" data-width="1920" data-height="1080"><section id="opening" class="scene clip" data-composition-id="opening" data-name="Opening" data-start="0" data-duration="8" data-track-index="0"><p class="label">CLEAN_VIDEO / CLIPPY</p><h1 id="main-title" class="clip" data-name="Main title" data-start="0" data-duration="8" data-track-index="1">${clean(name)}</h1><p id="subtitle" class="clip" data-name="Subtitle" data-start="0" data-duration="8" data-track-index="2">Select something. Tell Clippy what to change.</p></section><section id="closing" class="scene clip" data-composition-id="closing" data-name="Closing" data-start="8" data-duration="8" data-track-index="0"><p class="label">MADE TOGETHER</p><h1 id="closing-title" class="clip" data-name="Closing title" data-start="0" data-duration="8" data-track-index="1">From an idea<br>to the next cut.</h1></section></main><script>window.__timelines=window.__timelines||{};const tl=gsap.timeline({paused:true});tl.fromTo('#main-title',{y:40,opacity:1},{y:0,opacity:1,duration:.7},0);tl.to({}, {duration:16},0);window.__timelines.film=tl;</script></body></html>`,
+    path.join(directory, "edit/shot-plan.json"),
+    JSON.stringify({
+      size: [1920, 1080],
+      fps: 30,
+      scenes: [
+        { id: "opening", src: "scenes/opening.html", duration: 240, poses: { title: 0 }, props: { name: "Opening" } },
+        { id: "closing", after: "opening", src: "scenes/closing.html", duration: 240, poses: { end: 0 }, props: { name: "Closing" } },
+      ],
+      audio: [],
+    }, null, 2) + "\n",
+  );
+  await writeFile(
+    path.join(directory, "page/styles.css"),
+    `*{box-sizing:border-box;margin:0;padding:0}html,body{width:1920px;height:1080px;overflow:hidden;background:#f3f0e9;color:#243a31;font-family:Arial,sans-serif}.scene{width:1920px;height:1080px;padding:120px}h1{font-size:120px;line-height:1.05;letter-spacing:-5px;max-width:1300px}p{font-size:42px;margin-top:24px}.label{font-size:26px;letter-spacing:4px}.closing{background:#243a31;color:#f3f0e9}\n`,
+  );
+  await writeFile(
+    path.join(directory, "scenes/opening.html"),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../page/styles.css"></head><body><section class="scene"><p class="label">CLEAN_VIDEO / CLIPPY</p><h1 id="main-title" data-name="Main title">${clean(name)}</h1><p id="subtitle" data-name="Subtitle">Select something. Tell Clippy what to change.</p></section></body></html>\n`,
+  );
+  await writeFile(
+    path.join(directory, "scenes/closing.html"),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../page/styles.css"></head><body><section class="scene closing"><p class="label">MADE TOGETHER</p><h1 id="closing-title" data-name="Closing title">From an idea<br>to the next cut.</h1></section></body></html>\n`,
   );
   const project = await registerProject(directory, name);
   await refresh(project);
@@ -188,16 +215,21 @@ async function dispatch(request) {
         : {};
     if (bits[0] === "capabilities")
       return reply({
-        apiVersion: 1,
+        apiVersion: 2,
+        engine: engineName,
         engineVersion,
         catalog: await catalog(),
         agent: "Clippy",
         agentId: "clippy",
         editor: "clean_video",
         live: true,
-        entry: "index.html",
-        candidateEntry: true,
+        entry: "film.mjs",
+        candidatePlan: true,
       });
+    if (bits[0] === "engine" && bits[1]) {
+      const rel = bits.slice(1).join("/");
+      return serveFile(await safeFile(engineSrcDir, rel), request);
+    }
     if (bits[0] === "bridge.js")
       return new Response(bridge, {
         headers: { "Content-Type": "text/javascript", "Cache-Control": "no-cache" },
@@ -209,19 +241,20 @@ async function dispatch(request) {
         const project = input.directory
           ? await registerProject(path.resolve(input.directory), input.name)
           : await createProject(input.name || "Untitled film");
-        const entry = input.candidateEntry;
-        if (entry) {
-          if (typeof entry.html !== "string" || !/^[a-f0-9]{64}$/.test(entry.previousHash)) throw new Error("Invalid candidate entry");
-          const index = path.join(project.directory, "index.html");
-          if (await readFile(index, "utf8") !== entry.html) {
+        const candidatePlan = input.candidatePlan;
+        if (candidatePlan) {
+          if (typeof candidatePlan.plan !== "string" || !/^[a-f0-9]{64}$/.test(candidatePlan.previousHash))
+            throw new Error("Invalid candidate plan");
+          const planFile = path.join(project.directory, "edit/shot-plan.json");
+          if (await readFile(planFile, "utf8") !== candidatePlan.plan) {
             await applyChange(project, { text: "Open Cleantake candidate" }, async () => {
-              if (createHash("sha256").update(await readFile(index)).digest("hex") !== entry.previousHash)
+              if (createHash("sha256").update(await readFile(planFile)).digest("hex") !== candidatePlan.previousHash)
                 throw Object.assign(new Error("The editor timeline changed; reopen the candidate"), { status: 409 });
-              await atomic(index, entry.html);
+              await atomic(planFile, candidatePlan.plan);
             }, { record: false });
           }
         }
-        if (input.renderFile) await attachRender(project, input.renderFile, entry?.html);
+        if (input.renderFile) await attachRender(project, input.renderFile, candidatePlan?.plan);
         return reply(project, 201);
       }
     }
@@ -241,6 +274,8 @@ async function dispatch(request) {
     if (action === "workflows" && method === "POST") return reply(await saveWorkflows(project, input));
     if (action === "compare" && method === "POST") return reply(await compareVersions(project, input));
     if (action === "brief" && method === "POST") return reply(await saveBrief(project, input));
+    if (action === "storyboard" && method === "GET") return reply(await readStoryboard(project));
+    if (action === "storyboard" && method === "POST") return reply(await saveStoryboardSelection(project, input.selectedIds));
     if (action === "checkpoints" && bits.length === 5 && bits[4] === "changes" && method === "GET") return reply(await versionDiff(project, bits[3]));
     if (action === "checkpoints" && bits[4] === "files")
       return serveFile(

@@ -35,7 +35,7 @@ The same setup skill can check or repair an installed copy. Use the steps below 
 - A signed-in Claude Code, Codex, or Pi installation.
 - Node 22+, npm, Python 3.12+, FFmpeg, and ffprobe. On macOS: `brew install ffmpeg node python`.
 
-Tested on macOS. Setup installs the pinned Hyperframes engine beside the skill and an isolated Python
+Tested on macOS. Setup installs the pinned Nanoframes engine beside the skill and an isolated Python
 environment in `~/.cache/cleantake`. You do not need an ElevenLabs key: without one, narration uses the free
 local Kokoro voice.
 
@@ -267,7 +267,7 @@ uses ElevenLabs; we pay for both. The pilot is limited to this repository. See
 
 ElevenLabs narration uses your own account and can cost money. Set `ELEVENLABS_API_KEY` in the shell before
 starting your agent, or put it in the subject project's `.env`. CleanTake never asks for it in chat, prints
-it, copies it, or executes `.env`. Without a key, narration uses Kokoro through the pinned Hyperframes engine's
+it, copies it, or executes `.env`. Without a key, narration uses Kokoro through the pinned Nanoframes engine's
 `tts` command: free, local, and keyless (`tts_kokoro.py`; the first run downloads a 340 MB model).
 `no voice` needs no narration at all.
 
@@ -306,7 +306,7 @@ A brand pack is a starting reference, not a skin applied to every frame.
 ## clean_video editor
 
 The local editor shows the same film sources with a timeline, layers, comments, history, and **Clippy** as
-its editing agent. It uses the same pinned Hyperframes 0.9.23 runtime. From the repository checkout:
+its editing agent. It uses the same pinned Nanoframes runtime. From the repository checkout:
 
 ```bash
 npm ci --workspace clean-video-editor --include-workspace-root=false --ignore-scripts --no-audit --no-fund
@@ -414,7 +414,7 @@ production failure and the correction that worked, including several that passed
 
 ## Credits
 
-Rendered by [Hyperframes](https://github.com/heygen-com/hyperframes), Apache-2.0, whose documentation skills
+Rendered by [Nanoframes](https://github.com/jcllobet/nanoframes), MIT, whose authoring docs and UI kits
 ship inside the pinned package and are read from there. An earlier version of this workflow used
 [onetake](https://github.com/feitangyuan/onetake), which is no longer a dependency.
 

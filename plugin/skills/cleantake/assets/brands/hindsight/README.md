@@ -80,8 +80,9 @@ number. Hierarchy comes from weight and colour, not size jumps. Numbers are tabu
 
 ## Motion
 
-`brand.css` contains no `@keyframes` and no transitions, because Hyperframes needs seekable timelines and a
-CSS clock makes preview and render disagree. Author motion with GSAP, and match the product's feel: 150ms
+`brand.css` contains no `@keyframes` and no transitions, because Nanoframes needs seekable timelines and a
+CSS clock makes preview and render disagree. Author motion in external seekable motion modules (`scenes/*-motion.js`
+using `connectPoses` or `page/motion.js`), and match the product's feel: 150ms
 ease-out for hover and colour, 200ms for panels, menus at 120ms. The home cover blooms once over 1100ms on
 `cubic-bezier(0.22, 1, 0.36, 1)` with the words settling 6px. **Nothing bounces and nothing loops.**
 

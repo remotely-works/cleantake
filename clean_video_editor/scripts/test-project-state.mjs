@@ -20,7 +20,7 @@ try {
     assert.deepEqual(await state(project), initial);
   }
   assert.deepEqual(await stamps(), before);
-  const source = path.join(project.directory, "index.html");
+  const source = path.join(project.directory, "scenes/opening.html");
   await atomic(source, (await readFile(source,"utf8")).replace('Read-only snapshot</h1>', 'Observed update</h1>'));
   assert.equal((await state(project)).stateRevision, initial.stateRevision);
   await refresh(project);

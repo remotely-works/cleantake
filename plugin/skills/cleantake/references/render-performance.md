@@ -9,9 +9,8 @@ Correctness comes first. A fast render of a frame that differs between preview a
 ## Determinism
 
 Anything that makes preview, check, and render disagree comes before speed work. The engine's contract lists
-the causes (`$DOCS/hyperframes/SKILL.md` § Contract and `$DOCS/hyperframes/references/runtimes.md`: clocks, timers,
-`requestAnimationFrame`, unseeded randomness, layout measured in `onUpdate`, network fetches, `buildReady` for
-heavy setup). Two more seen in cleantake films:
+the causes (`$DOCS/authoring.md` and `$DOCS/html-scenes.md`: wall clocks, timers,
+`requestAnimationFrame`, unseeded randomness, network fetches, inline scripts). Two more seen in cleantake films:
 
 - Two timelines writing one property: give every property one owner.
 - A detached render inheriting a tool call's temp dir: set a stable `TMPDIR`, `TMP`, and `TEMP`.

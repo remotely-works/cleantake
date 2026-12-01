@@ -26,23 +26,25 @@ def verify_image(path, dimensions):
         raise ValueError(f'verify thumbnail {path}: image is blank or nearly uniform; compose a useful thumbnail')
 
 
-def checked_snapshot(engine, staged, output, run):
+def checked_still(engine, film_entry, output, scale, run):
     check_log = output.with_suffix('.thumbnail-check.json')
-    run([engine, 'check', str(staged), '--json'], log=check_log)
+    run(['node', str(engine), 'check', str(film_entry), '--json'], log=check_log)
     check = json.loads(check_log.read_text())
-    if not check.get('ok') or check.get('browserSkipped'):
-        raise ValueError(f'thumbnail browser check did not pass; inspect {check_log}')
-    frames = staged / '.thumbnail-frames'
-    run([engine, 'snapshot', str(staged), '--at', '0', '--no-end', '--output', str(frames)],
-        log=output.with_suffix('.thumbnail-snapshot.log'))
-    images = list(frames.rglob('frame-*.png'))
-    if len(images) != 1:
-        raise ValueError(f'capture thumbnail: expected one frame, got {len(images)}; inspect the snapshot log')
-    return images[0]
+    if not check.get('ok'):
+        raise ValueError(f'thumbnail check did not pass; inspect {check_log}')
+    raw_png = film_entry.parent / '.thumbnail-frame.png'
+    command = ['node', str(engine), 'still', str(film_entry), '--frame', '0', '--out', str(raw_png)]
+    if scale and scale != 1:
+        command += ['--scale', str(scale)]
+    run(command, log=output.with_suffix('.thumbnail-still.log'))
+    if not raw_png.is_file():
+        raise ValueError('capture thumbnail: expected one PNG frame; inspect the still log')
+    return raw_png
 
 
-def capture(engine, staged, output, dimensions, run):
-    image = checked_snapshot(engine, staged, output, run)
+def capture(engine, staged, film_entry, output, dimensions, authored_size, run):
+    scale = max(0.25, min(4, round(dimensions[0] / authored_size[0], 4))) if authored_size else 1
+    image = checked_still(engine, film_entry, output, scale, run)
     width, height = image_size(image)
     if width * dimensions[1] != height * dimensions[0]:
         raise ValueError('thumbnail aspect ratio differs from the film; match its authored canvas')

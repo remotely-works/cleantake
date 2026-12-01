@@ -118,7 +118,7 @@ inside the project, and never embed a Freesound token or an ElevenLabs key.
 ## Scene-only edits
 
 To change one scene and keep the rest of a selected film, copy the selected parent's entry (into `a`–`d` for
-variants) and change only the scene host's `data-composition-src` to
+variants) and change only the target scene's `src` (and optional `motion`) under `scenes/` while keeping its duration and start frame unchanged.
 `../compositions/alternatives/<scene-id>/<c>.html`. Keep the host ID, duration, root timeline, and other scenes.
 
 ```bash

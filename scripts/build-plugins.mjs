@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { copyFile, lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -94,7 +95,7 @@ const sharedSkills = ["cleantake", "cleantake-setup"];
 const files = execFileSync("git", [
   "ls-files", "--cached", "--others", "--exclude-standard", "-z",
   ...sharedSkills.map(name => `plugin/skills/${name}`),
-], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean).sort();
+], { cwd: root, encoding: "utf8" }).split("\0").filter((file) => file && existsSync(path.join(root, file))).sort();
 for (const name of sharedSkills) {
   if (!files.includes(`plugin/skills/${name}/SKILL.md`)) throw new Error(`Missing shared skill: ${name}`);
 }

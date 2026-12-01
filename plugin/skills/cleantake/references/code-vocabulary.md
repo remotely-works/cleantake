@@ -19,45 +19,18 @@ when it runs). A film that is all code reads flat. Alternate the two, and end th
 | A measured number | not a code block: `count-up`, `mk-progress-stat`, or `data-chart` |
 | What the change does at runtime | not a code block: a mechanism beat, below |
 
-Search before choosing: `$PY "$SKILL/scripts/video_project.py" catalog --query "<beat>"`. It hides the blocks
-cleantake suppresses (`code-3d-extrude` and `code-shader-dissolve` are among them).
+## Authoring code & terminal beats in Nanoframes
 
-## Install, fill, mount
-
-```bash
-"$HF" add code-diff --dir "$PROJECT" --no-clipboard
-node "$SKILL/scripts/code_block.mjs" "$PROJECT/compositions/code-diff.html" \
-  --lang ts --code before.ts --code after.ts --title src/api.ts --duration 6
-```
-
-Each `--code` is a file holding a verbatim excerpt from the repository; mark any omission. `code_block.mjs`
-bakes pinned Shiki tokens, matches keys across states so shared tokens glide, and replaces the demo file name
-with `--title`. Never hand-edit `__TOKENS`. Mount the block as a sub-composition:
-
-```html
-<div data-composition-id="code-diff" data-composition-src="compositions/code-diff.html"
-     data-start="0" data-duration="6" data-track-index="1" data-width="1920" data-height="1080"></div>
-```
-
-## Gotchas
-
-- `code-diff` needs exactly two states and `code-morph` two or more: pass `--code` once per state. Every other
-  block takes one.
-- `--line` is 0-based for `code-highlight` and 1-based for `code-scroll`.
-- Pass `--duration` equal to the host's `data-duration`: a block stops at its own length (5–6 s), whatever the
-  host says. A long snippet in `code-typing` still overruns a short clip; shorten the excerpt.
-- `--hold` is how long the code stays readable before the change in `code-diff`, `code-highlight` and
-  `code-scroll` (default 1.5 s). The engine's own 0.2–0.35 s makes the "before" of a diff unreadable.
-- Blocks start with the code visible (`--enter cut`). `--enter fade` restores the engine's fade up from a blank
-  editor, which leaves a blank frame at the seam when the block opens a scene.
-- Blocks are full-bleed 1920×1080 editor surfaces with 30 px code, a dark glow background, and no caption band.
-  On a light film or a short snippet, scale or restyle the host, and keep it clear of captions.
-- Blocks bake the `github-dark` theme; the `code-snippet-*` blocks carry their own fixed themes.
+Author code beats directly as clean HTML scenes (`scenes/*.html`) with pinned Shiki syntax highlighting
+(`scripts/code_block.mjs`), or frame live terminal commands inside `$KITS/macos/` Terminal windows
+(`terminalWindow` from `$KITS/macos/macos.js`). Animate line focus, before→after `.nf-wipe` diffs, or
+camera push-ins in the scene's external `*-motion.js` module using `page/motion.js` (`cameraTransform`,
+`spring`, `maskReveal`).
 
 ## Mechanism beat
 
-A mechanism beat animates what the code does. It is a diagram you build in the scene with GSAP, or a
-`flowchart` (`flowchart-vertical` for 9:16, listed with `catalog --portrait`) or `data-chart` block.
+A mechanism beat animates what the code does. Build it as a clean SVG/DOM diagram inside the scene HTML and
+drive it deterministically from `{ frame, local, time }` in `scenes/*-motion.js`.
 
 | The change touches | Animate | Use |
 |---|---|---|

@@ -2,14 +2,14 @@
 
 Taste is not personal preference. It is a trained eye for what makes a film clearer and better, and it is
 applied the whole way through: concept, shots, motion, sound, and review. This file sets the bar. The
-procedure for reviewing a rendered film is `$DOCS/hyperframes/references/review.md`.
+procedure for reviewing a rendered film is `nanoframes review` and `$DOCS/workflow.md`.
 
 ## Principles
 
 - **Train on good work.** When the user gives a reference film, study why it works before copying anything:
   shot lengths, holds, where the cuts fall, how big the type is. Measure it with `video_project.py reference`
   so those become numbers in the brief, and compare frames side by side with
-  `hyperframes snapshot --at <t,…> --against ref.mp4`.
+  `node "$NF" study <ref.mp4>` and `node "$NF" teardown sheet` to compare pacing and framing.
 - **Unseen details compound.** Viewers rarely notice any single detail, but together they decide whether the
   film feels made or generated. The list below is where they hide.
 - **Cohesion.** Motion matches the subject and the audience. An executive update is crisp and calm, a launch
@@ -48,7 +48,7 @@ These recurred across our own films. Each passed every native check.
 | A large code card holding one line or placeholder text | A diff, highlight, or no card at all |
 | A "before" told in prose | A real before, in the same frame as the after |
 
-`$DOCS/hyperframes/references/spec.md` keeps the engine's list of banned defaults. After each render,
+`references/anti-patterns.md` keeps the list of banned defaults. After each render,
 name every default the frames show, from either list or a new one, and fix it.
 
 ## Before each review
@@ -71,7 +71,7 @@ and listening.
 - Look as a stranger would: once, at full speed, possibly on a phone. Then step through frames.
 - Get fresh eyes. When the host can start a subagent, give it only the review sheets and ask for the weakest
   moments.
-- Watch motion slowly. `snapshot --range <start>,<end> --frames 8` exposes a queue that looks like a wave at
+- Watch motion slowly. `node "$NF" sample film.mjs --frames ...` exposes a queue that looks like a wave at
   full speed, two states overlapping in a crossfade, or a wrong transform origin.
 - When presenting a revision, show what changed as one table:
 

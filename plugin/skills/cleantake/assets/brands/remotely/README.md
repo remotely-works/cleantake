@@ -79,7 +79,7 @@ Use numbers for a real sequence. Use panels only when they organise information.
 | `assets/fonts/Roobert-*.otf` | Official site's full Regular/SemiBold; licensed internal use |
 | `assets/fonts/Inter.ttf` | Full font from the earlier onetake dependency; SIL OFL |
 
-Use actual logo images without altering their proportions. Place a logo when it serves the concept; it need not appear in every scene. Preserve clear space and contrast. Wait for image/font decoding through the Hyperframes runtime before capture.
+Use actual logo images without altering their proportions. Place a logo when it serves the concept; it need not appear in every scene. Preserve clear space and contrast. Wait for image/font decoding through the Nanoframes runtime before capture.
 
 Sources checked on 2026-10-13:
 
@@ -88,7 +88,7 @@ Sources checked on 2026-10-13:
 - Roobert Regular: https://cdn.prod.website-files.com/630e1438bf383ecc96b14db0/630f04bd43db293e8e3ea2f8_Roobert-Regular.otf
 - Roobert SemiBold: https://cdn.prod.website-files.com/630e1438bf383ecc96b14db0/630f04bd4edc6b21dd2fecc5_Roobert-SemiBold.otf
 
-The PDF, logos, and commercial fonts keep their own rights. Cleantake's MIT licence does not relicense them. Roobert is supplied for licensed internal use, not public redistribution. Historical onetake material keeps its separate licence; the active engine is Hyperframes.
+The PDF, logos, and commercial fonts keep their own rights. Cleantake's MIT licence does not relicense them. Roobert is supplied for licensed internal use, not public redistribution. The active engine is Nanoframes.
 
 ## Fork this reference
 

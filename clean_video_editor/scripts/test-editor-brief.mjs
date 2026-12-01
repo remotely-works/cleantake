@@ -6,13 +6,15 @@ import { projectBrief, saveBrief, validateChoices, briefInstructions } from "../
 import { acquire, release, checkpoint, atomic, listProjects, registry, uid, message } from "../lib/editor/storage.mjs";
 
 const project = await createProject("Protected title");
-const source = path.join(project.directory, "index.html");
+const source = path.join(project.directory, "scenes/opening.html");
+const planFile = path.join(project.directory, "edit/shot-plan.json");
 let original = await readFile(source, "utf8");
+const originalPlan = await readFile(planFile, "utf8");
 const seed = { id: uid(), status: "working", pid: process.pid };
 await acquire(project, seed);
 try {
   await writeFile(path.join(project.directory, "assets/logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>');
-  original = original.replace('</section><section id="closing"', '<img id="brand-mark" data-name="Brand mark" src="assets/logo.svg" data-start="0" data-duration="8" data-track-index="4"></section><section id="closing"');
+  original = original.replace('</section>', '<img id="brand-mark" data-name="Brand mark" src="../assets/logo.svg"></section>');
   await writeFile(source, original);
 } finally { await release(project, { ...seed, status: "completed" }); }
 try {
@@ -41,13 +43,19 @@ try {
     await assert.rejects(saveBrief(project, { revision: brief.revision, action: "brief", text: "Locked" }), /already working/);
     const version = await checkpoint(project, "Policy snapshot");
     assert.deepEqual(version.projectState["brief.json"], brief);
-    await writeFile(source, original.replace(">Protected title<", ">Changed<").replace('data-width="1920"', 'data-width="1080"').replace('data-height="1080"', 'data-height="1920"'));
+    await writeFile(source, original.replace(">Protected title<", ">Changed<"));
+    const portrait = JSON.parse(originalPlan);
+    portrait.size = [1080, 1920];
+    await writeFile(planFile, JSON.stringify(portrait, null, 2) + "\n");
     const conflicts = await validateChoices(project, brief);
     assert.equal(conflicts.length, 2);
     assert.deepEqual(new Set(conflicts.map((item) => item.choiceId)), new Set(brief.choices.filter((item) => item.property !== "mediaSource").map((item) => item.id)));
-    await writeFile(source, original.replace('data-width="1920"', 'data-width="1280"').replace('data-height="1080"', 'data-height="720"'));
-    assert.deepEqual(await validateChoices(project, brief), []);
     await writeFile(source, original);
+    const hd = JSON.parse(originalPlan);
+    hd.size = [1280, 720];
+    await writeFile(planFile, JSON.stringify(hd, null, 2) + "\n");
+    assert.deepEqual(await validateChoices(project, brief), []);
+    await writeFile(planFile, originalPlan);
     const media = path.join(project.directory, "assets/logo.svg");
     const originalMedia = await readFile(media, "utf8");
     await writeFile(media, originalMedia.replace("red", "blue"));

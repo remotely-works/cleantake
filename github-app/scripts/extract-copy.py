@@ -37,7 +37,7 @@ class Copy(HTMLParser):
 
 project = Path(sys.argv[1])
 copy = Copy()
-for folder in ('candidates', 'compositions', 'thumbnails'):
+for folder in ('scenes', 'thumbnails'):
     for file in sorted((project / folder).rglob('*.html')):
         copy.feed(file.read_text())
 metadata = project / 'metadata'

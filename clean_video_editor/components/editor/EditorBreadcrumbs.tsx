@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Clapperboard } from "lucide-react";
+import { Check, Clapperboard, LayoutGrid } from "lucide-react";
 import type { EditorState } from "./types";
 
 type Props = {
@@ -32,6 +32,11 @@ export function EditorBreadcrumbs({ project, siblings }: Props) {
             <span>{item.name}</span>{item.id === project.id && <Check size={14} />}
           </Link>)}
         </div>}
+      </div>
+      <div className="editor-crumb">
+        <Link href={`/projects/${project.id}/storyboard`} aria-label="Open storyboard canvas" data-nav-label="Storyboard" data-nav-description="Inspect mapped product screens and choose which screens to include.">
+          <LayoutGrid size={19} strokeWidth={1.6} />
+        </Link>
       </div>
     </nav>
   );
