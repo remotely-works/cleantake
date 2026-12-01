@@ -65,6 +65,7 @@ button:disabled { cursor: wait; }
 .body-2 { margin: 0; color: var(--muted); font-size: 16px; line-height: 24px; }
 .heading { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
 .mark { background: linear-gradient(transparent 62%, var(--accent) 62%, var(--accent) 92%, transparent 92%); padding: 0 0.04em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.accent-text { color: var(--accent); }
 .chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--white); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-strong); }
 .section-copy { color: var(--muted); }
@@ -86,6 +87,7 @@ button:disabled { cursor: wait; }
   .title-3 { font-size: 20px; line-height: 28px; }
   .lede { font-size: 16px; line-height: 24px; }
   .overline { font-size: 13px; }
+  .chip { height: auto; padding: 6px 14px; font-size: 13px; line-height: 18px; white-space: normal; }
   .button-lg { height: 52px; padding: 0 24px; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
