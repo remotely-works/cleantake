@@ -1,10 +1,26 @@
 <script lang="ts">
   import LineIcon, { type LineIconName } from './LineIcon.svelte';
   const features: { icon: LineIconName; title: string; text: string }[] = [
-    { icon: 'styles', title: 'Styles', text: 'Explainer, before and after, launch teaser, feature walkthrough, or a vertical social short.' },
-    { icon: 'length', title: 'Length', text: '30 seconds to 3 minutes, or any length you set.' },
-    { icon: 'look', title: 'Look', text: 'Light, dark, mixed, or your product’s own colours.' },
-    { icon: 'voice', title: 'Voice', text: 'None, ElevenLabs, a free local voice (Kokoro), or your own recording. Music is optional and is added only with your approval.' }
+    {
+      icon: 'styles',
+      title: 'Story',
+      text: 'Build excitement with a launch teaser, explain with a feature walkthrough, show the impact before and after, or cut a vertical social short.'
+    },
+    {
+      icon: 'length',
+      title: 'Pace',
+      text: 'Keep it short and energetic, or slow down to make a more complex change easy to follow. Choose 30 seconds, three minutes, or anything in between.'
+    },
+    {
+      icon: 'brand',
+      title: 'Brand',
+      text: 'Use your product’s colours, typography, and assets in a light, dark, or mixed treatment.'
+    },
+    {
+      icon: 'voice',
+      title: 'Voice and music',
+      text: 'Give the video a voice that fits the moment—clear and reassuring for a walkthrough, or energetic for a launch. Add music to build anticipation and momentum. CleanTake handles both in the same workflow.'
+    }
   ];
 </script>
 
@@ -12,7 +28,8 @@
   <div class="wrap">
     <div class="heading">
       <p class="overline">Make it yours</p>
-      <h2 class="section-heading" id="features-heading">Set the style, length, look, and voice.</h2>
+      <h2 class="section-heading" id="features-heading">Set the tone for your launch.</h2>
+      <p class="lede">Build anticipation, make a complex feature feel simple, or give a small update enough energy to be noticed. Shape the story, pace, look, and sound around the moment—and your brand.</p>
     </div>
     <ul>
       {#each features as feature}

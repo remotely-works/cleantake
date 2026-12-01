@@ -1,16 +1,19 @@
 <script lang="ts">
+  import ClosingCta from '#lib/components/ClosingCta.svelte';
   import EditorDemo from '#lib/components/EditorDemo.svelte';
-  import Hero from '#lib/components/Hero.svelte';
   import Features from '#lib/components/Features.svelte';
   import FrequentlyAskedQuestions from '#lib/components/FrequentlyAskedQuestions.svelte';
+  import Hero from '#lib/components/Hero.svelte';
   import InstallSection from '#lib/components/InstallSection.svelte';
+  import Problem from '#lib/components/Problem.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteNavigation from '#lib/components/SiteNavigation.svelte';
   import UseCases from '#lib/components/UseCases.svelte';
+  import WhyCleanTake from '#lib/components/WhyCleanTake.svelte';
   import Workflow from '#lib/components/Workflow.svelte';
 
-  const title = 'CleanTake | Explain your change on video, without recording it';
-  const description = 'Ask Claude Code, Codex, or Pi for a short video of a pull request, changelog, or release. CleanTake builds it from your project’s real code.';
+  const title = 'CleanTake | Don’t just announce your new feature. Show it in a video.';
+  const description = 'Turn what your team built into a polished launch video using your project’s real code, complete with narration and music. For software teams using Claude Code, Codex, or Pi.';
 </script>
 
 <svelte:head>
@@ -38,11 +41,14 @@
 <SiteNavigation />
 <main id="main" tabindex="-1">
   <Hero />
+  <Problem />
   <UseCases />
   <Workflow />
   <Features />
+  <WhyCleanTake />
   <EditorDemo />
-  <FrequentlyAskedQuestions />
   <InstallSection />
+  <FrequentlyAskedQuestions />
+  <ClosingCta />
 </main>
 <SiteFooter />
