@@ -151,7 +151,7 @@ export async function pollDeviceToken(sql, deviceCode) {
   return { status: row.status };
 }
 
-export async function upsertOAuthUser(sql, { email, name, avatarUrl, githubId, googleId, defaultOrgSlug = "remotely-works" }) {
+export async function upsertOAuthUser(sql, { email, name, avatarUrl, githubId, githubLogin = null, googleId, defaultOrgSlug = "remotely-works" }) {
   const normalizedEmail = String(email).trim().toLowerCase();
   const existing = await sql`
     SELECT id FROM users
@@ -184,12 +184,19 @@ export async function upsertOAuthUser(sql, { email, name, avatarUrl, githubId, g
   const orgId = orgs[0]?.id;
   if (orgId) {
     const adminEmails = new Set(
-      (process.env.ADMIN_EMAILS || "jan.carbonell@remotely.works,jcllobet@gmail.com,admin@remotely.works")
+      (process.env.ADMIN_EMAILS || "jan.carbonell@remotely.works,jcllobet@gmail.com,jcllobet@users.noreply.github.com,admin@remotely.works")
         .split(",")
         .map((e) => e.trim().toLowerCase())
         .filter(Boolean),
     );
-    const role = adminEmails.has(normalizedEmail) ? "admin" : "creator";
+    const adminLogins = new Set(
+      (process.env.ADMIN_GITHUB_LOGINS || "jcllobet")
+        .split(",")
+        .map((l) => l.trim().toLowerCase())
+        .filter(Boolean),
+    );
+    const isAdmin = adminEmails.has(normalizedEmail) || (githubLogin && adminLogins.has(String(githubLogin).toLowerCase()));
+    const role = isAdmin ? "admin" : "creator";
     await sql`
       INSERT INTO memberships (org_id, user_id, role)
       VALUES (${orgId}, ${userId}, ${role})

@@ -16,13 +16,14 @@ type RepoRow = {
 
 type Props = {
   org: { id: string; slug: string; name: string; slackChannelName: string; retentionDays: number };
+  viewer?: { name: string; email: string; role: string } | null;
   initialRepos: RepoRow[];
   brand: { brand: { name: string; tokens: Record<string, string>; files: { path: string }[] }; voice: Record<string, string>; cta: Record<string, string> };
   usage: { subscription_status: string; seat_price_usd: number; seat_limit: number; monthly_spend_cap_cents: number; monthly_spent_cents: number; by_kind: { kind: string; calls: number; total_units: number; cost_cents: number }[] };
   renders: { id: string; repo_full_name?: string; pr_number?: number; pr_title?: string; status: string; duration_seconds?: number; slack_message_ts?: string }[];
 };
 
-export function OrgDashboard({ org, initialRepos, brand, usage, renders }: Props) {
+export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders }: Props) {
   const [repos, setRepos] = useState(initialRepos);
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -70,10 +71,14 @@ export function OrgDashboard({ org, initialRepos, brand, usage, renders }: Props
           <div style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12, color: "#656461" }}>CLEANTAKE CLOUD · {org.slug}</div>
           <h1 style={{ margin: "4px 0 0", fontSize: 28, letterSpacing: "-0.025em" }}>{org.name}</h1>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span style={pillLight}>Slack: {org.slackChannelName}</span>
           <span style={pillPurple}>${usage.seat_price_usd}/mo · {usage.subscription_status}</span>
-          <a href="/api/auth/github" style={pillDark}>Sign in</a>
+          {viewer ? (
+            <span style={pillDark}>{viewer.name} ({viewer.role})</span>
+          ) : (
+            <a href="/api/auth/github" style={pillDark}>Sign in</a>
+          )}
         </div>
       </header>
 
