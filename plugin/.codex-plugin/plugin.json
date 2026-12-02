@@ -1,7 +1,7 @@
 {
   "name": "cleantake",
-  "version": "0.5.8",
-  "description": "Make a creative video about the current project. Reads the real repository for evidence, makes one focused video, with variations only on request, and renders with Hyperframes. Ships the project CLI, brand packs, a no-hype copy gate, and guardrails that keep video work out of your git history.",
+  "version": "0.6.0",
+  "description": "Make a creative video about the current project. Maps real product screens from the repository into an interactive infinite-canvas storyboard (with optional FigCraft export), makes one focused video by default with variations on request, and renders with Nanoframes. Ships the project CLI, brand packs, SFX search, a no-hype copy gate, and guardrails that keep video work out of your git history.",
   "author": {
     "name": "Remotely",
     "url": "https://remotely.works"
@@ -11,7 +11,8 @@
   "license": "MIT",
   "keywords": [
     "video",
-    "hyperframes",
+    "nanoframes",
+    "storyboard",
     "explainer",
     "demo",
     "launch",

@@ -1,7 +1,7 @@
 # Building a move
 
 How to decide and build one animation in a film. The engine's measured defaults for eases, titles, cuts,
-holds, and transitions are in `$DOCS/hyperframes/references/motion.md`; read it before authoring
+holds, and transitions are in `$DOCS/html-scenes.md` and `page/motion.js` (`$KITS/motion.js`); read them before authoring
 motion. This file covers the decisions that come first. Several moves in one beat are `choreography.md`.
 
 A viewer watches a film once, at full speed, without controlling it. Motion is the main way to direct their
@@ -30,11 +30,12 @@ move while they are read.
 
 ## 2 · Mechanism
 
-- Search the curated catalog for the move first: `$PY "$SKILL/scripts/video_project.py" catalog --query "<move>"`. A block that fits beats a
-  hand-written tween.
-- Otherwise write one GSAP tween on the scene's paused, registered timeline. One move is one tween.
-- Other runtimes are allowed only as `$DOCS/hyperframes/references/runtimes.md` describes. Never use CSS
-  transitions, clocks, or `requestAnimationFrame`; they do not seek, so preview and render disagree.
+- Start with named HTML poses (`body[data-pose="..."]`) and verify them with `nanoframes boards`.
+- Connect poses with `connectPoses(body, poses, properties, ease)` or write deterministic frame functions in
+  `scenes/*-motion.js` using `page/motion.js` (`spring`, `cameraTransform`, `pointerArc`, `tapPulse`,
+  `maskReveal`) and `/engine/effects.css` (`.nf-wipe`, `.nf-iris`, `.nf-push`, `.nf-focus`).
+- Never use GSAP, inline `<script>` inside scene HTML, CSS transitions, wall clocks, or `requestAnimationFrame`;
+  they do not seek, so preview and render disagree.
 
 ## 3 · Properties
 
@@ -78,10 +79,8 @@ The same entrance on every element is the clearest sign of a generated film. Wit
 
 ## 6 · Check it
 
-- `hyperframes keyframes --shot motion.png --selector '#id'` draws a move's real path over time.
-- `hyperframes snapshot --range <start>,<end> --frames 8` steps through a move frame by frame.
-- A `<name>.motion.json` beside a composition makes `check` assert intent: `appearsBy`, `before`,
-  `staysInFrame`, `keepsMoving`.
+- `node "$NF" boards film.mjs --out out/boards` renders every named pose without motion.
+- `node "$NF" sample film.mjs --frames s1:0,s1:15,s1:30 --out out/sample` steps through a move frame by frame.
 
 ## Never ship
 

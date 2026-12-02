@@ -1,15 +1,14 @@
 {
   "name": "cleantake",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Four creative alternatives, rendered with Hyperframes",
+  "description": "Evidence-based product videos with Repo-to-Storyboard screens, rendered with Nanoframes",
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "@shikijs/magic-move": "4.5.0",
-    "gsap": "3.15.0",
-    "hyperframes": "0.9.23",
+    "nanoframes": "github:jcllobet/nanoframes#6b9f220395e8eb9a2efb72907b449ecfdd7cc025",
     "shiki": "4.5.0"
   }
 }

@@ -73,7 +73,7 @@ export function VersionHistory({ projectId, versions, messages, currentId, selec
                     <p>{version.label}</p>
                     {version.projectState?.["brief.json"]?.text && <p>{version.projectState["brief.json"].text}</p>}
                     {Boolean(version.projectState?.["brief.json"]?.choices.length) && <div className="editor-version-choices"><small>Protected choices for this version</small>{version.projectState!["brief.json"]!.choices.map((choice) => <p key={choice.id}>{choice.text}</p>)}</div>}
-                    <dl><dt>Engine</dt><dd>HyperFrames {version.engineVersion || "—"}</dd><dt>Source</dt><dd>{version.signature?.slice(0, 12) || version.id}</dd></dl>
+                    <dl><dt>Engine</dt><dd>Nanoframes {version.engineVersion || "—"}</dd><dt>Source</dt><dd>{version.signature?.slice(0, 12) || version.id}</dd></dl>
                   </details>
                   <Menu label="" title={`Version ${number} options`} className="editor-version-menu">
                     <MenuItem icon="Play" onClick={() => onSelect(current ? null : version.id)}>View version</MenuItem>

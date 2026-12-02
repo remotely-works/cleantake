@@ -1,18 +1,20 @@
 ---
 name: cleantake
-description: "Make a creative video about the current project. Reads the real repository for evidence, makes one focused video by default with variations on request, and renders with Hyperframes. Use for a promo, demo, explainer, launch teaser, feature walkthrough, social short, release note, or 'hazme un vídeo de este proyecto'. Never commits or opens a PR."
-license: MIT for cleantake's own files. Hyperframes is Apache-2.0. Brand and font licences are separate.
+description: "Make a creative video about the current project. Maps real product screens from the repository into an interactive infinite-canvas storyboard (with optional FigCraft export), makes one focused video by default with variations on request, and renders with Nanoframes. Use for a promo, demo, explainer, launch teaser, feature walkthrough, social short, release note, or 'hazme un vídeo de este proyecto'. Never commits or opens a PR."
+license: MIT for cleantake's own files. Nanoframes is MIT. Brand and font licences are separate.
 ---
 
 # cleantake
 
 Input: a repository and a request. Output: one or four playable films with matching thumbnails in
-`$PROJECTS/<repo>/<video-slug>/`, with the decision that chose between them. `$PROJECTS` is the films folder the
-user chose at setup, `~/Cleantake-projects` by default: outside the repository and visible in Finder. cleantake
-writes nothing into the subject repository.
+`$PROJECTS/<repo>/<video-slug>/`, with the storyboard and decisions that shaped them. `$PROJECTS` is the films
+folder chosen at setup (`~/Cleantake-projects` by default): outside the repository and visible in Finder.
+cleantake writes nothing into the subject repository.
 
-cleantake owns creative direction, evidence, casting, and review. Hyperframes owns timing, seeking, nested
-playback, audio mixing, capture, and encoding. § Docs by step, at the end, names what to read at each step.
+cleantake owns creative direction, repository evidence, product screen mapping, casting, sealed batches, and
+review. **Nanoframes** owns the film clock, HTML scenes, named poses, seekable motion, FigCraft storyboards,
+Retina/4K capture, Eleven v3/Kokoro narration, captions, SFX search, audio mixing, rendering, and export audit.
+§ Docs by step names what to read at each step.
 
 `$SKILL` below is the absolute directory containing this loaded `SKILL.md`. Resolve it from the skill path
 provided by the harness, not from the subject repository or a harness-specific environment variable.
@@ -20,31 +22,28 @@ provided by the harness, not from the subject repository or a harness-specific e
 ## How to start
 
 Load this skill with `/cleantake` in Claude Code, `$cleantake:cleantake` in the native Codex plugin,
-or `/skill:cleantake` in Pi. In Codex, select the installed skill with `$` or `/skills` if needed.
-The examples below use `/cleantake` as shorthand for any of these entry points. Treat the text after the
-entry point as the request. A plain-language request to use this skill works too.
+or `/skill:cleantake` in Pi. The examples below use `/cleantake` as shorthand for any entry point. Treat text
+after the entry point as the request.
 
-`/cleantake` asks the questions in § 2 and waits for answers.
-`/cleantake default-auto` uses the settings in § 2 and works until the draft is ready for review.
-The user can add a request or change any setting, such as `/cleantake default-auto 30s no voice`.
-Use this mode only when `default-auto` is the first argument.
+- `/cleantake` runs the **guided** flow: asks intake questions, presents the mapped product screens and FigCraft
+  storyboard for selection/refinement, presents static pose boards before animating, and asks before music or
+  final 4K export.
+- `/cleantake default-auto` uses the settings in § 2 and runs autonomously through repo screen mapping,
+  storyboard push/pull, HTML scenes + poses, motion, voice + captions, cohesive SFX, Rough review, and thumbnail
+  packaging until the draft is ready for review. The user can override any setting, e.g.
+  `/cleantake default-auto 30s no voice`. Use this mode only when `default-auto` is the first argument.
 
-Make the video about the requested PR, change, or product, or about the current repository if none is named.
-Continue an existing video only if it matches the request. Ask if you cannot tell which one the user means.
-Other films are a record, not a template. Start every new film with `init`. To reuse a past film's look, use
-its brand kit (`--brand`). When the user asks for one "like the last one", copy that film's `styles/` and the
-components they name, never its scenes, narration, scripts, or evidence, and say which film it came from in the brief.
+Make the video about the requested PR, release window, change, or product, or about the current repository if
+none is named. Continue an existing video only if it matches the request. Start every new film with `init`.
 
 ## Optional: the clean_video editor
 
-CleanTake never needs the editor. clean_video is an optional local app (from the cleantake repository, started with
-`npm run dev`) that shows the same project folder with a timeline, layers, comments and its own agent, Clippy.
-Check for it once per session with `node "$SKILL/scripts/clean-video.mjs" capabilities`; a connection error, or an
-`apiVersion` other than 1 (see `CONTRACT.md` at the plugin root), means you present and revise without it. When it is running, edits made there land in the same working
-source; seal them as the next batch like any other edit. Before a revision, read the human's editor comments with
-`node "$SKILL/scripts/clean-video.mjs" context <project-id>` and treat them as feedback. Do not start, install or
-configure the editor as your review tool. When the editor is itself the subject of the film, running it to capture
-real screens is evidence like any other product.
+CleanTake never needs the editor. clean_video is an optional local app (`npm run dev` in the cleantake repo)
+that opens the same Nanoframes project folder (`film.mjs`, `edit/shot-plan.json`, `scenes/*.html`) with a live
+scrubber, timeline, layer inspection, comments, version history, and Clippy. Check once per session with
+`node "$SKILL/scripts/clean-video.mjs" capabilities`; a connection error or an `apiVersion` other than `2`
+(`engine: "nanoframes"`) means you present and revise without it. Before a revision, read editor comments with
+`node "$SKILL/scripts/clean-video.mjs" context <project-id>`.
 
 ## 0 · Start from project state
 
@@ -53,299 +52,209 @@ Apply the **first** matching row. Do not evaluate lower rows.
 | State | Action |
 |---|---|
 | No project for this request in `$PROJECTS/<repo>/` | Fresh creation. Run every step below. |
-| A project exists and `project.json` has a `selection` | An **edit of the chosen film**. Keep that parent and its locks. One focused revision. Go to § 5. |
+| A project exists and `project.json` has a `selection` | **Edit of the chosen film.** Keep that parent and its locks. One focused revision. Go to § 5. |
 | A project exists, has batches, no selection | **Resume.** Re-present the latest complete review. If thumbnails are pending, finish § 5 without re-encoding completed films. |
-| A project exists with no batches | The brief and concepts survived an interruption. Continue from § 4. |
-| The user asks only to render, check, or open the editor | Do that one operation. Skip intake, evidence, and concepts. |
+| A project exists with no batches | Brief/storyboard survived an interruption. Continue from § 4. |
+| The user asks only to render, check, storyboard, or open the editor | Do that one operation. |
 | The user asks a question about an existing film | Answer it. Change nothing. |
 
-Never delete or restart an existing project to get a cleaner run. Seal a new batch instead; the old one is the
-record of what a human already saw.
+Never delete or restart an existing project to get a cleaner run. Seal a new batch instead.
 
 ## Output mode
 
 | Situation | Candidates |
 |---|---|
-| A new video | **one** focused video |
-| An explicit request for variants or alternatives | **four** materially different alternatives |
+| A new video | **one** focused video (`lucky`, authored directly in `film.mjs` + `edit/shot-plan.json`) |
+| Explicit request for variants or alternatives | **four** materially different alternatives (`variants`, plans in `candidates/a.json`–`d.json`) |
 | Any edit after a human has selected a film | **one** focused revision |
-| "feeling lucky" | **one**, the same as the default |
-
-Develop one direction, not four hidden drafts with an AI-picked winner. Keep selected parents and locks.
-With `/cleantake`, ask the user to review each stage. With `/cleantake default-auto`, bring back a finished
-draft. In both modes, ask before choosing music or making the final export.
 
 ## Always
 
-- **Never commit, push, branch, or open a PR**, and never touch the subject's application code or unrelated
-  working-tree changes.
-- **Never print, copy, commit, or execute `.env`.** Load one credential into a child process. Keep secrets,
-  customer data, and account dumps out of project source and metadata.
-- **Ask before choosing background music**, including in `default-auto`. A user-named track or an explicit request
-  for the default is approval. Otherwise ask.
-- Keep every presented alternative, every sealed batch, and every decision. Those are small. Renders are not
-  retained; they rebuild from a sealed batch.
-- A brand pack and a theme are **references, not mandatory full-film skins**. White, black, mixed treatments,
-  real product UI, and footage are all valid. Only an explicit user lock makes a creative choice mandatory.
-  Never treat a reference PDF's page decoration as official brand identity.
-- Make plain claims the real system supports. Recorded selections are data capture, not RLHF or a trained model.
+- **Never commit, push, branch, or open a PR**, and never touch the subject's application code or working tree.
+- **Never print, copy, commit, or execute `.env`.** Load only the single credential needed into a child process.
+- **Ask before choosing background music**, including in `default-auto`. A user-named track or explicit music
+  request is approval. Otherwise narrate + place cohesive SFX without music until approved.
+- Keep every presented alternative, sealed batch, storyboard, and decision. Renders rebuild from a sealed batch.
+- A brand pack and theme are **references, not mandatory full-film skins**. Only an explicit user lock makes a
+  creative choice mandatory.
 
 ## 1 · Setup
 
 ```bash
-SKILL="<absolute directory containing the loaded SKILL.md>"  # replace with the actual skill path
-bash "$SKILL/scripts/setup.sh"  # prints HF, PY, DOCS, PROJECTS and PROJECTS_SOURCE
+SKILL="<absolute directory containing the loaded SKILL.md>"
+bash "$SKILL/scripts/setup.sh"  # prints NF, FIGCRAFT, PY, DOCS, KITS, PROJECTS, PROJECTS_SOURCE
 ```
 
-`PROJECTS` is where films go. `PROJECTS_SOURCE=default` means the user has not chosen a folder yet: ask once,
-offering `~/Cleantake-projects` (recommended: always writable, no macOS permission prompt, never offloaded by
-iCloud) or a folder they name, then save the answer, which every later session and the editor reuse:
+If `PROJECTS_SOURCE=default`, ask once (in guided mode) offering `~/Cleantake-projects` (recommended) or a
+folder they name, then save it with `bash "$SKILL/scripts/setup.sh" --projects "<folder>"`. In `default-auto`,
+use the default and mention where the film was written.
 
-```bash
-bash "$SKILL/scripts/setup.sh" --projects "<folder>"
-```
-
-Pass on any warning it prints (a temporary folder is emptied by macOS; Documents and Desktop ask for permission
-and may be offloaded by iCloud). In `default-auto`, do not ask: use the default and say in the report where the
-film is and how to choose another folder. With `saved` or `env`, never ask. A new folder does not move existing films.
-
-Node 22+, Python 3.12+, FFmpeg and ffprobe. The engine and GSAP are pinned by `package-lock.json`; never
-fetch an unpinned engine. One install serves every video project.
+Needs Node 22+, Google Chrome/Chromium (`CHROME_PATH`), Python 3.12+, FFmpeg, and ffprobe. On macOS,
+`setup.sh` also installs the headless, offline pinned **`figcraft-cli 0.19.0`** by default (no desktop app or
+login required) and prints its path as `FIGCRAFT`. Storyboards automatically produce both the interactive
+infinite-canvas HTML viewer (`storyboard/index.html`) and `storyboard.figcraft` when `figcraft-cli` is
+present, and degrade cleanly to the infinite-canvas HTML viewer on platforms without it (`references/screens.md`).
 
 ## 2 · Intake
 
-Ask about theme, video type, voice, and music together. Skip anything the user
-already answered. Ask about length separately: **30s · 1min · 2min · 3min**, or a custom length.
-A length is a target with a margin of one sixth either way, at most 15 s (30s means 25–35 s; 3min means 2:45–3:15); see `references/video-types.md` § Length.
-With `/cleantake default-auto`, ask only if you need an answer to continue, such as when the chosen voice is unavailable.
-See `references/video-types.md` and `references/voice.md`. Record language, total length, and frame in the brief.
-In `/cleantake`, read the evidence first, then ask three questions in one round: **length**, **Visual approach**
-(the two or three packs from `references/packs.md` that fit, each with one line on how it would feel, plus the
-`video_project.py gallery` page so they can watch each pack), and **Call to action** (two
-or three kinds with the real command or URL in each option, from `references/cta.md`; best fit first and
-recommended). When the user describes motion loosely, name it from the vocabulary first.
+In guided `/cleantake`, inspect repository evidence first, then ask one focused round covering:
+- **Length:** `30s · 1min · 2min · 3min` (target margin ±1/6, max ±15s; `references/video-types.md`).
+- **Theme, voice, music, and visual direction:** skip anything already stated; keep music opt-in.
+- **Call to action:** 2–3 concrete options with the real command or URL from the repository (`references/cta.md`).
 
 Casting has three independent axes: speaker count, voice direction, and specific voices. Each is automatic or
-user-locked, in any combination. Lock two speakers and let the voices vary, or lock one host voice and cast
-the rest. Ask only when a request leaves a real conflict. Record the policy and every resolved cast, and tag
-automatic choices as AI, not human taste.
-
-Audition from the shared library before generating anything: `$PY "$SKILL/scripts/tts_elevenlabs.py" auditions`
-lists every voice already playable on this machine, needs no API key, and costs nothing. Only an uncached
-voice is worth a paid call. With no ElevenLabs key, narrate with the free local Kokoro voice
-(`$PY "$SKILL/scripts/tts_kokoro.py"`); never stop only because a key is missing. See `references/voice.md`.
+user-locked. Tag automatic choices as AI, never human taste.
 
 ### Default-auto settings
 
-Use these settings unless the user asks for something else. Continue through the draft without reviews
-between stages, then show the video and thumbnail for approval.
+Use these unless overridden. Continue without reviews between stages until the draft and thumbnail are ready.
 
 | Setting | Default |
 |---|---|
 | Audience | Developers |
 | Output | One focused video (`lucky`) |
-| Type | Before and after for a PR or change; explainer for a product or repository |
-| Length | About 60 seconds total (50–70 s), including opening and closing |
-| Frame | Landscape, 16:9, 1920×1080 |
+| Type | Before-and-after / release update for a PR or release window; explainer for a product/repo |
+| Length | About 45–60 seconds total, including opening and closing |
+| Frame | Landscape 16:9, authored at **1920×1080** (`30 fps`); recorded/delivered in **4K** (`--scale 2` → `3840×2160`) |
 | Theme | Light |
-| Brand | A pack only when the user asks for one or the subject repository's own instructions (`AGENTS.md`, `CLAUDE.md`) name it; otherwise the plain style. A kit in `$PROJECTS/<repo>/templates/`, the owner's organization, or a passing mention of a brand's colours or fonts is not confirmation. The thumbnail brand is resolved separately (`references/thumbnail-brands.md`), so a branded cover over a plain film is expected |
+| Brand | Use a brand pack only when requested or named in the subject repo's `AGENTS.md`/`CLAUDE.md` (or authentic tokens lifted directly from the product's own CSS); thumbnail brand resolves separately (`references/thumbnail-brands.md`) |
 | Language | English |
-| Narration | One speaker. ElevenLabs Darian (`gOupLcAkjEnguROwi4oS`) when `ELEVENLABS_API_KEY` is set; otherwise Kokoro `af_heart`, free and local (`voice.md` § Kokoro) |
-| Voice direction | Calm, conversational technical explanations |
-| Music | None |
-| Visual approach | The pack for the video type (`packs.md`: `developer` for changes, `product` for explainers, `launch` for teasers, `editorial` for non-technical updates) and a shot per scene from the evidence, recorded as AI |
-| Call to action | **Try it**: the real URL, package, or command to try the product, from the README; for a change video, how to get that change. A repository's own CTA instructions win (`cta.md`) |
-| Review | `check` warnings fixed or justified, review sheets read, then the film opened with `studio` |
+| Narration | One speaker via `node "$NF" narrate`: ElevenLabs `eleven_v3` (`sarah` default or repo-fit cast) with restrained emotional audio tags and built-in `--words` timestamps when `ELEVENLABS_API_KEY` is set; otherwise free local Kokoro (`--engine kokoro`, `af_heart`) |
+| SFX | Cohesive SFX from Nanoframes' 111-FLAC library (`video_project.py sfx list\|search\|get`), one sonic world per film |
+| Music | None until approved. When approved, score from Nanoframes' 48-track `music/manifest.json` **after** watching Rough 1 |
+| Screens | Real product repo map → `storyboard/screens.json` → highest-fidelity captures/footage → `storyboard push` + `pull` (`references/screens.md`) |
+| Call to action | **Try it** or **Update** from real README/AGENTS evidence (`references/cta.md`) |
 
-Darian is an American male baritone. Follow `voice.md` to check access and use an existing voice sample.
-With no key in the shell or the subject's `.env`, do not ask: use Kokoro and say so in the report. If a key
-exists but Darian is unavailable, explain why and ask which voice to use. Ask before adding a voice to the account.
+## 3 · Evidence, Repo Mapping & Product Storyboard (`references/screens.md`)
 
-When editing a selected video, keep the user’s previous choices unless they ask to change them.
-Record the settings used in the brief, including changes to these defaults. Mark decisions made by the agent as AI:
-in `default-auto`, pass no casting flags to `init`, because those record user locks.
+1. **Read real repository evidence:** README, changelog/releases/PR diffs, routes/views, CSS design tokens,
+   marks/fonts, and real entry points. Never read `.env` as evidence.
+2. **Initialize the project:**
+   ```bash
+   PROJECT="$PROJECTS/$(basename "$(git rev-parse --show-toplevel)")/<video-slug>"
+   $PY "$SKILL/scripts/video_project.py" init "$PROJECT" --brief "<brief>" --video-type product
+   ```
+   When given a reference film, measure it first:
+   `$PY "$SKILL/scripts/video_project.py" reference "$PROJECT" <video> --note "<what to borrow>"`.
+3. **Map product screens (`storyboard/screens.json`) & build real screens (`references/screens.md`):**
+   - Map the 4–7 decisive screens from real routes/components/states in the subject repo into `storyboard/screens.json`.
+   - Acquire screens using the highest-fidelity pathway for the subject's platform:
+     - **Web app / site:** live Chromium capture (`@2x`) or faithful HTML screens built with the repo's real CSS tokens, fonts, and marks.
+     - **macOS app:** live Retina/4K capture via `node "$NF" record --windows` / `--out assets/<clip>.mp4 --window <ID> --seconds N --fps 60` (`<img data-footage>`), or `kits/macos/` + `kits/extract-icons.mjs macos`.
+     - **iOS app:** iPhone Mirroring / Xcode Simulator recording → `<img data-footage>`, or `kits/ios/` + `kits/extract-icons.mjs ios`.
+     - **CLI / library / PR diff:** real terminal outputs + Shiki code beats (`scripts/code_block.mjs`).
+   - Build the interactive infinite-canvas storyboard (`storyboard/index.html`) and copy screen assets into
+     `assets/screens/` with **zero FigCraft binary required** (pass `--figcraft` only if the user explicitly
+     wants an editable `.figcraft` file and has `figcraft-cli` installed):
+     ```bash
+     $PY "$SKILL/scripts/video_project.py" storyboard push "$PROJECT/storyboard"
+     $PY "$SKILL/scripts/video_project.py" storyboard pull "$PROJECT/storyboard/storyboard.json" --out "$PROJECT/assets/screens"
+     ```
+   - **Guided `/cleantake` checkpoint:** Present `storyboard/index.html` (or `/projects/<id>/storyboard` in
+     `clean_video_editor`) so the user can pan/zoom and select/exclude screens before pulling and animating.
+   - **Automatic `/cleantake default-auto`:** Run `push` → `pull` autonomously and keep `storyboard/index.html`
+     and `storyboard/screens.json` in the project folder for later revisions.
 
-## 3 · Evidence
+## 4 · Concept Pitch, Visual-First Script & Copy Gate
 
-Read the README, the domain docs, and the real entry points. For a video about a change, the "before" is what
-the change replaces (for a PR, its base), not an earlier commit on the same branch. Read the whole change,
-including uncommitted and untracked files: a staged-only or committed-only diff is incomplete.
-Run the product when it helps and capture real commands and screens into the project. Never read `.env` as
-evidence.
+Develop one clear concept (four materially different concepts only in `--mode variants`) in `metadata/concepts.json`:
+- **4-line Concept Pitch:** *Tension* (1 visceral sentence), *Single core idea* (never a feature list),
+  *Signature visual transformation* (proves the idea muted), and *Cut list* (features deliberately omitted).
+- **Visual-first 4-beat arc:** (1) *Hook & 3s Opening Index* (`references/opening.md`), (2) *The Turn* (smooth
+  push-in onto the real UI moment that resolves tension), (3) *The Proof* (cause → contact → live state change
+  across mapped product screens), (4) *Payoff & CTA Hold* (clean 2s end-card hold with real command/URL).
+- **Hard spoken word budget:** ≤ **2.0 words/sec** (60–95 words for a 35–50s film) so motion, pauses, and SFX
+  have breathing room. Never narrate what the animation already makes obvious.
+- **Silent-Watch Gate:** Read only the visual actions; if the story fails muted, redesign before synthesizing voice.
+- **Honest read:** Shorten setup, bring the payoff early, record shots and CTA (`references/cta.md`).
 
-Name delivered files `<repo>-<video-type>-<title>.mp4`, for example
-`cleantake-pr-diff-progress-modes-and-clipboard.mp4`. Pass `--video-type pr-diff` for PR changes,
-`product` for product explainers, or another clear type. The repository name comes from Git; use
-`--repo-name` if the subject is a different repository. Give each concept a short, descriptive title;
-use `filename_title` when its on-screen title would make a vague filename. Thumbnails use the same name.
-
-When the user gives a reference film ("make it feel like this"), measure it before writing concepts and put its
-numbers in the brief: `$PY "$SKILL/scripts/video_project.py" reference "$PROJECT" <video> --note "<what they
-want from it>"`, adding `--move START,END,X,Y,W,H` for a move whose timing matters. Later renders print their
-pacing beside it. Copy its rhythm and feel, never its content.
-
-Write a short brief: subject, audience, before-state, three concrete benefits with their evidence, one proof,
-the call to action with its exact command or URL and where it came from (`references/cta.md`), brand/theme/type/language/length/frame, locks, cast policy, music approval, font fallbacks.
-
-```bash
-PROJECT="$PROJECTS/$(basename "$(git rev-parse --show-toplevel)")/<video-slug>"
-$PY "$SKILL/scripts/video_project.py" init "$PROJECT" --brief "<brief>"   # run from the subject repository
-# --brand <pack: the copy in $PROJECTS/<repo>/templates/ wins; a bundled one is copied there on first use>
-# or --brand-dir <path>, --theme light|dark, --mode lucky,
-# --speaker-count 2 --voice-direction conversational --voices locked.json, --font-dir <licensed fonts>
-```
-
-`init` records the subject repository (`--repo`, default the current folder) in `project.json`, so evidence
-and file names still point at it. It also writes a `.gitignore` that keeps source, decisions, and paid audio
-and drops renders, for anyone who puts the projects folder under version control. Layout and rationale:
-`references/example-project/README.md`. The starter is wiring only, never a finished concept.
-
-## 4 · Concepts
-
-Develop one clear concept within the locks. Only when variants are explicitly requested, develop four
-materially different approaches—not colour, font, or voice swaps. Record each requested concept's hook,
-payoff, evidence, carried boundaries, and resolved cast in `metadata/concepts.json`.
-
-Then apply an **honest read** to each: shorten setup, bring the message-bearing payoff early, and spread
-purposeful motion across the scene instead of one entrance followed by an empty hold. Check reading times and
-narration sync. Record what you actually changed in that candidate's `honest_read`. It is a visible creative note, not stored reasoning.
-
-Choose a shot per scene from its evidence (`references/motion-vocabulary.md`), not one layout for the whole
-film, and record them in the candidate's `shots`. Pick each scene's block from the film's pack by what the scene must
-communicate (`references/packs.md` § Scene intents) and record the pack in `pack`; for a change, include the
-**code becomes the feature** beat when the code drives something visible. Record its `cta` (`references/cta.md`); the last scene is
-that end card. Write each scene's timeline with `references/choreography.md`, build each move with
-`references/motion.md`, and state the moves that matter in `candidates/<c>.motion.json` (`references/engine.md`).
-`seal` rejects a candidate without `pack`, `shots`, or `cta`, and warns about blocks outside the pack. These passes run in `default-auto` too; that mode skips
-questions, not craft.
-
-Copy-check the real screen text and spoken lines before anything renders:
+Copy-check **every** visible on-screen string and spoken line before authoring:
 
 ```bash
-$PY "$SKILL/scripts/check_copy.py" "$PROJECT/metadata/copy.json" "$PROJECT/audio/a/lines.txt"
+$PY "$SKILL/scripts/check_copy.py" "$PROJECT/metadata/copy.json" "$PROJECT/media/narration/lines.txt"
 ```
 
-Extract **every** visible string, not only headlines. Use `--allow word,word` (one comma-separated value) to
-preserve real identifiers and quoted code rather than rewriting facts to satisfy a tone default.
+Use `--allow word,word` to preserve factual identifiers and quoted code.
 
-## 5 · Author, check, render
+## 5 · Author, Preview, Narrate, Score, Render & Thumbnail
 
-**Read `references/anti-patterns.md` first.** Every row there is a real failure that passed a native check.
+**Read `references/anti-patterns.md` and `references/engine.md` first.**
 
-Narrate with `references/voice.md`: the script in `$PROJECT/audio/a/lines.txt`, one WAV per line beside it, and
-word times from `transcribe`, before you time the scenes.
-
-Author requested candidates with seekable timelines and local assets. Read
-`$DOCS/hyperframes/references/format.md` before the first scene, and `references/engine.md` § Paths. Put shared scenes under `compositions/`;
-match host, inner composition, and timeline IDs. Use the engine as `references/engine.md` maps it: blocks from the curated catalog
-(`video_project.py catalog`, `references/catalog.json`) before hand-written motion, `capture` for real screens, word times from `transcribe`, and motion intent in
-`candidates/<c>.motion.json`. Follow `references/opening.md` for the 3s title/index and the visible left-to-right progress bar.
-Ship fonts, licences, GSAP, speech, and approved music. HTML timing stays authoritative; no competing JSON timeline.
-
-Look before you seal. `preview` stages the working candidate exactly as `render` will, runs `check`, and writes
-frames to `out/preview/<c>/` without sealing; a full render takes minutes, a preview seconds:
-
-```bash
-$PY "$SKILL/scripts/video_project.py" preview "$PROJECT" --candidate a            # the review set: scenes, seams, phone
-$PY "$SKILL/scripts/video_project.py" preview "$PROJECT" --candidate a --at 2.5,14  # only these instants
-```
-
-Fix what the frames and warnings show, then seal once:
-
-```bash
-BATCH=$($PY "$SKILL/scripts/video_project.py" seal "$PROJECT" \
-  --request "<the actual request>" --concepts "$PROJECT/metadata/concepts.json")
-$PY "$SKILL/scripts/video_project.py" render "$PROJECT" --batch "$BATCH" --quality draft --fps 30
-```
-
-`seal` freezes the source into a content-addressed store and `render` runs the engine's real `check` on every
-candidate before rendering from that frozen manifest. Fix failures in the working sources and seal a new
-batch; never edit a sealed one. `render` prints every check warning (`line_unread`, `dead_stretch`,
-`text_below_floor`, contrast, motion) and writes the engine's review sheets to `out/reviews/<batch>/<c>/`.
-Fix each warning or keep it on purpose and say why. A passing check with warnings is not a clean draft.
-`render` also measures the rendered MP4's pacing: a median still stretch over 4 s or any over 8 s (end card
-excluded) reads as a slideshow. Add beats the eye can see, or name the deliberate holds in `honest_read`.
-
-Read the review sheets with `$DOCS/hyperframes/references/review.md`: the beat sheet, every
-seam strip, and the phone sheet. Watch every draft and its scene midpoints. Judge motion, brand, type, reading time, sound, captions, and
-factual accuracy against `references/taste.md`. Native checks do not prove taste, narration balance, or that the
-words on screen are right. When a render is slow or preview and render disagree, use `references/render-performance.md`.
-Complete the required **post-render thumbnail pass** in `references/thumbnails.md` after watching each
-finished film. Resolve its thumbnail brand via `references/thumbnail-brands.md`; use a large title and relevant visuals.
-No people or flashy backgrounds unless explicitly requested. Record evidence times and a reason, then run
-`video_project.py thumbnail`. Do not ask the user to do it. Inspect the JPG at full size and 320 pixels wide.
-`render` preserves MP4s while thumbnails are pending. The last thumbnail completes the review page with
-posters and a one-click Download video button. Present every candidate and thumbnail with **no recommended winner**.
-
-**Show the film.** For a single draft, first copy its packaged MP4 to the clipboard (§ 6), then open it:
-
-```bash
-$PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate a
-```
-
-`studio` opens clean_video when it is running and prints `clean_video: <url>`; otherwise it opens the review page and
-prints `review: <file>`. Tell the user, in one short message: the video is copied to their clipboard, and where it is
-open. In clean_video they can comment on a frame or range, draw on the picture, or ask Clippy for a change; on the
-review page they reply to you in chat. Also link the packaged MP4 and the review page. With variants, open the review
-page to compare them.
-
+1. **Synthesize expressive narration + word timings (`references/voice.md`):**
+   Use `node "$NF" narrate` (ElevenLabs `eleven_v3` with restrained tags like `[warmly]`, `[short pause]` and
+   `--words <beat>.words.json`; Kokoro `--engine kokoro` offline fallback) and import every beat into
+   `edit/speech.json` with `node "$NF" speech <wav> --dir "$PROJECT" --words <words.json>`. Enable clean
+   sentence captions in `edit/speech-cues.json` (`{"captions":true}`).
+2. **Author HTML scenes + named poses first, motion second:**
+   - Size each scene in `edit/shot-plan.json` (integer frames at `30 fps`) to the real narration duration +
+     breathing room. Authored canvas defaults to `[1920, 1080]`.
+   - Author sandboxed `scenes/*.html` (no inline `<script>`, no `<canvas>` inside scenes, no GSAP, no CSS
+     wall-clock animations). Declare named `poses` (`body[data-pose="..."]`) and include the bottom-edge
+     elapsed progress bar filling left to right (`references/opening.md`).
+   - Add seekable external motion modules (`scenes/*-motion.js`) using `connectPoses`, `handoff2D`,
+     `/engine/effects.css` (`.nf-wipe`, `.nf-iris`, `.nf-push`, `.nf-focus`), and `page/motion.js`
+     (`cameraTransform`, `spring`, `pointerArc`, `tapPulse`, `maskReveal`). Avoid slide-deck monotony and verify
+     zooms never clip readable UI text.
+3. **Preview boards and motion before sealing:**
+   ```bash
+   $PY "$SKILL/scripts/video_project.py" preview "$PROJECT" --candidate a --at 0,2.5,14
+   ```
+   Inspect `out/preview/a/boards/sheet.png` (static poses) and `out/preview/a/sample/sheet.png` (motion frames).
+   In guided `/cleantake`, show the pose board sheet before finalizing motion.
+4. **Rough 1 (picture + voice) → optional Score-to-Picture Music → Cohesive SFX (`references/sound.md`):**
+   - Seal and render Rough 1 (picture + voice) or inspect sampled frames silently first.
+   - Search and fetch cohesive SFX from the 111-FLAC + CC0 library:
+     ```bash
+     $PY "$SKILL/scripts/video_project.py" sfx search "soft click" --limit 5
+     $PY "$SKILL/scripts/video_project.py" sfx get mac-click --out "$PROJECT/assets/sfx/mac-click.flac"
+     ```
+     Place hits at `at = event_frame - round(hit * fps)`.
+   - Only if the user approved background music, shortlist 2–3 tracks from Nanoframes' `music/manifest.json`
+     matched on `visualFit`, `energy`, `voiceFit`, and `avoidFor` against the watched Rough 1 frames, record
+     human approval (`decide --context music`), and place the music bed with a clean fade-out.
+5. **Seal, render, review & post-render thumbnail pass:**
+   ```bash
+   BATCH=$($PY "$SKILL/scripts/video_project.py" seal "$PROJECT" \
+     --request "<the actual request>" --concepts "$PROJECT/metadata/concepts.json")
+   $PY "$SKILL/scripts/video_project.py" render "$PROJECT" --batch "$BATCH" --quality draft
+   ```
+   `render` runs `nanoframes check`, `boards`, `rough` (or `render --scale 1`), and `review` (decoded MP4
+   contact sheets + audio measurements). Watch the draft and inspect its review frames against
+   `references/taste.md`.
+   Compose `thumbnails/<c>/index.html` (`references/thumbnails.md`, `references/thumbnail-brands.md`) and run:
+   ```bash
+   $PY "$SKILL/scripts/video_project.py" thumbnail "$PROJECT" --batch "$BATCH" --candidate a \
+     --reason "<payoff>" --at 4.0 18.5
+   ```
+   This captures a crisp JPG matching the rendered video, verifies it, packages it as frame 0 without altering
+   video timing or audio, and completes `out/reviews/<batch>.html`.
+6. **Show the film:** Copy the packaged MP4 to the clipboard (`copy_video.py`) and open with `studio`:
+   ```bash
+   $PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate a
+   ```
 
 ## 6 · Decide, revise, deliver
 
-```bash
-$PY "$SKILL/scripts/video_project.py" decide "$PROJECT" --stage draft --kind select \
-  --batch "$BATCH" --candidate b --actor-kind human --reviewer "<id>" --reason "<what they actually said>"
-$PY "$SKILL/scripts/video_project.py" studio "$PROJECT" --batch "$BATCH" --candidate b
-```
+Record real human feedback via `video_project.py decide`. For picture-unchanged technical revisions (sound,
+music, metadata), seal with `--picture-unchanged-from <batch>` so `render` verifies frames via `nanoframes compare`.
+For scene-only edits that do not change timing, use `seal --scope scene --scene-id <id>`.
 
-Record the real response, never an invented reason; write "not supplied" when none was given. A four-output
-review offers select, rank, combine parts, reject all, or reroll; a one-output review offers approve, revise,
-reject, or request variants. Only actual human responses are human preferences.
-
-Sealed batches stay immutable. When the user says "change this" or "the selected card" and clean_video is
-running, read their comments and selection with `clean-video.mjs context` instead of guessing from a screenshot;
-without it, ask them to name the scene and time. Seal a focused revision from the approved edits. Technical repairs and metadata changes
-need no variants. Seal a repair that must not change the picture (loudness, narration level, music bed,
-metadata, packaging) with `--picture-unchanged-from <batch>`: `render` compares each frame with that batch's
-render and blocks the review if the picture moved.
-
-For an opening-only change, copy the selected parent and change only its nested scene source, then
-`seal --scope scene --scene-id opening`. A retiming that shifts the rest of the film is a full revision.
-
-Ask before the final encode. Only the selected candidate needs delivery quality:
+Ask before final delivery encode. Render 4K (`--resolution landscape-4k` → `--scale 2` from 1080p → 3840×2160)
+with automatic `nanoframes audit` and frame-0 thumbnail packaging:
 
 ```bash
-$PY "$SKILL/scripts/video_project.py" final "$PROJECT" --fps 60 --resolution landscape-4k
-# portrait-4k for 9:16; omit --resolution to keep the authored canvas
-```
-
-`final` captures the selected frozen thumbnail after encoding, then uses it as the first frame of the packaged
-MP4 without adding time or moving audio. Deliver that MP4 **and matching JPG**, the review page, and history.
-Copy the delivered video file to the clipboard so the user can paste it into another app:
-
-```bash
+$PY "$SKILL/scripts/video_project.py" final "$PROJECT" --resolution landscape-4k
 $PY "$SKILL/scripts/copy_video.py" "<packaged MP4 path>"
 ```
 
-Do this for a single draft and again after final export. For variants, copy only the selected video.
-Copy the file, not its path or the thumbnail. On success, say: “Video copied to your clipboard.”
-If file copying is unavailable, provide the file link and say it could not be copied.
-Deliver files; never publish, upload, or commit them.
-
 ## Docs by step
-
-Read a doc when its step starts, not all at once. `$DOCS` is the engine's own documentation (`references/engine.md`).
 
 | Step | Read |
 |---|---|
-| 2 · Intake | `references/video-types.md` (length, frame, story shape), `references/cta.md`, `references/packs.md` (visual approach) |
-| 3 · Evidence and brief | `references/cta.md` § Finding the target; `references/example-project/README.md` for the project layout |
-| 4 · Concepts | `references/motion-vocabulary.md` (shots), `references/packs.md` (blocks), `references/code-vocabulary.md` (code beats), `references/choreography.md` |
-| 5 · Narration | `references/voice.md` |
-| 5 · Author | `references/anti-patterns.md` first; `references/engine.md`; `$DOCS/hyperframes/references/format.md`; `references/motion.md`, `references/opening.md`, `references/style.md` |
-| 5 · Review | `references/taste.md`, `$DOCS/hyperframes/references/review.md`; `references/render-performance.md` only when a render is slow or wrong |
-| 5 · Thumbnail | `references/thumbnails.md`, `references/thumbnail-brands.md` |
-| 6 · Decide, revise, deliver | `references/video-projects.md` (decisions, music approval, scene-only edits, final) |
-
-`assets/brands/` holds the `hindsight`, `notion` and `remotely` packs; `assets/starter/` is the wiring starter
-`init` copies (a root with the progress bar and two scenes mounted from `compositions/`), not a finished film.
+| 2 · Intake | `references/video-types.md`, `references/cta.md` |
+| 3 · Evidence & Product Screens | `references/screens.md`, `references/cta.md`, `references/example-project/README.md` |
+| 4 · Concepts & Motion Grammar | `references/motion-vocabulary.md`, `references/code-vocabulary.md`, `references/choreography.md` |
+| 5 · Narration & Sound | `references/voice.md`, `references/sound.md`, `references/style.md` |
+| 5 · Author | `references/anti-patterns.md` first; `references/engine.md`; `$DOCS/authoring.md`; `$DOCS/html-scenes.md`; `references/motion.md`, `references/opening.md` |
+| 5 · Review & Thumbnail | `references/taste.md`, `references/thumbnails.md`, `references/thumbnail-brands.md`, `references/render-performance.md` |
+| 6 · Decide, revise, deliver | `references/video-projects.md` |

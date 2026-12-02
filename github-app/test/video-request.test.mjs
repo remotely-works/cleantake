@@ -62,21 +62,21 @@ test('queue identity includes instructions and base revision; receipt cannot sub
   assert.equal(forged.status, 401);
 });
 
-test('30s dark composition has a complete timeline and matching cover', async () => {
+test('30s dark composition has a complete Nanoframes shot plan and matching cover', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'cleantake-request-'));
   try {
-    await mkdir(join(folder, 'candidates'));
     const selected = requestProfile({ theme: 'dark' });
     const quoted = { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: 'const color = "#fff";' })) };
     await compose(folder, context, quoted, plan.scenes.map((_, i) => ({ src: `audio/${i}.wav`, duration: 5.8 })), selected);
-    const source = await readFile(join(folder, 'candidates/a.html'), 'utf8');
-    const last = await readFile(join(folder, 'compositions/shared/s3.html'), 'utf8');
-    assert.match(source, /data-duration="30"/);
-    assert.match(source, /data-start="26.000" data-duration="4"/);
-    assert.match(source, /background:#0d1117/);
-    assert.match(last, /background:#0d1117/);
+    const shotPlan = JSON.parse(await readFile(join(folder, 'edit/shot-plan.json'), 'utf8'));
+    const last = await readFile(join(folder, 'scenes/s3.html'), 'utf8');
+    const totalFrames = shotPlan.scenes.reduce((sum, s) => sum + s.duration, 0);
+    assert.equal(totalFrames, 900);
+    assert.equal(shotPlan.scenes.at(-1).id, 'end');
+    assert.equal(shotPlan.scenes.at(-1).duration, 120);
+    assert.match(last, /background: #0d1117/);
     assert.ok(last.includes('const color = &quot;#fff&quot;;'));
-    assert.match(coverHTML(context, plan, selected), /background:#0d1117/);
+    assert.match(coverHTML(context, plan, selected), /background: #0d1117/);
     assert.ok(Math.abs(3 + videoTiming(30).sceneSeconds * 3 + 4 - 30) < 0.001);
   } finally { await rm(folder, { recursive: true, force: true }); }
 });

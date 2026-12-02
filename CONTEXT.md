@@ -23,7 +23,7 @@ _Avoid_: Opening scene, first frame
 
 **Opening**: The first three seconds of a film, showing its title and a quick index of its actual content.
 
-**Time-left bar**: A thin, number-free indicator of remaining video time pinned to the absolute bottom edge.
+**Progress bar**: A thin, number-free indicator of elapsed video progress pinned to the absolute bottom edge.
 
 **Cleantake GitHub App**: The installable pull request integration, separate from the video-making plugin.
 
@@ -51,7 +51,7 @@ _Avoid_: Opening scene, first frame
 - First-frame packaging preserves the original render, frame count, duration, and audio timing.
 - Final delivery includes the selected film and its matching **Thumbnail**.
 - The **Opening** shares the **Thumbnail**'s title, visual assets, and brand direction.
-- The **Opening** and **Time-left bar** use the film's authored timeline, not a post-render hold.
-- The **Time-left bar** spans the full film and shrinks smoothly from full to empty without a visible readout.
+- The **Opening** and **Progress bar** use the film's authored timeline, not a post-render hold.
+- The **Progress bar** spans the full film and fills smoothly left to right from empty to full without a visible readout.
 - An explicit **Thumbnail brand** wins; automatic matching prefers Hindsight over the Remotely organization and otherwise uses generic.
 - Notion is an explicit **Thumbnail brand** choice, not a generic fallback.

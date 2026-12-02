@@ -6,7 +6,7 @@ import { acquire, release, checkpoint, message, messages, allMessages, atomic, r
 import { undoChatTurn, redoChatTurn } from "../lib/editor/chat-history.mjs";
 
 const project = await createProject("Chat history test");
-const source = path.join(project.directory, "index.html");
+const source = path.join(project.directory, "scenes/opening.html");
 const original = await readFile(source, "utf8");
 async function turn(text, title) {
   const run = { id: uid(), status: "working", pid: process.pid };

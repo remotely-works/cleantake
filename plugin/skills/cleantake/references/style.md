@@ -79,7 +79,7 @@ Simplify when that improves the film, not because every frame must look the same
 - The requested default is Stargazer by Alien_I_Trust, https://freesound.org/people/Alien_I_Trust/sounds/785736/.
   Verify the current source licence; older repository guidance called it CC BY 4.0, while the current verified
   page lists CC0 1.0. Retain the source, licence, edits, and actual approval locally. See `video-projects.md`.
-- Place speech, music, and effects as timed Hyperframes clips. Use its audio contract for gain, fades, and
+- Place speech, music, and SFX as explicit entries in `edit/shot-plan.json`'s `audio` array (`src`, `scene`, `at`, `trim`, `duration`, `gain`). See `references/sound.md`.
   ducking, not a second premixed timeline. Playback or an audio stream alone does not prove good balance.
 - Risers, drops, and other musical treatments are creative choices, not automatic additions or blanket
   prohibitions.

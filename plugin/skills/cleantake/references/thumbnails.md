@@ -10,12 +10,13 @@ never ask them to choose a frame or run the command. Resolve its brand with `thu
    the whole film; the first title and an arbitrary middle frame are not defaults.
 2. Choose one clear visual promise. Record the film timestamps that support it and a short reason. Use real
    film frames, product assets, or a new arrangement of those assets. Do not invent a result or expose private data.
-3. Compose a still in `thumbnails/<candidate>/index.html`. Keep new assets under that candidate's directory.
-   Use shipped local fonts. Give the root the film's aspect ratio, a one-second duration, and `data-no-timeline`.
-   All content must be complete at time zero. Do not add motion, audio, remote assets, or a template wrapper.
-4. Preview it before it freezes: `"$HF" snapshot "$PROJECT/thumbnails/<c>" --at 0.5 --no-end --output "$PROJECT/out/thumbnail-preview"`.
-   Fix the layout there; after the next step, any change needs a new batch.
-5. Run the thumbnail command below. It freezes the authored source and captures it with Hyperframes, then
+3. Compose a still in `thumbnails/<candidate>/index.html`. Keep new assets under that candidate's directory
+   (or reference shared `../../assets/...` files inside the project). Use shipped local fonts. Size `html, body`
+   to the film's authored dimensions (e.g. `1920×1080`). All content must be complete at frame zero. Do not add
+   motion, audio, inline scripts, or remote assets.
+4. Preview it before it freezes by running `video_project.py thumbnail` only after inspecting a test still,
+   or inspect with `node "$NF" still` on a temporary 1-frame entry.
+5. Run the thumbnail command below. It freezes the authored source and captures it with Nanoframes (`still --frame 0 --scale`), then
    exports a full-size JPG beside the candidate MP4. It rejects wrong aspect ratios and nearly uniform images.
 6. Inspect the JPG at full size and at about 320 pixels wide. Check the hook, copy, contrast, crop, and factual
    accuracy. Use the copy checker for every visible string. Technical checks do not prove creative quality.
@@ -90,16 +91,15 @@ Minimal static composition shape, not a finished design:
 <!doctype html>
 <html lang="en">
 <head><meta charset="UTF-8"><title>Thumbnail</title>
-<link rel="stylesheet" href="styles/brand.css">
+<link rel="stylesheet" href="../../styles/brand.css">
 <style>
-html, body { margin: 0; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
 #cover { width: 100%; height: 100%; background: var(--ground); color: var(--ink);
   display: grid; place-items: center; }
-h1 { font-family: var(--display); font-weight: var(--display-weight); font-size: 96px; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 96px; }
 </style></head>
 <body>
-<div id="cover" data-composition-id="cover" data-width="1920" data-height="1080"
-     data-duration="1" data-no-timeline><h1>The actual payoff</h1></div>
+<div id="cover"><h1>The actual payoff</h1></div>
 </body>
 </html>
 ```

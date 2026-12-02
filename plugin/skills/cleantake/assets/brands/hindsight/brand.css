@@ -5,8 +5,8 @@
  * for the two heat scales. Sizes are scaled for 1920x1080; the app's five text sizes
  * (12/13/14/16/22) become the video scale below.
  *
- * No @keyframes and no transitions live here on purpose: Hyperframes needs seekable
- * timelines, so motion is authored with GSAP. The product's timings are in the README
+ * No @keyframes and no transitions live here on purpose: Nanoframes needs seekable
+ * timelines, so motion is authored in external scene motion modules. The product's timings are in the README
  * if you want to match them.
  *
  * Use one signature per film, not all of them. A frame that is a sky AND a heatmap AND

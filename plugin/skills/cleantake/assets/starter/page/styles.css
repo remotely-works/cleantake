@@ -1,0 +1,70 @@
+@import '../styles/brand.css';
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--ground, #ffffff);
+  color: var(--ink, #14151f);
+  font-family: var(--font-text, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+.stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 96px 140px 120px;
+  text-align: center;
+}
+h1 {
+  font-family: var(--font-display, var(--font-text, 'Inter', sans-serif));
+  font-size: 92px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--ink, #14151f);
+}
+p.lead {
+  margin-top: 28px;
+  font-size: 38px;
+  line-height: 1.35;
+  color: var(--mute, #666666);
+  max-width: 1200px;
+}
+.video-progress {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: rgba(20, 21, 31, 0.08);
+  z-index: 50;
+}
+.progress-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--progress-color, var(--ink, #14151f));
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.nf-caption {
+  position: fixed;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  max-width: 1320px;
+  padding: 14px 28px;
+  border-radius: 999px;
+  background: rgba(20, 21, 31, 0.88);
+  color: #ffffff;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  z-index: 60;
+}

@@ -33,7 +33,7 @@ user asks for one, for example "exactly 30s" or a fixed slot length.
 | **Feature walkthrough** | 30–60 s | 16:9 · 1920×1080 | yes | yes | none |
 | **Social short** | 15–30 s | 9:16 · 1080×1920 | optional | burned-in, always | one, optional |
 
-Set Hyperframes' root data-width/data-height to 1920/1080 or 1080/1920. Delivery can supersample with
+Set `edit/shot-plan.json` `size` to `[1920, 1080]` (or `[1080, 1920]` for portrait) at `30 fps`. Delivery supersamples to 4K with `--resolution landscape-4k` (`--scale 2` → `3840×2160`).
 landscape-4k or portrait-4k. Author the canvas for the intended frame from the start; never crop a 16:9 film.
 
 ## Explainer — "here is how it works"

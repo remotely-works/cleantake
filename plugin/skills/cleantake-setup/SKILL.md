@@ -36,7 +36,7 @@ Do not install another agent or start a login flow without asking.
 
 ## 4. Verify and report
 
-- Run `node "$HF" --version` and `"$PY" -c 'import numpy, soundfile'` using the bootstrap's paths.
+- Run `node "$NF" --help`, `"$PY" -c 'import numpy, soundfile'`, and (when `FIGCRAFT` is printed) `"$FIGCRAFT" --version` using the bootstrap's paths.
 - Open <http://127.0.0.1:5292/projects> and run `node "$CORE/scripts/clean-video.mjs" capabilities`.
 - Report the installed skill, films folder, editor URL and stop command, Clippy status, and any restart
   still needed. A working page does not prove that Clippy is signed in.

@@ -8,7 +8,13 @@ are real output from a sealed project, with the content swapped for a plausible 
   .gitignore              written by init; see below
   project.json            brief, locks, casting policy, batches, selection
   README.md               the brief, music attribution, how to read history/
-  hyperframes.json        engine project name
+  film.mjs                Nanoframes entry exporting edit/shot-plan.json
+  edit/shot-plan.json     authoritative timeline: size, fps, scenes, audio
+  edit/speech.json        aligned word timestamps (from nanoframes speech)
+  edit/speech-cues.json   native captions and word-anchored cutaways
+  scenes/                 sandboxed HTML scenes and optional *-motion.js modules
+  page/                   shared styles.css and copied Nanoframes motion.js
+  storyboard/             screens.json, captures/*.png, storyboard.figcraft, storyboard.json
   index.html              the editable working composition
   candidates/{a,b,c,d}.html   one file per alternative; only the ones this mode needs
   compositions/
@@ -28,7 +34,8 @@ are real output from a sealed project, with the content swapped for a plausible 
   media/product/          captured screens and footage
   media/proof/            the evidence a claim rests on
   assets/fonts/           copied from the package. Ignored.
-  assets/vendor/gsap.min.js   copied from the package. Ignored.
+  assets/screens/         pulled @2x / SVG screens from storyboard.figcraft
+  assets/sfx/             copied lossless FLAC sound effects
   history/
     objects/<xx>/<sha256>   every source file, stored once, shared by all batches
     batches/<batch-id>/

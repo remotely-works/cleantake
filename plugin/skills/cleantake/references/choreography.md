@@ -15,7 +15,7 @@ the narration names things.
 2. **Never use uniform stagger.** Equal delays, distances, and durations move a group like a metronome. Vary
    them by importance.
 3. **Land each lead on its word.** The element the narration names arrives on that word or just before it,
-   never after. Get word times with `hyperframes transcribe` on the narration
+   never after. Get word times from `node "$NF" narrate ... --words` + `node "$NF" speech` on the narration
    (`$DOCS/media-use/audio/references/tts-to-captions.md`).
 4. **Nothing moves while it must be read.** Movement elsewhere in the frame competes with reading.
 5. **Every scene longer than about four seconds has a second beat.** It can be a camera move, a highlight,
@@ -87,6 +87,6 @@ Then list two to five elements you deliberately kept still, each with its reason
 
 ## 7 · Check it
 
-Step through each lead's beat with `snapshot --range <start>,<end> --frames 8`. A wave and a queue look the
+Step through each lead's beat with `node "$NF" sample film.mjs --frames ... --out ...`. A wave and a queue look the
 same in your head and different on the frames. Then watch the scene at full speed with the narration and ask
 whether each lead lands on its word.

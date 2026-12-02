@@ -24,7 +24,7 @@ Open <http://127.0.0.1:5292/projects>. Project source stays in its registered di
 - Create review links with version pinning, comment access, passphrases and expiration.
 - Export an MP4, then download or copy it to the clipboard.
 
-The editor has no authentication and listens on 127.0.0.1 only. Share-link controls apply to the review routes. The editor pins its own HyperFrames, matching the plugin, and reads the plugin only for the block catalog (`CLEANTAKE_SKILL`, default `plugin/skills/cleantake`); everything else it shares with CleanTake is listed in `plugin/CONTRACT.md`. Clippy runs on the installed Codex CLI by default; set `CLEAN_VIDEO_AGENT=claude` to use the installed Claude Code CLI instead. Each uses its own existing login.
+The editor has no authentication and listens on 127.0.0.1 only. Share-link controls apply to the review routes. The editor pins its own Nanoframes dependency, matching the plugin; everything it shares with CleanTake is listed in `plugin/CONTRACT.md`. Clippy runs on the installed Codex CLI by default; set `CLEAN_VIDEO_AGENT=claude` to use the installed Claude Code CLI instead. Each uses its own existing login.
 
 Every source and guidance change takes the project writer lock, validates, and records a checkpoint. Subtitle visibility and presets, exact text replacement, audio gain and fades, and clip moves and trims use one deterministic executor shared by the UI and Clippy's project tools. Each operation verifies its result and supports undo and redo. Retryable failures roll back before each of at most three attempts; after that Clippy receives the request and the attempt diagnostics. Stale or ambiguous targets, invalid input, cancellation and protected choices stop immediately.
 

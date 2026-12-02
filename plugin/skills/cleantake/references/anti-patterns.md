@@ -13,13 +13,13 @@ authoring, and again before presenting. Most of these pass native checks, which 
 | Keep captions at the composition root | Keep each scene's captions inside that scene. |
 | Carve the music bed against a hand-maintained list of speech clips | Give every speech clip one `data-audio-group="voiceover"` and carve against that group. |
 | Assume every candidate has the same scene hosts | Inspect the actual hosts before a scene-scoped edit. One candidate having an `opening` host does not mean all four do. |
-| Render with `--composition candidates/b.html` | Check and render **the same rebased index**. Preflight resolves `data-composition-src` from the project root, so the two entry paths disagree. |
+| Render an out-of-sync candidate directly | Check, board, preview, and render through `video_project.py` so `edit/shot-plan.json` is staged consistently. |
 | Insert a logo automatically before the title | Author brand assets into the concept. An auto-inserted logo reads as a bare introductory boundary. |
 | Apply a reference document's page decoration across every scene | Treat a brand pack as a reference. White, black, real product UI, and footage are all valid. |
-| Fade and slide up every element on one curve, in one layout per scene | Pick a shot per scene from its evidence and a treatment per element (`motion-vocabulary.md`, `motion.md`). In a review of 26 local films, fade-up was the main move in every one, and none used a catalog block. |
+| Fade and slide up every element on one curve, in one layout per scene | Pick a shot per scene from its evidence (`motion-vocabulary.md`, `motion.md`), use real mapped screens (`screens.md`), and drive camera push-ins (`cameraTransform`), curved pointer taps (`pointerArc` + `tapPulse`), or `/engine/effects.css` reveals. |
 | Fade a card in, then fade its contents in a second later | One entrance per container (`choreography.md`). The gap shows an empty card in every scene. |
 | Fade each scene up from opacity 0 at its cut | Start each scene composed and move something into it. Fade-ins from 0 left blank frames on four seam strips of one film, and `check` passed. |
-| Rely on `brand.css` to style catalog components | Set the component's own variables on its host (`packs.md`). An unset `--font-mono` rendered a terminal in a proportional font, and only the frames showed it. |
+| Put inline `<script>` or `<canvas>` inside a Nanoframes scene HTML | Scene HTML documents are sandboxed without scripting. Put motion in an external `scenes/*-motion.js` module and draw graphics with DOM/SVG or `<img data-footage>`. |
 
 ## Verification
 
@@ -40,11 +40,12 @@ authoring, and again before presenting. Most of these pass native checks, which 
 |---|---|
 | Declare credentials missing after checking only the shell | Check the project `.env` first. Load the one value into the child process; never print, copy, or execute the file. |
 | Start a detached browser job with the inherited temp dir | Set a stable `TMPDIR`, `TMP`, and `TEMP`. Puppeteer fails `mkdtemp` with `ENOENT` once the calling tool exits. |
-| Mount a catalog component in an unsized host | Give the host `position:absolute; left:0; top:0; width:1920px; height:1080px`. `agent-cursor` measured an unsized host and clicked the bottom edge of the frame. |
+| Hand-guess pixel `left`/`top`/`width`/`height` for highlight boxes or cursor clicks over a screen PNG | Measure real DOM `getBoundingClientRect()` ratios during capture (`storyboard/captures/<id>.anchors.json`), mount overlays **inside `.screen-frame`**, and position them with `applyAnchorBox` / `anchorPoint` from `page/motion.js` (`screens.md`). |
+| Push camera zoom so close that readable UI text clips off-screen | Always inspect `sample` frames after zooming (`cameraTransform`); keep key headings, badges, and buttons comfortably inside the frame. |
 | Put a component's slot `<template>` before the root element | Put it inside `<body>` after the root. `check` took the template for the root and failed with missing composition ID and size. |
 | Hand-edit a code block's `__TOKENS` | Run `scripts/code_block.mjs` with the verbatim excerpt. It keeps keys consistent across states and replaces the demo file name. |
-| Run `hyperframes add` with its defaults | Pass `--no-clipboard`. It copies a snippet to the clipboard by default and overwrites the delivered video the user may be about to paste. |
-| Guess the engine executable under `dist/` | Use `node_modules/.bin/hyperframes`, or read the package's `bin` field. |
+| Use wall-clock CSS animations or `@keyframes` | Derive all motion deterministically from `{ frame, local, time }` in the scene's motion module so scrubbing and rendering agree. |
+| Guess the engine path | Run `setup.sh` and use its printed `NF` CLI path (`node "$NF" ...`). |
 | Pass code to another runtime through a nested shell string | Use a subprocess argument array. Quoting breaks silently. |
 | Read a path you assumed exists | Use only discovered or documented paths. |
 | Select a winner from the alternatives | Present them all with no recommendation. Only a human response is a selection. |

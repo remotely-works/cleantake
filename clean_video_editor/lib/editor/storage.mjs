@@ -16,14 +16,14 @@ import os from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
-import { parseHTML } from "linkedom";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../..",
 );
 export const registry = process.env.CLEAN_VIDEO_REGISTRY || path.join(root, ".clean-video-editor");
+
 /** Return the films folder: CLEANTAKE_PROJECTS, else the one saved by `setup.sh --projects`, else ~/Cleantake-projects. */
 function projectsFolder() {
   if (process.env.CLEANTAKE_PROJECTS) return process.env.CLEANTAKE_PROJECTS;
@@ -36,20 +36,55 @@ function projectsFolder() {
 }
 export const projectsRoot = projectsFolder();
 const editorRoot = path.join(root, "clean_video_editor");
-const editorDependencies = JSON.parse(readFileSync(path.join(editorRoot, "package.json"), "utf8")).dependencies;
-/** Return the folder of the editor's pinned npm dependency, searching the editor and its parent workspaces. */
+
+/** Locate a workspace dependency (supporting NANOFRAMES_DIR override for local development). */
 export function pinnedDependency(name) {
+  if (name === "nanoframes" && process.env.NANOFRAMES_DIR) {
+    const override = path.resolve(process.env.NANOFRAMES_DIR);
+    if (existsSync(path.join(override, "cli.mjs"))) return override;
+  }
   for (let parent = editorRoot; ; parent = path.dirname(parent)) {
     const manifest = path.join(parent, "node_modules", name, "package.json");
-    if (existsSync(manifest) && JSON.parse(readFileSync(manifest, "utf8")).version === editorDependencies[name]) return path.dirname(manifest);
-    if (path.dirname(parent) === parent) throw new Error(`Missing ${name} ${editorDependencies[name]}; run npm install`);
+    if (existsSync(manifest)) return path.dirname(manifest);
+    if (path.dirname(parent) === parent) throw new Error(`Missing ${name}; run npm install`);
   }
 }
-export const engineVersion = editorDependencies.hyperframes;
-export const engine = path.join(pinnedDependency("hyperframes"), "bin/hyperframes.mjs");
+
+export const engineName = "nanoframes";
+export const engineRoot = pinnedDependency("nanoframes");
+export const engineVersion = JSON.parse(readFileSync(path.join(engineRoot, "package.json"), "utf8")).version;
+export const engine = path.join(engineRoot, "cli.mjs");
+export const engineSrcDir = path.join(engineRoot, "src");
+export const engineKitsDir = path.join(engineRoot, "kits");
 export const skill = process.env.CLEANTAKE_SKILL || path.join(root, "plugin/skills/cleantake");
+
+let engineModulesPromise = null;
+/** Dynamically import Nanoframes core helpers from the resolved engine package. */
+export function loadEngineModules() {
+  if (!engineModulesPromise) {
+    engineModulesPromise = Promise.all([
+      import(pathToFileURL(path.join(engineSrcDir, "timeline.js")).href),
+      import(pathToFileURL(path.join(engineSrcDir, "film-plan.mjs")).href),
+      import(pathToFileURL(path.join(engineSrcDir, "speech-cues.js")).href),
+      import(pathToFileURL(path.join(engineSrcDir, "render-record.mjs")).href),
+      import(pathToFileURL(path.join(engineRoot, "workflow/check.mjs")).href),
+    ]).then(([timeline, filmPlan, speechCues, renderRecord, check]) => ({
+      compile: timeline.compile,
+      at: timeline.at,
+      loadFilmPlan: filmPlan.loadFilmPlan,
+      groupCaptionLines: speechCues.groupCaptionLines,
+      placeWords: speechCues.placeWords,
+      resolveCutaway: speechCues.resolveCutaway,
+      fileHash: renderRecord.fileHash,
+      checkFilm: check.checkFilm,
+    }));
+  }
+  return engineModulesPromise;
+}
+
 export const uid = () => randomUUID().replaceAll("-", "").slice(0, 16);
 export const now = () => new Date().toISOString();
+
 export async function json(file, fallback = null) {
   try {
     return JSON.parse(await readFile(file, "utf8"));
@@ -58,6 +93,7 @@ export async function json(file, fallback = null) {
     throw e;
   }
 }
+
 export async function atomic(file, value) {
   await mkdir(path.dirname(file), { recursive: true });
   const temporary = file + "." + uid() + ".tmp";
@@ -67,6 +103,7 @@ export async function atomic(file, value) {
   );
   await rename(temporary, file);
 }
+
 export function inside(base, target) {
   const relative = path.relative(base, target);
   return (
@@ -76,6 +113,7 @@ export function inside(base, target) {
       !path.isAbsolute(relative))
   );
 }
+
 export async function safeFile(directory, relative) {
   if (
     String(relative)
@@ -91,12 +129,15 @@ export async function safeFile(directory, relative) {
     throw new Error("File is outside the project");
   return resolved;
 }
+
 export function meta(project, name = "") {
   return path.join(project.directory, ".clean-video", name);
 }
+
 export async function listProjects() {
   return await json(path.join(registry, "projects.json"), []);
 }
+
 export function projectFolder(project) {
   if (project.folder) return project.folder;
   const directory = path.dirname(project.directory);
@@ -105,23 +146,25 @@ export function projectFolder(project) {
     name: path.relative(projectsRoot, directory) === "" ? "Assets" : path.basename(directory),
   };
 }
+
 export async function getProject(id) {
   const project = (await listProjects()).find((p) => p.id === id);
   if (!project || project.deletedAt) throw Object.assign(new Error("Project not found"), { status: 404 });
-  if (project.engineVersion !== engineVersion)
+  if (project.engineVersion !== engineVersion || (project.engine && project.engine !== engineName))
     throw new Error(
-      `Project requires HyperFrames ${project.engineVersion}; this workspace provides ${engineVersion}.`,
+      `Project requires ${project.engine || "hyperframes"} ${project.engineVersion}; this workspace provides ${engineName} ${engineVersion}.`,
     );
   return project;
 }
+
 export async function registerProject(directory, name) {
   await mkdir(directory, { recursive: true });
   directory = await realpath(directory);
   await mkdir(projectsRoot, { recursive: true });
   if (!inside(await realpath(projectsRoot), directory))
     throw new Error(`Project must be inside the projects folder ${projectsRoot}`);
-  if (!existsSync(path.join(directory, "index.html")))
-    throw new Error("Project needs index.html");
+  if (!existsSync(path.join(directory, "film.mjs")) || !existsSync(path.join(directory, "edit/shot-plan.json")))
+    throw new Error("Project needs film.mjs and edit/shot-plan.json");
   return updateRegistry(async (all) => {
     const existing = all.find((p) => p.directory === directory);
     if (existing) {
@@ -134,12 +177,21 @@ export async function registerProject(directory, name) {
       }
       return { projects: all, result: existing };
     }
-    const project = { id: uid(), name: name || path.basename(directory), directory, engineVersion, catalogRevision: (await catalog()).revision, createdAt: now() };
+    const project = {
+      id: uid(),
+      name: name || path.basename(directory),
+      directory,
+      engine: engineName,
+      engineVersion,
+      catalogRevision: (await catalog()).revision,
+      createdAt: now(),
+    };
     await atomic(meta(project, "project.json"), project);
     await checkpoint(project, "Initial version");
     return { projects: [project, ...all], result: project };
   });
 }
+
 async function updateRegistry(update) {
   await mkdir(registry, { recursive: true });
   const lock = path.join(registry, "registry.lock");
@@ -154,6 +206,7 @@ async function updateRegistry(update) {
     return result;
   } finally { await rm(lock, { recursive: true, force: true }); }
 }
+
 export async function updateProject(id, patch) {
   return updateRegistry(async (projects) => {
     const current = projects.find((item) => item.id === id);
@@ -189,6 +242,7 @@ export async function sourceFiles(directory) {
   await walk(directory);
   return result.sort();
 }
+
 const digests = new Map();
 export async function signature(project) {
   const hash = createHash("sha256");
@@ -220,10 +274,12 @@ export async function allMessages(project) {
     throw e;
   }
 }
+
 export async function messages(project) {
   const hidden = new Set((await json(meta(project, "chat-history.json"), { hiddenIds: [] })).hiddenIds);
   return (await allMessages(project)).filter((entry) => !hidden.has(entry.id));
 }
+
 export async function message(project, body) {
   if (body.role === "user") {
     const history = await json(meta(project, "chat-history.json"));
@@ -239,9 +295,11 @@ export async function message(project, body) {
   await publishState(project, true);
   return entry;
 }
+
 export async function runState(project) {
   return await json(meta(project, "run.json"));
 }
+
 export function alive(pid) {
   try {
     process.kill(pid, 0);
@@ -250,9 +308,11 @@ export function alive(pid) {
     return false;
   }
 }
+
 export async function busy(project) {
   return existsSync(meta(project, "writer.lock"));
 }
+
 export async function requireIdle(project) {
   if (await busy(project)) {
     const e = new Error(
@@ -262,6 +322,7 @@ export async function requireIdle(project) {
     throw e;
   }
 }
+
 export async function acquire(project, run) {
   await mkdir(meta(project), { recursive: true });
   try {
@@ -275,31 +336,43 @@ export async function acquire(project, run) {
   }
   await atomic(meta(project, "run.json"), run);
 }
+
 export async function release(project, run) {
   await atomic(meta(project, "run.json"), run);
   await rm(meta(project, "writer.lock"), { recursive: true, force: true });
   const { refresh } = await import("./preview.mjs");
   await refresh(project);
 }
-async function versionDimensions(directory) {
-  const { document } = parseHTML(await readFile(path.join(directory, "index.html"), "utf8"));
-  const root = document.querySelector("[data-composition-id]");
-  return {
-    duration: Number(root?.getAttribute("data-duration")) || 0,
-    width: Number(root?.getAttribute("data-width")) || 1920,
-    height: Number(root?.getAttribute("data-height")) || 1080,
-  };
+
+export async function versionDimensions(directory) {
+  try {
+    const { compile } = await loadEngineModules();
+    const raw = JSON.parse(await readFile(path.join(directory, "edit/shot-plan.json"), "utf8"));
+    const plan = compile(raw);
+    const fps = plan.rate[0] / plan.rate[1];
+    return {
+      duration: Number((plan.length / fps).toFixed(6)),
+      width: plan.size[0],
+      height: plan.size[1],
+    };
+  } catch {
+    return { duration: 0, width: 1920, height: 1080 };
+  }
 }
+
 export async function checkpoints(project, { provisional = false } = {}) {
   const directory = meta(project, "checkpoints");
   if (!existsSync(directory)) return [];
   const result = [];
   for (const name of await readdir(directory)) {
     const entry = await json(path.join(directory, name, "checkpoint.json"));
-    if (entry && (provisional || !entry.provisional)) result.push(entry.duration !== undefined ? entry : { ...entry, ...await versionDimensions(path.join(directory, name, "source")) });
+    if (entry && (provisional || !entry.provisional)) {
+      result.push(entry.duration !== undefined ? entry : { ...entry, ...await versionDimensions(path.join(directory, name, "source")) });
+    }
   }
   return result.sort((a, b) => b.at.localeCompare(a.at));
 }
+
 export async function recordExport(project, file, checkpointId) {
   const output = meta(project, "exports/" + checkpointId + ".mp4");
   await mkdir(path.dirname(output), { recursive: true });
@@ -312,8 +385,9 @@ export async function recordExport(project, file, checkpointId) {
   await publishState(project, true);
   return render;
 }
+
 /** Attach a completed MP4 inside the project to its current version, under the writer lock. */
-export async function attachRender(project, file, expectedEntry) {
+export async function attachRender(project, file, expectedPlan) {
   const resolved = await safeFile(project.directory, path.relative(project.directory, path.resolve(project.directory, file)));
   if (path.extname(resolved).toLowerCase() !== ".mp4") throw new Error("The completed render must be an MP4");
   const run = { id: uid(), kind: "attach-render", status: "working", at: now(), pid: process.pid };
@@ -321,7 +395,7 @@ export async function attachRender(project, file, expectedEntry) {
   let status = "failed";
   try {
     const current = await json(meta(project, "current.json"));
-    if (expectedEntry !== undefined && await readFile(path.join(project.directory, "index.html"), "utf8") !== expectedEntry)
+    if (expectedPlan !== undefined && await readFile(path.join(project.directory, "edit/shot-plan.json"), "utf8") !== expectedPlan)
       throw new Error("The selected candidate differs from the editor timeline");
     const { stdout } = await promisify(execFile)("ffprobe", [
       "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -341,6 +415,7 @@ export async function attachRender(project, file, expectedEntry) {
     return render;
   } finally { await release(project, { ...run, status, endedAt: now() }); }
 }
+
 export async function checkpoint(project, label, runId = null, { provisional = false } = {}) {
   const id = uid(),
     directory = meta(project, "checkpoints/" + id);
@@ -357,6 +432,7 @@ export async function checkpoint(project, label, runId = null, { provisional = f
     runId,
     at: now(),
     signature: await signature(project),
+    engine: engineName,
     engineVersion,
     catalogRevision: project.catalogRevision,
     ...await versionDimensions(project.directory),
@@ -366,6 +442,7 @@ export async function checkpoint(project, label, runId = null, { provisional = f
   if (!provisional) await atomic(meta(project, "current.json"), entry);
   return entry;
 }
+
 export async function restoreSource(project, id) {
   if (!/^[a-f0-9]{16}$/.test(id)) throw new Error("Invalid checkpoint");
   const directory = meta(project, "checkpoints/" + id + "/source");
@@ -381,15 +458,17 @@ export async function restoreSource(project, id) {
     else await atomic(meta(project, name), value);
   }
 }
+
 export async function catalog() {
-  const value = await json(path.join(skill, "references/catalog.json"));
+  const categories = {
+    treatments: ["nf-wipe", "nf-iris", "nf-push", "nf-focus"],
+    motion: ["connectPoses", "handoff2D", "spring", "cameraTransform", "pointerArc", "tapPulse", "maskReveal"],
+    kits: ["ios-ui-kit", "macos-ui-kit", "storyboard-push-pull"],
+  };
   return {
+    engine: engineName,
     engineVersion,
-    categories: Object.fromEntries(
-      Object.entries(value.categories).map(([key, value]) => [key, value.keep]),
-    ),
-    revision: createHash("sha256")
-      .update(JSON.stringify(value.categories))
-      .digest("hex"),
+    categories,
+    revision: createHash("sha256").update(JSON.stringify(categories)).digest("hex"),
   };
 }

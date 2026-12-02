@@ -9,10 +9,10 @@ import { undoChatTurn, redoChatTurn } from "../lib/editor/chat-history.mjs";
 import { atomic, registry, listProjects, busy } from "../lib/editor/storage.mjs";
 const project = await createProject("Shared change path");
 try {
-  const source = path.join(project.directory, "index.html");
+  const planFile = path.join(project.directory, "edit/shot-plan.json");
   await applyChange(project, { text: "Add captions" }, async () => {
-    const html = await readFile(source, "utf8");
-    await atomic(source, html.replace('</main>', '<section id="captions" data-composition-id="captions" data-track-kind="captions" data-start="0" data-duration="16"><p class="clip" data-start="0" data-duration="16" data-track-index="3">Spoken words</p></section></main>'));
+    await atomic(path.join(project.directory, "edit/speech.json"), JSON.stringify({ tracks: [] }, null, 2) + "\n");
+    await atomic(path.join(project.directory, "edit/speech-cues.json"), JSON.stringify({ captions: true, cutaways: [] }, null, 2) + "\n");
   });
   await applyCommand(project, { type: "subtitles.visibility", enabled: false });
   let current = await state(project);
@@ -31,9 +31,9 @@ try {
   assert.equal((await projectBrief(project)).text, "");
   await redoChatTurn(project);
   assert.equal((await projectBrief(project)).text, "Keep it clear");
-  const before = await readFile(source, "utf8");
-  await assert.rejects(applyChange(project, { text: "Invalid edit" }, async () => { await atomic(source, "broken"); }), /composition|contract|root/i);
-  assert.equal(await readFile(source, "utf8"), before);
+  const before = await readFile(planFile, "utf8");
+  await assert.rejects(applyChange(project, { text: "Invalid edit" }, async () => { await atomic(planFile, "{ broken"); }), /JSON|plan|Unexpected/i);
+  assert.equal(await readFile(planFile, "utf8"), before);
   assert.equal(await busy(project), false);
   console.log("PASS shared transaction: deterministic captions, chat undo/redo, metadata rollback and invalid-source recovery");
 } finally {

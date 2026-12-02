@@ -126,13 +126,14 @@ try {
   if (run.kind === "export") {
     base = await json(meta(project, "current.json"));
     const output = meta(project, "export.mp4");
-    await command(engine, [
+    await command(process.execPath, [
+      engine,
       "render",
-      project.directory,
-      "--output",
+      "film.mjs",
+      "--scale",
+      "1",
+      "--out",
       output,
-      "--fps",
-      "30",
     ], undefined, "Render video");
     await recordExport(project, output, base.id);
     await message(project, {
@@ -197,17 +198,15 @@ try {
       }
       if (run.mode !== "ask") await ensureCheckpoint();
       const prompt =
-        (run.mode === "ask" ? "You are Clippy, the video editing agent in clean_video. You are answering a question about this HyperFrames video. Read project source as needed. Never modify project files, render output, metadata, or source. Answer the question directly; if the user asks for an edit, explain what would change and ask them to switch to Edit. Use read-only commands only." : guide) + "\n\n" + briefInstructions(protectedBrief) +
+        (run.mode === "ask" ? "You are Clippy, the video editing agent in clean_video. You are answering a question about this Nanoframes video. Read project source as needed. Never modify project files, render output, metadata, or source. Answer the question directly; if the user asks for an edit, explain what would change and ask them to switch to Edit. Use read-only commands only." : guide) + "\n\n" + briefInstructions(protectedBrief) +
         (run.workflow ? `\nSaved workflow /${run.workflow.name}:\n${run.workflow.instructions}\nThe current Ask/Edit mode and protected choices take precedence over the workflow.\n` : "") +
-        (commandType === "trim" ? "\n/trim command: remove only the section described by the user from the referenced scene(s). Interpret typed timestamps as relative to the referenced scene unless the user specifies global time; a selected timeline range is global. If the target or the section to cut is unclear, ask one focused question before editing. Ripple subsequent scene times, keep remaining media in-points and audio/captions synchronized, and reduce the composition duration by the removed time. Do not replace trimming with a split, hiding content, or masking. Preserve unrelated content.\n" : "") +
-        (commandType === "subtitles" ? "\n/subtitles command: change only spoken caption tracks marked data-track-kind=\"captions\", including imported compositions. For hide/off add data-hidden to caption hosts; for show/on remove it. Preserve words, timing, narration and non-caption content. Style requests must preserve existing emphasis and animation timing where compatible. Never treat decorative subtitles or headings as speech captions.\n" : "") +
-        "\n\nHyperFrames executable: " +
+        (commandType === "trim" ? "\n/trim command: remove only the section described by the user from the referenced scene(s) in edit/shot-plan.json (integer frames at fps). Ripple subsequent scene times, keep remaining media trims and audio/captions synchronized, and reduce total length by the removed frames. Preserve unrelated content.\n" : "") +
+        (commandType === "subtitles" ? "\n/subtitles command: update edit/speech-cues.json (captions boolean/mode and style) and .nf-caption in page/styles.css. Preserve words, timing, narration and non-caption content.\n" : "") +
+        "\n\nNanoframes CLI: node " +
         engine +
         "\nProject directory: " +
         project.directory +
-        "\nCurated catalog: " +
-        skill +
-        "/references/catalog.json\nCurrent elements and scenes: " +
+        "\nCurrent elements and scenes: " +
         JSON.stringify(context) +
         "\nLayer names (track index:type → user-facing name): " + JSON.stringify((await layerNames(project)).items) +
         "\nSelected context: " +
@@ -267,7 +266,7 @@ try {
     if (!cancelled && validEdit) {
       const result = await refresh(project);
       if (result.error) throw new Error(result.error);
-      await command(engine, ["check", project.directory, "--json"], undefined, "Verify video");
+      await command(process.execPath, [engine, "check", "film.mjs", "--json"], undefined, "Verify video");
       shouldCommit = true;
     }
   }

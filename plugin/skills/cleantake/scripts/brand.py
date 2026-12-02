@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare local brand assets for Hyperframes without changing authored HTML."""
+"""Prepare local brand assets for Nanoframes without changing authored HTML."""
 import argparse
 import json
 from pathlib import Path

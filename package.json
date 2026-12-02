@@ -23,14 +23,10 @@
     "build:website": "npm --workspace @cleantake/website run build",
     "deploy:website": "npm --workspace @cleantake/website run deploy"
   },
-  "overrides": {
-    "hyperframes": "0.9.23",
-    "@hyperframes/core": "0.9.23"
-  },
   "dependencies": {
-    "hyperframes": "0.9.23"
+    "nanoframes": "github:jcllobet/nanoframes#6b9f220395e8eb9a2efb72907b449ecfdd7cc025"
   },
   "devDependencies": {
-    "playwright-core": "^1.64.1"
+    "playwright-core": "1.65.1"
   }
 }

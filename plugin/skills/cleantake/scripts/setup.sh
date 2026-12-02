@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Install the pinned Hyperframes engine and an isolated Python environment.
+# Install the pinned Nanoframes engine and an isolated Python environment.
 #   setup.sh                    install, then print where films go
 #   setup.sh --projects <dir>   also save <dir> as the films folder for every later run
-# Last lines: HF=<hyperframes executable> PY=<python> DOCS=<the engine's own docs> PROJECTS=<the films folder>
+# Last lines: NF=<nanoframes cli> FIGCRAFT=<figcraft-cli or empty> PY=<python> DOCS=<engine docs> KITS=<engine kits> PROJECTS=<films folder>
 # PROJECTS_SOURCE=<env|saved|default>. With `default`, the user has not chosen a folder yet.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -15,18 +15,22 @@ elif [[ $# -ne 0 ]]; then echo "usage: setup.sh [--projects <dir>]" >&2; exit 2;
 for tool in node npm ffmpeg ffprobe; do
   command -v "$tool" >/dev/null || { echo "setup.sh: missing $tool; install it and rerun setup" >&2; exit 1; }
 done
-node -e 'if (+process.versions.node.split(".")[0] < 22) { console.error("setup.sh: Hyperframes needs Node 22 or newer"); process.exit(1); }'
-# npm ci restores the exact dependency tree, not today's registry versions.
-if ! node - "$ROOT" <<'JS'
-const fs = require('fs'); const root = process.argv[2];
+node -e 'if (+process.versions.node.split(".")[0] < 22) { console.error("setup.sh: Nanoframes needs Node 22 or newer"); process.exit(1); }'
+
+if [[ -n "${NANOFRAMES_DIR:-}" && -f "${NANOFRAMES_DIR}/cli.mjs" ]]; then
+  ENGINE="$(cd "$NANOFRAMES_DIR" && pwd -P)"
+else
+  if ! node - "$ROOT" <<'JS'
+const fs = require('fs');
+const path = require('path');
+const root = process.argv[2];
 try {
-  const wanted = JSON.parse(fs.readFileSync(root + '/package.json')).dependencies;
-  const path = require('path');
-  for (const [name, version] of Object.entries(wanted)) {
+  const wanted = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).dependencies;
+  for (const name of Object.keys(wanted)) {
     let folder = root, found = false;
     while (true) {
       const file = path.join(folder, 'node_modules', name, 'package.json');
-      if (fs.existsSync(file) && JSON.parse(fs.readFileSync(file)).version === version) { found = true; break; }
+      if (fs.existsSync(file)) { found = true; break; }
       const parent = path.dirname(folder);
       if (parent === folder) break;
       folder = parent;
@@ -35,9 +39,33 @@ try {
   }
 } catch { process.exit(1); }
 JS
-then
-  (cd "$ROOT" && npm ci --ignore-scripts --no-audit --no-fund) >&2
+  then
+    if [[ -f "$ROOT/package-lock.json" ]]; then
+      (cd "$ROOT" && npm ci --ignore-scripts --no-audit --no-fund) >&2
+    else
+      (cd "$ROOT" && npm install --ignore-scripts --no-audit --no-fund) >&2
+    fi
+  fi
+  ENGINE="$(node -e 'console.log(require("path").dirname(require.resolve("nanoframes/package.json",{paths:[process.argv[1]]})))' "$ROOT")"
 fi
+
+FIGCRAFT=""
+resolve_figcraft() {
+  local cached="${NANOFRAMES_FIGCRAFT_HOME:-$HOME/.cache/nanoframes/figcraft}/0.19.0/figcraft-cli"
+  if [[ -n "${FIGCRAFT_CLI:-}" && -x "${FIGCRAFT_CLI}" ]]; then
+    FIGCRAFT="$FIGCRAFT_CLI"
+  elif [[ -x "$cached" ]]; then
+    FIGCRAFT="$cached"
+  elif command -v figcraft-cli >/dev/null 2>&1; then
+    FIGCRAFT="$(command -v figcraft-cli)"
+  fi
+}
+resolve_figcraft
+if [[ -z "$FIGCRAFT" && "${CLEANTAKE_SKIP_FIGCRAFT:-0}" != "1" && "$(uname -s)" == "Darwin" && -f "$ENGINE/scripts/setup-figcraft.sh" ]]; then
+  bash "$ENGINE/scripts/setup-figcraft.sh" >&2 || echo "setup.sh: warning: figcraft-cli setup failed; infinite-canvas storyboards still work without it" >&2
+  resolve_figcraft
+fi
+
 recent() { "$1" -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; }
 PYTHON=""
 for candidate in python3.14 python3.13 python3.12 python3; do
@@ -50,7 +78,7 @@ PY="$VENV/bin/python"
 [[ -x "$PY" ]] || "$PYTHON" -m venv "$VENV"
 "$PY" -c 'import numpy, soundfile' 2>/dev/null ||
   "$PY" -m pip install -q --disable-pip-version-check numpy==2.5.4 soundfile==0.14.0 >&2
-ENGINE="$(node -e 'console.log(require("path").dirname(require.resolve("hyperframes/package.json",{paths:[process.argv[1]]})))' "$ROOT")"
+
 if [[ -n "$CHOSEN" ]]; then
   CHOSEN="${CHOSEN/#\~/$HOME}"
   [[ "$CHOSEN" == /* ]] || { echo "setup.sh: --projects needs an absolute path, such as ~/Cleantake-projects" >&2; exit 2; }
@@ -70,4 +98,5 @@ if [[ -n "${CLEANTAKE_PROJECTS:-}" ]]; then PROJECTS="$CLEANTAKE_PROJECTS"; SOUR
 elif [[ -n "$SAVED" ]]; then PROJECTS="$SAVED"; SOURCE=saved
 else PROJECTS="$HOME/Cleantake-projects"; SOURCE=default; fi
 mkdir -p "$PROJECTS"
-printf 'HF=%s\nPY=%s\nDOCS=%s\nPROJECTS=%s\nPROJECTS_SOURCE=%s\n' "$ENGINE/bin/hyperframes.mjs" "$PY" "$ENGINE/dist/skills" "$PROJECTS" "$SOURCE"
+printf 'NF=%s\nFIGCRAFT=%s\nPY=%s\nDOCS=%s\nKITS=%s\nPROJECTS=%s\nPROJECTS_SOURCE=%s\n' \
+  "$ENGINE/cli.mjs" "$FIGCRAFT" "$PY" "$ENGINE/docs" "$ENGINE/kits" "$PROJECTS" "$SOURCE"

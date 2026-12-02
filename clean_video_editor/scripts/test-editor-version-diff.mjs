@@ -6,51 +6,46 @@ import { versionDiff } from "../lib/editor/version-diff.mjs";
 import { acquire, release, checkpoint, atomic, listProjects, registry, uid } from "../lib/editor/storage.mjs";
 
 const project = await createProject("Source review");
-const source = path.join(project.directory, "index.html");
+const sceneFile = path.join(project.directory, "scenes/opening.html");
+const planFile = path.join(project.directory, "edit/shot-plan.json");
 const run = { id: uid(), status: "working", pid: process.pid };
 await acquire(project, run);
 try {
-  let html = await readFile(source, "utf8");
-  html = html.replace("</head>", '<link rel="stylesheet" href="styles.css"></head>').replace("</body>", '<script>window.reviewSetting=1;</script></body>');
-  await writeFile(source, html);
-  await writeFile(path.join(project.directory, "styles.css"), "#main-title{font-size:120px} .missing{color:red}");
+  const html = await readFile(sceneFile, "utf8");
+  const planText = await readFile(planFile, "utf8");
   await checkpoint(project, "Baseline");
   const identical = await checkpoint(project, "Same source");
   assert.deepEqual((await versionDiff(project, identical.id)).changes, []);
-  const updated = html.replace(">Source review<", ">A focused revision<")
-    .replace('data-duration="16"', 'data-duration="14"')
-    .replace('data-duration="8"', 'data-duration="6"')
-    .replace('data-start="8"', 'data-start="6"')
-    .replace('data-name="Main title" data-start="0" data-duration="8" data-track-index="1"', 'data-name="Main title" data-start="0" data-duration="6" data-track-index="2" style="color:purple"')
-    .replace(/<p id="subtitle"[\s\S]*?<\/p>/, '<h2 id="new-title" data-name="New label" data-start="0" data-duration="6" data-track-index="3">New label</h2>')
-    .replace('duration:.7', 'duration:.9').replace('reviewSetting=1', 'reviewSetting=2');
-  await writeFile(source, updated);
-  await writeFile(path.join(project.directory, "styles.css"), "#main-title{font-size:110px} .missing{color:blue}");
+
+  const updatedHtml = html
+    .replace(">Source review<", ">A focused revision<")
+    .replace(/<p id="subtitle"[\s\S]*?<\/p>/, '<h2 id="new-title" data-name="New label">New label</h2>');
+  const updatedPlan = JSON.parse(planText);
+  updatedPlan.scenes[0].duration = 180;
+  await writeFile(sceneFile, updatedHtml);
+  await writeFile(planFile, JSON.stringify(updatedPlan, null, 2) + "\n");
+  await writeFile(path.join(project.directory, "page/styles.css"), (await readFile(path.join(project.directory, "page/styles.css"), "utf8")) + "\nh1{font-size:110px}\n");
+
   const version = await checkpoint(project, "A misleading label is not a change summary");
   const diff = await versionDiff(project, version.id);
-  const title = diff.changes.find((change) => change.id === "layer:opening:main-title");
+  const title = diff.changes.find((change) => change.id === "layer:opening:opening/main-title");
   assert.equal(title.status, "modified");
-  assert.notEqual(title.before.id, title.after.id);
   assert(title.properties.some((item) => item.property === "text" && item.after === "A focused revision"));
-  assert(title.properties.some((item) => item.label === "Font size" && item.after === "110px"));
-  assert(title.properties.some((item) => item.property === "data-track-index" && item.after === "2"));
-  assert(title.properties.some((item) => item.label === "Animation duration" && item.after === "0.9"));
-  assert(title.properties.some((item) => item.source.file === "styles.css"));
-  assert(diff.changes.some((item) => item.id === "layer:opening:subtitle" && item.status === "removed"));
-  assert(diff.changes.some((item) => item.id === "layer:opening:new-title" && item.status === "added"));
-  assert(diff.changes.some((item) => item.id === "scene:closing" && item.properties.some((property) => property.property === "data-start")));
-  assert(diff.changes.some((item) => item.id === "file:index.html"));
-  assert(diff.changes.some((item) => item.id === "file:styles.css"));
-  assert.equal(title.before.source.file, "index.html");
+  assert(diff.changes.some((item) => item.id === "layer:opening:opening/subtitle" && item.status === "removed"));
+  assert(diff.changes.some((item) => item.id === "layer:opening:opening/new-title" && item.status === "added"));
+  assert(diff.changes.some((item) => item.id === "scene:closing" && item.properties.some((property) => property.property === "start")));
+  assert(diff.changes.some((item) => item.id === "file:page/styles.css"));
+  assert.equal(title.before.source.file, "scenes/opening.html");
   assert(diff.files.every((file) => file.patch?.includes("@@")));
   assert(!JSON.stringify(diff).includes("misleading"));
-  assert.equal(await readFile(source, "utf8"), updated);
+  assert.equal(await readFile(sceneFile, "utf8"), updatedHtml);
   assert.deepEqual(await versionDiff(project, version.id), diff);
+
   const response = await api(new Request(`http://localhost/api/editor/projects/${project.id}/checkpoints/${version.id}/changes`));
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), diff);
   await assert.rejects(versionDiff(project, "../outside"), /Invalid version/);
-  console.log("PASS immutable source diffs, stable source identities, CSS attribution, HyperFrames animation attribution, added/removed layers, ripple timing, unknown-source fallback, raw patches and cached API");
+  console.log("PASS immutable Nanoframes source diffs, added/removed layers, ripple timing, raw patches and cached API");
 } finally {
   await release(project, { ...run, status: "completed" });
   await rm(project.directory, { recursive: true, force: true });

@@ -86,13 +86,13 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const latest = state.batches.at(-1);
   if (latest) {
     const previous = JSON.parse(await readFile(join(project, "history/batches", latest, "batch.json"), "utf8"));
-    const sources = Object.entries(previous.source_files).filter(([path]) => /^(candidates|compositions|audio|styles|assets)\//.test(path));
+    const sources = Object.entries(previous.source_files).filter(([path]) => /^(film\.mjs|edit|scenes|page|audio|styles|assets)\//.test(path));
     const unchanged = await Promise.all(sources.map(async ([path, hash]) => await exists(join(project, path)) && await digest(join(project, path)) === hash));
     if (unchanged.every(Boolean)) batch = latest;
   }
   if (!batch) batch = (await projectCommand(["seal", project, "--request", `Automatically produce the single ${profile.duration}-second draft of ${repository} PR #${number}, at ${context.headSha}; ${profile.theme}, ${profile.narrator} narration, no music.`, "--concepts", join(project, "metadata/concepts.json")])).stdout.trim();
   await progress("Checking and rendering the frozen Cleantake composition");
-  await projectCommand(["render", project, "--batch", batch, "--quality", "draft", "--fps", "30"], { timeout: 1200000 });
+  await projectCommand(["render", project, "--batch", batch, "--quality", "looks", "--fps", "30"], { timeout: 1200000 });
   const cover = join(project, "thumbnails/a");
   await run(python, [join(skill, "scripts/brand.py"), "--brand", "remotely", "--theme", profile.theme, "--out", cover]);
   await mkdir(join(cover, "metadata"), { recursive: true });

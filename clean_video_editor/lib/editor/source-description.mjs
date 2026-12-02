@@ -1,161 +1,163 @@
-import { parseHTML } from "linkedom";
-import { readClipTiming } from "@hyperframes/parsers/composition-contract";
-import { readMediaOffsetSeconds, readPlaybackRate } from "@hyperframes/parsers/media-duration";
-import { stampHfIdsInPlace, walkCompositionDescendants } from "@hyperframes/parsers/hf-ids";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { captionQuotes } from "./transcripts.mjs";
+import { parseHTML } from "linkedom";
 import { getLayerType } from "./layer-types.mjs";
-import { sourceFiles } from "./storage.mjs";
+import { json, loadEngineModules, safeFile } from "./storage.mjs";
 
-function number(node, key, fallback = 0) {
-  const raw = node?.getAttribute(key);
-  const value = raw === null || raw === undefined ? NaN : Number(raw);
-  return Number.isFinite(value) ? value : fallback;
+const identity = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
+const roundSec = (frames, fps) => Number((frames / fps).toFixed(6));
+
+function lineOf(text, needle) {
+  if (!needle) return 1;
+  const idx = text.indexOf(needle);
+  return idx < 0 ? 1 : text.slice(0, idx).split("\n").length;
 }
-function clipTime(node, seen = new Set()) {
-  if (seen.has(node)) throw new Error("Circular timing reference");
-  const timing = readClipTiming(node, { resolveReferenceEnd: (id) => {
-    const reference = node.ownerDocument.getElementById(id);
-    if (!reference) return null;
-    const next = clipTime(reference, new Set([...seen, node]));
-    return next.start + next.duration;
-  } });
-  if (timing.start === null) throw new Error("Unresolved clip timing");
-  return { start: timing.start, duration: timing.duration ?? number(node.closest("[data-composition-id]"), "data-duration", 0), track: timing.trackIndex };
-}
-function absoluteTime(node, root) {
-  let value = 0;
-  for (let el = node; el && el !== root; el = el.parentElement)
-    value += clipTime(el).start;
-  return value;
-}
-export function describeSource(html) {
-  const { document } = parseHTML(html);
-  const root = document.querySelector("[data-composition-id]");
-  if (!root) throw new Error("No composition found");
-  const duration = number(root, "data-duration", 30);
-  const width = number(root, "data-width", 1920);
-  const height = number(root, "data-height", 1080);
-  const compositions = [
-    ...document.querySelectorAll("[data-composition-id]"),
-  ].filter((el) => el !== root);
-  const scenes = compositions
-    .filter(
-      (el) => el.getAttribute("data-track-kind") !== "captions" && (
-        !el.parentElement?.closest("[data-composition-id]") ||
-        el.parentElement.closest("[data-composition-id]") === root),
-    )
-    .map((el, i) => ({
-      id: el.getAttribute("data-composition-id"),
-      name:
-        el.getAttribute("data-name") ||
-        el.getAttribute("aria-label") ||
-        el.getAttribute("data-composition-id") ||
-        "Scene " + (i + 1),
-      start: absoluteTime(el, root),
-      duration: number(el, "data-duration", duration),
-      selector:
-        '[data-composition-id="' +
-        el.getAttribute("data-composition-id") +
-        '"]',
-    }));
-  const nodes = [
-    ...document.querySelectorAll(
-      "h1,h2,h3,video,audio,img,[data-track-index]",
-    ),
-  ].filter(
-    (el) =>
-      el !== root &&
-      !el.hasAttribute("data-composition-id") &&
-      !["SCRIPT", "STYLE"].includes(el.tagName),
-  );
-  const hfCounts = new Map();
-  for (const el of nodes) {
-    const hfId = el.getAttribute("data-hf-id");
-    if (hfId) hfCounts.set(hfId, (hfCounts.get(hfId) || 0) + 1);
-  }
+
+/** Describe a Nanoframes film directory from its compiled plan, scene HTMLs, and speech cues. */
+export async function sourceDescription(directory, compiledPlan = null) {
+  const { compile, groupCaptionLines } = await loadEngineModules();
+  const rawPlan = JSON.parse(await readFile(path.join(directory, "edit/shot-plan.json"), "utf8"));
+  const plan = compiledPlan || compile(rawPlan);
+  const fps = plan.rate[0] / plan.rate[1];
+  const duration = roundSec(plan.length, fps);
+  const [width, height] = plan.size;
+
+  const scenes = plan.scenes.map((scene) => ({
+    id: scene.id,
+    name: scene.props?.name || scene.id,
+    start: roundSec(scene.start, fps),
+    duration: roundSec(scene.duration, fps),
+    src: scene.src,
+    motion: scene.motion || null,
+    poses: scene.poses || {},
+    selector: `[data-composition-id="${scene.id}"]`,
+    sourceLocation: { file: scene.src, line: 1, selector: "body" },
+  }));
+
+  const elements = [];
   const usedIds = new Map();
   const uniqueId = (base) => {
     const count = (usedIds.get(base) || 0) + 1;
     usedIds.set(base, count);
-    return count === 1 ? base : base + "~" + count;
+    return count === 1 ? base : `${base}~${count}`;
   };
-  const elements = nodes.map((el, i) => {
-      const comp = el.closest("[data-composition-id]");
-      const tag = el.tagName.toLowerCase();
-      const hfId = el.getAttribute("data-hf-id");
-      const scene = comp?.getAttribute("data-composition-id");
-      const shared = hfId && hfCounts.get(hfId) > 1 && scene;
-      return {
-        id: uniqueId(shared ? scene + "/" + hfId : hfId || el.id || "element-" + i),
-        hfId,
-        name:
-          el.getAttribute("data-name") ||
-          el.getAttribute("aria-label") ||
-          (tag === "audio"
-            ? el.getAttribute("data-audio-group") || "Audio"
-            : el.textContent?.trim().slice(0, 65)) ||
-          el.id ||
-          tag,
-        tag,
-        layerType: getLayerType({ tag, name: el.getAttribute("data-name") || el.id, subtitles: Boolean(el.closest('[data-track-kind="captions"]')) }),
-        sourceId: el.id || null,
-        sceneId: comp?.getAttribute("data-composition-id"),
-        start: absoluteTime(el, root),
-        duration: number(
-          el,
-          "data-duration",
-          number(comp, "data-duration", duration),
-        ),
-        track: clipTime(el).track,
-        hidden: Boolean(el.closest("[data-hidden]")),
-        source: el.getAttribute("src"),
-        mediaStart: readMediaOffsetSeconds((key) => el.getAttribute(key)),
-        playbackRate: readPlaybackRate((key) => el.getAttribute(key)),
-        text: ["h1", "h2", "h3", "p"].includes(tag)
-          ? el.textContent.trim()
-          : null,
-        selector: hfId
-          ? (shared ? '[data-composition-id="' + scene + '"] ' : "") + '[data-hf-id="' + hfId + '"]'
-          : el.id
-            ? "#" + el.id
-            : tag,
-      };
-    });
-  return {
-    duration, width, height, elements,
-    transcripts: captionQuotes(document, root, scenes, absoluteTime),
-    subtitles: [...document.querySelectorAll('[data-track-kind="captions"]')].filter((node) => !node.parentElement?.closest('[data-track-kind="captions"]')).map((node) => ({
-      id: node.getAttribute("data-hf-id") || node.id || node.getAttribute("data-composition-id"),
-      name: node.getAttribute("data-name") || "Subtitles",
-      sourceId: node.id || null,
-      compositionId: node.getAttribute("data-composition-id"),
-      enabled: !node.hasAttribute("data-hidden"),
-      style: node.getAttribute("data-clean-video-subtitle-style") || "custom",
-    })),
-    scenes: scenes.length ? scenes : [{ id: root.getAttribute("data-composition-id"), name: "Video", start: 0, duration }],
-  };
-}
 
-export async function sourceDescription(directory, html) {
-  const description = describeSource(html);
-  const targets = [...description.scenes, ...description.elements];
-  for (const file of await sourceFiles(directory)) {
-    if (!file.endsWith(".html")) continue;
-    const text = await readFile(path.join(directory, file), "utf8");
-    const stamped = stampHfIdsInPlace(text);
-    const { document } = parseHTML(/^\s*(?:<!doctype|<html)/i.test(stamped) ? stamped : `<html><body>${stamped}</body></html>`);
-    walkCompositionDescendants(document, (node) => {
-      const composition = node.getAttribute("data-composition-id");
-      const scene = node.closest("[data-composition-id]")?.getAttribute("data-composition-id");
-      const matches = targets.filter((target) => composition ? !target.tag && target.id === composition : target.tag && (target.sourceId && target.sourceId === node.id || (target.hfId ?? target.id) === node.getAttribute("data-hf-id")) && (!scene || target.sceneId === scene));
-      if (matches.length !== 1) return;
-      const target = matches[0];
-      const identity = node.id ? `id="${node.id}"` : `data-composition-id="${composition}"`;
-      const offset = text.indexOf(identity);
-      target.sourceLocation = { file, line: offset < 0 ? 1 : text.slice(0, offset).split("\n").length, selector: node.id ? `[id=${JSON.stringify(node.id)}]` : `[data-hf-id=${JSON.stringify(node.getAttribute("data-hf-id"))}]` };
-    });
+  for (const scene of plan.scenes) {
+    const sceneStart = roundSec(scene.start, fps);
+    const sceneDuration = roundSec(scene.duration, fps);
+    const file = await safeFile(directory, scene.src);
+    const html = await readFile(file, "utf8");
+    const { document } = parseHTML(html);
+    const nodes = [...document.querySelectorAll("h1,h2,h3,p,img")].filter(
+      (el) => !el.closest("script,style"),
+    );
+    const tagCounts = new Map();
+    for (const node of nodes) {
+      const tag = node.tagName.toLowerCase();
+      const idx = tagCounts.get(tag) || 0;
+      tagCounts.set(tag, idx + 1);
+      const localSelector = node.id ? `#${node.id}` : `${tag}:nth-of-type(${idx + 1})`;
+      const baseId = node.id ? `${scene.id}/${node.id}` : `${scene.id}/${tag}-${idx + 1}`;
+      const id = uniqueId(baseId);
+      const text = ["h1", "h2", "h3", "p"].includes(tag) ? node.textContent.trim() : null;
+      const name =
+        node.getAttribute("data-name") ||
+        node.getAttribute("aria-label") ||
+        node.getAttribute("alt") ||
+        (text ? text.slice(0, 65) : null) ||
+        node.id ||
+        tag;
+      const needle = node.id ? `id="${node.id}"` : text ? text.slice(0, 24) : `<${tag}`;
+      elements.push({
+        id,
+        name,
+        tag,
+        layerType: getLayerType({ tag, name, subtitles: false }),
+        sourceId: node.id || null,
+        sceneId: scene.id,
+        start: sceneStart,
+        duration: sceneDuration,
+        track: tag === "img" ? 0 : 1,
+        hidden: Boolean(node.closest("[data-hidden]")),
+        source: node.getAttribute("src") || null,
+        mediaStart: 0,
+        playbackRate: 1,
+        text,
+        selector: `scene:${scene.id} ${localSelector}`,
+        sourceLocation: {
+          file: scene.src,
+          line: lineOf(html, needle),
+          selector: localSelector,
+        },
+      });
+    }
   }
-  return description;
+
+  const shotPlanText = await readFile(path.join(directory, "edit/shot-plan.json"), "utf8");
+  plan.audio.forEach((clip, index) => {
+    const rawClip = rawPlan.audio?.[index] || {};
+    const id = uniqueId(rawClip.id || `audio-${index + 1}`);
+    const sceneMatch = plan.scenes.find((s) => clip.start >= s.start && clip.start < s.end) || plan.scenes[0];
+    elements.push({
+      id,
+      name: rawClip.name || path.basename(clip.src),
+      tag: "audio",
+      layerType: "audio",
+      sourceId: rawClip.id || null,
+      sceneId: rawClip.scene || sceneMatch?.id || null,
+      audioIndex: index,
+      start: roundSec(clip.start, fps),
+      duration: roundSec(clip.duration, fps),
+      track: 2,
+      hidden: clip.gain === 0,
+      source: clip.src,
+      mediaStart: roundSec(clip.trim, fps),
+      playbackRate: 1,
+      volume: clip.gain,
+      text: null,
+      selector: `[data-audio-index="${index}"]`,
+      sourceLocation: {
+        file: "edit/shot-plan.json",
+        line: lineOf(shotPlanText, clip.src),
+        selector: `audio[${index}]`,
+      },
+    });
+  });
+
+  const cues = await json(path.join(directory, "edit/speech-cues.json"));
+  const subtitles = cues
+    ? [
+        {
+          id: "captions",
+          name: "Subtitles",
+          sourceId: "captions",
+          compositionId: "captions",
+          enabled: Boolean(cues.captions),
+          style: cues.style || "clean",
+        },
+      ]
+    : [];
+
+  const transcripts = [];
+  if (plan.speech?.words?.length) {
+    const grouped = groupCaptionLines(plan.speech.words, fps);
+    for (const line of grouped) {
+      const start = roundSec(line.start, fps);
+      const end = roundSec(line.end, fps);
+      const scene = scenes.find((s) => start >= s.start && start < s.start + s.duration);
+      transcripts.push({
+        id: identity([line.text, start, end]),
+        text: line.text,
+        start,
+        end,
+        sceneId: scene?.id || null,
+        sceneName: scene?.name || null,
+        source: "Captions",
+        selector: ".nf-caption",
+      });
+    }
+  }
+
+  return { duration, width, height, fps, scenes, elements, subtitles, transcripts };
 }
