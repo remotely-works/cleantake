@@ -36,7 +36,7 @@ p.lead {
   color: var(--mute, #666666);
   max-width: 1200px;
 }
-.time-left-track {
+.video-progress {
   position: fixed;
   left: 0;
   right: 0;
@@ -45,11 +45,12 @@ p.lead {
   background: rgba(20, 21, 31, 0.08);
   z-index: 50;
 }
-.time-left-fill {
+.progress-fill {
   height: 100%;
   width: 100%;
-  background: var(--accent, #5047e2);
+  background: var(--progress-color, var(--ink, #14151f));
   transform-origin: left center;
+  transform: scaleX(0);
 }
 .nf-caption {
   position: fixed;

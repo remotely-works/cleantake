@@ -190,7 +190,7 @@ Use `--allow word,word` to preserve factual identifiers and quoted code.
      breathing room. Authored canvas defaults to `[1920, 1080]`.
    - Author sandboxed `scenes/*.html` (no inline `<script>`, no `<canvas>` inside scenes, no GSAP, no CSS
      wall-clock animations). Declare named `poses` (`body[data-pose="..."]`) and include the bottom-edge
-     time-left progress bar (`references/opening.md`).
+     elapsed progress bar filling left to right (`references/opening.md`).
    - Add seekable external motion modules (`scenes/*-motion.js`) using `connectPoses`, `handoff2D`,
      `/engine/effects.css` (`.nf-wipe`, `.nf-iris`, `.nf-push`, `.nf-focus`), and `page/motion.js`
      (`cameraTransform`, `spring`, `pointerArc`, `tapPulse`, `maskReveal`). Avoid slide-deck monotony and verify

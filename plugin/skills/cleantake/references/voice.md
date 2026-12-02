@@ -55,7 +55,7 @@ Enable sentence/phrase captions in `$PROJECT/edit/speech-cues.json`:
 ```
 
 Style `.nf-caption` and `.nf-cutaway` in `page/styles.css`. Keep captions readable at high contrast above the
-bottom-edge `.time-left-track` progress bar.
+bottom-edge `.video-progress` bar.
 
 ## 3. Casting policy & multi-line helper scripts
 

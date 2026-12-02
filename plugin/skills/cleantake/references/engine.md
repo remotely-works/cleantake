@@ -31,7 +31,7 @@ $PROJECT/
     *.html                 # sandboxed HTML pictures (no inline <script>, no <canvas>)
     *-motion.js            # optional external seekable motion modules
   page/
-    styles.css             # shared CSS, typography, .time-left-track, .nf-caption
+    styles.css             # shared CSS, typography, .video-progress, .nf-caption
     motion.js              # copied from $KITS/motion.js (spring, cameraTransform, pointerArc, tapPulse, maskReveal)
   storyboard/
     screens.json           # mapped product repo screens

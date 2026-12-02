@@ -104,7 +104,7 @@ export function mount(body) {
   const words = [...body.querySelectorAll('#${id}-message .w')];
   const bar = body.querySelector('.progress-fill');
   return ({ frame, time }) => {
-    if (bar) bar.style.transform = 'scaleX(' + Math.max(0, 1 - frame / ${totalFrames}).toFixed(4) + ')';
+    if (bar) bar.style.transform = 'scaleX(' + Math.min(1, frame / Math.max(1, ${totalFrames} - 1)).toFixed(4) + ')';
     const tU = easeOut((time - 0.1) / 0.25);
     title.style.opacity = String(tU.toFixed(3));
     message.style.opacity = String(clamp01((time - 0.25) / 0.35).toFixed(3));
@@ -160,7 +160,7 @@ function openingMotion(totalFrames) {
   const items = [...body.querySelectorAll('.agenda span')];
   const bar = body.querySelector('.progress-fill');
   return ({ frame, time }) => {
-    if (bar) bar.style.transform = 'scaleX(' + Math.max(0, 1 - frame / ${totalFrames}).toFixed(4) + ')';
+    if (bar) bar.style.transform = 'scaleX(' + Math.min(1, frame / Math.max(1, ${totalFrames} - 1)).toFixed(4) + ')';
     items.forEach((el, i) => { el.style.opacity = String(Math.max(0.35, Math.min(1, (time - (0.2 + i * 0.14)) / 0.3)).toFixed(3)); });
   };
 }
@@ -198,7 +198,7 @@ export function mount(body) {
   const commands = body.querySelector('#end-commands');
   const bar = body.querySelector('.progress-fill');
   return ({ frame, time }) => {
-    if (bar) bar.style.transform = 'scaleX(' + Math.max(0, 1 - frame / ${totalFrames}).toFixed(4) + ')';
+    if (bar) bar.style.transform = 'scaleX(' + Math.min(1, frame / Math.max(1, ${totalFrames} - 1)).toFixed(4) + ')';
     title.style.opacity = String(easeOut((time - 0.1) / 0.25).toFixed(3));
     line.style.opacity = String(clamp01((time - 0.25) / 0.3).toFixed(3));
     const cU = easeOut((time - 0.35) / 0.55);

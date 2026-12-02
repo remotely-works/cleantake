@@ -27,15 +27,16 @@ A technical finishing pass is not permission to invent additional creative varia
 
 ## Progress bar
 
-The starter wires the bar: `.video-progress` holds `#progress-fill`, and one `scaleX` tween from `0` to `1`
-with `ease: 'none'` runs over the root's `data-duration` on the composition's paused timeline. Keep it that way.
+The starter wires the bar: `.video-progress` holds `.progress-fill` (`transform-origin: left center`), and
+each scene's motion module sets `scaleX(frame / (totalFrames - 1))` from `0` to `1` over the full film length
+using Nanoframes' global `frame`. Keep it that way.
 
 - Visual only: no percentage, numbers, clock, labels, or footer band. Its `aria-label` is not visible copy.
 - `6px` tall on a 1080p canvas, pinned to the composition's absolute bottom edge (`left: 0; right: 0; bottom: 0`)
   with no margins. Scale the thickness for another canvas; do not move captions up for it.
-- It fills left to right, continuously, over the full composition duration including opening and closing. Read
-  that duration from the HTML root: never step it by scene or second, and never drive it from `project.json`,
-  a second hard-coded duration, a wall clock, a CSS animation, or an animated `width`.
+- It fills **left to right** (`0` → `1`), continuously, over the full film duration including opening and
+  closing. Never shrink it right-to-left (`1` → `0`), never step it by scene or second, and never drive it
+  from a wall clock, CSS animation, or animated `width`.
 - It stays above scene backgrounds from first frame to last, and frame zero shows the empty track.
 - Colour: Remotely uses its purple `--accent` through `--progress-color`; other packs use neutral `--ink`. Never
   use Hindsight's agent violet as a generic progress colour. The user can choose another clearly visible colour.
