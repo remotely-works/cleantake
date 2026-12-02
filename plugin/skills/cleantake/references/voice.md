@@ -15,7 +15,9 @@ node "$NF" narrate --voices
 Synthesize one beat file at a time with built-in `--words` timestamps, then import into `edit/speech.json`:
 
 ```bash
-node "$NF" narrate "$PROJECT/media/narration/01-hook.txt" \
+# Automatically uses CleanTake Cloud's managed org voice proxy when logged in (zero local API key),
+# or falls back to local Nanoframes ElevenLabs / Kokoro when logged out (pass --local or --cloud to force).
+$PY "$SKILL/scripts/video_project.py" narrate "$PROJECT/media/narration/01-hook.txt" \
   --out "$PROJECT/media/narration/01-hook.wav" \
   --voice sarah \
   --stability natural \

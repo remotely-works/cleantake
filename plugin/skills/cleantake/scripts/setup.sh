@@ -3,7 +3,7 @@
 #   setup.sh                    install, then print where films go
 #   setup.sh --projects <dir>   also save <dir> as the films folder for every later run
 # Last lines: NF=<nanoframes cli> FIGCRAFT=<figcraft-cli or empty> PY=<python> DOCS=<engine docs> KITS=<engine kits> PROJECTS=<films folder>
-# PROJECTS_SOURCE=<env|saved|default>. With `default`, the user has not chosen a folder yet.
+# PROJECTS_SOURCE=<env|saved|default> CLOUD_ORG=<org or empty> CLOUD_URL=<url or empty>. With `default`, the user has not chosen a folder yet.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CACHE="${CLEANTAKE_CACHE:-$HOME/.cache/cleantake}"
@@ -98,5 +98,7 @@ if [[ -n "${CLEANTAKE_PROJECTS:-}" ]]; then PROJECTS="$CLEANTAKE_PROJECTS"; SOUR
 elif [[ -n "$SAVED" ]]; then PROJECTS="$SAVED"; SOURCE=saved
 else PROJECTS="$HOME/Cleantake-projects"; SOURCE=default; fi
 mkdir -p "$PROJECTS"
-printf 'NF=%s\nFIGCRAFT=%s\nPY=%s\nDOCS=%s\nKITS=%s\nPROJECTS=%s\nPROJECTS_SOURCE=%s\n' \
-  "$ENGINE/cli.mjs" "$FIGCRAFT" "$PY" "$ENGINE/docs" "$ENGINE/kits" "$PROJECTS" "$SOURCE"
+CLOUD_ORG="$(node -e 'try{const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(process.env.CLEANTAKE_ORG||c.cloud?.org||"")}catch{}' "$CONFIG")"
+CLOUD_URL="$(node -e 'try{const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(process.env.CLEANTAKE_API_URL||c.cloud?.api_url||"")}catch{}' "$CONFIG")"
+printf 'NF=%s\nFIGCRAFT=%s\nPY=%s\nDOCS=%s\nKITS=%s\nPROJECTS=%s\nPROJECTS_SOURCE=%s\nCLOUD_ORG=%s\nCLOUD_URL=%s\n' \
+  "$ENGINE/cli.mjs" "$FIGCRAFT" "$PY" "$ENGINE/docs" "$ENGINE/kits" "$PROJECTS" "$SOURCE" "$CLOUD_ORG" "$CLOUD_URL"

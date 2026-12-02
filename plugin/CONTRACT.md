@@ -54,3 +54,22 @@ Changing any of these in a way an existing caller would notice increases `apiVer
 Editors advertising `candidatePlan: true` accept `{ plan, previousHash }`. CleanTake supplies the candidate's
 serialized `edit/shot-plan.json` and the SHA-256 of the working `edit/shot-plan.json`. The editor checkpoints a
 changed plan before attaching the render and verifies its duration against the active timeline.
+
+## Optional: Cloud provider API (v1)
+
+CleanTake works 100% locally without a cloud account. When a user signs in with `video_project.py cloud login`
+(or supplies `CLEANTAKE_API_URL` + `CLEANTAKE_TOKEN`), the CLI calls these optional bearer-authenticated
+endpoints (`Authorization: Bearer <token>`). Tokens live in `${XDG_CONFIG_HOME:-~/.config}/cleantake/credentials.json`
+(`0600`) and are never written to project folders.
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `POST /v1/auth/device` | `{ client }` | `{ device_code, user_code, verification_uri, interval }` |
+| `POST /v1/auth/token` | `{ device_code }` | `{ status: "pending"|"denied"|"expired" }` or `{ access_token, org, user, expires_at }` |
+| `POST /v1/auth/logout` | — | `{ ok: true }` |
+| `GET /v1/org/config` | — | `{ org, defaults, voice: { default }, cta, policy, brand?: { name, files: [{ path, url|content_base64, sha256 }] } }` |
+| `POST /v1/voice/narrate` | `{ text, voice, stability, model }` | `{ audio_base64, words: [{ word, start, end }], voice }` |
+| `POST /v1/storyboards` | `{ manifest, captures: [{ id, filename, content_base64, sha256, anchors? }] }` | `{ id, url, pull_url? }` |
+| `GET /v1/storyboards/<id>/pull` | — | `{ selectedIds?: string[], screens: [{ id, title, flow, file, content_base64, sha256?, anchors? }] }` |
+| `POST /v1/renders` | `{ batch_id, source_sha256, candidate, quality, scale, resolution, files }` | `{ id, status_url?, poll_interval? }` |
+| `GET /v1/renders/<id>` | — | `{ status: "queued"|"running"|"failed"|"completed", video_base64|download_url, sha256?, review_url?, audit? }` |

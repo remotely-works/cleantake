@@ -105,6 +105,10 @@ $PY "$SKILL/scripts/video_project.py" storyboard push "$PROJECT/storyboard"
 $PY "$SKILL/scripts/video_project.py" storyboard pull "$PROJECT/storyboard/storyboard.json" \
   --out "$PROJECT/assets/screens"
 
+# Optional CleanTake Cloud: publish a shareable SSO storyboard URL and pull approved screens + measured anchors
+$PY "$SKILL/scripts/video_project.py" storyboard push "$PROJECT/storyboard" --cloud
+$PY "$SKILL/scripts/video_project.py" storyboard pull "$PROJECT/storyboard/cloud.json" --out "$PROJECT/assets/screens"
+
 # Inspect a .figcraft file, search bundled UI kits, render a page, or export a single frame
 $PY "$SKILL/scripts/video_project.py" storyboard info "$PROJECT/storyboard/storyboard.figcraft"
 $PY "$SKILL/scripts/video_project.py" storyboard kit macos --query dock

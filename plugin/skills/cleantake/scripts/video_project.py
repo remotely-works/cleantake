@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 
 from brand import adopt, brand_pack, prepare
+import cloud
 from thumbnail import capture, package_first_frame, verify_image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -211,7 +212,14 @@ def init(a):
     if not isinstance(constraints, dict):
         raise ValueError('constraints must be a JSON object of user-locked choices')
     about = subject(a.repo)
-    pack = a.brand_dir or (brand_pack(a.brand, project) if a.brand else None)
+    active_cloud = cloud.session()
+    org_cfg = cloud.cached_org_config() if active_cloud else None
+    org_brand_dir = None
+    if not a.brand and not a.brand_dir and org_cfg and (org_cfg.get('brand') or {}).get('dir'):
+        candidate_dir = Path(org_cfg['brand']['dir'])
+        if candidate_dir.is_dir():
+            org_brand_dir = candidate_dir
+    pack = a.brand_dir or (brand_pack(a.brand, project) if a.brand else org_brand_dir)
     if pack and not pack.is_dir():
         raise ValueError(f'select brand {pack}: no such pack; see assets/brands/ or pass --brand-dir')
     nf_root = dependency('nanoframes')
@@ -242,6 +250,7 @@ def init(a):
             'repo_name': a.repo_name or about['name'], 'subject': about, 'video_type': a.video_type,
             'brief': a.brief, 'constraints': constraints, 'brand': {'name': look['name'], 'theme': a.theme},
             'casting_policy': casting, 'output_mode': a.mode, 'batches': [], 'selection': None,
+            **({'cloud_org': active_cloud['org']} if active_cloud and active_cloud.get('org') else {}),
         })
         (staged / 'README.md').write_text(
             f'# {project.name}\n\n{a.brief}\n\n'
@@ -549,6 +558,25 @@ def render(a):
         output.parent.mkdir(parents=True, exist_ok=True)
         if output.exists():
             raise ValueError(f'{output}: render from a prior interrupted attempt exists; inspect it and move it aside before retry')
+        if a.cloud:
+            cloud_res = cloud.dispatch_render_cloud(
+                project, record, candidate, quality=a.quality,
+                scale=0.5 if a.quality == 'draft' else 1, output_path=output,
+            )
+            info = media(output)
+            plan_key = f'candidates/{candidate}.json' if f'candidates/{candidate}.json' in record['source_files'] else 'edit/shot-plan.json'
+            plan = json.loads(read_object(project, record, plan_key).decode('utf-8'))
+            receipts[candidate] = {
+                'path': str(output.relative_to(project)), 'sha256': digest(output),
+                'created_at': now(), 'quality': a.quality, 'fps': plan.get('fps', a.fps),
+                'authored_size': plan.get('size', [info['width'], info['height']]), 'media': info,
+                'cloud': {'job_id': cloud_res['job_id'], 'review_url': cloud_res.get('review_url')},
+            }
+            save(receipt_file, receipts)
+            print(f'{candidate}: {output} ({info["duration"]:.2f}s, {info["width"]}x{info["height"]}) [cloud]')
+            if cloud_res.get('review_url'):
+                print(f'cloud_review: {cloud_res["review_url"]}')
+            continue
         with tempfile.TemporaryDirectory(prefix='cleantake-render-') as tmp:
             staged = Path(tmp)
             unpack(project, record, staged)
@@ -846,19 +874,31 @@ def final(a):
     rendered = output.with_name(output.stem + '.render.mp4')
     audit_parent = output.parent / 'audit'
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='cleantake-final-') as tmp:
-        staged = Path(tmp)
-        unpack(project, record, staged)
-        stage_entry(staged, candidate)
-        plan = load(staged / 'edit/shot-plan.json')
+    audit_report = None
+    cloud_meta = None
+    if a.cloud:
+        plan_key = f'candidates/{candidate}.json' if f'candidates/{candidate}.json' in record['source_files'] else 'edit/shot-plan.json'
+        plan = json.loads(read_object(project, record, plan_key).decode('utf-8'))
         authored_size = plan.get('size', [1920, 1080])
         scale = resolution_scale(authored_size, a.resolution, a.scale)
-        command = nf('render', staged / 'film.mjs', '--scale', str(scale), '--out', rendered)
-        run(command, log=output.with_suffix('.log'))
-        audit_parent.mkdir(parents=True, exist_ok=True)
-        audit_log = output.with_suffix('.audit.log')
-        run(nf('audit', rendered, '--film', staged / 'film.mjs', '--out', audit_parent), log=audit_log)
-        audit_report = audit_log.read_text(encoding='utf-8').strip().splitlines()[-1]
+        cloud_res = cloud.dispatch_render_cloud(
+            project, record, candidate, quality='delivery', scale=scale, resolution=a.resolution, output_path=rendered,
+        )
+        cloud_meta = {'job_id': cloud_res['job_id'], 'review_url': cloud_res.get('review_url'), 'audit': cloud_res.get('audit')}
+    else:
+        with tempfile.TemporaryDirectory(prefix='cleantake-final-') as tmp:
+            staged = Path(tmp)
+            unpack(project, record, staged)
+            stage_entry(staged, candidate)
+            plan = load(staged / 'edit/shot-plan.json')
+            authored_size = plan.get('size', [1920, 1080])
+            scale = resolution_scale(authored_size, a.resolution, a.scale)
+            command = nf('render', staged / 'film.mjs', '--scale', str(scale), '--out', rendered)
+            run(command, log=output.with_suffix('.log'))
+            audit_parent.mkdir(parents=True, exist_ok=True)
+            audit_log = output.with_suffix('.audit.log')
+            run(nf('audit', rendered, '--film', staged / 'film.mjs', '--out', audit_parent), log=audit_log)
+            audit_report = str(Path(audit_log.read_text(encoding='utf-8').strip().splitlines()[-1]).relative_to(project))
     info = media(rendered)
     image = output.with_suffix('.jpg')
     capture_thumbnail(project, record, item, image, info, authored_size)
@@ -871,13 +911,16 @@ def final(a):
     save(output.with_suffix('.json'), {
         'schema_version': 2, 'engine': 'nanoframes', 'id': delivery_id, 'selection': selected,
         'source_sha256': record['source_sha256'], 'sha256': digest(output), 'media': info,
-        'scale': scale, 'audit_report': str(Path(audit_report).relative_to(project)),
+        'scale': scale, 'audit_report': audit_report,
+        **({'cloud': cloud_meta} if cloud_meta else {}),
         'thumbnail': delivered_thumbnail, 'first_frame': 'thumbnail',
         'render': {'path': str(rendered.relative_to(project)), 'sha256': digest(rendered)},
         'created_at': now(), 'tool_versions': record['tool_versions'],
     })
     print(output)
     print(image)
+    if cloud_meta and cloud_meta.get('review_url'):
+        print(f'cloud_review: {cloud_meta["review_url"]}')
 
 
 def editor_unavailable(origin, *, needs_candidate_plan=False):
@@ -992,8 +1035,36 @@ def figcraft_bin():
 
 
 def storyboard_cmd(a):
-    """Run Nanoframes storyboard commands (push|pull|kit) or direct figcraft-cli commands (info|export|convert|render|run)."""
+    """Run storyboard push|pull|kit (local or --cloud) or direct figcraft-cli info|export|convert|render|run."""
     rest = list(a.rest)
+    if a.action == 'push' and '--cloud' in rest:
+        rest = [arg for arg in rest if arg != '--cloud']
+        if not rest:
+            raise ValueError('storyboard push --cloud requires <STORYBOARD_DIR>')
+        app_dir = rest[0]
+        local_rest = list(rest)
+        no_fc = '--no-figcraft' in local_rest
+        local_rest = [arg for arg in local_rest if arg != '--no-figcraft']
+        if not no_fc and '--figcraft' not in local_rest and figcraft_bin():
+            local_rest.append('--figcraft')
+        local_res = subprocess.run(nf('storyboard', 'push', *local_rest), env=dict(os.environ, DO_NOT_TRACK='1'))
+        if local_res.returncode != 0:
+            sys.exit(local_res.returncode)
+        rec = cloud.push_storyboard_cloud(app_dir)
+        print(f'cloud_storyboard: {rec["url"]}')
+        return
+    if a.action == 'pull' and rest:
+        source = rest[0]
+        is_cloud = source.startswith(('http://', 'https://')) or Path(source).name == 'cloud.json'
+        if is_cloud:
+            if '--out' not in rest:
+                raise ValueError('storyboard pull requires --out <ASSETS_DIR>')
+            out_idx = rest.index('--out')
+            if out_idx + 1 >= len(rest):
+                raise ValueError('storyboard pull --out requires a directory')
+            exported = cloud.pull_storyboard_cloud(source, rest[out_idx + 1])
+            print(f'Pulled {len(exported)} cloud screen(s) into {rest[out_idx + 1]}')
+            return
     if a.action in ('push', 'pull', 'kit'):
         no_fc = '--no-figcraft' in rest
         rest = [arg for arg in rest if arg != '--no-figcraft']
@@ -1008,6 +1079,51 @@ def storyboard_cmd(a):
     result = subprocess.run(cmd, env=dict(os.environ, DO_NOT_TRACK='1'))
     if result.returncode != 0:
         sys.exit(result.returncode)
+
+
+def narrate_cmd(a):
+    """Synthesize narration via CleanTake Cloud voice proxy (when logged in) or local Nanoframes narrate."""
+    use_cloud = a.cloud or (not a.local and bool(cloud.session()) and not os.environ.get('ELEVENLABS_API_KEY'))
+    if use_cloud:
+        text = Path(a.lines).read_text(encoding='utf-8').strip()
+        if not text:
+            raise ValueError(f'narrate {a.lines}: input text is empty')
+        res = cloud.narrate_cloud(
+            text, a.out, words_out=a.words, voice=a.voice, stability=a.stability, model=a.model,
+        )
+        print(res['out'])
+        return
+    cmd = nf('narrate', a.lines, '--out', a.out, '--stability', a.stability, '--model', a.model)
+    if a.voice:
+        cmd += ['--voice', a.voice]
+    if a.words:
+        cmd += ['--words', a.words]
+    if a.engine:
+        cmd += ['--engine', a.engine]
+    result = subprocess.run(cmd, env=dict(os.environ, DO_NOT_TRACK='1'))
+    if result.returncode != 0:
+        sys.exit(result.returncode)
+
+
+def cloud_cmd(a):
+    """Manage CleanTake Cloud authentication and organization config sync."""
+    if a.cloud_action == 'login':
+        token = sys.stdin.read().strip() if a.token_stdin else a.token
+        res = cloud.login(api_url=a.api_url, token=token, open_browser=a.open)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif a.cloud_action == 'logout':
+        cloud.clear_session()
+        print('Logged out of CleanTake Cloud.')
+    elif a.cloud_action == 'sync':
+        res = cloud.sync_org_config()
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif a.cloud_action == 'status':
+        active = cloud.session()
+        if not active:
+            print(json.dumps({'logged_in': False}, indent=2))
+            return
+        safe = {k: v for k, v in active.items() if k != 'token'}
+        print(json.dumps({'logged_in': True, **safe, 'org_config': cloud.cached_org_config()}, indent=2, ensure_ascii=False))
 
 
 def sfx_cmd(a):
@@ -1071,6 +1187,7 @@ def main():
     p.add_argument('--batch', required=True)
     p.add_argument('--quality', choices=('draft', 'looks'), default='draft')
     p.add_argument('--fps', type=int, default=30)
+    p.add_argument('--cloud', action='store_true', help='dispatch render to CleanTake Cloud')
     p.set_defaults(function=render)
     p = subs.add_parser('thumbnail', help='compose a thumbnail after rendering, then complete the review page')
     p.add_argument('project', type=Path)
@@ -1098,6 +1215,7 @@ def main():
     p.add_argument('--fps', type=int, default=30)
     p.add_argument('--scale', type=float, help='explicit render pixel scale (e.g. 2 for 1080p -> 4K)')
     p.add_argument('--resolution', choices=('landscape-4k', 'portrait-4k', 'square-4k'))
+    p.add_argument('--cloud', action='store_true', help='dispatch final 4K render to CleanTake Cloud')
     p.set_defaults(function=final)
     p = subs.add_parser('studio')
     p.add_argument('project', type=Path)
@@ -1119,6 +1237,29 @@ def main():
     p.add_argument('action', choices=('list', 'search', 'get'))
     p.add_argument('rest', nargs=argparse.REMAINDER)
     p.set_defaults(function=sfx_cmd)
+    p = subs.add_parser('narrate', help='synthesize narration via CleanTake Cloud voice proxy or local Nanoframes')
+    p.add_argument('lines', type=Path)
+    p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--words', type=Path)
+    p.add_argument('--voice')
+    p.add_argument('--stability', choices=('creative', 'natural', 'robust'), default='natural')
+    p.add_argument('--model', default='eleven_v3')
+    p.add_argument('--engine', choices=('elevenlabs', 'kokoro', 'say'))
+    mode_group = p.add_mutually_exclusive_group()
+    mode_group.add_argument('--cloud', action='store_true', help='force CleanTake Cloud voice proxy')
+    mode_group.add_argument('--local', action='store_true', help='force local Nanoframes narrate')
+    p.set_defaults(function=narrate_cmd)
+    p = subs.add_parser('cloud', help='authenticate and sync org settings with CleanTake Cloud')
+    csubs = p.add_subparsers(dest='cloud_action', required=True)
+    cp = csubs.add_parser('login')
+    cp.add_argument('--api-url', help='CleanTake Cloud API base URL')
+    cp.add_argument('--token', help='direct org/session bearer token for headless/CI login')
+    cp.add_argument('--token-stdin', action='store_true', help='read bearer token from stdin')
+    cp.add_argument('--no-open', dest='open', action='store_false')
+    cp.set_defaults(function=cloud_cmd)
+    for sub in ('logout', 'status', 'sync'):
+        sp = csubs.add_parser(sub)
+        sp.set_defaults(function=cloud_cmd)
     p = subs.add_parser('preferences')
     p.add_argument('project', type=Path)
     p.set_defaults(function=preferences)

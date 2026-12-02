@@ -82,8 +82,13 @@ Never delete or restart an existing project to get a cleaner run. Seal a new bat
 
 ```bash
 SKILL="<absolute directory containing the loaded SKILL.md>"
-bash "$SKILL/scripts/setup.sh"  # prints NF, FIGCRAFT, PY, DOCS, KITS, PROJECTS, PROJECTS_SOURCE
+bash "$SKILL/scripts/setup.sh"  # prints NF, FIGCRAFT, PY, DOCS, KITS, PROJECTS, PROJECTS_SOURCE, CLOUD_ORG, CLOUD_URL
 ```
+
+If `CLOUD_ORG` is printed, the user is signed into CleanTake Cloud (`video_project.py cloud status` / `sync`):
+`init` inherits synced org brand kits automatically, `video_project.py narrate` routes through the org voice
+proxy (no local `ELEVENLABS_API_KEY` needed), `storyboard push --cloud` publishes a shareable storyboard URL,
+and `render --cloud` / `final --cloud` dispatch renders remotely. When logged out, everything runs 100% locally.
 
 If `PROJECTS_SOURCE=default`, ask once (in guided mode) offering `~/Cleantake-projects` (recommended) or a
 folder they name, then save it with `bash "$SKILL/scripts/setup.sh" --projects "<folder>"`. In `default-auto`,
@@ -181,10 +186,11 @@ Use `--allow word,word` to preserve factual identifiers and quoted code.
 **Read `references/anti-patterns.md` and `references/engine.md` first.**
 
 1. **Synthesize expressive narration + word timings (`references/voice.md`):**
-   Use `node "$NF" narrate` (ElevenLabs `eleven_v3` with restrained tags like `[warmly]`, `[short pause]` and
-   `--words <beat>.words.json`; Kokoro `--engine kokoro` offline fallback) and import every beat into
-   `edit/speech.json` with `node "$NF" speech <wav> --dir "$PROJECT" --words <words.json>`. Enable clean
-   sentence captions in `edit/speech-cues.json` (`{"captions":true}`).
+   Use `$PY "$SKILL/scripts/video_project.py" narrate <beat.txt> --out <beat.wav> --words <beat.words.json>`
+   (auto-routes through CleanTake Cloud's org voice proxy when logged in, or local ElevenLabs `eleven_v3` /
+   Kokoro `--engine kokoro` when logged out) and import every beat into `edit/speech.json` with
+   `node "$NF" speech <wav> --dir "$PROJECT" --words <words.json>`. Enable clean sentence captions in
+   `edit/speech-cues.json` (`{"captions":true}`).
 2. **Author HTML scenes + named poses first, motion second:**
    - Size each scene in `edit/shot-plan.json` (integer frames at `30 fps`) to the real narration duration +
      breathing room. Authored canvas defaults to `[1920, 1080]`.

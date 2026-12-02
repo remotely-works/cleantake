@@ -17,6 +17,7 @@
     "test:ui": "node clean_video_editor/scripts/run-tests.mjs",
     "test:agent": "node clean_video_editor/scripts/run-tests.mjs --agent=codex",
     "test:standalone": "node tests/standalone.mjs",
+    "test:cloud": "node tests/cloud-provider.mjs",
     "clean_video": "node plugin/skills/cleantake/scripts/clean-video.mjs",
     "dev:website": "npm --workspace @cleantake/website run dev",
     "check:website": "npm --workspace @cleantake/website run check",
