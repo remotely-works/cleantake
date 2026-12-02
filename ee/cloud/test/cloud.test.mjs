@@ -17,7 +17,7 @@ const { getSql, closeSql } = await import("../db/client.mjs");
 const { seedDatabase } = await import("../db/seed.mjs");
 const { startDeviceFlow, approveDeviceCode, pollDeviceToken, requireAuth, createSession, upsertOAuthUser } = await import("../lib/auth.mjs");
 const { resolveOrgConfig } = await import("../lib/brand.mjs");
-const { listOrgRepos, syncOrgRepos, updateRepoSettings } = await import("../lib/repos.mjs");
+const { listOrgRepos, syncOrgRepos, updateRepoSettings, connectRepoWebhook } = await import("../lib/repos.mjs");
 const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection, getStoryboardWithVersions } = await import("../lib/storyboards.mjs");
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
@@ -100,9 +100,22 @@ test("3. Syncing new org repos defaults pr_videos_enabled=false and PR webhook r
   const synced = await syncOrgRepos(sql, "org_remotely_works", [
     { full_name: "remotely-works/hindsight", name: "hindsight", private: true },
     { full_name: "remotely-works/internal-docs", name: "internal-docs", private: true },
-  ]);
+  ], { installationScope: "selected" });
   assert.deepEqual(synced.added, ["remotely-works/internal-docs"]);
   assert.deepEqual(synced.updated, ["remotely-works/hindsight"]);
+
+  // Per-repo webhook connection works independently of GitHub App subset sync
+  const hooked = await connectRepoWebhook(sql, "org_remotely_works", "remotely-works/cleantake", { webhookId: 991 });
+  assert.equal(hooked.connection_mode, "repo_webhook");
+  // Subsequent selected-subset app sync does NOT disconnect a repo_webhook repo
+  const subset2 = await syncOrgRepos(sql, "org_remotely_works", [
+    { full_name: "remotely-works/hindsight", name: "hindsight", private: true },
+  ], { installationScope: "selected" });
+  assert.deepEqual(subset2.disconnected, ["remotely-works/internal-docs"]);
+  const afterSubset = await listOrgRepos(sql, "org_remotely_works");
+  assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/cleantake").connection_mode, "repo_webhook");
+  assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/hindsight").connection_mode, "github_app");
+  assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/internal-docs").connection_mode, "none");
 
   // PR on disabled repo is cleanly ignored
   const ignored = await handleGithubPrWebhook(sql, {

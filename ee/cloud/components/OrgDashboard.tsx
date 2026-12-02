@@ -6,6 +6,7 @@ type RepoRow = {
   id: string;
   full_name: string;
   name: string;
+  connection_mode?: "none" | "github_app" | "repo_webhook";
   pr_videos_enabled: boolean;
   storyboard_auto_update: boolean;
   slack_notifications_enabled: boolean;
@@ -26,7 +27,32 @@ type Props = {
 export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders }: Props) {
   const [repos, setRepos] = useState(initialRepos);
   const [syncing, setSyncing] = useState(false);
+  const [newRepo, setNewRepo] = useState("");
+  const [connecting, setConnecting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  async function connectSingleRepo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newRepo.trim()) return;
+    setConnecting(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/v1/org/repos/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repository: newRepo.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Sign in as org admin to connect a repository.");
+      if (Array.isArray(data.repositories)) setRepos(data.repositories);
+      setNewRepo("");
+      setNotice(`Registered ${data.repository.full_name} (Repo Webhook). Point its GitHub webhook to ${data.webhook_url} (events: pull_request).`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Connect failed");
+    } finally {
+      setConnecting(false);
+    }
+  }
 
   async function syncFromGithub() {
     setSyncing(true);
@@ -89,18 +115,32 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
           <div>
             <h2 style={{ margin: 0, fontSize: 18 }}>Connected Repositories</h2>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "#656461" }}>
-              {activeCount} of {repos.length} repositories active for automated PR videos. New org repositories default to off until toggled on.
+              {activeCount} of {repos.length} repositories active for automated PR videos. Supports org-wide GitHub App installs, selected-repo subsets, or individual repo webhooks.
             </p>
           </div>
-          <button type="button" onClick={syncFromGithub} disabled={syncing} style={{ ...pillDark, border: 0, cursor: "pointer" }}>
-            {syncing ? "Syncing…" : "Sync GitHub Repos"}
-          </button>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <form onSubmit={connectSingleRepo} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input
+                value={newRepo}
+                onChange={(e) => setNewRepo(e.target.value)}
+                placeholder="owner/repo (webhook)"
+                style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid rgba(25,25,24,0.18)", fontSize: 12.5, width: 190 }}
+              />
+              <button type="submit" disabled={connecting} style={{ ...pillLight, border: 0, cursor: "pointer", padding: "6px 12px", fontWeight: 500 }}>
+                {connecting ? "Adding…" : "+ Connect repo"}
+              </button>
+            </form>
+            <button type="button" onClick={syncFromGithub} disabled={syncing} style={{ ...pillDark, border: 0, cursor: "pointer" }}>
+              {syncing ? "Syncing…" : "Sync GitHub Repos"}
+            </button>
+          </div>
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
             <thead>
               <tr style={{ textAlign: "left", color: "#656461", borderBottom: "1px solid rgba(25,25,24,0.1)" }}>
                 <th style={th}>Repository</th>
+                <th style={th}>Connection</th>
                 <th style={th}>Brand</th>
                 <th style={th}>PR Videos</th>
                 <th style={th}>Auto Storyboard</th>
@@ -112,6 +152,11 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
               {repos.map((repo) => (
                 <tr key={repo.id} style={{ borderBottom: "1px solid rgba(25,25,24,0.08)" }}>
                   <td style={td}><strong>{repo.full_name}</strong></td>
+                  <td style={td}>
+                    <span style={repo.connection_mode === "github_app" ? pillGreen : repo.connection_mode === "repo_webhook" ? pillPurple : pillLight}>
+                      {repo.connection_mode === "github_app" ? "GitHub App" : repo.connection_mode === "repo_webhook" ? "Repo Webhook" : "Not connected"}
+                    </span>
+                  </td>
                   <td style={td}>
                     <span style={repo.brand_override_name ? pillPurple : pillLight}>
                       {repo.brand_override_name ? `${repo.brand_override_name} (override)` : `${brand.brand.name} (org)`}
@@ -194,6 +239,7 @@ const td: React.CSSProperties = { padding: "11px 10px" };
 const pillLight: React.CSSProperties = { display: "inline-flex", padding: "4px 10px", borderRadius: 999, background: "#eeeeea", color: "#191918", fontSize: 12 };
 const pillDark: React.CSSProperties = { display: "inline-flex", padding: "6px 14px", borderRadius: 999, background: "#191918", color: "#ffffff", textDecoration: "none", fontSize: 13, fontWeight: 500 };
 const pillPurple: React.CSSProperties = { display: "inline-flex", padding: "4px 10px", borderRadius: 999, background: "rgba(110,86,207,0.12)", color: "#654cc4", fontSize: 12, fontWeight: 500 };
+const pillGreen: React.CSSProperties = { display: "inline-flex", padding: "4px 10px", borderRadius: 999, background: "rgba(15,123,108,0.12)", color: "#0f7b6c", fontSize: 12, fontWeight: 500 };
 const toggleBtn = (on: boolean): React.CSSProperties => ({
   padding: "4px 12px", borderRadius: 999, border: 0, cursor: "pointer", fontSize: 12, fontWeight: 600,
   background: on ? "#191918" : "#eeeeea", color: on ? "#ffffff" : "#656461",

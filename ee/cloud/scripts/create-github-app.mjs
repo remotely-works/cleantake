@@ -40,7 +40,7 @@ const server = http.createServer(async (req, res) => {
       "http://127.0.0.1:5300/api/auth/github/callback",
     ],
     request_oauth_on_install: true,
-    public: false,
+    public: true,
     default_permissions: {
       pull_requests: "write",
       contents: "read",

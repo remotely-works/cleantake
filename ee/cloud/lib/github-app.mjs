@@ -50,8 +50,8 @@ export async function createInstallationToken(installationId, { repositories, pe
   return data.token;
 }
 
-/** Find the GitHub App installation ID matching a given GitHub organization login. */
-export async function findOrgInstallationId(githubOrg, fetchImpl = fetch) {
+/** Find the GitHub App installation (`{ id, repository_selection }`) matching a GitHub organization login. */
+export async function findOrgInstallation(githubOrg, fetchImpl = fetch) {
   const jwt = createAppJwt();
   const res = await fetchImpl("https://api.github.com/app/installations?per_page=100", {
     headers: {
@@ -64,7 +64,12 @@ export async function findOrgInstallationId(githubOrg, fetchImpl = fetch) {
   if (!res.ok || !Array.isArray(installs)) return null;
   const target = String(githubOrg || "").toLowerCase();
   const match = installs.find((i) => String(i.account?.login || "").toLowerCase() === target);
-  return match?.id || null;
+  return match ? { id: match.id, repository_selection: match.repository_selection || "selected" } : null;
+}
+
+export async function findOrgInstallationId(githubOrg, fetchImpl = fetch) {
+  const found = await findOrgInstallation(githubOrg, fetchImpl);
+  return found?.id || null;
 }
 
 /** Paginate every repository accessible to the GitHub App installation. */

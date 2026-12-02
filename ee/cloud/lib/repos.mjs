@@ -10,30 +10,42 @@ export async function listOrgRepos(sql, orgId) {
     LEFT JOIN repo_brands rb ON rb.repository_id = r.id
     LEFT JOIN storyboards sb ON sb.repository_id = r.id
     WHERE r.org_id = ${orgId}
-    ORDER BY r.pr_videos_enabled DESC, r.full_name ASC
+    ORDER BY
+      CASE r.connection_mode WHEN 'github_app' THEN 0 WHEN 'repo_webhook' THEN 1 ELSE 2 END,
+      r.pr_videos_enabled DESC,
+      r.full_name ASC
   `;
 }
 
 /**
- * Sync all repositories from a GitHub org / installation into the org catalog.
+ * Sync repositories accessible via a GitHub App installation (either all org repos or a chosen subset).
  * Newly discovered repos default to `pr_videos_enabled = false`, `storyboard_auto_update = false`,
- * and `slack_notifications_enabled = false` so admins explicitly opt in per repo.
+ * and `slack_notifications_enabled = false`. Repos previously connected via `github_app` that are no
+ * longer in the installation subset revert to `connection_mode = 'none'` without deleting history.
  */
-export async function syncOrgRepos(sql, orgId, githubRepos) {
+export async function syncOrgRepos(sql, orgId, githubRepos, { installationScope = null } = {}) {
   const added = [];
   const updated = [];
+  const syncedNames = [];
+
   for (const item of githubRepos) {
     const fullName = item.full_name || `${item.owner?.login}/${item.name}`;
     const name = item.name || fullName.split("/").pop();
     const defaultBranch = item.default_branch || "main";
     const isPrivate = item.private !== false;
+    syncedNames.push(fullName);
+
     const [existing] = await sql`
       SELECT id FROM repositories WHERE org_id = ${orgId} AND full_name = ${fullName} LIMIT 1
     `;
     if (existing) {
       await sql`
         UPDATE repositories
-        SET default_branch = ${defaultBranch}, is_private = ${isPrivate}, connected = TRUE, updated_at = NOW()
+        SET default_branch = ${defaultBranch},
+            is_private = ${isPrivate},
+            connected = TRUE,
+            connection_mode = 'github_app',
+            updated_at = NOW()
         WHERE id = ${existing.id}
       `;
       updated.push(fullName);
@@ -41,17 +53,86 @@ export async function syncOrgRepos(sql, orgId, githubRepos) {
       const id = newId("repo");
       await sql`
         INSERT INTO repositories (
-          id, org_id, full_name, name, default_branch, is_private, connected,
+          id, org_id, full_name, name, default_branch, is_private, connected, connection_mode,
           pr_videos_enabled, storyboard_auto_update, slack_notifications_enabled
         ) VALUES (
-          ${id}, ${orgId}, ${fullName}, ${name}, ${defaultBranch}, ${isPrivate}, TRUE,
+          ${id}, ${orgId}, ${fullName}, ${name}, ${defaultBranch}, ${isPrivate}, TRUE, 'github_app',
           FALSE, FALSE, FALSE
         )
       `;
       added.push(fullName);
     }
   }
-  return { added, updated, total: added.length + updated.length };
+
+  // Mark any previously github_app-connected repos no longer in the selected subset as 'none'
+  // (preserves repo_webhook repos, storyboards, and brand overrides).
+  const disconnectedRows = syncedNames.length
+    ? await sql`
+        UPDATE repositories
+        SET connection_mode = 'none', updated_at = NOW()
+        WHERE org_id = ${orgId}
+          AND connection_mode = 'github_app'
+          AND NOT (full_name = ANY(${syncedNames}))
+        RETURNING full_name
+      `
+    : await sql`
+        UPDATE repositories
+        SET connection_mode = 'none', updated_at = NOW()
+        WHERE org_id = ${orgId} AND connection_mode = 'github_app'
+        RETURNING full_name
+      `;
+
+  if (installationScope) {
+    await sql`UPDATE orgs SET installation_scope = ${installationScope}, updated_at = NOW() WHERE id = ${orgId}`;
+  }
+
+  return {
+    added,
+    updated,
+    disconnected: disconnectedRows.map((r) => r.full_name),
+    total: added.length + updated.length,
+    installation_scope: installationScope,
+  };
+}
+
+/**
+ * Connect a single repository via per-repo webhook (for repo admins who do not have org-owner rights
+ * to install the org-wide GitHub App).
+ */
+export async function connectRepoWebhook(sql, orgId, fullName, { webhookId = null, enablePrVideos = true } = {}) {
+  const clean = String(fullName || "").trim();
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(clean)) {
+    throw Object.assign(new Error("Repository must be in owner/repo format (e.g. remotely-works/cleantake)."), { status: 400 });
+  }
+  const name = clean.split("/")[1];
+  const [existing] = await sql`
+    SELECT * FROM repositories WHERE org_id = ${orgId} AND full_name = ${clean} LIMIT 1
+  `;
+  if (existing) {
+    const [saved] = await sql`
+      UPDATE repositories
+      SET connected = TRUE,
+          connection_mode = 'repo_webhook',
+          github_webhook_id = COALESCE(${webhookId}, github_webhook_id),
+          pr_videos_enabled = ${enablePrVideos ? true : existing.pr_videos_enabled},
+          updated_at = NOW()
+      WHERE id = ${existing.id}
+      RETURNING *
+    `;
+    return saved;
+  }
+  const id = newId("repo");
+  const [created] = await sql`
+    INSERT INTO repositories (
+      id, org_id, full_name, name, default_branch, is_private, connected, connection_mode, github_webhook_id,
+      pr_videos_enabled, storyboard_auto_update, slack_notifications_enabled
+    ) VALUES (
+      ${id}, ${orgId}, ${clean}, ${name}, 'main', TRUE, TRUE, 'repo_webhook', ${webhookId},
+      ${Boolean(enablePrVideos)}, TRUE, TRUE
+    )
+    RETURNING *
+  `;
+  return created;
 }
 
 export async function updateRepoSettings(sql, orgId, repoIdOrName, patch) {
