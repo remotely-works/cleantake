@@ -19,7 +19,9 @@ function getS3() {
 }
 
 function localRoot() {
-  return path.resolve(process.env.LOCAL_STORAGE_DIR || path.join(process.cwd(), ".cloud-storage"));
+  if (process.env.LOCAL_STORAGE_DIR) return path.resolve(process.env.LOCAL_STORAGE_DIR);
+  if (process.env.VERCEL) return "/tmp/cleantake-cloud-storage";
+  return path.resolve(process.cwd(), ".cloud-storage");
 }
 
 function safeStoragePath(key) {

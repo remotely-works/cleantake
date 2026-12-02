@@ -8,10 +8,14 @@ export function databaseUrl() {
 
 export function getSql() {
   if (!globalForDb.__cleantakeCloudSql) {
-    globalForDb.__cleantakeCloudSql = postgres(databaseUrl(), {
-      max: Number(process.env.DB_POOL_MAX || 10),
+    const url = databaseUrl();
+    const isLocal = /@(?:localhost|127\.0\.0\.1)(?::|\/)/.test(url);
+    globalForDb.__cleantakeCloudSql = postgres(url, {
+      max: Number(process.env.DB_POOL_MAX || (isLocal ? 10 : 5)),
       idle_timeout: 20,
-      connect_timeout: 10,
+      connect_timeout: 15,
+      prepare: false,
+      ssl: isLocal ? false : "require",
       onnotice: () => {},
     });
   }

@@ -5,6 +5,7 @@ node_modules/
 .nanoframes/
 .cloud-storage/
 ee/cloud/.next/
+ee/cloud/.vercel/
 *.tsbuildinfo
 /dist/
 

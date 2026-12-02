@@ -4,6 +4,7 @@ import { createSession, publicOrigin, upsertOAuthUser } from "@/lib/auth.mjs";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
+  const installationId = url.searchParams.get("installation_id");
   const next = url.searchParams.get("state") || "/remotely-works";
   if (!code) return Response.json({ error: "Missing OAuth code" }, { status: 400 });
 
@@ -41,6 +42,9 @@ export async function GET(request: Request) {
     githubId: String(ghUser.id),
     googleId: null,
   });
+  if (installationId && /^\d+$/.test(installationId) && orgId) {
+    await sql`UPDATE orgs SET github_installation_id = ${Number(installationId)}, updated_at = NOW() WHERE id = ${orgId}`;
+  }
   const sess = await createSession(sql, { userId, orgId, client: "web" });
   const target = next.startsWith("/") ? `${publicOrigin(request)}${next}` : `${publicOrigin(request)}/remotely-works`;
   return new Response(null, {
