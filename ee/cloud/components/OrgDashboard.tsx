@@ -1,0 +1,175 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+
+type RepoRow = {
+  id: string;
+  full_name: string;
+  name: string;
+  pr_videos_enabled: boolean;
+  storyboard_auto_update: boolean;
+  slack_notifications_enabled: boolean;
+  brand_override_name?: string | null;
+  storyboard_id?: string | null;
+  storyboard_version?: number | null;
+};
+
+type Props = {
+  org: { id: string; slug: string; name: string; slackChannelName: string; retentionDays: number };
+  initialRepos: RepoRow[];
+  brand: { brand: { name: string; tokens: Record<string, string>; files: { path: string }[] }; voice: Record<string, string>; cta: Record<string, string> };
+  usage: { subscription_status: string; seat_price_usd: number; seat_limit: number; monthly_spend_cap_cents: number; monthly_spent_cents: number; by_kind: { kind: string; calls: number; total_units: number; cost_cents: number }[] };
+  renders: { id: string; repo_full_name?: string; pr_number?: number; pr_title?: string; status: string; duration_seconds?: number; slack_message_ts?: string }[];
+};
+
+export function OrgDashboard({ org, initialRepos, brand, usage, renders }: Props) {
+  const [repos, setRepos] = useState(initialRepos);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function toggle(repo: RepoRow, field: "pr_videos_enabled" | "storyboard_auto_update" | "slack_notifications_enabled") {
+    const nextVal = !repo[field];
+    setRepos((prev) => prev.map((r) => (r.id === repo.id ? { ...r, [field]: nextVal } : r)));
+    try {
+      const res = await fetch("/v1/org/repos", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repository: repo.id, [field]: nextVal }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error || "Sign in as org admin to update repository settings.");
+      setNotice(`Updated ${repo.full_name}`);
+      setTimeout(() => setNotice(null), 2000);
+    } catch (err) {
+      setRepos((prev) => prev.map((r) => (r.id === repo.id ? { ...r, [field]: !nextVal } : r)));
+      setNotice(err instanceof Error ? err.message : "Update failed");
+    }
+  }
+
+  const activeCount = repos.filter((r) => r.pr_videos_enabled).length;
+
+  return (
+    <main style={{ maxWidth: 1180, margin: "0 auto", padding: "28px 24px 64px", display: "flex", flexDirection: "column", gap: 20 }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+        <div>
+          <div style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12, color: "#656461" }}>CLEANTAKE CLOUD · {org.slug}</div>
+          <h1 style={{ margin: "4px 0 0", fontSize: 28, letterSpacing: "-0.025em" }}>{org.name}</h1>
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span style={pillLight}>Slack: {org.slackChannelName}</span>
+          <span style={pillPurple}>${usage.seat_price_usd}/mo · {usage.subscription_status}</span>
+          <a href="/api/auth/github" style={pillDark}>Sign in</a>
+        </div>
+      </header>
+
+      {notice && <div style={{ padding: "10px 14px", borderRadius: 12, background: "#ffffff", border: "1px solid rgba(110,86,207,0.35)", fontSize: 13 }}>{notice}</div>}
+
+      <section style={cardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 18 }}>Connected Repositories</h2>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: "#656461" }}>
+              {activeCount} of {repos.length} repositories active for automated PR videos. New org repositories default to off until toggled on.
+            </p>
+          </div>
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+            <thead>
+              <tr style={{ textAlign: "left", color: "#656461", borderBottom: "1px solid rgba(25,25,24,0.1)" }}>
+                <th style={th}>Repository</th>
+                <th style={th}>Brand</th>
+                <th style={th}>PR Videos</th>
+                <th style={th}>Auto Storyboard</th>
+                <th style={th}>Slack ({org.slackChannelName})</th>
+                <th style={th}>Storyboard</th>
+              </tr>
+            </thead>
+            <tbody>
+              {repos.map((repo) => (
+                <tr key={repo.id} style={{ borderBottom: "1px solid rgba(25,25,24,0.08)" }}>
+                  <td style={td}><strong>{repo.full_name}</strong></td>
+                  <td style={td}>
+                    <span style={repo.brand_override_name ? pillPurple : pillLight}>
+                      {repo.brand_override_name ? `${repo.brand_override_name} (override)` : `${brand.brand.name} (org)`}
+                    </span>
+                  </td>
+                  <td style={td}><button type="button" onClick={() => toggle(repo, "pr_videos_enabled")} style={toggleBtn(repo.pr_videos_enabled)}>{repo.pr_videos_enabled ? "On" : "Off"}</button></td>
+                  <td style={td}><button type="button" onClick={() => toggle(repo, "storyboard_auto_update")} style={toggleBtn(repo.storyboard_auto_update)}>{repo.storyboard_auto_update ? "On" : "Off"}</button></td>
+                  <td style={td}><button type="button" onClick={() => toggle(repo, "slack_notifications_enabled")} style={toggleBtn(repo.slack_notifications_enabled)}>{repo.slack_notifications_enabled ? "On" : "Off"}</button></td>
+                  <td style={td}>
+                    {repo.storyboard_id ? (
+                      <Link href={`/${org.slug}/storyboards/${repo.storyboard_id}`} style={{ color: "#6e56cf", fontWeight: 500, textDecoration: "none" }}>
+                        v{repo.storyboard_version || 1} →
+                      </Link>
+                    ) : <span style={{ color: "#a3a29d" }}>Not mapped</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+        <section style={cardStyle}>
+          <h2 style={{ margin: "0 0 10px", fontSize: 18 }}>Org Brand Vault ({brand.brand.name})</h2>
+          <p style={{ margin: "0 0 12px", fontSize: 13, color: "#656461" }}>Inherited by every repository unless overridden per repo.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+            {Object.entries(brand.brand.tokens || {}).map(([k, v]) => (
+              <span key={k} style={pillLight}><strong>{k}:</strong> {String(v)}</span>
+            ))}
+          </div>
+          <div style={{ fontSize: 13, color: "#656461" }}>
+            Default voice: <strong>{brand.voice?.default || "sarah"}</strong> ({brand.voice?.model || "eleven_v3"}) · Files: {brand.brand.files.map((f) => f.path).join(", ")}
+          </div>
+        </section>
+
+        <section style={cardStyle}>
+          <h2 style={{ margin: "0 0 10px", fontSize: 18 }}>Usage &amp; Billing</h2>
+          <p style={{ margin: "0 0 12px", fontSize: 13, color: "#656461" }}>
+            Plan: <strong>${usage.seat_price_usd}/mo per seat</strong> (100% forever promo supported) · Spend this month: <strong>${(usage.monthly_spent_cents / 100).toFixed(2)}</strong> / ${(usage.monthly_spend_cap_cents / 100).toFixed(2)}
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {usage.by_kind.length ? usage.by_kind.map((row) => (
+              <div key={row.kind} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                <span>{row.kind} ({row.calls} calls)</span>
+                <strong>${(row.cost_cents / 100).toFixed(2)}</strong>
+              </div>
+            )) : <span style={{ fontSize: 13, color: "#a3a29d" }}>No metered usage recorded this month yet.</span>}
+          </div>
+        </section>
+      </div>
+
+      <section style={cardStyle}>
+        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Recent Cloud Renders &amp; PR Videos</h2>
+        {renders.length ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {renders.map((job) => (
+              <div key={job.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderRadius: 12, background: "#fbfbfa", border: "1px solid rgba(25,25,24,0.08)" }}>
+                <div>
+                  <strong>{job.repo_full_name || org.slug}{job.pr_number ? ` #${job.pr_number}` : ""}</strong>
+                  {job.pr_title && <span style={{ color: "#656461", marginLeft: 8 }}>{job.pr_title}</span>}
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span style={pillLight}>{job.status}</span>
+                  {job.slack_message_ts && <span style={pillPurple}>Posted to Slack</span>}
+                  <Link href={`/${org.slug}/reviews/${job.id}`} style={{ color: "#6e56cf", fontSize: 13, fontWeight: 500, textDecoration: "none" }}>Review →</Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : <p style={{ margin: 0, fontSize: 13, color: "#a3a29d" }}>No cloud renders yet. Push a PR on an active repository or run <code>video_project.py render --cloud</code>.</p>}
+      </section>
+    </main>
+  );
+}
+
+const cardStyle: React.CSSProperties = { background: "#ffffff", borderRadius: 20, border: "1px solid rgba(25,25,24,0.1)", padding: "20px 24px" };
+const th: React.CSSProperties = { padding: "8px 10px", fontWeight: 500, fontSize: 12 };
+const td: React.CSSProperties = { padding: "11px 10px" };
+const pillLight: React.CSSProperties = { display: "inline-flex", padding: "4px 10px", borderRadius: 999, background: "#eeeeea", color: "#191918", fontSize: 12 };
+const pillDark: React.CSSProperties = { display: "inline-flex", padding: "6px 14px", borderRadius: 999, background: "#191918", color: "#ffffff", textDecoration: "none", fontSize: 13, fontWeight: 500 };
+const pillPurple: React.CSSProperties = { display: "inline-flex", padding: "4px 10px", borderRadius: 999, background: "rgba(110,86,207,0.12)", color: "#654cc4", fontSize: 12, fontWeight: 500 };
+const toggleBtn = (on: boolean): React.CSSProperties => ({
+  padding: "4px 12px", borderRadius: 999, border: 0, cursor: "pointer", fontSize: 12, fontWeight: 600,
+  background: on ? "#191918" : "#eeeeea", color: on ? "#ffffff" : "#656461",
+});

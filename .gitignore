@@ -3,6 +3,9 @@ __pycache__/
 .DS_Store
 node_modules/
 .nanoframes/
+.cloud-storage/
+ee/cloud/.next/
+*.tsbuildinfo
 /dist/
 
 # Secrets. Never tracked, never printed, never executed.
