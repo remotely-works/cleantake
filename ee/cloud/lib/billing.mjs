@@ -4,8 +4,9 @@ import { newId } from "./auth.mjs";
 export const SEAT_PRICE_CENTS = 2000; // $20/month
 
 export function getStripe() {
-  if (!process.env.STRIPE_SECRET_KEY) return null;
-  return new Stripe(process.env.STRIPE_SECRET_KEY);
+  const key = process.env.STRIPE_SECRET_KEY || process.env.STRIPE_API_KEY;
+  if (!key) return null;
+  return new Stripe(key);
 }
 
 export async function recordUsage(sql, {
