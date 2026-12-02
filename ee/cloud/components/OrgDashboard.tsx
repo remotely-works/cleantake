@@ -115,7 +115,7 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
           <div>
             <h2 style={{ margin: 0, fontSize: 18 }}>Connected Repositories</h2>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "#656461" }}>
-              {activeCount} of {repos.length} repositories active for automated PR videos. Supports org-wide GitHub App installs, selected-repo subsets, or individual repo webhooks.
+              {activeCount} of {repos.length} connected repositories active for automated PR videos. Only GitHub-approved repos appear here—repos awaiting org-owner approval show up automatically after approval when you click Sync.
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>

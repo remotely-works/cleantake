@@ -1,6 +1,22 @@
 import { newId } from "./auth.mjs";
 
-export async function listOrgRepos(sql, orgId) {
+export async function listOrgRepos(sql, orgId, { includeDisconnected = false } = {}) {
+  if (includeDisconnected) {
+    return sql`
+      SELECT r.*,
+             rb.name AS brand_override_name,
+             sb.id AS storyboard_id,
+             sb.latest_version_number AS storyboard_version
+      FROM repositories r
+      LEFT JOIN repo_brands rb ON rb.repository_id = r.id
+      LEFT JOIN storyboards sb ON sb.repository_id = r.id
+      WHERE r.org_id = ${orgId}
+      ORDER BY
+        CASE r.connection_mode WHEN 'github_app' THEN 0 WHEN 'repo_webhook' THEN 1 ELSE 2 END,
+        r.pr_videos_enabled DESC,
+        r.full_name ASC
+    `;
+  }
   return sql`
     SELECT r.*,
            rb.name AS brand_override_name,
@@ -10,8 +26,8 @@ export async function listOrgRepos(sql, orgId) {
     LEFT JOIN repo_brands rb ON rb.repository_id = r.id
     LEFT JOIN storyboards sb ON sb.repository_id = r.id
     WHERE r.org_id = ${orgId}
+      AND r.connection_mode IN ('github_app', 'repo_webhook')
     ORDER BY
-      CASE r.connection_mode WHEN 'github_app' THEN 0 WHEN 'repo_webhook' THEN 1 ELSE 2 END,
       r.pr_videos_enabled DESC,
       r.full_name ASC
   `;
@@ -65,11 +81,11 @@ export async function syncOrgRepos(sql, orgId, githubRepos, { installationScope 
   }
 
   // Mark any previously github_app-connected repos no longer in the selected subset as 'none'
-  // (preserves repo_webhook repos, storyboards, and brand overrides).
+  // and disable automated triggers on disconnected repos.
   const disconnectedRows = syncedNames.length
     ? await sql`
         UPDATE repositories
-        SET connection_mode = 'none', updated_at = NOW()
+        SET connection_mode = 'none', pr_videos_enabled = FALSE, storyboard_auto_update = FALSE, slack_notifications_enabled = FALSE, updated_at = NOW()
         WHERE org_id = ${orgId}
           AND connection_mode = 'github_app'
           AND NOT (full_name = ANY(${syncedNames}))
@@ -77,7 +93,7 @@ export async function syncOrgRepos(sql, orgId, githubRepos, { installationScope 
       `
     : await sql`
         UPDATE repositories
-        SET connection_mode = 'none', updated_at = NOW()
+        SET connection_mode = 'none', pr_videos_enabled = FALSE, storyboard_auto_update = FALSE, slack_notifications_enabled = FALSE, updated_at = NOW()
         WHERE org_id = ${orgId} AND connection_mode = 'github_app'
         RETURNING full_name
       `;

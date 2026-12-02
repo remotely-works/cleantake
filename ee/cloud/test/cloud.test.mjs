@@ -37,7 +37,7 @@ test.after(async () => {
 });
 
 test("1. Seeded remotely-works org has 6 active repos and two-tier brand inheritance (Remotely -> Hindsight)", async () => {
-  const repos = await listOrgRepos(sql, "org_remotely_works");
+  const repos = await listOrgRepos(sql, "org_remotely_works", { includeDisconnected: true });
   assert.equal(repos.length, 6);
   const names = repos.map((r) => r.full_name).sort();
   assert.deepEqual(names, [
@@ -112,10 +112,12 @@ test("3. Syncing new org repos defaults pr_videos_enabled=false and PR webhook r
     { full_name: "remotely-works/hindsight", name: "hindsight", private: true },
   ], { installationScope: "selected" });
   assert.deepEqual(subset2.disconnected, ["remotely-works/internal-docs"]);
-  const afterSubset = await listOrgRepos(sql, "org_remotely_works");
+  const afterSubset = await listOrgRepos(sql, "org_remotely_works", { includeDisconnected: true });
   assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/cleantake").connection_mode, "repo_webhook");
   assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/hindsight").connection_mode, "github_app");
   assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/internal-docs").connection_mode, "none");
+  const connectedOnly = await listOrgRepos(sql, "org_remotely_works");
+  assert(!connectedOnly.some((r) => r.full_name === "remotely-works/internal-docs"), "default listOrgRepos hides unconnected repos");
 
   // PR on disabled repo is cleanly ignored
   const ignored = await handleGithubPrWebhook(sql, {
