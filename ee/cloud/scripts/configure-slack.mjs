@@ -15,6 +15,15 @@ import { getSql, closeSql } from "../db/client.mjs";
 
 const cloudDir = fileURLToPath(new URL("..", import.meta.url));
 const envPath = path.join(cloudDir, ".env");
+if (existsSync(envPath)) {
+  for (const line of readFileSync(envPath, "utf8").split("\n")) {
+    const idx = line.indexOf("=");
+    if (idx <= 0) continue;
+    const k = line.slice(0, idx).trim();
+    const v = line.slice(idx + 1).trim();
+    if (k && v && !process.env[k]) process.env[k] = v;
+  }
+}
 const targetName = (process.argv[2] || "video-pr-updates").replace(/^#/, "");
 const token = (process.env.SLACK_BOT_TOKEN || "").trim();
 if (!token) {

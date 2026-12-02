@@ -9,7 +9,11 @@ export function databaseUrl() {
 export function getSql() {
   if (!globalForDb.__cleantakeCloudSql) {
     const url = databaseUrl();
-    const isLocal = /@(?:localhost|127\.0\.0\.1)(?::|\/)/.test(url);
+    let isLocal = false;
+    try {
+      const host = new URL(url).hostname;
+      isLocal = host === "localhost" || host === "127.0.0.1" || host === "::1";
+    } catch {}
     globalForDb.__cleantakeCloudSql = postgres(url, {
       max: Number(process.env.DB_POOL_MAX || (isLocal ? 10 : 5)),
       idle_timeout: 20,
