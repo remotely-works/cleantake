@@ -40,14 +40,20 @@ export async function createRenderJob(sql, ctx, payload, { origin }) {
     RETURNING *
   `;
 
-  if (process.env.WORKER_URL) {
+  if (process.env.WORKER_URL && files && Object.keys(files).length > 0) {
     fetch(`${process.env.WORKER_URL.replace(/\/+$/, "")}/render`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         ...(process.env.WORKER_SECRET ? { Authorization: `Bearer ${process.env.WORKER_SECRET}` } : {}),
       },
-      body: JSON.stringify({ job_id: jobId, org_id: ctx.org_id, callback_url: `${origin}/v1/renders/${jobId}/complete` }),
+      body: JSON.stringify({
+        job_id: jobId,
+        org_id: ctx.org_id,
+        scale: Number(scale) || 1,
+        bundle: { batch_id, source_sha256, candidate, files },
+        callback_url: `${origin}/v1/renders/${jobId}/complete`,
+      }),
     }).catch(() => {});
   }
 

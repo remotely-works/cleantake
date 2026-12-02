@@ -1,0 +1,15 @@
+{
+  "name": "@cleantake/cloud-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "^0.0.29"
+  },
+  "devDependencies": {
+    "wrangler": "^4.160.1"
+  }
+}

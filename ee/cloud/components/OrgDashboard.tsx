@@ -24,7 +24,24 @@ type Props = {
 
 export function OrgDashboard({ org, initialRepos, brand, usage, renders }: Props) {
   const [repos, setRepos] = useState(initialRepos);
+  const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  async function syncFromGithub() {
+    setSyncing(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/v1/org/repos/sync", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Sign in as org admin to sync repositories.");
+      if (Array.isArray(data.repositories)) setRepos(data.repositories);
+      setNotice(`Synced ${data.total} repositories from GitHub (${data.added?.length || 0} new, default off).`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   async function toggle(repo: RepoRow, field: "pr_videos_enabled" | "storyboard_auto_update" | "slack_notifications_enabled") {
     const nextVal = !repo[field];
@@ -63,13 +80,16 @@ export function OrgDashboard({ org, initialRepos, brand, usage, renders }: Props
       {notice && <div style={{ padding: "10px 14px", borderRadius: 12, background: "#ffffff", border: "1px solid rgba(110,86,207,0.35)", fontSize: 13 }}>{notice}</div>}
 
       <section style={cardStyle}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 18 }}>Connected Repositories</h2>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "#656461" }}>
               {activeCount} of {repos.length} repositories active for automated PR videos. New org repositories default to off until toggled on.
             </p>
           </div>
+          <button type="button" onClick={syncFromGithub} disabled={syncing} style={{ ...pillDark, border: 0, cursor: "pointer" }}>
+            {syncing ? "Syncing…" : "Sync GitHub Repos"}
+          </button>
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>

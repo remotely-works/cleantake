@@ -183,10 +183,17 @@ export async function upsertOAuthUser(sql, { email, name, avatarUrl, githubId, g
   const orgs = await sql`SELECT id FROM orgs WHERE slug = ${defaultOrgSlug} LIMIT 1`;
   const orgId = orgs[0]?.id;
   if (orgId) {
+    const adminEmails = new Set(
+      (process.env.ADMIN_EMAILS || "jan.carbonell@remotely.works,jcllobet@gmail.com,admin@remotely.works")
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    );
+    const role = adminEmails.has(normalizedEmail) ? "admin" : "creator";
     await sql`
       INSERT INTO memberships (org_id, user_id, role)
-      VALUES (${orgId}, ${userId}, 'creator')
-      ON CONFLICT (org_id, user_id) DO NOTHING
+      VALUES (${orgId}, ${userId}, ${role})
+      ON CONFLICT (org_id, user_id) DO UPDATE SET role = CASE WHEN ${role} = 'admin' THEN 'admin' ELSE memberships.role END
     `;
   }
   return { userId, orgId };

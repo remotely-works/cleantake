@@ -6,6 +6,7 @@ node_modules/
 .cloud-storage/
 ee/cloud/.next/
 ee/cloud/.vercel/
+ee/cloud/worker/.wrangler/
 *.tsbuildinfo
 /dist/
 
