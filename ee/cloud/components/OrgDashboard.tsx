@@ -16,7 +16,7 @@ type RepoRow = {
 };
 
 type Props = {
-  org: { id: string; slug: string; name: string; slackChannelName: string; retentionDays: number };
+  org: { id: string; slug: string; name: string; githubOrg?: string; githubInstallationId?: string | null; slackChannelName: string; retentionDays: number };
   viewer?: { name: string; email: string; role: string } | null;
   initialRepos: RepoRow[];
   brand: { brand: { name: string; tokens: Record<string, string>; files: { path: string }[] }; voice: Record<string, string>; cta: Record<string, string> };
@@ -27,26 +27,34 @@ type Props = {
 export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders }: Props) {
   const [repos, setRepos] = useState(initialRepos);
   const [syncing, setSyncing] = useState(false);
-  const [newRepo, setNewRepo] = useState("");
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [newRepo, setNewRepo] = useState(`${org.githubOrg || org.slug}/`);
   const [connecting, setConnecting] = useState(false);
+  const [webhookInfo, setWebhookInfo] = useState<{ repo: string; url: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   async function connectSingleRepo(e: React.FormEvent) {
     e.preventDefault();
-    if (!newRepo.trim()) return;
+    const trimmed = newRepo.trim();
+    if (!trimmed || trimmed.endsWith("/")) {
+      setNotice(`Enter a repository name in owner/repo format (for example: ${org.githubOrg || org.slug}/select-mage).`);
+      return;
+    }
     setConnecting(true);
     setNotice(null);
+    setWebhookInfo(null);
     try {
       const res = await fetch("/v1/org/repos/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repository: newRepo.trim() }),
+        body: JSON.stringify({ repository: trimmed }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Sign in as org admin to connect a repository.");
       if (Array.isArray(data.repositories)) setRepos(data.repositories);
-      setNewRepo("");
-      setNotice(`Registered ${data.repository.full_name} (Repo Webhook). Point its GitHub webhook to ${data.webhook_url} (events: pull_request).`);
+      setNewRepo(`${org.githubOrg || org.slug}/`);
+      setWebhookInfo({ repo: data.repository.full_name, url: data.webhook_url });
+      setNotice(`Connected ${data.repository.full_name} via Repo Webhook.`);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Connect failed");
     } finally {
@@ -119,22 +127,53 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <form onSubmit={connectSingleRepo} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <input
-                value={newRepo}
-                onChange={(e) => setNewRepo(e.target.value)}
-                placeholder="owner/repo (webhook)"
-                style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid rgba(25,25,24,0.18)", fontSize: 12.5, width: 190 }}
-              />
-              <button type="submit" disabled={connecting} style={{ ...pillLight, border: 0, cursor: "pointer", padding: "6px 12px", fontWeight: 500 }}>
-                {connecting ? "Adding…" : "+ Connect repo"}
-              </button>
-            </form>
+            <button type="button" onClick={() => setConnectOpen((v) => !v)} style={{ ...pillLight, border: 0, cursor: "pointer", padding: "7px 14px", fontWeight: 500 }}>
+              {connectOpen ? "Close" : "+ Connect repo"}
+            </button>
             <button type="button" onClick={syncFromGithub} disabled={syncing} style={{ ...pillDark, border: 0, cursor: "pointer" }}>
               {syncing ? "Syncing…" : "Sync GitHub Repos"}
             </button>
           </div>
         </div>
+
+        {connectOpen && (
+          <div style={{ marginBottom: 16, padding: "14px 16px", borderRadius: 14, background: "#fbfbfa", border: "1px solid rgba(25,25,24,0.1)", display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              <div style={{ fontSize: 13 }}>
+                <strong>Option A — GitHub App (Recommended):</strong> Add or request more repositories in GitHub, then click <strong>Sync GitHub Repos</strong>.
+              </div>
+              <a
+                href={org.githubInstallationId ? `https://github.com/organizations/${org.githubOrg || org.slug}/settings/installations/${org.githubInstallationId}` : "https://github.com/apps/cleantake-cloud/installations/new"}
+                target="_blank"
+                rel="noreferrer"
+                style={{ ...pillDark, padding: "6px 14px", fontSize: 12.5 }}
+              >
+                Manage repos on GitHub →
+              </a>
+            </div>
+            <div style={{ borderTop: "1px solid rgba(25,25,24,0.08)", paddingTop: 12, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              <div style={{ fontSize: 13 }}>
+                <strong>Option B — Single Repo Webhook:</strong> Register any repo where you have repo admin (no org owner needed).
+              </div>
+              <form onSubmit={connectSingleRepo} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  value={newRepo}
+                  onChange={(e) => setNewRepo(e.target.value)}
+                  placeholder={`${org.githubOrg || org.slug}/repo-name`}
+                  style={{ padding: "7px 12px", borderRadius: 999, border: "1px solid rgba(25,25,24,0.18)", fontSize: 13, width: 240, background: "#fff" }}
+                />
+                <button type="submit" disabled={connecting} style={{ ...pillDark, border: 0, cursor: "pointer", padding: "7px 14px", fontSize: 12.5 }}>
+                  {connecting ? "Connecting…" : "Register webhook"}
+                </button>
+              </form>
+            </div>
+            {webhookInfo && (
+              <div style={{ padding: "10px 12px", borderRadius: 10, background: "#ffffff", border: "1px solid rgba(110,86,207,0.3)", fontSize: 12.5, fontFamily: "ui-monospace, Menlo, monospace" }}>
+                Add webhook in GitHub → <strong>{webhookInfo.repo}</strong> → Settings → Webhooks: URL <code>{webhookInfo.url}</code>, Content type <code>application/json</code>, Event <code>Pull requests</code>.
+              </div>
+            )}
+          </div>
+        )}
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
             <thead>

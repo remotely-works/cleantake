@@ -48,7 +48,15 @@ export default async function OrgPage({ params }: { params: Promise<{ org: strin
   ]);
   return (
     <OrgDashboard
-      org={{ id: org.id, slug: org.slug, name: org.name, slackChannelName: org.slack_channel_name || "#video-pr-updates", retentionDays: org.retention_days }}
+      org={{
+        id: org.id,
+        slug: org.slug,
+        name: org.name,
+        githubOrg: org.github_org || org.slug,
+        githubInstallationId: org.github_installation_id ? String(org.github_installation_id) : null,
+        slackChannelName: org.slack_channel_name || "#video-pr-updates",
+        retentionDays: org.retention_days,
+      }}
       viewer={viewer}
       initialRepos={repos as any[]}
       brand={brand as any}
