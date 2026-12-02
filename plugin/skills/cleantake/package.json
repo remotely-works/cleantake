@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@shikijs/magic-move": "4.5.0",
-    "nanoframes": "github:jcllobet/nanoframes#21b94f9ad3fa60dd6b09802459ef895004e90bb6",
+    "nanoframes": "github:jcllobet/nanoframes#6b9f220395e8eb9a2efb72907b449ecfdd7cc025",
     "shiki": "4.5.0"
   }
 }

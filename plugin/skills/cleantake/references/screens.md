@@ -49,6 +49,34 @@ Choose the pathway that gives genuine visual fidelity for the subject's platform
 Always capture raster screen assets at **at least 2× density** (e.g., `2560×1440` or `3840×2160`) so 4K
 delivery (`--scale 2`) and camera push-ins stay sharp with zero pixelation.
 
+### Measuring UI anchor boxes (never eyeball highlight or click coordinates)
+
+Whenever a scene will highlight a UI region, click a button/tab, or zoom onto a specific card over a captured
+screen, **measure the element's real `getBoundingClientRect()` during the Chromium/Playwright capture pass**
+and save normalized `0..1` coordinates plus `borderRadius` to `storyboard/captures/<id>.anchors.json`:
+
+```json
+{
+  "mode-badge": { "x": 0.7641, "y": 0.2000, "w": 0.1680, "h": 0.0500, "radius": 999 },
+  "selected-opt": { "x": 0.0883, "y": 0.4458, "w": 0.8234, "h": 0.1056, "radius": 14 }
+}
+```
+
+`storyboard push` and `storyboard pull` automatically carry every screen's `anchors` into
+`assets/screens/storyboard.json`. Inside your scene HTML, place `.focus-box`, `.cursor`, and `.tap-ring`
+**inside `.screen-frame`** (the exact `position: relative` box holding the screen `<img>`) and position them
+from the measured anchors using `page/motion.js` helpers:
+
+- `applyAnchorBox(el, anchor, { pad: 2, radiusScale })` — hugs the exact UI box edges and corner radius at any
+  container size or render scale (720p, 1080p, 4K).
+- `anchorPoint(anchor, screenFrame, rx, ry)` — returns exact `[x, y]` coordinates inside `.screen-frame` for
+  `pointerArc` and `tapPulse`.
+- `cameraToAnchor(anchor, scale, stageSize, frameBox)` — computes safe `cameraTransform` offsets without
+  clipping edges.
+
+For HTML/CSS screens that do not need a flattened PNG capture, applying the highlight style directly on the live
+DOM element guarantees 0 px drift automatically.
+
 ## 3. Infinite-canvas storyboard + headless `figcraft-cli` (installed by default on macOS)
 
 The canonical storyboard contract is `storyboard/screens.json` + `storyboard/captures/*.png` (or `.svg`).

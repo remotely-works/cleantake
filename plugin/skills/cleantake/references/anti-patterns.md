@@ -40,6 +40,7 @@ authoring, and again before presenting. Most of these pass native checks, which 
 |---|---|
 | Declare credentials missing after checking only the shell | Check the project `.env` first. Load the one value into the child process; never print, copy, or execute the file. |
 | Start a detached browser job with the inherited temp dir | Set a stable `TMPDIR`, `TMP`, and `TEMP`. Puppeteer fails `mkdtemp` with `ENOENT` once the calling tool exits. |
+| Hand-guess pixel `left`/`top`/`width`/`height` for highlight boxes or cursor clicks over a screen PNG | Measure real DOM `getBoundingClientRect()` ratios during capture (`storyboard/captures/<id>.anchors.json`), mount overlays **inside `.screen-frame`**, and position them with `applyAnchorBox` / `anchorPoint` from `page/motion.js` (`screens.md`). |
 | Push camera zoom so close that readable UI text clips off-screen | Always inspect `sample` frames after zooming (`cameraTransform`); keep key headings, badges, and buttons comfortably inside the frame. |
 | Put a component's slot `<template>` before the root element | Put it inside `<body>` after the root. `check` took the template for the root and failed with missing composition ID and size. |
 | Hand-edit a code block's `__TOKENS` | Run `scripts/code_block.mjs` with the verbatim excerpt. It keeps keys consistent across states and replaces the demo file name. |
