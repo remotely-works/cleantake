@@ -126,6 +126,7 @@ export async function pushStoryboardVersion(sql, ctx, { manifest, captures, repo
       sha256: hash,
       storage_key: storageKey,
       ...(cap.anchors || screen.anchors ? { anchors: cap.anchors || screen.anchors } : {}),
+      ...(cap.source_sha256 ? { source_sha256: cap.source_sha256 } : {}),
     });
   }
 

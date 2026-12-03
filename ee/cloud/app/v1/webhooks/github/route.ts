@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { getSql } from "@/db/client.mjs";
 import { publicOrigin } from "@/lib/auth.mjs";
 import { handleInstallationWebhook } from "@/lib/org-sync.mjs";
+import { refreshStoryboardForMergedPr } from "@/lib/storyboard-maps.mjs";
 import { handleGithubPrWebhook } from "@/lib/renders.mjs";
 import { errorResponse, jsonResponse } from "@/lib/http.mjs";
 
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
     }
     if (event !== "pull_request") return jsonResponse({ ignored: true, event }, 200);
     const payload = JSON.parse(raw);
+    if (payload.action === "closed") {
+      return jsonResponse(await refreshStoryboardForMergedPr(getSql(), payload, { origin: publicOrigin(request) }), 200);
+    }
     return jsonResponse(await handleGithubPrWebhook(getSql(), payload, { origin: publicOrigin(request) }), 200);
   } catch (error) {
     return errorResponse(error);

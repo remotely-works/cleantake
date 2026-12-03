@@ -4,7 +4,7 @@
  * Endpoints:
  *   GET  /health
  *   POST /render            { job_id, bundle, scale, callback_url }
- *   POST /map               { job_id, repository, branch, github_token, api_url, api_token, model, deadline_minutes }
+ *   POST /map               { job_id, repository, branch, github_token, api_url, api_token, model, deadline_minutes, base, pr }
  * Jobs run in the background; GET /health reports how many are still running.
  */
 import { execFile } from "node:child_process";
@@ -101,9 +101,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && req.url === "/map") {
       const body = await readJson(req);
-      for (const key of ["job_id", "repository", "branch", "github_token", "api_url", "api_token", "model"]) {
+      for (const key of ["job_id", "repository", "branch", "github_token", "api_url", "api_token", "model", "base", "pr"]) {
         if (!body[key]) return reply(400, { error: `${key} is required` });
       }
+      if (!Array.isArray(body.base.screens) || !body.base.screens.length) return reply(400, { error: "base.screens must list at least one screen" });
       background(`map ${body.job_id}`, Number(body.deadline_minutes) || 40, () => runMapJob(body));
       return reply(202, { accepted: true, job_id: body.job_id });
     }

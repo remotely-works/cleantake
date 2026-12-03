@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { storyboardMapPrompt } from "@/lib/map-prompt";
 
 type RepoRow = {
   id: string;
@@ -61,23 +62,11 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
     setTimeout(() => setCopiedRepo(null), 2000);
   }
 
-  async function mapStoryboard(repo: RepoRow) {
-    setNotice(null);
-    setRepos((prev) => prev.map((r) => (r.id === repo.id ? { ...r, map_status: "queued", map_error: null } : r)));
-    try {
-      const res = await fetch("/v1/org/repos/map", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repository: repo.id }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Sign in to map a storyboard.");
-      if (Array.isArray(data.repositories)) setRepos(data.repositories);
-      setNotice(`Mapping ${repo.full_name} in the cloud. This usually takes 5–15 minutes; the link appears here when it is done.`);
-    } catch (err) {
-      setRepos((prev) => prev.map((r) => (r.id === repo.id ? { ...r, map_status: "failed", map_error: err instanceof Error ? err.message : "Mapping failed" } : r)));
-      setNotice(err instanceof Error ? err.message : "Mapping failed");
-    }
+  async function copyMapPrompt(repo: RepoRow) {
+    await navigator.clipboard.writeText(storyboardMapPrompt({ repository: repo.full_name, apiUrl: window.location.origin }));
+    setCopiedRepo(`prompt:${repo.id}`);
+    setNotice(`Copied the mapping prompt for ${repo.full_name}. Paste it into Claude Code or Codex; the storyboard appears here once it is pushed.`);
+    setTimeout(() => setCopiedRepo(null), 2000);
   }
 
   async function connectSingleRepo(e: React.FormEvent) {
@@ -229,7 +218,7 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
                 <th style={th}>Connection</th>
                 <th style={th}>Brand</th>
                 <th style={th}>PR Videos</th>
-                <th style={th}>Auto Storyboard</th>
+                <th style={th} title="When a PR merges, rebuild only the mapped screens it touched, in the cloud.">Auto Storyboard</th>
                 <th style={th}>Slack ({org.slackChannelName})</th>
                 <th style={th}>Storyboard</th>
               </tr>
@@ -264,16 +253,13 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
                         </>
                       )}
                       {repo.map_status === "queued" || repo.map_status === "running" ? (
-                        <span style={pillPurple}>Mapping…</span>
-                      ) : repo.connection_mode === "github_app" ? (
-                        <button type="button" onClick={() => mapStoryboard(repo)} style={repo.storyboard_id ? linkBtn : toggleBtn(true)}>
-                          {repo.storyboard_id ? "Remap" : repo.map_status === "failed" ? "Retry map" : "Map storyboard"}
-                        </button>
-                      ) : !repo.storyboard_id ? (
-                        <span style={{ color: "#a3a29d" }} title="Mapping reads the code through the GitHub App.">Needs GitHub App</span>
+                        <span style={pillPurple}>Updating after merge…</span>
                       ) : null}
+                      <button type="button" onClick={() => copyMapPrompt(repo)} style={repo.storyboard_id ? linkBtn : toggleBtn(true)}>
+                        {copiedRepo === `prompt:${repo.id}` ? "Copied" : repo.storyboard_id ? "Copy remap prompt" : "Copy map prompt"}
+                      </button>
                       {repo.map_status === "failed" && repo.map_error && (
-                        <span style={{ color: "#b4453a", fontSize: 12, maxWidth: 260 }} title={repo.map_error}>Failed: {repo.map_error.slice(0, 80)}</span>
+                        <span style={{ color: "#b4453a", fontSize: 12, maxWidth: 260 }} title={repo.map_error}>Last update failed: {repo.map_error.slice(0, 80)}</span>
                       )}
                     </div>
                   </td>

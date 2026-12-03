@@ -15,26 +15,23 @@ const ASSET_TYPES = {
 };
 const FONT_HOSTS = new Set(["fonts.googleapis.com", "fonts.gstatic.com"]);
 const READ_CHUNK = 24_000;
-const READ_BUDGET = 450_000;
-const MAX_TURNS = 32;
-const MAX_SCREENS = 7;
+const READ_BUDGET = 300_000;
+const MAX_TURNS = 20;
 const SCREEN_ID = /^[a-z0-9][a-z0-9-]{1,47}$/;
+const DEFAULT_DEVICE = { kind: "mac", width: 1280, height: 800, cornerRadius: 14 };
 
-const SYSTEM_PROMPT = `You map a real product repository into a storyboard of its decisive screens for a product video.
+const SYSTEM_PROMPT = `You keep a product storyboard in sync with a real repository after a pull request merges.
+Each storyboard screen is a self-contained HTML reconstruction of one real product screen.
 
 Work like a careful engineer:
-1. Explore with list_files, search and read_file. Find the real routes, views, layouts, design tokens (CSS variables, Tailwind config, theme files), fonts, logos and real copy.
-2. Pick the 4-7 screens that best show what the product does. Prefer the main user journey over settings or error pages. Never invent features.
-3. For each screen call write_screen with one self-contained HTML document that faithfully reconstructs that screen:
+1. Read the merged change and the current code with list_files, search and read_file. Find what changed on each listed screen: copy, layout, components, design tokens, states.
+2. For every listed screen call write_screen with its updated HTML, keeping its id. Start from the previous HTML when it is given and change only what the code changed. When no previous HTML is given, reconstruct the screen from the code.
    - Use the repository's real colours, spacing, radii, fonts and copy. Copy exact CSS custom properties and class styles into a <style> block.
    - Reference repository files (CSS, fonts, SVG logos, images) with absolute URLs of the form /repo/<path-from-repo-root>. They are served read-only. Google Fonts URLs also work. Nothing else loads.
    - JavaScript is disabled. Render the state statically with realistic data taken from fixtures, seeds, tests, docs or README, never lorem ipsum.
    - The viewport is exactly the device width x height in CSS pixels; fill it. Do not draw a device frame or browser chrome.
-   - Put data-anchor="short-name" on the 1-4 elements a video would point at or zoom into on that screen.
-4. Call finish once with the app name, platform and device. Use {"kind":"mac","width":1280,"height":800,"cornerRadius":14} for web and desktop apps, {"kind":"ios","width":393,"height":852,"cornerRadius":53} for iOS apps.
-
-For a CLI or library, reconstruct real terminal output or real documentation pages instead.
-Screen ids are short kebab-case and ordered, for example 01-dashboard. Titles are "1. Short title". Flow is one sentence describing what happens.
+   - Keep data-anchor="short-name" on the 1-4 elements a video would point at or zoom into.
+3. Call finish once every listed screen is written. Never invent features.
 Budget: about ${MAX_TURNS} tool turns and ${Math.round(READ_BUDGET / 1000)} KB of file reads. Read selectively.`;
 
 const TOOLS = [
@@ -66,7 +63,7 @@ const TOOLS = [
     type: "function",
     function: {
       name: "write_screen",
-      description: "Save one mapped screen as a self-contained HTML reconstruction. Calling again with the same id replaces it.",
+      description: "Save the updated HTML reconstruction of one listed screen. Calling again with the same id replaces it.",
       parameters: {
         type: "object",
         properties: {
@@ -85,20 +82,8 @@ const TOOLS = [
     type: "function",
     function: {
       name: "finish",
-      description: "Finish mapping after all screens are written.",
-      parameters: {
-        type: "object",
-        properties: {
-          app: { type: "string" },
-          platform: { type: "string", enum: ["Web", "macOS", "iOS", "CLI"] },
-          device: {
-            type: "object",
-            properties: { kind: { type: "string", enum: ["mac", "ios"] }, width: { type: "integer" }, height: { type: "integer" }, cornerRadius: { type: "integer" } },
-            required: ["kind", "width", "height"],
-          },
-        },
-        required: ["app", "platform", "device"],
-      },
+      description: "Finish after every listed screen is written.",
+      parameters: { type: "object", properties: {} },
     },
   },
 ];
@@ -162,20 +147,41 @@ function withCacheBreakpoint(messages) {
   });
 }
 
+/** Describe the merged PR and the screens to rebuild as the agent's first user message. */
+export function refreshTask({ repository, base, pr }) {
+  const files = pr.files.join("\n") + (pr.total_files > pr.files.length ? `\n… and ${pr.total_files - pr.files.length} more files` : "");
+  const device = base.device || DEFAULT_DEVICE;
+  const screens = base.screens.map((screen) => [
+    `## ${screen.id} — ${screen.title}`,
+    `Flow: ${screen.flow}`,
+    `Route: ${screen.route || "unknown"}`,
+    `Components: ${(screen.components || []).join(", ") || "none listed"}`,
+    screen.html ? `Previous HTML:\n${screen.html}` : "No previous HTML; reconstruct this screen from the code.",
+  ].join("\n"));
+  return [
+    `${repository} merged PR #${pr.number}: ${pr.title}`,
+    `Device viewport: ${device.width}x${device.height} CSS pixels.`,
+    `Changed files:\n${files}`,
+    `Update these ${base.screens.length} screen(s):\n\n${screens.join("\n\n")}`,
+  ].join("\n\n");
+}
+
 /**
- * Run the tool-using mapping agent against a checked-out repository.
+ * Run the tool-using agent that rebuilds the listed storyboard screens against a checked-out repository.
  *
- * `chat(body)` sends one chat-completions request and returns the response JSON. Returns
- * `{ manifest, screens }` where each screen carries its HTML reconstruction.
+ * `chat(body)` sends one chat-completions request and returns the response JSON. Only ids in `screenIds`
+ * can be written. Returns the written screens, each with its HTML reconstruction, ordered by id.
  */
-export async function runMappingAgent({ root, repository, chat, model, maxTurns = MAX_TURNS, log = () => {} }) {
+export async function runMappingAgent({ root, task, screenIds, chat, model, maxTurns = MAX_TURNS, log = () => {} }) {
+  const allowed = new Set(screenIds);
   const screens = new Map();
-  let finished = null;
+  let finished = false;
   let readBytes = 0;
   const messages = [
     { role: "system", content: SYSTEM_PROMPT },
-    { role: "user", content: `Map ${repository}. Top-level files:\n${await listFiles(root, ".", 2)}` },
+    { role: "user", content: task },
   ];
+  const missing = () => [...allowed].filter((id) => !screens.has(id));
 
   const tools = {
     list_files: async ({ path: dir = ".", depth = 3 }) => listFiles(root, dir, Math.min(Math.max(Number(depth) || 3, 1), 6)),
@@ -192,16 +198,17 @@ export async function runMappingAgent({ root, repository, chat, model, maxTurns 
     },
     search: async ({ pattern, path: dir }) => searchRepo(root, pattern, dir),
     write_screen: async ({ id, title, flow, route, components = [], html }) => {
-      if (!SCREEN_ID.test(String(id))) return `Rejected: id must match ${SCREEN_ID}.`;
-      if (!screens.has(id) && screens.size >= MAX_SCREENS) return `Rejected: already ${MAX_SCREENS} screens. Replace one by reusing its id.`;
+      if (!SCREEN_ID.test(String(id)) || !allowed.has(id)) return `Rejected: id must be one of ${[...allowed].join(", ")}.`;
       if (typeof html !== "string" || html.length < 200) return "Rejected: html is empty.";
       if (html.length > 250_000) return "Rejected: html exceeds 250 KB.";
       screens.set(id, { id, title: String(title), flow: String(flow), route: String(route || ""), components: Array.isArray(components) ? components.map(String) : [], html });
-      return `Saved ${id} (${screens.size} screen${screens.size === 1 ? "" : "s"}).`;
+      const left = missing();
+      return `Saved ${id}.${left.length ? ` Still to write: ${left.join(", ")}.` : " All listed screens are written; call finish."}`;
     },
-    finish: async (args) => {
-      if (!screens.size) return "Rejected: write at least one screen first.";
-      finished = args;
+    finish: async () => {
+      const left = missing();
+      if (left.length) return `Rejected: still to write ${left.join(", ")}.`;
+      finished = true;
       return "Finished.";
     },
   };
@@ -212,7 +219,8 @@ export async function runMappingAgent({ root, repository, chat, model, maxTurns 
     if (!message) throw new Error(`Planner returned no message: ${JSON.stringify(response).slice(0, 300)}`);
     messages.push({ role: "assistant", content: message.content || "", ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}) });
     if (!message.tool_calls?.length) {
-      messages.push({ role: "user", content: screens.size ? "Call finish now." : "Use the tools: explore the repository, then write_screen for each decisive screen." });
+      const left = missing();
+      messages.push({ role: "user", content: left.length ? `Use the tools and write_screen for: ${left.join(", ")}.` : "Call finish now." });
       continue;
     }
     for (const call of message.tool_calls) {
@@ -232,21 +240,8 @@ export async function runMappingAgent({ root, repository, chat, model, maxTurns 
     }
   }
 
-  if (!screens.size) throw new Error("The mapping agent did not write any screens.");
-  const device = finished?.device?.width && finished?.device?.height
-    ? { kind: finished.device.kind || "mac", width: Math.min(Math.max(finished.device.width, 320), 1920), height: Math.min(Math.max(finished.device.height, 480), 1440), cornerRadius: finished.device.cornerRadius ?? 14 }
-    : { kind: "mac", width: 1280, height: 800, cornerRadius: 14 };
-  const ordered = [...screens.values()].sort((a, b) => a.id.localeCompare(b.id));
-  return {
-    manifest: {
-      app: finished?.app || repository.split("/").pop(),
-      repository,
-      platform: finished?.platform || "Web",
-      device,
-      screens: ordered.map(({ html: _html, ...screen }) => screen),
-    },
-    screens: ordered,
-  };
+  if (!screens.size) throw new Error("The refresh agent did not write any screens.");
+  return [...screens.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
 function loadChromium() {
@@ -259,11 +254,11 @@ function loadChromium() {
  *
  * Returns `[{ id, png, anchors }]` with anchors normalised to 0..1 of the viewport.
  */
-export async function renderScreens({ root, manifest, screens }) {
+export async function renderScreens({ root, device, screens }) {
   const chromium = loadChromium();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
   try {
-    const context = await browser.newContext({ viewport: { width: manifest.device.width, height: manifest.device.height }, deviceScaleFactor: 2 });
+    const context = await browser.newContext({ viewport: { width: device.width, height: device.height }, deviceScaleFactor: 2 });
     const htmlById = new Map(screens.map((s) => [s.id, s.html]));
     await context.route("**/*", async (route) => {
       const url = new URL(route.request().url());
@@ -313,7 +308,7 @@ export async function renderScreens({ root, manifest, screens }) {
 }
 
 /**
- * Run one mapping job end to end: clone, map with the agent, render captures, upload them, and report.
+ * Run one refresh job end to end: clone, rebuild the listed screens, render and upload them, and report.
  *
  * Every failure is reported to the completion callback with secrets redacted.
  */
@@ -346,23 +341,41 @@ export async function runMapJob(job, { fetchImpl = fetch, log = console.log } = 
       if (!res.ok) throw new Error(`Planner request failed (${res.status}): ${data.error || "unknown error"}`);
       return data;
     };
-    const { manifest, screens } = await runMappingAgent({ root, repository: job.repository, chat, model: job.model, log: (line) => log(`[${job.job_id}] ${line}`) });
-    const rendered = await renderScreens({ root, manifest, screens });
+    const device = job.base.device?.width && job.base.device?.height ? job.base.device : DEFAULT_DEVICE;
+    const screens = await runMappingAgent({
+      root,
+      task: refreshTask({ repository: job.repository, base: job.base, pr: job.pr }),
+      screenIds: job.base.screens.map((s) => s.id),
+      chat,
+      model: job.model,
+      log: (line) => log(`[${job.job_id}] ${line}`),
+    });
+    const rendered = await renderScreens({ root, device, screens });
 
-    const captures = [];
-    for (const shot of rendered) {
-      const res = await fetchImpl(`${api}/v1/storyboard-maps/${job.job_id}/captures?filename=${encodeURIComponent(`${shot.id}.png`)}`, {
+    const upload = async (filename, contentType, body) => {
+      const res = await fetchImpl(`${api}/v1/storyboard-maps/${job.job_id}/captures?filename=${encodeURIComponent(filename)}`, {
         method: "POST",
-        headers: { "Content-Type": "image/png", ...workerAuth },
-        body: shot.png,
+        headers: { "Content-Type": contentType, ...workerAuth },
+        body,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(`Capture upload for ${shot.id} failed (${res.status}): ${data.error || "unknown error"}`);
-      captures.push({ id: shot.id, filename: `${shot.id}.png`, sha256: data.sha256, ...(Object.keys(shot.anchors).length ? { anchors: shot.anchors } : {}) });
+      if (!res.ok) throw new Error(`Upload of ${filename} failed (${res.status}): ${data.error || "unknown error"}`);
+      return data.sha256;
+    };
+    const captures = [];
+    for (const shot of rendered) {
+      const html = screens.find((s) => s.id === shot.id).html;
+      captures.push({
+        id: shot.id,
+        filename: `${shot.id}.png`,
+        sha256: await upload(`${shot.id}.png`, "image/png", shot.png),
+        source_sha256: await upload(`${shot.id}.html`, "text/html", Buffer.from(html, "utf8")),
+        ...(Object.keys(shot.anchors).length ? { anchors: shot.anchors } : {}),
+      });
     }
-    const res = await complete({ manifest, captures, commit_sha: commitSha });
+    const res = await complete({ screens: screens.map(({ html: _html, ...screen }) => screen), captures, commit_sha: commitSha });
     if (!res.ok) throw new Error(`Completion callback failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
-    log(`[${job.job_id}] mapped ${captures.length} screens of ${job.repository}@${commitSha.slice(0, 8)}`);
+    log(`[${job.job_id}] refreshed ${captures.length} screens of ${job.repository}@${commitSha.slice(0, 8)}`);
   } catch (error) {
     const message = redact(error.stderr || error.message, secrets).slice(0, 1000);
     log(`[${job.job_id}] failed: ${message}`);
