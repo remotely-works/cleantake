@@ -22,6 +22,7 @@ const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection,
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
 const { completeRenderJob, handleGithubPrWebhook } = await import("../lib/renders.mjs");
+const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
 
 const sql = getSql();
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
@@ -269,4 +270,40 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   await applyStripeEvent(sql, { type: "checkout.session.completed", data: { object: { client_reference_id: "org_remotely_works", customer: "cus_1", subscription: "sub_1" } } });
   await applyStripeEvent(sql, { type: "customer.subscription.deleted", data: { object: { id: "sub_1" } } });
   await assert.rejects(checkSpendCap(sql, "org_remotely_works"), /canceled/);
+});
+
+test("6. GitHub installation webhooks resync approved repos and uninstall keeps repo webhooks", async () => {
+  const deps = {
+    findOrgInstallation: async (login) => (login === "remotely-works" ? { id: 4242, repository_selection: "selected" } : null),
+    fetchInstallationRepos: async (id) => {
+      assert.equal(id, 4242);
+      return [
+        { full_name: "remotely-works/hindsight", name: "hindsight", private: true },
+        { full_name: "remotely-works/platform", name: "platform", private: true },
+        { full_name: "other-org/leak", name: "leak", private: true },
+      ];
+    },
+  };
+  const approved = await handleInstallationWebhook(sql, "installation_repositories", {
+    action: "added",
+    installation: { id: 4242, account: { login: "Remotely-Works" } },
+    repositories_added: [{ full_name: "remotely-works/platform" }],
+  }, deps);
+  assert.equal(approved.org_id, "org_remotely_works");
+  assert.equal(approved.installation_scope, "selected");
+  const connected = await listOrgRepos(sql, "org_remotely_works");
+  const platform = connected.find((r) => r.full_name === "remotely-works/platform");
+  assert.equal(platform.connection_mode, "github_app");
+  assert(!connected.some((r) => r.full_name === "other-org/leak"), "sync stays scoped to the org");
+
+  const unknown = await handleInstallationWebhook(sql, "installation", { action: "created", installation: { account: { login: "stranger" } } }, deps);
+  assert.equal(unknown.ignored, true);
+
+  const removed = await handleInstallationWebhook(sql, "installation", { action: "deleted", installation: { id: 4242, account: { login: "remotely-works" } } }, deps);
+  assert(removed.disconnected.includes("remotely-works/platform"));
+  const afterUninstall = await listOrgRepos(sql, "org_remotely_works");
+  assert(afterUninstall.every((r) => r.connection_mode === "repo_webhook"), "only per-repo webhooks survive an uninstall");
+  assert(afterUninstall.some((r) => r.full_name === "remotely-works/cleantake"));
+  const [org] = await sql`SELECT github_installation_id FROM orgs WHERE id = 'org_remotely_works'`;
+  assert.equal(org.github_installation_id, null);
 });
