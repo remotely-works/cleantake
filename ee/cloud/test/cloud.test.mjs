@@ -321,6 +321,21 @@ test("7. Affected screens follow route files, route folders, component names, an
   assert.deepEqual(affectedScreenIds(screens, ["src/lib/desk-table.tsx"]), ["02-desk"]);
   assert.deepEqual(affectedScreenIds(screens, ["src/lib/ui.ts"]), [], "component names of two letters never match");
   assert.deepEqual(affectedScreenIds(screens, ["tailwind.config.ts"]), ["01-home", "02-desk", "03-cards"]);
+  const prose = [
+    { id: "a", route: "website/src/routes/+page.svelte (Hero, HeroOutcome)", components: [] },
+    { id: "b", route: "/home (platform/app/src/home/CustomerHome.tsx)", components: [] },
+    { id: "c", route: "src/routes/welcome/+page.svelte, src/lib/components/SignIn.svelte", components: [] },
+    { id: "d", route: "README.md#install", components: [] },
+    { id: "e", route: "apps/web/src/routes/r/[repo]/overview/+page.svelte", components: [] },
+    { id: "f", route: "app/(marketing)/pricing/page.tsx", components: [] },
+  ];
+  assert.deepEqual(affectedScreenIds(prose, ["app/(marketing)/pricing/layout.tsx"]), ["f"]);
+  assert.deepEqual(affectedScreenIds(prose, ["website/src/routes/+layout.svelte"]), ["a"]);
+  assert.deepEqual(affectedScreenIds(prose, ["platform/app/src/home/ThingsToDo.tsx"]), ["b"]);
+  assert.deepEqual(affectedScreenIds(prose, ["src/lib/components/SignIn.svelte"]), ["c"]);
+  assert.deepEqual(affectedScreenIds(prose, ["README.md"]), ["d"]);
+  assert.deepEqual(affectedScreenIds(prose, ["docs/README.md"]), []);
+  assert.deepEqual(affectedScreenIds(prose, ["apps/web/src/routes/r/[repo]/overview/+page.ts"]), ["e"]);
 });
 
 test("8. Merged PRs refresh only touched screens and publish a version that keeps the rest", async () => {

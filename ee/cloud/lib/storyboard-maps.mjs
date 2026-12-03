@@ -12,6 +12,7 @@ export const MAP_DEADLINE_MINUTES = 45;
 const ACTIVE = ["queued", "running"];
 const GLOBAL_STYLE_FILE = /(^|\/)(tailwind\.config\.[cm]?[jt]s|theme\.[cm]?[jt]s|tokens?\.(s?css|json|[cm]?[jt]s)|globals?\.s?css|app\.s?css|variables\.s?css)$/i;
 const MAX_PR_FILES_IN_TASK = 300;
+const ROUTE_PATH = /[\w@.[\]()+-]+(?:\/[\w@.[\]()+-]+)*\.[a-z0-9]+/gi;
 
 function fail(message, status) {
   return Object.assign(new Error(message), { status });
@@ -23,7 +24,8 @@ const sourceKey = (orgId, sha) => `orgs/${orgId}/map-sources/${sha.slice(0, 2)}/
 /**
  * Return the ids of mapped screens a set of changed files can affect.
  *
- * A screen is affected when a changed file is its route file, sits in the route's directory, or is named after
+ * A screen is affected when a changed file is one of the file paths in its route text, sits in the same
+ * directory as one of them, or is named after
  * one of its components. A change to a global style file (Tailwind config, theme, tokens, global CSS)
  * affects every screen.
  */
@@ -34,9 +36,8 @@ export function affectedScreenIds(screens, changedFiles) {
   const fileDirs = new Set(files.map((file) => path.dirname(file)));
   return screens
     .filter((screen) => {
-      const route = String(screen.route || "").replace(/^\/+/, "");
-      const routeIsFile = /\.[a-z0-9]+$/i.test(route);
-      if (routeIsFile && (files.includes(route) || (path.dirname(route) !== "." && fileDirs.has(path.dirname(route))))) return true;
+      const routeFiles = (String(screen.route || "").match(ROUTE_PATH) || []).map((p) => p.replace(/^\((?![^/]*\))/, "").replace(/^\/+/, ""));
+      if (routeFiles.some((route) => files.includes(route) || (path.dirname(route) !== "." && fileDirs.has(path.dirname(route))))) return true;
       return (screen.components || []).some((name) => normalize(name).length > 2 && fileStems.has(normalize(name)));
     })
     .map((s) => s.id);
