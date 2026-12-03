@@ -26,6 +26,29 @@ function diffScreens(previousScreens, nextScreens) {
   return { added, updated, removed, unchanged };
 }
 
+const CONTENT_TYPES = { ".svg": "image/svg+xml", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
+
+/**
+ * Store one storyboard capture in object storage, deduplicated per org by SHA-256.
+ *
+ * Returns `{ sha256, storageKey, contentType }`.
+ */
+export async function storeStoryboardBlob(sql, orgId, raw, filename) {
+  const hash = sha256Hex(raw);
+  const ext = CONTENT_TYPES[path.extname(filename).toLowerCase()] ? path.extname(filename).toLowerCase() : ".png";
+  const contentType = CONTENT_TYPES[ext];
+  const storageKey = `orgs/${orgId}/blobs/${hash.slice(0, 2)}/${hash}${ext}`;
+  const [existing] = await sql`SELECT storage_key FROM storyboard_blobs WHERE org_id = ${orgId} AND sha256 = ${hash} LIMIT 1`;
+  if (existing) return { sha256: hash, storageKey: existing.storage_key, contentType };
+  await putObject(storageKey, raw, contentType);
+  await sql`
+    INSERT INTO storyboard_blobs (org_id, sha256, content_type, byte_size, storage_key)
+    VALUES (${orgId}, ${hash}, ${contentType}, ${raw.length}, ${storageKey})
+    ON CONFLICT (org_id, sha256) DO NOTHING
+  `;
+  return { sha256: hash, storageKey, contentType };
+}
+
 /**
  * Store a new immutable version of a repository or ad-hoc storyboard.
  * Unchanged capture images are deduplicated in `storyboard_blobs` by `(org_id, sha256)`.
@@ -72,30 +95,25 @@ export async function pushStoryboardVersion(sql, ctx, { manifest, captures, repo
   const storedScreens = [];
   for (const screen of manifest.screens) {
     const cap = captureById.get(screen.id);
-    if (!cap?.content_base64) {
+    let blob;
+    if (cap?.content_base64) {
+      const raw = Buffer.from(cap.content_base64, "base64");
+      if (cap.sha256 && cap.sha256 !== sha256Hex(raw)) {
+        throw Object.assign(new Error(`SHA-256 mismatch on screen ${screen.id}.`), { status: 400 });
+      }
+      blob = await storeStoryboardBlob(sql, ctx.org_id, raw, cap.filename || `${screen.id}.png`);
+    } else if (cap?.sha256) {
+      const [stored] = await sql`
+        SELECT sha256, storage_key FROM storyboard_blobs WHERE org_id = ${ctx.org_id} AND sha256 = ${cap.sha256} LIMIT 1
+      `;
+      if (!stored) throw Object.assign(new Error(`Capture blob ${cap.sha256} for screen ${screen.id} was never uploaded.`), { status: 400 });
+      blob = { sha256: stored.sha256, storageKey: stored.storage_key };
+    } else {
       throw Object.assign(new Error(`Missing capture payload for screen ${screen.id}.`), { status: 400 });
     }
-    const raw = Buffer.from(cap.content_base64, "base64");
-    const hash = sha256Hex(raw);
-    if (cap.sha256 && cap.sha256 !== hash) {
-      throw Object.assign(new Error(`SHA-256 mismatch on screen ${screen.id}.`), { status: 400 });
-    }
     const filename = path.basename(cap.filename || `${screen.id}.png`);
-    const ext = path.extname(filename).toLowerCase();
-    const contentType = ext === ".svg" ? "image/svg+xml" : ext === ".webp" ? "image/webp" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "image/png";
-    const storageKey = `orgs/${ctx.org_id}/blobs/${hash.slice(0, 2)}/${hash}${ext || ".png"}`;
-
-    const [blobExists] = await sql`
-      SELECT sha256 FROM storyboard_blobs WHERE org_id = ${ctx.org_id} AND sha256 = ${hash} LIMIT 1
-    `;
-    if (!blobExists) {
-      await putObject(storageKey, raw, contentType);
-      await sql`
-        INSERT INTO storyboard_blobs (org_id, sha256, content_type, byte_size, storage_key)
-        VALUES (${ctx.org_id}, ${hash}, ${contentType}, ${raw.length}, ${storageKey})
-        ON CONFLICT (org_id, sha256) DO NOTHING
-      `;
-    }
+    const hash = blob.sha256;
+    const storageKey = blob.storageKey;
 
     storedScreens.push({
       id: screen.id,

@@ -4,8 +4,8 @@
  * Endpoints:
  *   GET  /health
  *   POST /render            { job_id, bundle, scale, callback_url }
- *   POST /figcraft/export   { storyboard_dir_files, format }
- *   POST /figcraft/import   { file_base64, filename }
+ *   POST /map               { job_id, repository, branch, github_token, api_url, api_token, model, deadline_minutes }
+ * Jobs run in the background; GET /health reports how many are still running.
  */
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -14,11 +14,23 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { runMapJob } from "./map.mjs";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const nfCli = process.env.NANOFRAMES_CLI || path.join(repoRoot, "plugin/skills/cleantake/node_modules/nanoframes/cli.mjs");
 const port = Number(process.env.PORT || 5310);
+let busy = 0;
+
+/** Run a job after the HTTP response, counting it as busy until it settles or its deadline passes. */
+function background(label, minutes, task) {
+  busy += 1;
+  let timer;
+  const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} exceeded ${minutes} minutes`)), minutes * 60000); });
+  Promise.race([task(), deadline])
+    .catch((error) => console.error(`${label} failed:`, error.message))
+    .finally(() => { clearTimeout(timer); busy -= 1; });
+}
 
 function readJson(req) {
   return new Promise((resolve, reject) => {
@@ -67,23 +79,33 @@ async function runNanoframesRender({ bundle, scale = 1 }) {
 
 const server = http.createServer(async (req, res) => {
   const reply = (status, body) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
-  if (req.method === "GET" && req.url === "/health") return reply(200, { ok: true, engine: "nanoframes" });
+  if (req.method === "GET" && req.url === "/health") return reply(200, { ok: true, engine: "nanoframes", busy });
   if (!authorized(req)) return reply(401, { error: "Unauthorized" });
   try {
     if (req.method === "POST" && req.url === "/render") {
       const body = await readJson(req);
-      const rendered = await runNanoframesRender({ bundle: body.bundle, scale: body.scale || 1 });
-      if (body.callback_url) {
-        await fetch(body.callback_url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(process.env.WORKER_SECRET ? { Authorization: `Bearer ${process.env.WORKER_SECRET}` } : {}),
-          },
-          body: JSON.stringify(rendered),
-        });
+      background(`render ${body.job_id}`, 30, async () => {
+        const rendered = await runNanoframesRender({ bundle: body.bundle, scale: body.scale || 1 });
+        if (body.callback_url) {
+          await fetch(body.callback_url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(process.env.WORKER_SECRET ? { Authorization: `Bearer ${process.env.WORKER_SECRET}` } : {}),
+            },
+            body: JSON.stringify(rendered),
+          });
+        }
+      });
+      return reply(202, { accepted: true, job_id: body.job_id });
+    }
+    if (req.method === "POST" && req.url === "/map") {
+      const body = await readJson(req);
+      for (const key of ["job_id", "repository", "branch", "github_token", "api_url", "api_token", "model"]) {
+        if (!body[key]) return reply(400, { error: `${key} is required` });
       }
-      return reply(200, { ok: true, job_id: body.job_id, duration_seconds: rendered.duration_seconds });
+      background(`map ${body.job_id}`, Number(body.deadline_minutes) || 40, () => runMapJob(body));
+      return reply(202, { accepted: true, job_id: body.job_id });
     }
     return reply(404, { error: "Not found" });
   } catch (error) {

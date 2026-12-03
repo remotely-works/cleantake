@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 type RepoRow = {
@@ -13,7 +13,12 @@ type RepoRow = {
   brand_override_name?: string | null;
   storyboard_id?: string | null;
   storyboard_version?: number | null;
+  map_job_id?: string | null;
+  map_status?: "queued" | "running" | "completed" | "failed" | null;
+  map_error?: string | null;
 };
+
+const MAP_POLL_MS = 10000;
 
 type Props = {
   org: { id: string; slug: string; name: string; githubOrg?: string; githubInstallationId?: string | null; slackChannelName: string; retentionDays: number };
@@ -32,6 +37,48 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
   const [connecting, setConnecting] = useState(false);
   const [webhookInfo, setWebhookInfo] = useState<{ repo: string; url: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [copiedRepo, setCopiedRepo] = useState<string | null>(null);
+  const mappingActive = repos.some((r) => r.map_status === "queued" || r.map_status === "running");
+
+  useEffect(() => {
+    if (!mappingActive) return;
+    const timer = setInterval(async () => {
+      const res = await fetch("/v1/org/repos").catch(() => null);
+      if (!res?.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.repositories)) setRepos(data.repositories);
+    }, MAP_POLL_MS);
+    return () => clearInterval(timer);
+  }, [mappingActive]);
+
+  function storyboardUrl(repo: RepoRow) {
+    return `${window.location.origin}/${org.slug}/storyboards/${repo.storyboard_id}`;
+  }
+
+  async function copyStoryboardLink(repo: RepoRow) {
+    await navigator.clipboard.writeText(storyboardUrl(repo));
+    setCopiedRepo(repo.id);
+    setTimeout(() => setCopiedRepo(null), 2000);
+  }
+
+  async function mapStoryboard(repo: RepoRow) {
+    setNotice(null);
+    setRepos((prev) => prev.map((r) => (r.id === repo.id ? { ...r, map_status: "queued", map_error: null } : r)));
+    try {
+      const res = await fetch("/v1/org/repos/map", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repository: repo.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Sign in to map a storyboard.");
+      if (Array.isArray(data.repositories)) setRepos(data.repositories);
+      setNotice(`Mapping ${repo.full_name} in the cloud. This usually takes 5–15 minutes; the link appears here when it is done.`);
+    } catch (err) {
+      setRepos((prev) => prev.map((r) => (r.id === repo.id ? { ...r, map_status: "failed", map_error: err instanceof Error ? err.message : "Mapping failed" } : r)));
+      setNotice(err instanceof Error ? err.message : "Mapping failed");
+    }
+  }
 
   async function connectSingleRepo(e: React.FormEvent) {
     e.preventDefault();
@@ -205,11 +252,30 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
                   <td style={td}><button type="button" onClick={() => toggle(repo, "storyboard_auto_update")} style={toggleBtn(repo.storyboard_auto_update)}>{repo.storyboard_auto_update ? "On" : "Off"}</button></td>
                   <td style={td}><button type="button" onClick={() => toggle(repo, "slack_notifications_enabled")} style={toggleBtn(repo.slack_notifications_enabled)}>{repo.slack_notifications_enabled ? "On" : "Off"}</button></td>
                   <td style={td}>
-                    {repo.storyboard_id ? (
-                      <Link href={`/${org.slug}/storyboards/${repo.storyboard_id}`} style={{ color: "#6e56cf", fontWeight: 500, textDecoration: "none" }}>
-                        v{repo.storyboard_version || 1} →
-                      </Link>
-                    ) : <span style={{ color: "#a3a29d" }}>Not mapped</span>}
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                      {repo.storyboard_id && (
+                        <>
+                          <Link href={`/${org.slug}/storyboards/${repo.storyboard_id}`} style={{ color: "#6e56cf", fontWeight: 500, textDecoration: "none" }}>
+                            v{repo.storyboard_version || 1} →
+                          </Link>
+                          <button type="button" onClick={() => copyStoryboardLink(repo)} style={linkBtn}>
+                            {copiedRepo === repo.id ? "Copied" : "Copy link"}
+                          </button>
+                        </>
+                      )}
+                      {repo.map_status === "queued" || repo.map_status === "running" ? (
+                        <span style={pillPurple}>Mapping…</span>
+                      ) : repo.connection_mode === "github_app" ? (
+                        <button type="button" onClick={() => mapStoryboard(repo)} style={repo.storyboard_id ? linkBtn : toggleBtn(true)}>
+                          {repo.storyboard_id ? "Remap" : repo.map_status === "failed" ? "Retry map" : "Map storyboard"}
+                        </button>
+                      ) : !repo.storyboard_id ? (
+                        <span style={{ color: "#a3a29d" }} title="Mapping reads the code through the GitHub App.">Needs GitHub App</span>
+                      ) : null}
+                      {repo.map_status === "failed" && repo.map_error && (
+                        <span style={{ color: "#b4453a", fontSize: 12, maxWidth: 260 }} title={repo.map_error}>Failed: {repo.map_error.slice(0, 80)}</span>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -279,6 +345,7 @@ const pillLight: React.CSSProperties = { display: "inline-flex", padding: "4px 1
 const pillDark: React.CSSProperties = { display: "inline-flex", padding: "6px 14px", borderRadius: 999, background: "#191918", color: "#ffffff", textDecoration: "none", fontSize: 13, fontWeight: 500 };
 const pillPurple: React.CSSProperties = { display: "inline-flex", padding: "4px 10px", borderRadius: 999, background: "rgba(110,86,207,0.12)", color: "#654cc4", fontSize: 12, fontWeight: 500 };
 const pillGreen: React.CSSProperties = { display: "inline-flex", padding: "4px 10px", borderRadius: 999, background: "rgba(15,123,108,0.12)", color: "#0f7b6c", fontSize: 12, fontWeight: 500 };
+const linkBtn: React.CSSProperties = { padding: 0, border: 0, background: "none", cursor: "pointer", color: "#656461", fontSize: 12, textDecoration: "underline" };
 const toggleBtn = (on: boolean): React.CSSProperties => ({
   padding: "4px 12px", borderRadius: 999, border: 0, cursor: "pointer", fontSize: 12, fontWeight: 600,
   background: on ? "#191918" : "#eeeeea", color: on ? "#ffffff" : "#656461",

@@ -23,6 +23,7 @@ const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../li
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
 const { completeRenderJob, handleGithubPrWebhook } = await import("../lib/renders.mjs");
 const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
+const { startStoryboardMap, storeMapCapture, completeStoryboardMap, getStoryboardMap } = await import("../lib/storyboard-maps.mjs");
 
 const sql = getSql();
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
@@ -306,4 +307,63 @@ test("6. GitHub installation webhooks resync approved repos and uninstall keeps 
   assert(afterUninstall.some((r) => r.full_name === "remotely-works/cleantake"));
   const [org] = await sql`SELECT github_installation_id FROM orgs WHERE id = 'org_remotely_works'`;
   assert.equal(org.github_installation_id, null);
+});
+
+test("7. Cloud storyboard mapping dispatches a scoped job, stores uploaded captures, and publishes a version", async () => {
+  process.env.WORKER_URL = "https://worker.test";
+  await sql`UPDATE orgs SET github_installation_id = 4242, subscription_status = 'active' WHERE id = 'org_remotely_works'`;
+  await syncOrgRepos(sql, "org_remotely_works", [{ full_name: "remotely-works/ai-readiness", name: "ai-readiness", private: true, default_branch: "main" }]);
+  const [user] = await sql`SELECT user_id FROM memberships WHERE org_id = 'org_remotely_works' ORDER BY user_id LIMIT 1`;
+  const ctx = { org_id: "org_remotely_works", user_id: user.user_id, org_slug: "remotely-works" };
+
+  const minted = [];
+  const dispatched = [];
+  const deps = {
+    origin: "https://app.test",
+    mintToken: async (installationId, opts) => { minted.push({ installationId, opts }); return "ghs_scoped"; },
+    fetchImpl: async (url, init) => { dispatched.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ accepted: true }), { status: 202 }); },
+  };
+  const job = await startStoryboardMap(sql, ctx, "remotely-works/ai-readiness", deps);
+  assert.equal(job.status, "running");
+  assert.deepEqual(minted[0], { installationId: "4242", opts: { repositories: ["ai-readiness"], permissions: { contents: "read", metadata: "read" } } });
+  assert.equal(dispatched[0].url, "https://worker.test/map");
+  assert.equal(dispatched[0].body.github_token, "ghs_scoped");
+  assert.equal(dispatched[0].body.api_url, "https://app.test");
+  const workerCtx = await requireAuth(new Request("https://app.test", { headers: { authorization: `Bearer ${dispatched[0].body.api_token}` } }), { minRole: "creator", sql });
+  assert.equal(workerCtx.org_id, "org_remotely_works");
+
+  const again = await startStoryboardMap(sql, ctx, "remotely-works/ai-readiness", deps);
+  assert.equal(again.id, job.id, "an active job is reused");
+  assert.equal(dispatched.length, 1);
+
+  await assert.rejects(startStoryboardMap(sql, ctx, "remotely-works/cleantake", deps), /needs GitHub App access/);
+
+  const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+  const { sha256: shotSha } = await storeMapCapture(sql, job.id, png, "01-home.png");
+  assert.equal(shotSha, sha256(png));
+  const done = await completeStoryboardMap(sql, job.id, {
+    commit_sha: "abc123",
+    manifest: { app: "AI Readiness", platform: "Web", device: { kind: "mac", width: 1280, height: 800 }, screens: [{ id: "01-home", title: "1. Home", flow: "Lands on the assessment.", route: "app/page.tsx" }] },
+    captures: [{ id: "01-home", filename: "01-home.png", sha256: shotSha, anchors: { cta: { x: 0.1, y: 0.2, w: 0.3, h: 0.05, radius: 8 } } }],
+  }, { origin: "https://app.test" });
+  assert.equal(done.job.status, "completed");
+  assert.match(done.storyboard.url, /^https:\/\/app\.test\/remotely-works\/storyboards\/sb_/);
+  await assert.rejects(
+    requireAuth(new Request("https://app.test", { headers: { authorization: `Bearer ${dispatched[0].body.api_token}` } }), { sql }),
+    /Unauthorized/,
+    "the worker session is revoked once the job finishes",
+  );
+
+  const status = await getStoryboardMap(sql, "org_remotely_works", job.id, { origin: "https://app.test" });
+  assert.equal(status.storyboard_url, done.storyboard.url);
+  assert.equal(status.session_id, undefined);
+  const row = (await listOrgRepos(sql, "org_remotely_works")).find((r) => r.full_name === "remotely-works/ai-readiness");
+  assert.equal(row.map_status, "completed");
+  assert.equal(row.storyboard_id, done.storyboard.id);
+
+  const failing = await startStoryboardMap(sql, ctx, "remotely-works/ai-readiness", deps);
+  const failed = await completeStoryboardMap(sql, failing.id, { error: "clone failed" }, { origin: "https://app.test" });
+  assert.equal(failed.job.status, "failed");
+  await assert.rejects(storeMapCapture(sql, failing.id, png, "x.png"), /is failed/);
+  delete process.env.WORKER_URL;
 });

@@ -4,6 +4,21 @@ export class RenderWorker extends Container {
   defaultPort = 5310;
   sleepAfter = "10m";
   enableInternet = true;
+
+  constructor(ctx, env) {
+    super(ctx, env);
+    if (env.WORKER_SECRET) this.envVars = { WORKER_SECRET: env.WORKER_SECRET };
+  }
+
+  /** Keep the container alive while it still runs background render or map jobs. */
+  async onActivityExpired() {
+    const health = await this.containerFetch("http://container/health", {}, 5310).then((r) => r.json()).catch(() => null);
+    if (health?.busy > 0) {
+      this.renewActivityTimeout();
+      return;
+    }
+    await this.stop();
+  }
 }
 
 export default {
@@ -18,14 +33,13 @@ export default {
         return Response.json({ error: "Unauthorized" }, { status: 401 });
       }
     }
-    if (request.method === "POST" && (url.pathname === "/render" || url.pathname === "/render-pr")) {
+    if (request.method === "POST" && ["/render", "/render-pr", "/map"].includes(url.pathname)) {
       const bodyText = await request.text();
       let parsed = {};
       try { parsed = JSON.parse(bodyText); } catch {}
       const jobKey = String(parsed.job_id || crypto.randomUUID());
-      const id = env.RENDER_WORKER.idFromName(jobKey);
-      const stub = env.RENDER_WORKER.get(id);
-      const forward = () => stub.fetch(new Request(`http://container:5310${url.pathname}`, {
+      const stub = env.RENDER_WORKER.get(env.RENDER_WORKER.idFromName(jobKey));
+      const res = await stub.fetch(new Request(`http://container:5310${url.pathname}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -33,8 +47,7 @@ export default {
         },
         body: bodyText,
       }));
-      ctx.waitUntil(forward().catch((err) => console.error("worker container error:", err)));
-      return Response.json({ accepted: true, job_id: jobKey }, { status: 202 });
+      return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json" } });
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },

@@ -6,10 +6,17 @@ export async function listOrgRepos(sql, orgId, { includeDisconnected = false } =
       SELECT r.*,
              rb.name AS brand_override_name,
              sb.id AS storyboard_id,
-             sb.latest_version_number AS storyboard_version
+             sb.latest_version_number AS storyboard_version,
+             mj.id AS map_job_id,
+             CASE WHEN mj.status IN ('queued', 'running') AND mj.created_at < NOW() - INTERVAL '45 minutes' THEN 'failed' ELSE mj.status END AS map_status,
+             CASE WHEN mj.status IN ('queued', 'running') AND mj.created_at < NOW() - INTERVAL '45 minutes' THEN 'The mapping worker did not report back within 45 minutes.' ELSE mj.error END AS map_error
       FROM repositories r
       LEFT JOIN repo_brands rb ON rb.repository_id = r.id
       LEFT JOIN storyboards sb ON sb.repository_id = r.id
+      LEFT JOIN LATERAL (
+        SELECT id, status, error, created_at FROM storyboard_map_jobs
+        WHERE repository_id = r.id ORDER BY created_at DESC LIMIT 1
+      ) mj ON TRUE
       WHERE r.org_id = ${orgId}
       ORDER BY
         CASE r.connection_mode WHEN 'github_app' THEN 0 WHEN 'repo_webhook' THEN 1 ELSE 2 END,
@@ -21,10 +28,17 @@ export async function listOrgRepos(sql, orgId, { includeDisconnected = false } =
     SELECT r.*,
            rb.name AS brand_override_name,
            sb.id AS storyboard_id,
-           sb.latest_version_number AS storyboard_version
+           sb.latest_version_number AS storyboard_version,
+           mj.id AS map_job_id,
+           CASE WHEN mj.status IN ('queued', 'running') AND mj.created_at < NOW() - INTERVAL '45 minutes' THEN 'failed' ELSE mj.status END AS map_status,
+           CASE WHEN mj.status IN ('queued', 'running') AND mj.created_at < NOW() - INTERVAL '45 minutes' THEN 'The mapping worker did not report back within 45 minutes.' ELSE mj.error END AS map_error
     FROM repositories r
     LEFT JOIN repo_brands rb ON rb.repository_id = r.id
     LEFT JOIN storyboards sb ON sb.repository_id = r.id
+    LEFT JOIN LATERAL (
+      SELECT id, status, error, created_at FROM storyboard_map_jobs
+      WHERE repository_id = r.id ORDER BY created_at DESC LIMIT 1
+    ) mj ON TRUE
     WHERE r.org_id = ${orgId}
       AND r.connection_mode IN ('github_app', 'repo_webhook')
     ORDER BY

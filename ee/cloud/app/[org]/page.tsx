@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { getSql } from "@/db/client.mjs";
-import { hashToken } from "@/lib/auth.mjs";
+import { orgMember } from "@/lib/auth.mjs";
 import { resolveOrgConfig } from "@/lib/brand.mjs";
 import { orgUsageSummary } from "@/lib/billing.mjs";
 import { listOrgRepos } from "@/lib/repos.mjs";
@@ -20,19 +20,8 @@ export default async function OrgPage({ params }: { params: Promise<{ org: strin
     );
   }
   const cookieStore = await cookies();
-  const rawToken = cookieStore.get("ct_session")?.value;
-  let viewer: { name: string; email: string; role: string } | null = null;
-  if (rawToken) {
-    const [row] = await sql`
-      SELECT u.name, u.email, m.role
-      FROM sessions s
-      JOIN users u ON u.id = s.user_id
-      JOIN memberships m ON m.org_id = s.org_id AND m.user_id = s.user_id
-      WHERE s.token_hash = ${hashToken(rawToken)} AND s.revoked_at IS NULL AND s.expires_at > NOW() AND s.org_id = ${org.id}
-      LIMIT 1
-    `;
-    if (row) viewer = { name: row.name, email: row.email, role: row.role };
-  }
+  const member = await orgMember(sql, cookieStore.get("ct_session")?.value, org.id);
+  const viewer = member ? { name: member.name, email: member.email, role: member.role } : null;
   const [repos, brand, usage, renders] = await Promise.all([
     listOrgRepos(sql, org.id),
     resolveOrgConfig(sql, org.id),

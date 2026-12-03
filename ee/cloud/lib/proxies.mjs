@@ -128,7 +128,7 @@ function pcmToWav(pcm, sampleRate, channels, bitsPerSample) {
 /**
  * Managed OpenRouter film-planning proxy (zero data retention, org metered).
  */
-export async function proxyPlan(sql, ctx, { messages, model = "anthropic/claude-sonnet-4.5", response_format, repositoryId = null }, fetchImpl = fetch) {
+export async function proxyPlan(sql, ctx, { messages, model = "anthropic/claude-sonnet-4.5", response_format, tools, tool_choice, max_tokens, repositoryId = null }, fetchImpl = fetch) {
   if (!Array.isArray(messages) || !messages.length) {
     throw Object.assign(new Error("Missing messages array for /v1/plan."), { status: 400 });
   }
@@ -148,6 +148,9 @@ export async function proxyPlan(sql, ctx, { messages, model = "anthropic/claude-
       model,
       messages,
       ...(response_format ? { response_format } : {}),
+      ...(Array.isArray(tools) && tools.length ? { tools } : {}),
+      ...(tool_choice ? { tool_choice } : {}),
+      ...(Number.isInteger(max_tokens) && max_tokens > 0 ? { max_tokens: Math.min(max_tokens, 32000) } : {}),
       provider: { data_collection: "deny" },
     }),
   });

@@ -60,6 +60,20 @@ export async function authenticateRequest(request, sql = getSql()) {
   return rows[0] || null;
 }
 
+/** Return the signed-in member `{ user_id, name, email, role }` of an org for a raw session token, or null. */
+export async function orgMember(sql, rawToken, orgId) {
+  if (!rawToken) return null;
+  const [row] = await sql`
+    SELECT u.id AS user_id, u.name, u.email, m.role
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    JOIN memberships m ON m.org_id = s.org_id AND m.user_id = s.user_id
+    WHERE s.token_hash = ${hashToken(rawToken)} AND s.revoked_at IS NULL AND s.expires_at > NOW() AND s.org_id = ${orgId}
+    LIMIT 1
+  `;
+  return row || null;
+}
+
 export async function requireAuth(request, { minRole = "reviewer", sql = getSql() } = {}) {
   const ctx = await authenticateRequest(request, sql);
   if (!ctx) {
