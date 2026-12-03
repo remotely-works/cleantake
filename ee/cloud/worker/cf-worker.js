@@ -2,7 +2,7 @@ import { Container } from "@cloudflare/containers";
 
 export class RenderWorker extends Container {
   defaultPort = 5310;
-  sleepAfter = "10m";
+  sleepAfter = "2m";
   enableInternet = true;
 
   constructor(ctx, env) {
