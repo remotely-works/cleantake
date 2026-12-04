@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getSql } from "@/db/client.mjs";
 import { orgMember } from "@/lib/auth.mjs";
 import { resolveOrgConfig } from "@/lib/brand.mjs";
@@ -21,7 +22,8 @@ export default async function OrgPage({ params }: { params: Promise<{ org: strin
   }
   const cookieStore = await cookies();
   const member = await orgMember(sql, cookieStore.get("ct_session")?.value, org.id);
-  const viewer = member ? { name: member.name, email: member.email, role: member.role } : null;
+  if (!member) redirect(`/api/auth/github?next=${encodeURIComponent(`/${org.slug}`)}`);
+  const viewer = { name: member.name, email: member.email, role: member.role };
   const [repos, brand, usage, renders] = await Promise.all([
     listOrgRepos(sql, org.id),
     resolveOrgConfig(sql, org.id),

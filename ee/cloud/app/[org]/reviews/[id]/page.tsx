@@ -1,4 +1,7 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getSql } from "@/db/client.mjs";
+import { orgMember } from "@/lib/auth.mjs";
 import { CloudReview } from "@/components/CloudReview";
 
 export const dynamic = "force-dynamic";
@@ -6,6 +9,10 @@ export const dynamic = "force-dynamic";
 export default async function CloudReviewPage({ params }: { params: Promise<{ org: string; id: string }> }) {
   const { org: slug, id } = await params;
   const sql = getSql();
+  const [org] = await sql`SELECT id, slug FROM orgs WHERE slug = ${slug} LIMIT 1`;
+  if (!org) return <main style={{ padding: 48 }}><h1>Review not found</h1></main>;
+  const member = await orgMember(sql, (await cookies()).get("ct_session")?.value, org.id);
+  if (!member) redirect(`/api/auth/github?next=${encodeURIComponent(`/${org.slug}/reviews/${id}`)}`);
   const [job] = await sql`
     SELECT j.*, o.slug AS org_slug, r.full_name AS repo_full_name
     FROM render_jobs j
