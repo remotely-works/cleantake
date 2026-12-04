@@ -122,6 +122,37 @@ async function signIn(page, { url, username, password }, log) {
 }
 
 /**
+ * Open a visible browser at the app so a person can sign in with any method (SSO, emailed code, 2FA), then
+ * return the Playwright storage state once the page shows one of `protectedPatterns` (screens a logged-out
+ * crawl found behind the login), or, without them, any app page off the sign-in screens.
+ */
+export async function recordLogin({ baseUrl, protectedPatterns = [], timeoutMinutes = 10, log = () => {} }) {
+  const origin = new URL(baseUrl).origin;
+  const chromium = loadChromium();
+  const browser = await chromium.launch({ headless: false, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }) });
+  try {
+    const context = await browser.newContext({ viewport: null });
+    const page = await context.newPage();
+    await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
+    log(`Sign in to ${origin} in the browser window. Waiting up to ${timeoutMinutes} minutes.`);
+    const deadline = Date.now() + timeoutMinutes * 60_000;
+    let signedInSince = 0;
+    while (Date.now() < deadline) {
+      await page.waitForTimeout(1000);
+      const current = new URL(page.url());
+      const offLogin = current.origin === origin && !AUTH_PATH.test(current.pathname) && !(await page.locator("input[type=password]:visible").count().catch(() => 1));
+      const onApp = offLogin && (!protectedPatterns.length || matchRoute(protectedPatterns, current.pathname) !== null);
+      const cookies = onApp ? (await context.cookies(origin)).length : 0;
+      signedInSince = onApp && cookies ? signedInSince || Date.now() : 0;
+      if (signedInSince && Date.now() - signedInSince > 4000) return await context.storageState();
+    }
+    throw new Error("Timed out waiting for sign-in.");
+  } finally {
+    await browser.close();
+  }
+}
+
+/**
  * Reclassify screens hidden behind a login: redirects that several routes share are a sign-in wall, and a
  * parameterised route under a walled route needs the same login.
  */

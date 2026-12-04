@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { captureInventory, routesFromPaths } from "../worker/inventory.mjs";
+import { chmodSync, existsSync } from "node:fs";
+import { captureInventory, recordLogin, routesFromPaths } from "../worker/inventory.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -12,6 +13,7 @@ const { values } = parseArgs({
     app: { type: "string" },
     out: { type: "string" },
     "storage-state": { type: "string" },
+    "record-login": { type: "boolean" },
     header: { type: "string", multiple: true },
     "login-url": { type: "string" },
     "max-pages": { type: "string" },
@@ -30,6 +32,15 @@ console.log(`${routes.length} routes from code at ${commit.slice(0, 7)}${values.
 
 const auth = {};
 if (values.header) auth.headers = Object.fromEntries(values.header.map((h) => [h.slice(0, h.indexOf(":")).trim(), h.slice(h.indexOf(":") + 1).trim()]));
+if (values["record-login"]) {
+  if (!values["storage-state"]) throw new Error("--record-login needs --storage-state <file> to save the session in.");
+  const previous = path.join(path.resolve(values.out), "inventory.json");
+  const protectedPatterns = existsSync(previous) ? JSON.parse(readFileSync(previous, "utf8")).screens.filter((s) => s.status === "login" && s.pattern !== "/").map((s) => s.pattern) : [];
+  const state = await recordLogin({ baseUrl: values.url, protectedPatterns, log: (line) => console.log(line) });
+  writeFileSync(values["storage-state"], JSON.stringify(state), { mode: 0o600 });
+  chmodSync(values["storage-state"], 0o600);
+  console.log(`saved session to ${values["storage-state"]}`);
+}
 if (values["storage-state"]) auth.storageState = values["storage-state"];
 if (values["login-url"]) {
   auth.login = { url: values["login-url"], username: process.env.INVENTORY_USERNAME, password: process.env.INVENTORY_PASSWORD };
