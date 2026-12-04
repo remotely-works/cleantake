@@ -244,7 +244,7 @@ export async function runMappingAgent({ root, task, screenIds, chat, model, maxT
   return [...screens.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
-function loadChromium() {
+export function loadChromium() {
   const nanoframesCli = process.env.NANOFRAMES_CLI || path.resolve(import.meta.dirname, "../../../plugin/skills/cleantake/node_modules/nanoframes/cli.mjs");
   return createRequire(nanoframesCli)("playwright-core").chromium;
 }
