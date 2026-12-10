@@ -85,7 +85,7 @@ function BrandForm({ admin, scope, orgName, file, inherited, assets, inheritedAs
       <div className="actions">
         {admin && isRepo && countBrandValues(doc) > 0 && <button type="button" disabled={saving} onClick={() => replace({})}>Clear all overrides</button>}
         <div className="segmented" role="tablist" aria-label="Brand view">
-          <button type="button" role="tab" aria-selected={mode === "fields"} disabled={errors.length > 0} title={errors.length ? "Fix brand.json first" : undefined} onClick={() => setMode("fields")}>Fields</button>
+          <button type="button" role="tab" aria-selected={mode === "fields"} disabled={errors.length > 0} title={errors.length ? "Fix brand.json first" : undefined} onClick={() => setMode("fields")}>Brand sheet</button>
           <button type="button" role="tab" aria-selected={mode === "file"} onClick={() => setMode("file")}>{fileName}</button>
         </div>
       </div>
