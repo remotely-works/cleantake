@@ -103,13 +103,20 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
   assert.equal(ctCfg.brand.tokens.displayFont, "Roobert");
   assert.equal(ctCfg.brand.tokens.footerLine, "A Remotely product");
   assert.equal(ctCfg.brand.tokens.positioning, "Don’t just announce your new feature. Show it in a video.");
-  assert.equal(ctCfg.brand.tokens.category, "Demo video");
   assert.match(ctCfg.voice.rules, /Name no competitors/);
   assert.equal(ctCfg.voice.default, "sarah");
-  for (const key of ["positioning", "promise", "audience", "category", "problem", "alternatives", "differentiators", "useCases"]) {
-    assert.equal(orgCfg.brand.tokens[key], undefined, `${key} is CleanTake positioning and must not reach the organization brand`);
+  for (const key of ["wordmark", "lockup", "mark", "accentStrong", "frame"]) {
+    assert.equal(ctCfg.brand.tokens[key], undefined, `${key} was cut from the brand`);
   }
-  assert.equal(orgCfg.voice.rules, undefined);
+  assert.equal(orgCfg.brand.tokens.positioning, "We hire AI engineers onto your team. We put AI to work inside your business.");
+  assert.match(orgCfg.voice.rules, /Hire AI engineers, Deploy AI/);
+  const platformCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/platform");
+  for (const key of ["positioning", "promise", "audience", "problem", "differentiators", "useCases"]) {
+    assert.notEqual(ctCfg.brand.tokens[key], orgCfg.brand.tokens[key], `CleanTake sets its own ${key}`);
+    assert.equal(platformCfg.brand.tokens[key], undefined, `a repository never inherits the company's ${key}`);
+  }
+  assert.equal(platformCfg.brand.tokens.accent, "#5047E2");
+  assert.match(platformCfg.voice.rules, /never “Remotely.Works”/);
 
   // Repo override (Hindsight) inherits Roobert/footer from Remotely while overriding accent/ground/CTA
   const hsCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/hindsight");
@@ -120,7 +127,7 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
   assert.equal(hsCfg.brand.tokens.accent, "#6E56CF");
   assert.equal(hsCfg.brand.tokens.ground, "#F6F6F4");
   assert.equal(hsCfg.cta.target, "hindsight update");
-  assert.equal(hsCfg.brand.tokens.audience, undefined, "Hindsight does not inherit CleanTake positioning");
+  assert.equal(hsCfg.brand.tokens.positioning, undefined, "Hindsight does not inherit Remotely's positioning");
   // Inherited look-dark.json from org + overridden look-light.json & brand.css from repo
   assert(hsCfg.brand.files.some((f) => f.path === "look-dark.json" && f.source === "org"));
   assert(hsCfg.brand.files.some((f) => f.path === "look-light.json" && f.source === "repo"));
@@ -405,18 +412,18 @@ test("7. brand.json is the source of a brand: it validates, round-trips through 
   assert.equal(orgFile.voice.default, "sarah");
   assert.deepEqual(parseBrandFile(stringifyBrandFile(orgFile)), { doc: orgFile, errors: [] });
 
-  const rejected = parseBrandFile({ theme: "sepia", colors: {}, tokens: { accent: "purple", "bad key": "x" }, policy: { musicOptIn: "yes", deliveryScale: 0 } });
+  const rejected = parseBrandFile({ theme: "sepia", colors: {}, tokens: { accent: "purple", "bad key": "x" }, voice: { tone: 4 }, cta: [] });
   assert.equal(rejected.errors.length, 6);
   assert.match(rejected.errors.join(" "), /Unknown section “colors”/);
   assert.match(rejected.errors.join(" "), /Accent must be a hex color/);
   assert.equal(parseBrandFile("{ not json").errors.length, 1);
   assert.equal(parseBrandFile("[]").errors[0], "brand.json must be a JSON object.");
 
-  const override = parseBrandFile('{ "tokens": { "accent": " #0F7B6C ", "ink": "", "radius": "12px" }, "policy": { "musicOptIn": false } }');
+  const override = parseBrandFile('{ "tokens": { "accent": " #0f7b6c ", "ink": "", "radius": "12px" }, "cta": { "line": "Try the platform." } }');
   assert.deepEqual(override.errors, []);
-  assert.deepEqual(override.doc, { tokens: { accent: "#0F7B6C", radius: "12px" }, policy: { musicOptIn: false } });
+  assert.deepEqual(override.doc, { tokens: { accent: "#0F7B6C", radius: "12px" }, cta: { line: "Try the platform." } });
   assert.equal(countBrandValues(override.doc), 3);
-  assert.deepEqual(writeBrandValue(override.doc, "policy.musicOptIn", undefined), { tokens: override.doc.tokens });
+  assert.deepEqual(writeBrandValue(override.doc, "cta.line", undefined), { tokens: override.doc.tokens });
 
   await upsertRepoBrand(sql, "org_remotely_works", "remotely-works/platform", brandRowFromFile(override.doc, { repo: true }));
   const [repoRow] = await sql`SELECT b.* FROM repo_brands b JOIN repositories r ON r.id = b.repository_id WHERE r.full_name = 'remotely-works/platform'`;
@@ -428,8 +435,9 @@ test("7. brand.json is the source of a brand: it validates, round-trips through 
   const merged = mergeBrandFiles(orgFile, override.doc);
   assert.equal(resolved.brand.name, "remotely");
   assert.deepEqual(resolved.brand.tokens, merged.tokens);
+  assert.equal(merged.tokens.positioning, undefined);
   assert.equal(resolved.brand.tokens.accent, "#0F7B6C");
   assert.equal(resolved.brand.tokens.ink, "#14151F");
-  assert.equal(resolved.policy.musicOptIn, false);
-  assert.equal(resolved.policy.deliveryScale, 2);
+  assert.equal(resolved.cta.line, "Try the platform.");
+  assert.equal(resolved.cta.target, "https://remotely.works");
 });

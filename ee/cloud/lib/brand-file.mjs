@@ -13,36 +13,38 @@ const MAX_TEXT_LENGTH = 2000;
  * `options` lists the choices of a select and `strict` rejects any other value.
  */
 function field(path, label, help, kind = "text", options = [], strict = false) {
-  return { path, label, help, kind, options, strict };
+  return { path, label, help, kind, options, strict, inherits: true };
+}
+
+/**
+ * Describe a field each brand sets for itself, which a repository never inherits from the organization.
+ */
+function ownField(path, label, help, kind = "text") {
+  return { ...field(path, label, help, kind), inherits: false };
 }
 
 export const BRAND_SECTIONS = [
   {
     id: "identity",
     title: "Identity",
-    note: "How the brand is named and signed on screen.",
+    note: "How the brand is named. Logos and fonts are uploaded under Brand assets.",
     fields: [
       field("name", "Brand name", "The name used in copy."),
-      field("tokens.wordmark", "Wordmark", "How the name is written in the lockup, usually lowercase."),
-      field("tokens.lockup", "Lockup", "The full signature, such as “CleanTake by Remotely”."),
-      field("tokens.mark", "Mark", "The brand's own symbol. Name an uploaded asset or describe it."),
-      field("tokens.footerLine", "Footer line", "The closing endorsement on a product, such as “A Remotely product”. The company itself leaves it empty."),
+      field("tokens.footerLine", "Sign-off", "One line that signs a product on its closing card, such as “A Remotely product”. The company itself leaves it empty."),
       field("theme", "Default theme", "The ground a video starts on.", "select", ["light", "dark"], true),
     ],
   },
   {
     id: "positioning",
     title: "Positioning",
-    note: "What the product is, who it is for and why it wins. Scripts and title cards draw on this.",
+    note: "Who it is for and why it wins. Scripts and title cards draw on this. A product never inherits the company's positioning.",
     fields: [
-      field("tokens.positioning", "One-liner", "The headline claim in sentence case, used on title cards."),
-      field("tokens.promise", "Promise", "The sentence that follows the one-liner and says what you get.", "textarea"),
-      field("tokens.audience", "Audience", "Who the videos speak to."),
-      field("tokens.category", "Category", "What kind of product it is, in the viewer's words."),
-      field("tokens.problem", "Problem", "What is wrong with how people do this today.", "textarea"),
-      field("tokens.alternatives", "Alternatives", "What people use instead, one per line.", "textarea"),
-      field("tokens.differentiators", "Differentiators", "What sets the product apart, one per line.", "textarea"),
-      field("tokens.useCases", "Use cases", "The jobs it is used for, one per line.", "textarea"),
+      ownField("tokens.positioning", "One-liner", "The headline claim in sentence case, used on title cards."),
+      ownField("tokens.promise", "Promise", "The sentence that follows the one-liner and says what you get.", "textarea"),
+      ownField("tokens.audience", "Audience", "Who the videos speak to.", "textarea"),
+      ownField("tokens.problem", "Problem", "What is wrong with how people do this today.", "textarea"),
+      ownField("tokens.differentiators", "Differentiators", "What sets it apart, one per line.", "textarea"),
+      ownField("tokens.useCases", "Use cases", "What people use it for, or the offers it sells, one per line.", "textarea"),
     ],
   },
   {
@@ -51,20 +53,18 @@ export const BRAND_SECTIONS = [
     note: "Hex values. Surfaces carry the frame, ink carries the text and the accent is used sparingly.",
     fields: [
       field("tokens.accent", "Accent", "The color the brand is known by.", "color"),
-      field("tokens.accentStrong", "Accent strong", "A darker accent for dots, markers and icons. Keep 3:1 on white.", "color"),
       field("tokens.titleUnderline", "Title underline", "A band behind key words in a title. Leave empty for plain titles.", "color"),
       field("tokens.ink", "Ink", "Text and dark sections.", "color"),
-      field("tokens.muted", "Muted", "Secondary text. Keep 4.5:1 on both surfaces.", "color"),
+      field("tokens.muted", "Muted", "Secondary text.", "color"),
       field("tokens.ground", "Surface", "The main background.", "color"),
-      field("tokens.surface2", "Surface 2", "Alternate sections and inner frames.", "color"),
-      field("tokens.frame", "Image frame", "The ground behind screenshots, a step darker than Surface.", "color"),
+      field("tokens.surface2", "Surface 2", "Cards and alternate sections.", "color"),
       field("tokens.border", "Border", "Strokes and dividers.", "color"),
     ],
   },
   {
     id: "type",
     title: "Typography",
-    note: "Font family names. Upload the font files under Brand assets.",
+    note: "Font family names.",
     fields: [
       field("tokens.displayFont", "Display font", "Titles."),
       field("tokens.bodyFont", "Body font", "Body text, captions and buttons."),
@@ -74,11 +74,9 @@ export const BRAND_SECTIONS = [
   {
     id: "voice",
     title: "Voice",
-    note: "Who narrates and how the script should sound.",
+    note: "Who narrates and how the script should read.",
     fields: [
       field("voice.default", "Narrator", "The voice used when a video names none.", "select", Object.keys(VOICE_IDS)),
-      field("voice.stability", "Delivery", "Creative varies most, robust stays closest to the script.", "select", ["creative", "natural", "robust"]),
-      field("voice.model", "Voice model", "The narration model identifier."),
       field("voice.tone", "Writing voice", "How narration and captions should read.", "textarea"),
       field("voice.rules", "Copy rules", "Words and claims to use or avoid, one per line.", "textarea"),
     ],
@@ -88,19 +86,8 @@ export const BRAND_SECTIONS = [
     title: "Call to action",
     note: "What the closing card asks the viewer to do.",
     fields: [
-      field("cta.kind", "Kind", "Try for a first use, update for existing users.", "select", ["try", "update"]),
       field("cta.line", "Line", "The sentence shown with the action."),
       field("cta.target", "Target", "A link or the commands to run, one per line.", "textarea"),
-    ],
-  },
-  {
-    id: "policy",
-    title: "Video defaults",
-    note: "Applied to every video unless its brief says otherwise.",
-    fields: [
-      field("policy.musicOptIn", "Music", "Allow a music bed under the narration.", "toggle"),
-      field("policy.authoredResolution", "Authored resolution", "The frame size scenes are built at, such as 1920x1080."),
-      field("policy.deliveryScale", "Delivery scale", "Multiplier applied on export. 2 delivers 1080p scenes in 4K.", "number"),
     ],
   },
 ];
@@ -156,17 +143,30 @@ export function countBrandValues(doc) {
 }
 
 /**
- * Layer a repository brand file over the organization one.
- * Every key the repository leaves out keeps the organization value.
+ * Return the part of the organization brand file a repository inherits.
+ * Fields a brand sets for itself, such as its positioning, are left out.
+ */
+export function inheritedBrandFile(base) {
+  let inherited = base || {};
+  for (const entry of FIELDS.values()) {
+    if (!entry.inherits) inherited = writeBrandValue(inherited, entry.path, undefined);
+  }
+  return inherited;
+}
+
+/**
+ * Layer a repository brand file over the part of the organization one it inherits.
+ * Every inheritable key the repository leaves out keeps the organization value.
  */
 export function mergeBrandFiles(base, override) {
+  const inherited = inheritedBrandFile(base);
   const merged = {};
-  const name = override?.name || base?.name;
-  const theme = override?.theme || base?.theme;
+  const name = override?.name || inherited.name;
+  const theme = override?.theme || inherited.theme;
   if (name) merged.name = name;
   if (theme) merged.theme = theme;
   for (const group of BRAND_GROUPS) {
-    const values = { ...(base?.[group] || {}), ...(override?.[group] || {}) };
+    const values = { ...(inherited[group] || {}), ...(override?.[group] || {}) };
     if (Object.keys(values).length) merged[group] = values;
   }
   return merged;
@@ -177,8 +177,6 @@ export function mergeBrandFiles(base, override) {
  */
 function fieldError(entry, value) {
   if (entry.kind === "color") return isHexColor(value) ? null : `${entry.label} must be a hex color such as #5047E2.`;
-  if (entry.kind === "toggle") return typeof value === "boolean" ? null : `${entry.label} must be true or false.`;
-  if (entry.kind === "number") return typeof value === "number" && Number.isFinite(value) && value > 0 ? null : `${entry.label} must be a number above zero.`;
   if (typeof value !== "string") return `${entry.label} must be text.`;
   if (value.length > MAX_TEXT_LENGTH) return `${entry.label} is longer than ${MAX_TEXT_LENGTH} characters.`;
   if (entry.strict && !entry.options.includes(value)) return `${entry.label} must be one of: ${entry.options.join(", ")}.`;

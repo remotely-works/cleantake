@@ -2,26 +2,19 @@
   "name": "cleantake",
   "theme": "light",
   "tokens": {
-    "wordmark": "cleantake",
-    "lockup": "CleanTake by Remotely",
-    "mark": "two slanted bars",
     "footerLine": "A Remotely product",
     "positioning": "Don’t just announce your new feature. Show it in a video.",
     "promise": "Turn what your team built into a polished launch video using your project’s real code, complete with narration and music. No recording, retakes, or editing from scratch.",
     "audience": "Product managers and product engineers responsible for launches at software companies that ship often. They work in Claude Code, Codex, or Pi.",
-    "category": "Demo video",
     "problem": "Teams ship faster than people can keep up, and every change still arrives as more text: pull request descriptions, changelogs, release notes and Slack posts.\nWithout a video it is harder to see what a feature is or how to use it, so adoption suffers.\nMade by hand, the quick video looks rough and off-brand, and the good one takes too long.",
-    "alternatives": "A launch announcement in text, with a picture at most\nSpending team time making the video by hand\nDesigners, freelancers and click-through demo tools",
     "differentiators": "No recording, so no retakes\nPolished in minutes, with narration, music and brand built in\nBuilt from the real product: it reads the project’s code\nRuns in the coding agent the team already uses\nAsk for a revision without starting over, and keep the project files",
     "useCases": "Launch video: show customers what is new and how it works\nTeam changelog: help teammates understand what shipped without another meeting\nPull request walkthrough: give reviewers the context before they read the diff",
     "accent": "#E4F222",
-    "accentStrong": "#8C9A00",
     "titleUnderline": "#E4F222",
     "ink": "#0C0A08",
     "muted": "#6B6A64",
     "ground": "#F5F4F1",
     "surface2": "#FAFAF8",
-    "frame": "#E8E6DF",
     "border": "#DDDCD5"
   },
   "voice": {
@@ -29,7 +22,6 @@
     "rules": "Write “CleanTake” in copy and “cleantake” only in the wordmark\nName no competitors\nNo superlatives or fake urgency\nNo usage, speed or quality numbers, and no customer proof until there is some\nDo not say open source means free to run\nKeep internal terms out of the opening: skill, harness, batch, render engine, plugin\nSay “by Remotely” once and never pitch Remotely’s services\nAvoid: leading, seamless, innovative, solutions, leverage"
   },
   "cta": {
-    "kind": "update",
     "line": "Update CleanTake in Claude Code, then restart it.",
     "target": "claude plugin marketplace update cleantake\nclaude plugin update cleantake@cleantake"
   }

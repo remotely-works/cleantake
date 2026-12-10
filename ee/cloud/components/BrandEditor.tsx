@@ -146,7 +146,9 @@ function FieldRow({ field, doc, inherited, orgName, set }: { field: Field; doc: 
     <div className="brand-label"><label htmlFor={`brand-${field.path}`}>{field.label}</label><small>{field.help}</small></div>
     <div className="brand-control">
       <FieldControl field={field} own={own} base={base} inherits={Boolean(inherited)} set={value => set(field.path, value)} />
-      <Inheritance show={Boolean(inherited)} overridden={overridden} known={base !== undefined} orgName={orgName} reset={() => set(field.path, undefined)} />
+      {field.inherits
+        ? <Inheritance show={Boolean(inherited)} overridden={overridden} known={base !== undefined} orgName={orgName} reset={() => set(field.path, undefined)} />
+        : inherited && own === undefined && <small>Set per product. Nothing is inherited here.</small>}
     </div>
   </div>;
 }
@@ -167,19 +169,11 @@ function FieldControl({ field, own, base, inherits, set }: { field: Field; own: 
       <input id={id} value={own ?? ""} placeholder={base ?? "#000000"} spellCheck={false} autoComplete="off" aria-invalid={own !== undefined && !isHexColor(own)} onChange={event => set(event.target.value.trim())} />
     </div>;
   }
-  if (field.kind === "toggle") {
-    return <select id={id} value={own === undefined ? "" : String(own)} onChange={event => set(event.target.value === "" ? undefined : event.target.value === "true")}>
-      <option value="">{blank(base === undefined ? undefined : base ? "On" : "Off")}</option><option value="true">On</option><option value="false">Off</option>
-    </select>;
-  }
   if (field.kind === "select") {
     const options = own === undefined || field.options.includes(own) ? field.options : [own, ...field.options];
     return <select id={id} value={own ?? ""} onChange={event => set(event.target.value)}>
       <option value="">{blank(base)}</option>{options.map(option => <option key={option} value={option}>{option}</option>)}
     </select>;
-  }
-  if (field.kind === "number") {
-    return <input id={id} type="number" min="0" step="any" value={own ?? ""} placeholder={base === undefined ? "" : String(base)} onChange={event => set(event.target.value === "" ? undefined : Number(event.target.value))} />;
   }
   if (field.kind === "textarea") {
     const lines = String(own ?? base ?? "").split("\n").length;
@@ -258,9 +252,9 @@ function BrandGlance({ brand }: { brand: BrandFile }) {
   const fonts = [["Display", tokens.displayFont, "--bp-display"], ["Body", tokens.bodyFont, "--bp-body"], ["Mono", tokens.monoFont, "--bp-mono"]].filter(font => font[1]);
   return <section className="panel inset brand-glance" style={style} aria-label="Brand preview">
     <div className="brand-card"><div className="bc-frame">
-      <div className="bc-top"><span className="bc-wordmark">{tokens.wordmark || brand.name || "brand"}</span><span className="bc-over">{brand.theme || "light"} theme</span></div>
+      <div className="bc-top"><span className="bc-wordmark">{brand.name || "brand"}</span><span className="bc-over">{brand.theme || "light"} theme</span></div>
       <p className="bc-title">{lead} <span className="bc-mark" data-signature={signature}>{marked}</span> {rest}</p>
-      <div className="bc-foot"><span className="bc-cta">{brand.cta?.kind === "update" ? "Update" : "Try it"}</span>{action && <span className="bc-line">{action}</span>}<span className="bc-sign">{tokens.footerLine || tokens.lockup}</span></div>
+      <div className="bc-foot">{action && <span className="bc-line">{action}</span>}<span className="bc-sign">{tokens.footerLine}</span></div>
       <div className="bc-progress" />
     </div></div>
     <div className="brand-summary">

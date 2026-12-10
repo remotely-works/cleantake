@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSql } from "@/db/client.mjs";
-import { brandFileFromRow, countBrandValues } from "@/lib/brand-file.mjs";
+import { brandFileFromRow, countBrandValues, inheritedBrandFile } from "@/lib/brand-file.mjs";
 import { requireWorkspace, type OrgParams } from "@/lib/workspace";
 import { RepositorySelect } from "@/components/RepositorySelect";
 import { BrandEditor } from "@/components/BrandEditor";
@@ -40,7 +40,7 @@ export default async function BrandingPage({ params, searchParams }: OrgParams &
         options={[{ value: "", label: "Customize a repository…" }, ...untouched.map(entry => ({ value: entry.id, label: entry.name }))]} />}
     </nav>
     <BrandEditor key={repo} version={version} admin={viewer.role === "admin"} scope={selected ? selected.name : viewer.org_name} orgName={viewer.org_name}
-      file={current.file} inherited={selected ? orgFile : null} assets={current.paths} inheritedAssets={selected ? base?.paths || [] : []}
+      file={current.file} inherited={selected ? inheritedBrandFile(orgFile) : null} assets={current.paths} inheritedAssets={selected ? base?.paths || [] : []}
       save={saveBrand.bind(null, org, repo, version)} />
   </main>;
 }

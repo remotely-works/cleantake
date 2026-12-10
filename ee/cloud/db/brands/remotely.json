@@ -2,8 +2,12 @@
   "name": "remotely",
   "theme": "light",
   "tokens": {
-    "wordmark": "remotely",
-    "mark": "Remotely logo lockup, with the white wordmark on dark grounds",
+    "positioning": "We hire AI engineers onto your team. We put AI to work inside your business.",
+    "promise": "Hire the person who builds with AI—or start with a business problem. We turn it into an AI system your team can run, then help you hire the engineers who own and expand it.",
+    "audience": "Hire AI engineers: engineering leaders at US companies of 50 to 3,000 employees that build their own software.\nDeploy AI: heads of AI, operations or IT at US mid-market companies outside tech.",
+    "problem": "Staffing firms get paid for more seats. Agencies ship the system and leave.\nAn agency keeps its best engineers for the next client, with a hidden markup, engineers assigned rather than chosen, and pay you don’t control.\nWith AI projects, the demo works and then the builders leave.",
+    "differentiators": "Owners, not order-takers\nCurated, not crowded: a network of 7,000+ senior engineers\nA transparent cost-plus model: you set the pay and a flat fee sits on top\nMutual selection: you choose them, and they choose you\nA model built for retention\nDeploy AI starts with the problem, builds in the real workflow and leaves a team behind",
+    "useCases": "Hire AI engineers: senior, time-zone-aligned AI engineers who join your team\nDeploy AI: scope and build an AI system with your team, then hire the engineers who own it",
     "accent": "#5047E2",
     "ink": "#14151F",
     "muted": "#666666",
@@ -16,17 +20,10 @@
   },
   "voice": {
     "default": "sarah",
-    "stability": "natural",
-    "model": "eleven_v3",
-    "tone": "Confident and plain-spoken. Second person, sentence case, no emoji. Lead with real numbers."
+    "tone": "Confident, direct and specific. Problem first, then quality and control before cost. Say “you” for what the customer chooses and controls and “we” for what Remotely runs. Sentence case, no emoji.",
+    "rules": "Write “Remotely”, never “Remotely.Works”\nName the offers exactly: Hire AI engineers, Deploy AI\nSay “AI engineers”, not developers, talent or resources\nSay “time-zone-aligned”, not nearshore or offshore; Latin America is a supporting fact\nSay “cost-plus” and “flat fee”, not markup; “mutual selection”, not placement\nName no competitors\nUse only cleared numbers: 7,000+ engineers in the network, 100+ customers, 500+ engineers at work\nAvoid: best-in-class, world-class, leading, talent solutions, always cheaper"
   },
   "cta": {
-    "kind": "try",
     "target": "https://remotely.works"
-  },
-  "policy": {
-    "musicOptIn": true,
-    "authoredResolution": "1920x1080",
-    "deliveryScale": 2
   }
 }
