@@ -4,7 +4,7 @@ Ship **CleanTake** as one team product. A creator installs one skill and describ
 
 | Area | Decision |
 | --- | --- |
-| Brand | An explicit brand in the brief takes priority. Otherwise use the featured product’s shipped identity. Bundled packs and team defaults can supply missing assets or a voice. |
+| Brand | An explicit brand in the brief takes priority. Otherwise the team’s Cloud brand for the repository applies. The featured product’s shipped identity supplies what that leaves out, and bundled packs can supply missing assets. |
 | Claude Code, Codex and Pi | Ship one skill through three native adapters. The agent chooses its tools, scenes and checks and delivers a playable film with editable sources. |
 | Creative workflow | Remove the setup skill, project CLI, frozen batches, selection records, required storyboard, copy checks and thumbnail approval. Remove the local editor from the install. Existing projects open with the [previous checkout](https://github.com/remotely-works/cleantake/tree/87d984b3204cd0b146824ac9a568a58ed5c0c1ae). |
 | Hosted services | Keep team sign-in, brand resolution, managed narration, usage accounting and GitHub App delivery. The App keeps its own PR planning profile. Its authored scenes and existing hosted render bundles use the older Nanoframes CLI. |
