@@ -38,14 +38,18 @@ async function uploadVideo(fetchImpl, job, filename) {
   }
 }
 
-export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl }, fetchImpl = fetch) {
-  const channel = repo?.slack_channel_override || org?.slack_channel_id || process.env.SLACK_DEFAULT_CHANNEL_ID;
+export async function notifyRender(sql, job, origin, fetchImpl = fetch) {
+  if (!job.pr_number) return { skipped: true };
+  const [repo] = await sql`SELECT r.full_name, o.slug, COALESCE(NULLIF(r.slack_channel_override, ''), o.slack_channel_id) AS channel
+    FROM repositories r JOIN orgs o ON o.id = r.org_id
+    WHERE r.id = ${job.repository_id} AND r.org_id = ${job.org_id} AND r.slack_notifications_enabled`;
+  if (!repo) return { skipped: true };
   if (!process.env.SLACK_BOT_TOKEN) return { skipped: true, reason: "SLACK_BOT_TOKEN not set" };
+  const channel = repo.channel || process.env.SLACK_DEFAULT_CHANNEL_ID;
   if (!channel) return { skipped: true, reason: "No Slack channel configured" };
-  if (repo && !repo.slack_notifications_enabled) return { skipped: true, reason: "slack_notifications_enabled is off for this repository" };
 
-  const repository = repo?.full_name || org.slug;
-  const label = `${repository} #${job.pr_number}`;
+  const reviewUrl = `${origin}/${repo.slug}/reviews/${job.id}`;
+  const label = `${repo.full_name} #${job.pr_number}`;
   const meta = [job.pr_author, job.duration_seconds && `${Math.round(job.duration_seconds)}s`].filter(Boolean);
   const text = [job.pr_url ? `<${job.pr_url}|${label}>` : label, `<${reviewUrl}|Watch & review>`, ...meta].join(" · ");
   const message = { text, unfurl_links: false, unfurl_media: false };
@@ -69,7 +73,7 @@ export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl }, fet
 
   const fileId = await withCurrentJob(async (tx, current) => {
     if (current.slack_video_sha256 === job.output_sha256) return current.slack_pending_file_id;
-    const filename = `${repository.split("/").pop()}-pr-${job.pr_number}.mp4`;
+    const filename = `${repo.full_name.split("/").pop()}-pr-${job.pr_number}.mp4`;
     const id = await uploadVideo(fetchImpl, current, filename);
     await tx`UPDATE render_jobs SET slack_pending_file_id = ${id}, slack_video_sha256 = ${job.output_sha256}
       WHERE id = ${job.id}`;

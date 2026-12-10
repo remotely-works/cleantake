@@ -1,5 +1,6 @@
 import { newId } from "./auth.mjs";
-import { recordRenderUsage, notifyRender } from "./renders.mjs";
+import { recordRenderUsage } from "./renders.mjs";
+import { notifyRender } from "./slack.mjs";
 
 export async function syncGithubRender(sql, event, { origin, fetchImpl }) {
   const { id, revision, repository, number, title, author, headSha, createdAt, media } = event;

@@ -22,7 +22,7 @@ const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection,
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
 const { completeRenderJob, createRenderJob } = await import("../lib/renders.mjs");
-const { playerKey, slackPlayer, isSharedPrVideo } = await import("../lib/slack-player.mjs");
+const { playerKey, signedVideoResponse, isSharedPrVideo } = await import("../lib/slack-player.mjs");
 const { syncGithubRender } = await import("../lib/github-renders.mjs");
 const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
 
@@ -303,21 +303,16 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   assert.equal(attach.ts, completed1.slack.ts);
   const key = playerKey(completed1.job);
   const oldEmbed = `http://127.0.0.1:5300/v1/renders/${job.id}/slack/${key}`;
-  const player = await slackPlayer(new Request(oldEmbed), completed1.job, key);
-  assert.doesNotMatch(player.headers.get("content-security-policy"), /frame-ancestors/);
-  assert.equal(player.headers.get("x-frame-options"), null);
-  assert.equal(player.headers.get("x-robots-tag"), "noindex, nofollow");
-  const playerHtml = await player.text();
-  assert.match(playerHtml, /<video .*controls/);
-  assert(playerHtml.includes(`poster="/v1/renders/${job.id}/thumbnail"`));
-  assert(playerHtml.includes('aria-label="Play video"'));
+  const video = await signedVideoResponse(new Request(oldEmbed), completed1.job, key);
+  assert.equal(video.headers.get("content-type"), "video/mp4");
+  assert.equal(await video.text(), "mp4-v1");
   const media = new Request(new URL("?media=1", oldEmbed), { headers: { Range: "bytes=0-2" } });
-  const partial = await slackPlayer(media, completed1.job, key);
+  const partial = await signedVideoResponse(media, completed1.job, key);
   assert.equal(partial.status, 206);
   assert.equal(partial.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.equal(partial.headers.get("content-range"), "bytes 0-2/6");
   assert.equal(await partial.text(), "mp4");
-  assert.equal((await slackPlayer(media, completed1.job, "0".repeat(64))).status, 404);
+  assert.equal((await signedVideoResponse(media, completed1.job, "0".repeat(64))).status, 404);
 
   const completed2 = await completeRenderJob(sql, job.id, {
     videoBuffer: Buffer.from("mp4-v2"),
@@ -326,7 +321,7 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
     origin: "http://127.0.0.1:5300",
   }, fakeSlackFetch);
   assert.equal(completed2.slack.updated, true);
-  assert.equal((await slackPlayer(media, completed2.job, key)).status, 404);
+  assert.equal((await signedVideoResponse(media, completed2.job, key)).status, 404);
   assert.equal(slackCalls.at(-1).method, "chat.update");
   assert.deepEqual(slackCalls.at(-1).body.file_ids, ["F2"]);
   assert.equal(slackCalls.at(-1).body.ts, completed1.slack.ts);
