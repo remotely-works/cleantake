@@ -8,7 +8,7 @@ export function changedLines(file, sign) {
 }
 
 export function patchIndex({ files, ...context }) {
-  return { ...context, files: files.map(({ path, status, patch }) => ({ path, status, lines: patch.split("\n").length })) };
+  return { ...context, files: files.map(({ path, status, additions, deletions, patch }) => ({ path, status, additions, deletions, lines: patch.split("\n").length })) };
 }
 
 export function readPatch(files, { path, start = 1, end }) {

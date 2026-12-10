@@ -3,7 +3,7 @@
 This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
-A new private, same-repository PR in the Cleantake pilot gets a 30-second video. The Worker starts one
+A new private, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
 Cloudflare Container for that job, which plans with OpenRouter, narrates with ElevenLabs, renders, and
 uploads the video. The bot comment then becomes a private, seven-day viewing link.
 The renderer reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
@@ -56,7 +56,7 @@ Change the app avatar in its GitHub settings to update its identity beside PR co
 From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>` to render one
 draft locally with the same producer the container uses. It needs `gh` with access to the repository,
 `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` (or that one value in the repository `.env`). It produces
-one 30-second, light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
+one light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
 The producer checks source quotes against the pinned patch, synthesizes the voice, and renders the authored cover and scenes directly through the project-format Nanoframes CLI. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
 
 ## Planning

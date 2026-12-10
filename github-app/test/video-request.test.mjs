@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import { generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { normalizeRequest, parseVideoRequest, requestProfile, videoTiming } from '../src/video-request.mjs';
+import { normalizeRequest, parseVideoRequest, requestProfile } from '../src/video-request.mjs';
 import { filmRequest, validateFilm } from '../src/film-plan.mjs';
 import { enqueueVideo, videoAPI } from '../src/video-api.mjs';
 import { compose, coverHTML } from '../lib/composition.mjs';
@@ -15,32 +15,37 @@ const context = { repository: 'remotely-works/cleantake', number: 1, title: 'Ret
 const scene = { headline: 'Bound retry attempts', message: 'Stop after three attempts.', narration: 'The retry policy now allows three attempts before it reports a failed request to callers.', evidencePath: 'retry.mjs', codeQuote: '', removedLine: 'const attempts = 2;', addedLine: 'const attempts = 3;' };
 const plan = { title: 'Retry policy', subtitle: 'Bounded retries', limitations: ['Patch evidence only.'], scenes: Array.from({ length: 3 }, () => ({ ...scene })) };
 
-test('automatic requests default to 30s; manual prose and settings retain bounded preferences', () => {
-  assert.equal(normalizeRequest().duration, 30);
+test('the planner chooses duration unless a viewer requests a target', () => {
+  assert.equal(normalizeRequest().duration, null);
   const request = parseVideoRequest('@cleantake\nDuration: 30s\nTheme: dark\nTitle: Retry policy\nFocus: Explain retry limits.');
   assert.equal(request.theme, 'dark');
   assert.equal(request.title, 'Retry policy');
   assert.equal(request.focus, 'Explain retry limits.');
   assert.equal(parseVideoRequest('@cleantake make it 60 seconds with a dark theme').duration, 60);
   assert.equal(parseVideoRequest('@cleantake\n> Theme: dark\n```\nTheme: dark\n```').theme, 'light');
-  assert.throws(() => parseVideoRequest('@cleantake\nDuration: 45s'), /30 or 60/);
+  assert.equal(parseVideoRequest('@cleantake\nDuration: 45s').duration, 45);
+  assert.equal(parseVideoRequest('@cleantake\nDuration: 1.5 minutes').duration, 90);
+  assert.equal(parseVideoRequest('@cleantake\nFocus: explain the old 30 seconds timeout').duration, null);
+  assert.throws(() => parseVideoRequest('@cleantake\nDuration: 0s'), /positive/);
   assert.throws(() => normalizeRequest({ voice: 'custom' }), /Unsupported/);
   assert.throws(() => normalizeRequest({ instructions: 'x'.repeat(1601) }), /maximum/);
 });
 
-test('requested title and three-scene narration are validated before billing', () => {
+test('preserve the title while allowing the planner to choose one or many scenes', () => {
   const supplied = { ...context, videoRequest: { title: 'Retry policy', focus: 'Explain retry limits.', theme: 'dark' } };
   const request = filmRequest(supplied);
-  assert.match(request.prompt, /30-second/);
+  assert.match(request.prompt, /Choose the runtime/);
+  assert.match(filmRequest({ ...context, description: "A previously manual step" }).prompt, /A previously manual step/);
   assert.match(request.prompt, /Explain retry limits/);
-  assert.equal(request.schema.properties.scenes.minItems, 3);
+  assert.equal(request.schema.properties.scenes.minItems, 1);
   assert.deepEqual(request.schema.properties.title.enum, ['Retry policy']);
   assert.equal(validateFilm(supplied, plan), plan);
   assert.throws(() => validateFilm(supplied, { ...plan, title: 'Ignored preference' }), /requested title/);
-  assert.throws(() => validateFilm(supplied, { ...plan, scenes: [...plan.scenes, scene] }), /3-scene/);
+  for (const scenes of [[scene], Array(9).fill(scene)]) assert.equal(validateFilm(supplied, { ...plan, scenes }).scenes.length, scenes.length);
+  assert.equal(request.schema.properties.scenes.maxItems, undefined);
 });
 
-test('queue identity includes instructions and base revision; receipt cannot substitute a 60s film', async () => {
+test('queue identity includes instructions and base revision; receipt requires a positive measured duration', async () => {
   const captured = [];
   const env = { VIDEO_REPOSITORIES: context.repository, VIDEO_JOBS: {
     idFromName: value => value,
@@ -53,33 +58,34 @@ test('queue identity includes instructions and base revision; receipt cannot sub
   await enqueueVideo(input, env);
   await enqueueVideo({ ...input, request: { theme: 'dark', focus: 'Retry limits' } }, env);
   await enqueueVideo({ ...input, baseSha: 'd'.repeat(40) }, env);
-  assert.equal(captured[0].profile.duration, 30);
+  assert.equal(captured[0].profile.duration, null);
   assert.equal(captured[1].request.focus, 'Retry limits');
   assert.equal(new Set(captured.map(j => j.id)).size, 3);
-  const response = await videoAPI(new Request(`https://app.example/api/jobs/${'a'.repeat(64)}/complete`, { method: 'POST', headers: { Authorization: 'Bearer fixture' }, body: JSON.stringify({ result: { duration: 60, width: 1920, height: 1080, expiresAt: Date.now() + 10000 } }) }), env, {});
+  const response = await videoAPI(new Request(`https://app.example/api/jobs/${'a'.repeat(64)}/complete`, { method: 'POST', headers: { Authorization: 'Bearer fixture' }, body: JSON.stringify({ result: { duration: 0, width: 1920, height: 1080, expiresAt: Date.now() + 10000 } }) }), env, {});
   assert.equal(response.status, 400);
   const forged = await videoAPI(new Request(`https://app.example/api/jobs/${'a'.repeat(64)}/complete`, { method: 'POST', headers: { Authorization: 'Bearer another-job' }, body: '{}' }), env);
   assert.equal(forged.status, 401);
 });
 
-test('30s dark composition has a complete Nanoframes shot plan and matching cover', async () => {
+test('unequal narration lengths produce independent shots, immediate speech and a matching cover', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'cleantake-request-'));
   try {
     const selected = requestProfile({ theme: 'dark' });
     const quoted = { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: 'const color = "#fff";' })) };
-    await compose(folder, context, quoted, plan.scenes.map((_, i) => ({ src: `audio/${i}.wav`, duration: 5.8 })), selected);
+    const duration = await compose(folder, context, quoted, [1.2, 8, 3.75].map((duration, i) => ({ src: `audio/${i}.wav`, duration })), selected);
     const shotPlan = JSON.parse(await readFile(join(folder, 'edit/shot-plan.json'), 'utf8'));
     const last = await readFile(join(folder, 'scenes/s3.html'), 'utf8');
     const totalFrames = shotPlan.scenes.reduce((sum, s) => sum + s.duration, 0);
-    assert.equal(totalFrames, 900);
+    assert.equal(totalFrames / shotPlan.fps, duration);
+    assert.deepEqual(shotPlan.scenes.slice(1, -1).map(s => s.duration), [42, 246, 119]);
+    assert.ok(shotPlan.audio[0].at / shotPlan.fps < 0.2);
     assert.equal(shotPlan.scenes[0].duration, 1);
     assert.equal(await readFile(join(folder, shotPlan.scenes[0].src), 'utf8'), coverHTML(context, quoted, selected));
     assert.equal(shotPlan.scenes.at(-1).id, 'end');
-    assert.equal(shotPlan.scenes.at(-1).duration, 120);
+    assert.equal(shotPlan.scenes.at(-1).duration, 90);
     assert.match(last, /background: #0d1117/);
     assert.ok(last.includes('const color = &quot;#fff&quot;;'));
     assert.match(coverHTML(context, plan, selected), /background: #0d1117/);
-    assert.ok(Math.abs(3 + videoTiming(30).sceneSeconds * 3 + 4 - 30) < 0.001);
   } finally { await rm(folder, { recursive: true, force: true }); }
 });
 

@@ -52,7 +52,8 @@ test('plans retain removed and added evidence for PR shots and the update end ca
   assert.equal(callToAction(context).kind, 'update');
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, removedLine: scene.addedLine })) }), /not removed/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: scene.removedLine })) }), /not added/);
-  assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(({ removedLine, ...s }) => s) }), /5-scene/);
+  assert.equal(sceneShot({ before: 'Click twice', after: 'Click once' }), 'comparison');
+  assert.throws(() => validateFilm(context, { ...plan, scenes: [{ ...scene, before: 'Only half a comparison' }] }), /both sides/);
 });
 
 test('remote film plans are validated before paid narration or rendering', () => {
@@ -60,7 +61,8 @@ test('remote film plans are validated before paid narration or rendering', () =>
   const scene = { headline: 'Change', message: 'Ready', narration: Array(24).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: 'const ready = true;', removedLine: '', addedLine: '' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
   assert.equal(validateFilm(context, plan), plan);
-  assert.throws(() => validateFilm(context, { ...plan, scenes: [scene] }), /5-scene/);
+  assert.equal(validateFilm(context, { ...plan, scenes: [scene] }).scenes.length, 1);
+  assert.throws(() => validateFilm(context, { ...plan, scenes: [] }), /nonempty/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, evidencePath: 'unavailable.js' })) }), /evidencePath/);
 });
 

@@ -37,9 +37,9 @@ export function videoComment(job) {
     ? ` · Inspected ${proof.inspectedFiles} of ${proof.changedFiles} changed files` : "";
   const request = job.trigger ? `\n\nRequested by @${job.trigger.login}: [manual trigger](${job.trigger.url}).` : "";
   if (job.error) return `${marker(job)}\n### Video generation failed\nI couldn't finish this request while ${String(job.failureStage ?? "generating the video").toLowerCase()}.\n\n${failureBlock(job.error)}\n\nSource: \`${job.headSha.slice(0, 12)}\`. Fix the cause, then post a new \`@cleantake\` comment to retry the current PR head.${request}`;
-  if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n[Watch the ${selected.duration}-second video](${job.watchUrl})\n\n${selected.narrator} narration · ${selected.theme} theme · ${selected.music ? "Music" : "No music"}${job.result.planning ? ` · Planned with ${job.result.planning.model}${evidence}` : ""}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${request}`;
+  if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n[Watch the ${job.result.duration ? Math.round(job.result.duration) + "-second " : ""}video](${job.watchUrl})\n\n${selected.narrator} narration · ${selected.theme} theme · ${selected.music ? "Music" : "No music"}${job.result.planning ? ` · Planned with ${job.result.planning.model}${evidence}` : ""}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${request}`;
   const configuration = [
-    `theme: ${selected.theme}`, `duration_seconds: ${selected.duration}`,
+    `theme: ${selected.theme}`, `duration_target: ${selected.duration ? selected.duration + "s" : "chosen by planner"}`,
     `resolution: ${selected.width}x${selected.height}`, `language: ${selected.language}`,
     `narrator: ${selected.narrator}`, `music: ${selected.music}`,
     ...(job.request?.title ? [`title: ${JSON.stringify(job.request.title)}`] : []),

@@ -2,13 +2,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { profile } from "../profile.mjs";
-import { sceneSecondsFor } from "../src/video-request.mjs";
 
 const html = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const fps = 30;
-const openingSeconds = 3;
-const endSeconds = 4;
-export const voiceOffset = 0.8;
+const endFrames = 3 * fps;
+const voiceOffset = 0.1;
 
 export function callToAction(context) {
   if (context.repository === "remotely-works/cleantake") return {
@@ -39,9 +37,12 @@ h1 { position: absolute; left: 192px; right: 192px; top: 162px; margin: 0; font-
 .band { position: absolute; inset: 0; border-radius: 10px; background: #ddf4ff; transform-origin: left center; }
 .strike { position: absolute; left: 64px; right: 18px; top: 50%; height: 3px; background: #cf222e; transform-origin: left center; }
 code { position: relative; display: block; font-family: var(--mono, monospace); font-size: 30px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: #14273e; }
+.comparison { position: absolute; top: 460px; left: 192px; right: 192px; display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+.comparison div { border-top: 5px solid #d8dee4; padding: 18px 12px 0 0; }
+.comparison div:last-child { border-color: #1a7f37; }
+.comparison small { display: block; font-size: 24px; color: #59636e; margin-bottom: 12px; }
+.comparison strong { display: block; font: 600 42px/1.16 var(--display, sans-serif); }
 .caption { position: absolute; left: 224px; right: 224px; top: 846px; margin: 0; font-size: 30px; line-height: 1.45; color: #303943; }
-.video-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; z-index: 30; background: #d8dee4; }
-.progress-fill { width: 100%; height: 100%; background: #303943; transform-origin: left center; }
 `;
 
 const statementCss = `
@@ -51,6 +52,7 @@ const statementCss = `
 `;
 
 export function sceneShot(item) {
+  if (item.before && item.after) return "comparison";
   if (item.removedLine || item.addedLine) return "diff";
   if (item.codeQuote) return "quote";
   return "statement";
@@ -58,6 +60,7 @@ export function sceneShot(item) {
 
 function panel(id, item, shot) {
   if (shot === "statement") return "";
+  if (shot === "comparison") return `<div id="${id}-panel" class="comparison"><div><small>Before</small><strong>${html(item.before)}</strong></div><div><small>Now</small><strong>${html(item.after)}</strong></div></div>`;
   const rows = shot === "quote"
     ? `<div id="${id}-row" class="row quote"><div id="${id}-band" class="band"></div><code id="${id}-code">${html(item.codeQuote)}</code></div>`
     : [
@@ -80,11 +83,10 @@ function sceneHtml(context, item, index) {
 <p id="${id}-message" class="message">${message}</p>
 ${panel(id, item, shot)}
 <p id="${id}-caption" class="caption">${html(item.narration)}</p>
-<div class="video-progress"><div class="progress-fill"></div></div>
 </div></body></html>`;
 }
 
-function sceneMotion(item, index, clip, totalFrames) {
+function sceneMotion(item, index, clip) {
   const id = `s${index + 1}`;
   const shot = sceneShot(item);
   const beat = Number((voiceOffset + 0.4 * clip.duration).toFixed(2));
@@ -93,7 +95,6 @@ function sceneMotion(item, index, clip, totalFrames) {
   return `const clamp01 = v => Math.max(0, Math.min(1, v));
 const easeOut = t => 1 - Math.pow(1 - clamp01(t), 3);
 export function mount(body) {
-  const title = body.querySelector('#${id}-title');
   const message = body.querySelector('#${id}-message');
   const panelEl = body.querySelector('#${id}-panel');
   const caption = body.querySelector('#${id}-caption');
@@ -102,11 +103,7 @@ export function mount(body) {
   const removedCode = body.querySelector('#${id}-removed code');
   const added = body.querySelector('#${id}-added');
   const words = [...body.querySelectorAll('#${id}-message .w')];
-  const bar = body.querySelector('.progress-fill');
-  return ({ frame, time }) => {
-    if (bar) bar.style.transform = 'scaleX(' + Math.min(1, frame / Math.max(1, ${totalFrames} - 1)).toFixed(4) + ')';
-    const tU = easeOut((time - 0.1) / 0.25);
-    title.style.opacity = String(tU.toFixed(3));
+  return ({ time }) => {
     message.style.opacity = String(clamp01((time - 0.25) / 0.35).toFixed(3));
     if (panelEl) {
       const pU = easeOut((time - 0.35) / 0.55);
@@ -137,36 +134,6 @@ export function mount(body) {
 `;
 }
 
-function openingHtml(context, plan) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff; color: #1f2328; font-family: var(--text, Inter, sans-serif); }
-.scene-root { position: relative; width: 1920px; height: 1080px; background: #fff; color: #1f2328; }
-.identity { position: absolute; left: 192px; top: 136px; display: flex; align-items: center; gap: 20px; font-size: 28px; color: #59636e; }
-.identity img { width: 64px; height: 64px; border-radius: 12px; }
-h1 { position: absolute; left: 192px; right: 192px; top: 286px; margin: 0; font-family: var(--display, Inter, sans-serif); font-size: 104px; line-height: 1.03; letter-spacing: -3px; font-weight: 600; }
-.agenda { position: absolute; left: 192px; top: 698px; display: flex; gap: 52px; font-size: 29px; color: #59636e; }
-.video-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; z-index: 30; background: #d8dee4; }
-.progress-fill { width: 100%; height: 100%; background: #303943; transform-origin: left center; }
-</style></head><body><div id="opening" class="scene-root">
-<div class="identity"><img src="../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div>
-<h1>${html(plan.title)}</h1><div class="agenda"><span>Before</span><span>The change</span><span>Evidence</span></div>
-<div class="video-progress"><div class="progress-fill"></div></div>
-</div></body></html>`;
-}
-
-function openingMotion(totalFrames) {
-  return `export function mount(body) {
-  const items = [...body.querySelectorAll('.agenda span')];
-  const bar = body.querySelector('.progress-fill');
-  return ({ frame, time }) => {
-    if (bar) bar.style.transform = 'scaleX(' + Math.min(1, frame / Math.max(1, ${totalFrames} - 1)).toFixed(4) + ')';
-    items.forEach((el, i) => { el.style.opacity = String(Math.max(0.35, Math.min(1, (time - (0.2 + i * 0.14)) / 0.3)).toFixed(3)); });
-  };
-}
-`;
-}
-
 function endingHtml(context) {
   const cta = callToAction(context);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><style>
@@ -179,73 +146,36 @@ h1 { position: absolute; left: 192px; right: 192px; top: 250px; margin: 0; font-
 .line { position: absolute; left: 192px; right: 192px; top: 390px; margin: 0; font-size: 40px; line-height: 1.35; color: #45505e; }
 .commands { position: absolute; left: 192px; right: 192px; top: 520px; border: 2px solid #d8dee4; border-radius: 16px; background: #f6f8fa; padding: 30px 36px; }
 code { display: block; font-family: var(--mono, monospace); font-size: 36px; line-height: 1.6; color: #14273e; overflow-wrap: anywhere; }
-.video-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; z-index: 30; background: #d8dee4; }
-.progress-fill { width: 100%; height: 100%; background: #303943; transform-origin: left center; }
 </style></head><body><div id="end" class="scene-root">
 <div class="identity"><img src="../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div>
 <h1 id="end-title">${html(cta.title)}</h1><p id="end-line" class="line">${html(cta.line)}</p>
 <div id="end-commands" class="commands">${cta.commands.map(command => `<code>${html(command)}</code>`).join("")}</div>
-<div class="video-progress"><div class="progress-fill"></div></div>
 </div></body></html>`;
 }
 
-function endingMotion(totalFrames) {
-  return `const clamp01 = v => Math.max(0, Math.min(1, v));
-const easeOut = t => 1 - Math.pow(1 - clamp01(t), 3);
-export function mount(body) {
-  const title = body.querySelector('#end-title');
-  const line = body.querySelector('#end-line');
-  const commands = body.querySelector('#end-commands');
-  const bar = body.querySelector('.progress-fill');
-  return ({ frame, time }) => {
-    if (bar) bar.style.transform = 'scaleX(' + Math.min(1, frame / Math.max(1, ${totalFrames} - 1)).toFixed(4) + ')';
-    title.style.opacity = String(easeOut((time - 0.1) / 0.25).toFixed(3));
-    line.style.opacity = String(clamp01((time - 0.25) / 0.3).toFixed(3));
-    const cU = easeOut((time - 0.35) / 0.55);
-    commands.style.opacity = String(cU.toFixed(3));
-    commands.style.transform = 'translateY(' + ((1 - cU) * 24).toFixed(2) + 'px)';
-  };
-}
-`;
-}
-
-/**
- * Write the Nanoframes film (`film.mjs`, `edit/shot-plan.json`, `scenes/*.html`, `scenes/*-motion.js`).
- * Returns the resolved scene slot length in seconds.
- */
 export async function compose(project, context, plan, clips, selectedProfile = profile) {
-  const sceneSeconds = sceneSecondsFor(selectedProfile.duration, clips.map(clip => clip.duration));
-  const openingFrames = Math.round(openingSeconds * fps);
-  const sceneFrames = Math.round(sceneSeconds * fps);
-  const endFrames = Math.round(endSeconds * fps);
-  const totalFrames = openingFrames + plan.scenes.length * sceneFrames + endFrames;
-
   await mkdir(join(project, "scenes"), { recursive: true });
   await mkdir(join(project, "edit"), { recursive: true });
 
   await writeFile(join(project, "scenes/cover.html"), coverHTML(context, plan, selectedProfile));
-  await writeFile(join(project, "scenes/opening.html"), themed(openingHtml(context, plan), selectedProfile.theme));
-  await writeFile(join(project, "scenes/opening-motion.js"), openingMotion(totalFrames));
   await writeFile(join(project, "scenes/end.html"), themed(endingHtml(context), selectedProfile.theme));
-  await writeFile(join(project, "scenes/end-motion.js"), endingMotion(totalFrames));
-
-  const scenes = [
-    { id: "cover", src: "scenes/cover.html", duration: 1 },
-    { id: "opening", after: "cover", src: "scenes/opening.html", motion: "scenes/opening-motion.js", duration: openingFrames - 1, poses: { title: 0 } },
-  ];
+  const scenes = [{ id: "cover", src: "scenes/cover.html", duration: 1 }];
   const audio = [];
 
   for (const [index, item] of plan.scenes.entries()) {
     const id = `s${index + 1}`;
-    const prev = index === 0 ? "opening" : `s${index}`;
+    const prev = scenes.at(-1).id;
+    const voiceFrames = Math.ceil(clips[index].duration * fps);
+    const voiceStart = Math.round(voiceOffset * fps);
+    const sceneFrames = voiceStart + voiceFrames + 3;
     await writeFile(join(project, `scenes/${id}.html`), themed(sceneHtml(context, item, index), selectedProfile.theme));
-    await writeFile(join(project, `scenes/${id}-motion.js`), sceneMotion(item, index, clips[index], totalFrames));
+    await writeFile(join(project, `scenes/${id}-motion.js`), sceneMotion(item, index, clips[index]));
     scenes.push({ id, after: prev, src: `scenes/${id}.html`, motion: `scenes/${id}-motion.js`, duration: sceneFrames, poses: { beat: 0 } });
     audio.push({
       src: clips[index].src,
       scene: id,
-      at: Math.round(voiceOffset * fps),
-      duration: Math.max(1, Math.round(clips[index].duration * fps)),
+      at: voiceStart,
+      duration: voiceFrames,
       gain: 1,
     });
   }
@@ -254,7 +184,6 @@ export async function compose(project, context, plan, clips, selectedProfile = p
     id: "end",
     after: `s${plan.scenes.length}`,
     src: "scenes/end.html",
-    motion: "scenes/end-motion.js",
     duration: endFrames,
     poses: { cta: 0 },
   });
@@ -267,7 +196,7 @@ export async function compose(project, context, plan, clips, selectedProfile = p
     join(project, "edit/shot-plan.json"),
     JSON.stringify({ size: [1920, 1080], fps, scenes, audio }, null, 2) + "\n",
   );
-  return sceneSeconds;
+  return scenes.reduce((frames, scene) => frames + scene.duration, 0) / fps;
 }
 
 export function coverHTML(context, plan, selectedProfile = profile) {

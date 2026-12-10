@@ -17,14 +17,15 @@ export async function collectPR(repository, number, expectedSha, videoRequest) {
     for (const file of changed) {
       if (excluded.test(file.filename) || excluded.test(file.previous_filename ?? "")) skipped.push({ path: file.filename, reason: "credential file excluded" });
       else if (typeof file.patch !== "string") skipped.push({ path: file.filename, reason: "binary or patch unavailable" });
-      else files.push({ path: file.filename, status: file.status, patch: file.patch });
+      else files.push({ path: file.filename, status: file.status, additions: file.additions, deletions: file.deletions, patch: file.patch });
     }
   }
   const latest = await github(`repos/${repository}/pulls/${number}`);
   if (latest.head.sha !== pr.head.sha || latest.base.sha !== pr.base.sha) throw new Error("The PR changed during collection. Start a new job.");
   if (!files.length) throw new Error("No eligible text patches are available.");
   return {
-    repository, number: pr.number, title: pr.title, url: pr.html_url,
+    repository, number: pr.number, title: pr.title, description: pr.body ?? "", url: pr.html_url,
+    additions: pr.additions, deletions: pr.deletions,
     repositoryId: pr.base.repo.id, baseSha: pr.base.sha, headSha: pr.head.sha, changedFiles: pr.changed_files, files, skipped, videoRequest,
     unlistedByGitHub: pr.changed_files - listedFiles,
   };

@@ -3,8 +3,8 @@
 ## Active pilot
 
 Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates the app.
-Automatic jobs default to one 30-second, 1920×1080 light-theme draft, English, the default ElevenLabs River
-voice, no music, and one thumbnail. Tagged requests can select 30 or 60 seconds, light or dark theme,
+Automatic jobs default to one 1920×1080 light-theme draft, English, the default ElevenLabs River
+voice, no music, and one thumbnail. The planner chooses the runtime. Tagged requests can supply a duration target, light or dark theme,
 a title, and editorial focus; see `manual-triggers.md`. This is a separate app, not a plugin hook or GitHub Action.
 
 The app needs Pull requests write, metadata read, and Issues read for comment webhooks.
@@ -56,7 +56,7 @@ is in the Cloudflare dashboard's container logs.
    and planning settings as fenced YAML, sourced from `profile.mjs`.
    The Worker then starts that job's container.
 3. The container verifies the expected head again. If OpenRouter planning fails, the job fails explicitly.
-4. OpenRouter plans five evidence-backed scenes with strict JSON-schema output. Exact source quotes, trusted escaped HTML,
+4. OpenRouter chooses the scope and number of scenes from the PR description and inspected patches. Each shot is timed to its recorded narration. Exact source quotes, trusted escaped HTML,
    River narration, and the existing Cleantake project commands produce and verify actual media.
    Quoted lines must match the pinned patch exactly before narration starts. Authored prose passes its tone check
    before paid narration; rendered source code and file identifiers must match pinned patch literals,
@@ -102,7 +102,7 @@ making model or narration calls.
 Run `npm run check` in `github-app/`; run `claude plugin validate . --strict` and `git diff --check`
 from the repository root.
 A real smoke check posts `@cleantake` on an open PR and follows the job with `npx wrangler tail`. A full event check opens a fresh PR,
-then confirms the bot comment, source SHA, hosted poster, 30-second playback with audio, and download.
+then confirms the bot comment, source SHA, hosted poster, measured playback length with audio, and download.
 `/health` alone proves none of those outcomes. Do not use fabricated media to claim production passed.
 
 The `/api/jobs/<id>/…` routes accept only the container that holds that job's render secret.

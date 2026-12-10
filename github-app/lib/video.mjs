@@ -60,7 +60,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   }
   await progress(`Generating ${profile.narrator}'s narration`);
   const clips = await narration(project, plan.scenes, profile);
-  const sceneSeconds = await compose(project, context, plan, clips, profile);
+  const composed = await compose(project, context, plan, clips, profile);
   const video = join(project, "out/video.mp4");
   const thumbnail = join(project, "out/thumbnail.jpg");
   await progress("Rendering the narrated film");
@@ -68,8 +68,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   await run("ffmpeg", ["-v", "error", "-y", "-i", video, "-frames:v", "1", "-q:v", "2", thumbnail]);
   const media = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", video])).stdout);
   const picture = media.streams.find(stream => stream.codec_type === "video");
-  const composed = 3 + plan.scenes.length * sceneSeconds + 4;
-  if (Math.abs(Number(media.format.duration) - composed) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match the requested duration and narrated 1080p profile.");
+  if (Math.abs(Number(media.format.duration) - composed) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match its authored timeline and narrated 1080p profile.");
   const receipt = {
     repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, title: context.title,
     planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model, inspectedFiles: plan.planning.inspectedFiles, changedFiles: plan.planning.changedFiles }, profile, request, project,

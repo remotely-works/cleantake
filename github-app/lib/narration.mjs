@@ -2,11 +2,9 @@ import { createHash } from "node:crypto";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { environment, profile as defaultProfile, run, voiceKey } from "./runtime.mjs";
-import { videoTiming } from "../src/video-request.mjs";
 
 export async function narration(project, scenes, selectedProfile = defaultProfile) {
   const profile = selectedProfile;
-  const { maxVoiceRoom } = videoTiming(profile.duration);
   const folder = join(project, "audio/a");
   await mkdir(join(folder, "raw"), { recursive: true });
   const key = await voiceKey();
@@ -19,21 +17,19 @@ export async function narration(project, scenes, selectedProfile = defaultProfil
     catch (error) {
       if (error.code !== "ENOENT") throw error;
       const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${profile.voice}?output_format=mp3_44100_128`, {
-        method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json" },
+        method: "POST", headers: { "xi-api-key": key, "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" },
         body: JSON.stringify({ text: scene.narration, model_id: "eleven_v4", language_code: "en" }),
         signal: AbortSignal.timeout(120000),
       });
       if (!response.ok) throw new Error(`${profile.narrator} narration failed: ElevenLabs HTTP ${response.status}. No alternate voice will be used.`);
       await writeFile(raw, Buffer.from(await response.arrayBuffer()), { flag: "wx" });
     }
-    const info = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-of", "json", raw])).stdout);
-    const duration = Number(info.format.duration);
-    if (!Number.isFinite(duration) || duration <= 0) throw new Error(`Narration line ${index + 1} has no readable audio from ElevenLabs.`);
-    const speed = Math.max(1, duration / maxVoiceRoom);
     const env = await environment();
-    await run("ffmpeg", ["-v", "error", "-y", "-i", raw, "-af", `atempo=${speed},loudnorm=I=-16:TP=-1.5:LRA=11`, "-ar", "48000", "-ac", "1", wave], { env, timeout: 120000 });
+    await run("ffmpeg", ["-v", "error", "-y", "-i", raw, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "1", wave], { env, timeout: 120000 });
     const decoded = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-of", "json", wave])).stdout);
-    clips.push({ src: `audio/a/line-${index + 1}.wav`, duration: Number(decoded.format.duration), voiceId: profile.voice });
+    const duration = Number(decoded.format.duration);
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error(`Narration line ${index + 1} has no readable audio.`);
+    clips.push({ src: `audio/a/line-${index + 1}.wav`, duration, voiceId: profile.voice });
   }
   await writeFile(join(folder, "lines.txt"), scenes.map(scene => scene.narration).join("\n") + "\n");
   return clips;

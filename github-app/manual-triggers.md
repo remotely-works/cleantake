@@ -14,7 +14,7 @@ access to the enabled repository. The pilot supports only open, private, same-re
 
 A mention requests the current PR head, which the app fetches from GitHub. The comment can provide
 duration, theme, title, focus, and editorial instructions as shown below; it cannot choose another
-revision, execute tools, or override the repository allowlist. The default is one 30-second,
+revision, execute tools, or override the repository allowlist. The default is one planner-timed
 1920×1080 light-theme video, English, River narration, no music, and a matching thumbnail.
 Planning uses `anthropic/claude-haiku-5.5` with medium reasoning through OpenRouter, with zero data retention.
 Rendering runs in a hosted Cloudflare Container; we pay for planning and narration.
@@ -70,18 +70,17 @@ Do not publish viewing capabilities, storage links, credentials, or private runn
 
 ## Request changes
 
-Automatic PR videos default to 30 seconds, light theme, River narration, and no music.
+The planner chooses the story and runtime. Automatic PR videos use the light theme, River narration, and no music.
 A writer can request a new version without changing the PR head:
 
 ```text
 @cleantake
-Duration: 30s
 Theme: dark
 Title: Retry policy explained
 Focus: Explain the retry limit and the final failure state.
 ```
 
-Duration accepts 30 or 60 seconds; theme accepts light or dark. The title is preserved
+An optional duration such as `Duration: 45s` or `Duration: 2 minutes` guides the script. Actual runtime follows the recorded speech. Theme accepts light or dark. The title is preserved
 exactly. Focus and additional prose guide the planner within the PR evidence; they
 do not authorize tools or unsupported factual claims. The voice remains River.
 Every request has its own reply and a cache identity including its settings and base
