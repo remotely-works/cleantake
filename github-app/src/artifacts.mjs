@@ -5,6 +5,7 @@ const kinds = {
 const maxBytes = 95 * 1024 * 1024;
 
 export function artifactKey(job, kind, sha256) {
+  if (job.cloudStorage) return `pr-videos/${job.id}/${sha256}.${kinds[kind].extension}`;
   return `${job.repository.replace("/", "-")}/pr-${job.number}/${job.headSha}/${sha256}.${kinds[kind].extension}`;
 }
 
@@ -18,7 +19,7 @@ export async function storeArtifact(request, env, job, kind) {
   if (!kinds[kind] || !/^[a-f0-9]{64}$/.test(sha256)) return new Response("Invalid artifact", { status: 400 });
   if (!Number.isSafeInteger(length) || length < 1 || length > maxBytes) return new Response("Artifact size must be 1 byte to 95 MiB", { status: 413 });
   try {
-    await env.VIDEOS.put(artifactKey(job, kind, sha256), request.body, { sha256, httpMetadata: { contentType: kinds[kind].type, cacheControl: "private, max-age=3600" } });
+    await (job.cloudStorage ? env.CLOUD_VIDEOS : env.VIDEOS).put(artifactKey(job, kind, sha256), request.body, { sha256, httpMetadata: { contentType: kinds[kind].type, cacheControl: "private, max-age=3600" } });
   } catch { return Response.json({ error: `The ${kind} did not match its SHA-256 or could not be stored.` }, { status: 422 }); }
   return Response.json({ stored: kind });
 }
@@ -27,13 +28,13 @@ export async function storeArtifact(request, env, job, kind) {
 export async function verifyArtifacts(env, job, result) {
   for (const kind of Object.keys(kinds)) {
     const sha256 = result[kinds[kind].hash];
-    if (!/^[a-f0-9]{64}$/.test(sha256 ?? "") || !(await env.VIDEOS.head(artifactKey(job, kind, sha256)))) throw new Error(`The ${kind} was not uploaded to private storage.`);
+    if (!/^[a-f0-9]{64}$/.test(sha256 ?? "") || !(await (job.cloudStorage ? env.CLOUD_VIDEOS : env.VIDEOS).head(artifactKey(job, kind, sha256)))) throw new Error(`The ${kind} was not uploaded to private storage.`);
   }
 }
 
 /** Streams an artifact of a ready job from R2, honoring Range requests for video seeking. */
 export async function serveArtifact(request, env, job, kind) {
-  const object = await env.VIDEOS.get(artifactKey(job, kind, job.result[kinds[kind].hash]), { range: request.headers, onlyIf: request.headers });
+  const object = await (job.cloudStorage ? env.CLOUD_VIDEOS : env.VIDEOS).get(artifactKey(job, kind, job.result[kinds[kind].hash]), { range: request.headers, onlyIf: request.headers });
   if (!object) return new Response("Artifact not found", { status: 404 });
   const headers = new Headers({ "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes", ETag: object.httpEtag });
   object.writeHttpMetadata(headers);

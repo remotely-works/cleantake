@@ -125,3 +125,10 @@ A new account creates a separate Durable Object namespace. Job records and watch
 capabilities do not move with the code. Let running jobs finish before cutover;
 retain the old deployment for existing viewing links. R2 buckets belong to one account, so
 existing videos stay with the old deployment.
+
+The renderer owns PR job status. Its Durable Object delivers the latest revision to Cloud at
+`CLOUD_JOB_URL`, authenticated by the same `CLOUD_SYNC_SECRET` on both deployments. Undelivered
+updates survive restarts and retry on an alarm. New jobs put their immutable MP4 and poster in the
+private `cleantake-cloud` bucket. Earlier watch links continue using `cleantake-pr-videos`.
+Cloud displays jobs for connected, video-enabled repositories owned by the matching organization.
+A PR push alone creates no dashboard job.

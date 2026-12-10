@@ -21,7 +21,8 @@ const { listOrgRepos, syncOrgRepos, updateRepoSettings, connectRepoWebhook } = a
 const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection, getStoryboardWithVersions } = await import("../lib/storyboards.mjs");
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
-const { completeRenderJob, handleGithubPrWebhook } = await import("../lib/renders.mjs");
+const { completeRenderJob, createRenderJob } = await import("../lib/renders.mjs");
+const { syncGithubRender } = await import("../lib/github-renders.mjs");
 const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
 
 const sql = getSql();
@@ -97,7 +98,7 @@ test("2. CLI device flow auth, OAuth user upsert, and RBAC enforcement", async (
   assert.equal(creatorCtx.role, "creator");
 });
 
-test("3. Syncing new org repos defaults pr_videos_enabled=false and PR webhook respects per-repo toggles", async () => {
+test("3. Repository sync and ordered, repeatable delivery of hosted PR jobs", async () => {
   const synced = await syncOrgRepos(sql, "org_remotely_works", [
     { full_name: "remotely-works/hindsight", name: "hindsight", private: true },
     { full_name: "remotely-works/internal-docs", name: "internal-docs", private: true },
@@ -120,33 +121,33 @@ test("3. Syncing new org repos defaults pr_videos_enabled=false and PR webhook r
   const connectedOnly = await listOrgRepos(sql, "org_remotely_works");
   assert(!connectedOnly.some((r) => r.full_name === "remotely-works/internal-docs"), "default listOrgRepos hides unconnected repos");
 
-  // PR on disabled repo is cleanly ignored
-  const ignored = await handleGithubPrWebhook(sql, {
-    action: "opened",
-    repository: { full_name: "remotely-works/internal-docs" },
-    pull_request: { number: 12, title: "Fix typo", html_url: "https://github.com/remotely-works/internal-docs/pull/12", head: { sha: "aaaa1111" }, user: { login: "jan" } },
-  }, { origin: "http://127.0.0.1:5300" });
-  assert.equal(ignored.ignored, true);
-  assert.match(ignored.reason, /pr_videos_enabled is off/);
-
-  // Toggle it on, then verify PR webhook queues cleanly
-  const toggled = await updateRepoSettings(sql, "org_remotely_works", "remotely-works/internal-docs", { pr_videos_enabled: true });
-  assert.equal(toggled.pr_videos_enabled, true);
-
-  // PR on active hindsight repo queues once and deduplicates on retry
-  const prPayload = {
-    action: "opened",
-    repository: { full_name: "remotely-works/hindsight" },
-    pull_request: { number: 599, title: "Live three-card view", html_url: "https://github.com/remotely-works/hindsight/pull/599", head: { sha: "beef1234" }, user: { login: "jesus" } },
+  const event = {
+    id: "a".repeat(64), number: 69, repository: "remotely-works/cleantake", headSha: "b".repeat(40),
+    title: "PR video", createdAt: Date.now(), revision: 1, status: "running",
   };
-  const queued = await handleGithubPrWebhook(sql, prPayload, { origin: "http://127.0.0.1:5300" });
-  assert.equal(queued.queued, true);
-  const merged = await handleGithubPrWebhook(sql, { ...prPayload, action: "closed", pull_request: { ...prPayload.pull_request, merged: true } }, { origin: "http://127.0.0.1:5300" });
-  assert.equal(merged.ignored, true);
-  assert.equal((await sql`SELECT id FROM storyboard_map_jobs`).length, 0);
-  const dup = await handleGithubPrWebhook(sql, prPayload, { origin: "http://127.0.0.1:5300" });
-  assert.equal(dup.deduplicated, true);
-  assert.equal(dup.job_id, queued.job_id);
+  let posts = 0;
+  const options = { origin: "http://127.0.0.1:5300", fetchImpl: async () => {
+    posts++;
+    return Response.json({ ok: true, ts: "1.1", channel: "local" });
+  } };
+  assert.deepEqual(await syncGithubRender(sql, { ...event, repository: "remotely-works/internal-docs" }, options), { ignored: true });
+  await syncGithubRender(sql, event, options);
+  const [{ id }] = await sql`SELECT id FROM render_jobs WHERE renderer_job_id = ${event.id}`;
+  await updateRepoSettings(sql, "org_remotely_works", event.repository, { pr_videos_enabled: false });
+  const media = { video: `pr-videos/${event.id}/${"c".repeat(64)}.mp4`, thumbnail: `pr-videos/${event.id}/${"d".repeat(64)}.jpg`, width: 1920, height: 1080, duration: 30 };
+  const ready = { ...event, status: "ready", revision: 2, media };
+  await assert.rejects(syncGithubRender(sql, { ...ready, media: { ...media, video: media.video.replace(event.id, "x") } }, options), /Invalid renderer media/);
+  await Promise.all([syncGithubRender(sql, ready, options), syncGithubRender(sql, ready, options)]);
+  await syncGithubRender(sql, event, options);
+  const [job] = await sql`SELECT * FROM render_jobs WHERE id = ${id}`;
+  assert.equal(job.status, "completed");
+  assert.equal(job.output_storage_key, media.video);
+  assert.equal(job.thumbnail_storage_key, media.thumbnail);
+  assert.equal(posts, 1);
+  assert.equal((await sql`SELECT id FROM usage_events WHERE render_job_id = ${id}`).length, 1);
+  await updateRepoSettings(sql, "org_remotely_works", event.repository, { pr_videos_enabled: true });
+  await syncGithubRender(sql, { ...event, id: "e".repeat(64), status: "failed", error: "Render stopped" }, options);
+  assert.equal((await sql`SELECT error FROM render_jobs WHERE renderer_job_id = ${"e".repeat(64)}`)[0].error, "Render stopped");
 });
 
 test("4. Versioned cloud storyboards deduplicate blobs, track diffs, preserve reviewer selection & measured anchors", async () => {
@@ -231,7 +232,8 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   assert.equal(planRes.usage.total_tokens, 1500);
 
   // Complete the PR #599 render job -> posts to Slack #video-pr-updates, and second call updates in place via chat.update
-  const [job] = await sql`SELECT id FROM render_jobs WHERE pr_number = 599 LIMIT 1`;
+  const [repo] = await sql`SELECT id FROM repositories WHERE full_name = 'remotely-works/hindsight'`;
+  const job = await createRenderJob(sql, ctx, { pr_number: 599, repository_id: repo.id }, { origin: "http://127.0.0.1:5300" });
   const slackCalls = [];
   const fakeSlackFetch = async (url, init) => {
     const body = JSON.parse(init.body);

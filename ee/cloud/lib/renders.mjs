@@ -105,6 +105,12 @@ export async function completeRenderJob(sql, jobId, {
     RETURNING *
   `;
 
+  await recordRenderUsage(sql, updated);
+  return { job: updated, slack: await notifyRender(sql, updated, origin, fetchImpl) };
+}
+
+export async function recordRenderUsage(sql, updated) {
+  const { duration_seconds: durationSeconds, width, height } = updated;
   const scaleFactor = Number(updated.scale) >= 2 ? 2 : 1;
   const costCents = Math.max(1, Math.ceil((Number(durationSeconds) / 30) * 5 * scaleFactor));
   await recordUsage(sql, {
@@ -118,7 +124,9 @@ export async function completeRenderJob(sql, jobId, {
     estimatedCostCents: costCents,
     metadata: { scale: updated.scale, resolution: updated.resolution, width, height },
   });
+}
 
+export async function notifyRender(sql, updated, origin, fetchImpl) {
   const [org] = await sql`SELECT * FROM orgs WHERE id = ${updated.org_id} LIMIT 1`;
   const [repo] = updated.repository_id
     ? await sql`SELECT * FROM repositories WHERE id = ${updated.repository_id} LIMIT 1`
@@ -127,13 +135,12 @@ export async function completeRenderJob(sql, jobId, {
   let slackResult = { skipped: true };
   if (updated.pr_number && org && repo?.slack_notifications_enabled) {
     const reviewUrl = `${origin}/${org.slug}/reviews/${updated.id}`;
-    const thumbnailUrl = thumbKey ? `${origin}/v1/renders/${updated.id}/thumbnail` : null;
+    const thumbnailUrl = updated.thumbnail_storage_key ? `${origin}/v1/renders/${updated.id}/thumbnail` : null;
     slackResult = await postPrVideoToSlack(sql, {
       org, repo, job: updated, reviewUrl, thumbnailUrl,
     }, fetchImpl);
   }
-
-  return { job: updated, slack: slackResult };
+  return slackResult;
 }
 
 export async function getRenderJobStatus(sql, orgId, jobId, { origin = "http://127.0.0.1:5300", includeBase64 = false } = {}) {
@@ -165,65 +172,4 @@ export async function getRenderJobStatus(sql, orgId, jobId, { origin = "http://1
     base.sha256 = job.output_sha256 || sha256Hex(bytes);
   }
   return base;
-}
-
-/**
- * Multi-repo GitHub PR webhook dispatcher.
- * Checks `repositories.pr_videos_enabled` so connected repos
- * with PR videos turned off are cleanly ignored until activated by an org admin.
- */
-export async function handleGithubPrWebhook(sql, payload, { origin }) {
-  const action = payload.action;
-  if (!["opened", "reopened", "synchronize"].includes(action)) {
-    return { ignored: true, reason: `action ${action} ignored` };
-  }
-  const fullName = payload.repository?.full_name;
-  const pr = payload.pull_request;
-  if (!fullName || !pr) throw Object.assign(new Error("Missing repository or pull_request in webhook payload."), { status: 400 });
-
-  const [repo] = await sql`
-    SELECT r.*, o.slug AS org_slug
-    FROM repositories r
-    JOIN orgs o ON o.id = r.org_id
-    WHERE r.full_name = ${fullName}
-    LIMIT 1
-  `;
-  if (!repo || !repo.connected) return { ignored: true, reason: `repository ${fullName} is not connected` };
-  if (!repo.pr_videos_enabled) return { ignored: true, reason: `pr_videos_enabled is off for ${fullName}` };
-
-  // Deduplicate on (repository_id, pr_number, head_sha)
-  const headSha = pr.head?.sha || "unknown";
-  const [existing] = await sql`
-    SELECT id, status FROM render_jobs
-    WHERE repository_id = ${repo.id} AND pr_number = ${pr.number} AND head_sha = ${headSha}
-    LIMIT 1
-  `;
-  if (existing) return { deduplicated: true, job_id: existing.id, status: existing.status };
-
-  const created = await createRenderJob(
-    sql,
-    { org_id: repo.org_id, org_slug: repo.org_slug, user_id: null },
-    {
-      batch_id: `pr-${pr.number}-${headSha.slice(0, 8)}`,
-      source_sha256: headSha,
-      candidate: "a",
-      quality: "looks",
-      scale: 1,
-      repository_id: repo.id,
-      pr_number: pr.number,
-      pr_title: pr.title,
-      pr_url: pr.html_url,
-      pr_author: pr.user?.login || null,
-      head_sha: headSha,
-    },
-    { origin },
-  );
-
-  return {
-    queued: true,
-    job_id: created.id,
-    repository: fullName,
-    pr_number: pr.number,
-    review_url: created.review_url,
-  };
 }

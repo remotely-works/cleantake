@@ -1,8 +1,12 @@
+import { artifactKey } from "./artifacts.mjs";
+
 export class VideoJobs {
-  constructor(ctx) {
+  constructor(ctx, env) {
+    this.env = env;
     this.ctx = ctx;
     this.sql = ctx.storage.sql;
     this.sql.exec("CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, status TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, body TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS cloud_pending (id TEXT PRIMARY KEY, revision INTEGER NOT NULL)");
   }
 
   get(id) {
@@ -16,6 +20,43 @@ export class VideoJobs {
     return job;
   }
 
+  async transition(job) {
+    if (!job.cloudStorage) return this.save(job);
+    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now());
+    const revision = (this.get(job.id)?.cloudRevision ?? 0) + 1;
+    this.sql.exec("INSERT OR REPLACE INTO cloud_pending (id,revision) VALUES (?,?)", job.id, revision);
+    return this.save({ ...job, cloudRevision: revision });
+  }
+
+  async alarm() {
+    const pending = this.sql.exec("SELECT id,revision FROM cloud_pending").toArray();
+    if (!pending.length) return;
+    await this.ctx.storage.setAlarm(Date.now() + 30000);
+    for (const { id, revision } of pending) {
+      const job = this.get(id);
+      const { result } = job;
+      const event = {
+        id, revision: job.cloudRevision, status: job.status, repository: job.repository, number: job.number,
+        headSha: job.headSha, title: job.title, author: job.author, createdAt: job.createdAt, error: job.error,
+        media: job.status === "ready" ? {
+          video: artifactKey(job, "video", result.videoSha256), thumbnail: artifactKey(job, "thumbnail", result.thumbnailSha256),
+          duration: result.duration, width: result.width, height: result.height,
+        } : null,
+      };
+      try {
+        const response = await fetch(this.env.CLOUD_JOB_URL, {
+          method: "POST", redirect: "error", signal: AbortSignal.timeout(20000),
+          headers: { Authorization: `Bearer ${this.env.CLOUD_SYNC_SECRET}`, "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" },
+          body: JSON.stringify(event),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        this.sql.exec("DELETE FROM cloud_pending WHERE id=? AND revision=?", id, revision);
+      } catch (error) {
+        console.error(`Cloud sync for ${id} will retry:`, error.message);
+      }
+    }
+  }
+
   async fetch(request) {
     return this.ctx.blockConcurrencyWhile(async () => {
       const path = new URL(request.url).pathname;
@@ -25,8 +66,8 @@ export class VideoJobs {
         if (previous?.status === "queued" && !previous.commentUrl) return Response.json(previous, { headers: { "x-cleantake-created": "1" } });
         if (previous && (!input.retry || ["queued", "running"].includes(previous.status) || (previous.status === "ready" && previous.published && previous.result?.expiresAt > Date.now()))) return Response.json(previous);
         if ((previous?.failedAttempts ?? 0) >= 5) return Response.json({ error: "Five production attempts reached. Inspect the failure before starting another revision." }, { status: 409 });
-        return Response.json(this.save({
-          ...input, retry: undefined, status: input.error ? "failed" : "queued", progress: input.error ? "Manual request rejected" : "Waiting for the renderer", error: input.error ?? null,
+        return Response.json(await this.transition({
+          ...input, cloudStorage: Boolean(this.env.CLOUD_JOB_URL && this.env.CLOUD_VIDEOS), retry: undefined, status: input.error ? "failed" : "queued", progress: input.error ? "Manual request rejected" : "Waiting for the renderer", error: input.error ?? null,
           notificationId: crypto.randomUUID(), renderSecretHash: null,
           attempts: (previous?.attempts ?? 0) + 1, failedAttempts: previous?.failedAttempts ?? 0, createdAt: previous?.createdAt ?? Date.now(), published: false,
         }), { headers: { "x-cleantake-created": "1" } });
@@ -49,13 +90,13 @@ export class VideoJobs {
       }
       if (match[2] === "start") {
         if (job.status !== "queued") return Response.json({ error: "Only a queued job can start" }, { status: 409 });
-        return Response.json(this.save({ ...job, status: "running", progress: "Rendering in the hosted container", renderSecretHash: input.renderSecretHash, startedAt: Date.now() }));
+        return Response.json(await this.transition({ ...job, status: "running", progress: "Rendering in the hosted container", renderSecretHash: input.renderSecretHash, startedAt: Date.now() }));
       }
       if (match[2] === "failed") {
         if (job.published || job.status === "ready") return Response.json(job);
-        return Response.json(this.save({ ...job, status: "failed", renderSecretHash: null, failedAttempts: (job.failedAttempts ?? 0) + 1, failureStage: String(input.failureStage ?? job.progress).slice(0, 240), error: String(input.error ?? "The renderer failed.").slice(0, 1800) }));
+        return Response.json(await this.transition({ ...job, status: "failed", renderSecretHash: null, failedAttempts: (job.failedAttempts ?? 0) + 1, failureStage: String(input.failureStage ?? job.progress).slice(0, 240), error: String(input.error ?? "The renderer failed.").slice(0, 1800) }));
       }
-      return Response.json(this.save({ ...job, status: "ready", progress: "Video and thumbnail ready", error: null, renderSecretHash: null, result: input.result, watchToken: job.watchToken ?? input.watchToken, watchUrl: job.watchUrl ?? input.watchUrl }));
+      return Response.json(await this.transition({ ...job, status: "ready", progress: "Video and thumbnail ready", error: null, renderSecretHash: null, result: input.result, watchToken: job.watchToken ?? input.watchToken, watchUrl: job.watchUrl ?? input.watchUrl }));
     });
   }
 }
