@@ -60,7 +60,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     const path = join(project, "assets", `capture-${role}.png`);
     await run("ffmpeg", ["-v", "error", "-xerror", "-y", "-f", "image2pipe", "-c:v", codec, "-max_pixels", "33554432", "-i", "pipe:0",
       "-frames:v", "1", "-vf", "scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease", path], { input: bytes });
-    visualEvidence.push({ role, url: `data:image/png;base64,${(await readFile(path)).toString("base64")}` });
+    visualEvidence.push({ role, data: (await readFile(path)).toString("base64") });
   }
   await prepareAssets(project);
   await saveJSON(join(project, "metadata/pr-context.json"), patchIndex(context));

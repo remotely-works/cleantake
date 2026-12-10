@@ -53,6 +53,12 @@
       }
     }
   ],
+  "vpc_services": [
+    {
+      "binding": "BRIDGE",
+      "service_id": "01a2614c-409e-7ea1-b7bc-8639abea4213"
+    }
+  ],
   "r2_buckets": [
     {
       "binding": "VIDEOS",
