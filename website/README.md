@@ -17,8 +17,7 @@ npm install --workspace @cleantake/website --include-workspace-root=false
 npm run dev:website
 ```
 
-Open http://127.0.0.1:5173. The existing root `npm run dev` still starts the video
-editor on 5292. The website does not change that command.
+Open http://127.0.0.1:5173. Use the root website commands for this workspace.
 
 The root lockfile records the website dependencies alongside the other workspaces.
 Do not add a second lockfile inside `website/`.
@@ -37,20 +36,7 @@ vite.config.ts                SvelteKit 3 and adapter configuration
 wrangler.jsonc                Worker, static assets, account, and domain route
 ```
 
-Sections own their component styles. Interactive state uses Svelte runes. The
-setup picker adapts one short request to Claude Code, Codex, or Pi: the goal,
-repository URL, and included editor. There is no editor opt-in; standard setup installs both. The repository README routes the agent to
-`plugin/skills/cleantake-setup/SKILL.md`, which owns discovery, installation,
-repair, and readiness checks. Keep procedures and generic agent policy out of
-the copied prompt. Copying does not install anything: the user pastes the request
-into a local agent and approves setup there. Private access remains explicit in
-the UI. Setup does not generate a video or use paid media.
-
-Clippy inside the editor supports Codex or Claude Code, not Pi. The Pi setup
-option states this limit and does not install another agent without permission.
-The copy control clears stale feedback when the prompt changes, cleans up its
-timer, and gives a manual recovery step if clipboard access fails. No API or
-model call runs from the website.
+The setup picker copies an installation prompt for Claude Code, Codex or Pi. Each loads the same skill. The editor screenshots illustrate the earlier release. The comparison page and its videos are in `static/compare/`.
 
 SvelteKit 3 config belongs in `vite.config.ts`, not `svelte.config.js`. TypeScript
 extends `$app/tsconfig`, and `#lib/*` is declared in `package.json` imports. The
@@ -136,7 +122,6 @@ Check these workflows in a browser:
 
 - Switch between **Ask for an edit** and **Leave a note**; check the close-up and caption.
 - Choose each of Claude Code, Codex, and Pi. Copy and inspect the matching prompt.
-- Toggle **Include the visual editor** and check that the copied instructions change.
 - Switch agents after copying; stale **Copied** feedback must clear.
 - Open **Prefer manual setup?** and check the native install and first-video commands.
 - Test clipboard denial and confirm that manual copy remains possible.

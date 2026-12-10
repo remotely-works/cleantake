@@ -223,13 +223,15 @@ export async function compose(project, context, plan, clips, selectedProfile = p
   await mkdir(join(project, "scenes"), { recursive: true });
   await mkdir(join(project, "edit"), { recursive: true });
 
+  await writeFile(join(project, "scenes/cover.html"), coverHTML(context, plan, selectedProfile));
   await writeFile(join(project, "scenes/opening.html"), themed(openingHtml(context, plan), selectedProfile.theme));
   await writeFile(join(project, "scenes/opening-motion.js"), openingMotion(totalFrames));
   await writeFile(join(project, "scenes/end.html"), themed(endingHtml(context), selectedProfile.theme));
   await writeFile(join(project, "scenes/end-motion.js"), endingMotion(totalFrames));
 
   const scenes = [
-    { id: "opening", src: "scenes/opening.html", motion: "scenes/opening-motion.js", duration: openingFrames, poses: { title: 0 } },
+    { id: "cover", src: "scenes/cover.html", duration: 1 },
+    { id: "opening", after: "cover", src: "scenes/opening.html", motion: "scenes/opening-motion.js", duration: openingFrames - 1, poses: { title: 0 } },
   ];
   const audio = [];
 
@@ -269,7 +271,7 @@ export async function compose(project, context, plan, clips, selectedProfile = p
 }
 
 export function coverHTML(context, plan, selectedProfile = profile) {
-  return themed(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(plan.title)}</title><link rel="stylesheet" href="../../styles/brand.css"><style>
+  return themed(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(plan.title)}</title><link rel="stylesheet" href="../styles/brand.css"><style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff; color: #1f2328; font-family: var(--text, Inter, sans-serif); }
 #cover { width: 1920px; height: 1080px; background: #fff; color: #1f2328; position: relative; }
@@ -277,7 +279,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff; 
 .identity img { width: 64px; height: 64px; border-radius: 12px; }
 h1 { position: absolute; left: 192px; right: 192px; top: 286px; font-family: var(--display, Inter, sans-serif); font-size: 104px; line-height: 1.03; font-weight: 600; letter-spacing: -3px; margin: 0; }
 p { position: absolute; left: 192px; right: 192px; top: 698px; font-size: 32px; line-height: 1.4; margin: 0; color: #45505e; }
-</style></head><body><div id="cover"><div class="identity"><img src="../../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div><h1>${html(plan.title)}</h1><p>${html(plan.subtitle)}</p></div></body></html>`, selectedProfile.theme);
+</style></head><body><div id="cover"><div class="identity"><img src="../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div><h1>${html(plan.title)}</h1><p>${html(plan.subtitle)}</p></div></body></html>`, selectedProfile.theme);
 }
 
 function themed(source, theme) {

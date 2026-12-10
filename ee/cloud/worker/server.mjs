@@ -18,7 +18,7 @@ import { runMapJob } from "./map.mjs";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
-const nfCli = process.env.NANOFRAMES_CLI || path.join(repoRoot, "plugin/skills/cleantake/node_modules/nanoframes/cli.mjs");
+const nfCli = process.env.NANOFRAMES_CLI || path.join(repoRoot, "node_modules/nanoframes/cli.mjs");
 const port = Number(process.env.PORT || 5310);
 let busy = 0;
 

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -eo pipefail
+usage='render [-a soundtrack] FPS OUTPUT.mp4 COMMAND [ARG ...]'
+if [[ ${1:-} == --help ]]; then echo "$usage"; exit 0; fi
+
+soundtrack=
+if [[ ${1:-} == -a && $# -ge 2 ]]; then
+  soundtrack=$2
+  shift 2
+fi
+if (( $# < 3 )); then echo "$usage" >&2; exit 2; fi
+fps=$1
+output=$2
+shift 2
+if [[ -d $output ]]; then echo "Expected a file: $output" >&2; exit 2; fi
+temp=$(mktemp -d "$(dirname -- "$output")/.nanoframes.XXXXXX")
+trap 'rm -rf -- "$temp"' EXIT
+
+movie=$temp/picture.mp4
+"$@" | ffmpeg -nostdin -hide_banner -loglevel error -xerror -abort_on empty_output -progress "$temp/progress" \
+  -framerate "$fps" -i pipe:0 \
+  -vf 'pad=ceil(iw/2)*2:ceil(ih/2)*2' -c:v libx264 -preset fast -crf 17 \
+  -pix_fmt yuv420p -movflags +faststart "$movie"
+if [[ -n $soundtrack ]]; then
+  duration=$(ffprobe -v error -select_streams v:0 -show_entries stream=duration -of csv=p=0 "$movie")
+  ffmpeg -nostdin -hide_banner -loglevel error -xerror -i "$movie" -i "$soundtrack" \
+    -map 0:v:0 -map 1:a:0 -c:v copy -af asetpts=PTS-STARTPTS,apad -c:a aac \
+    -t "$duration" -movflags +faststart "$temp/film.mp4"
+  movie=$temp/film.mp4
+fi
+mv -f -- "$movie" "$output"
+frames=$(awk -F= '$1 == "frame" {frames=$2} END {print frames}' "$temp/progress")
+printf '%s: %s frames at %s fps, rendered in %ss\n' "$output" "$frames" "$fps" "$SECONDS" >&2

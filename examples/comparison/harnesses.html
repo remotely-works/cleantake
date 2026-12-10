@@ -1,261 +1,147 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<title>One skill. Three harnesses.</title>
+<title>CleanTake — One skill. Three harnesses.</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-@font-face {
-  font-family: Roobert;
-  src: url(../../website/static/fonts/roobert-semibold.woff2);
-  font-weight: 600;
-}
-@font-face {
-  font-family: Inter;
-  src: url(../../website/static/fonts/inter-latin-400.woff2);
-}
-@font-face {
-  font-family: Mono;
-  src: url(../../website/static/fonts/ibm-plex-mono-latin-400.woff2);
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  width: 1920px;
-  height: 1080px;
-  overflow: hidden;
-  font:
-    36px Inter,
-    Arial,
-    sans-serif;
-  background: #f5f4ed;
-  color: #201f1b;
-}
-section {
-  position: absolute;
-  inset: 0;
-  padding: 92px 110px;
-  display: none;
-}
-section.active {
-  display: block;
-}
-header {
-  display: flex;
-  justify-content: space-between;
-  font: 29px Mono;
-  padding-bottom: 24px;
-  border-bottom: 2px solid currentColor;
-}
-h1,
-h2,
-p {
-  margin: 0;
-}
-h1,
-h2,
-.big {
-  font:
-    600 120px/0.98 Roobert,
-    Arial,
-    sans-serif;
-  letter-spacing: -0.05em;
-}
-h1 {
-  position: absolute;
-  top: 270px;
-  left: 105px;
-  font-size: 154px;
-}
-.spines {
-  display: flex;
-  position: absolute;
-  top: 245px;
-  right: 132px;
-  height: 580px;
-  gap: 14px;
-  align-items: flex-end;
-}
-.spine {
-  font: 600 60px Roobert;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  background: #dedfd6;
-  color: #24271e;
-  border-radius: 4px;
-  padding: 35px 18px;
-  height: 560px;
-}
-.spine:first-child {
-  background: #282b24;
-  color: white;
-}
-.spine:last-child {
-  background: #e4f222;
-}
-.single h2 {
-  margin-top: 110px;
-}
-.tree {
-  font: 52px/1.6 Mono;
-  margin: 68px 0 0;
-  padding-left: 44px;
-  border-left: 9px solid #22231f;
-}
-.tree .sub {
-  color: #64655e;
-  font-size: 38px;
-  display: block;
-  margin-left: 100px;
-}
-.build,
-.proof {
-  background: #1c1e19;
-  color: #f5f3ed;
-}
-.build h2,
-.proof h2 {
-  margin-top: 78px;
-  font-size: 95px;
-}
-.build pre,
-.proof pre {
-  font: 42px/1.45 Mono;
-  white-space: pre-wrap;
-  margin: 58px 0 50px;
-}
-code {
-  font: inherit;
-}
-.targets {
-  display: flex;
-  gap: 26px;
-  border-top: 2px solid #666960;
-  padding-top: 32px;
-}
-.targets b {
-  padding: 27px 48px;
-  background: #dce4d0;
-  color: #141611;
-  font: 44px Mono;
-  border-radius: 7px;
-}
-.targets b:nth-child(2) {
-  background: #e4f222;
-}
-.targets b:nth-child(3) {
-  background: #f9f8f2;
-}
-.entries h2,
-.end h2 {
-  margin-top: 98px;
-}
-.entry {
-  display: grid;
-  grid-template-columns: 1fr 1.65fr;
-  border-bottom: 2px solid #c5c6bc;
-  align-items: center;
-  height: 142px;
-}
-.entry b {
-  font: 600 67px Roobert;
-}
-.entry code {
-  font: 44px Mono;
-}
-.entry:first-of-type {
-  margin-top: 65px;
-}
-.proof pre {
-  margin: 0;
-  font: 43px/1.35 Mono;
-}
-.proof .commands {
-  margin-top: 62px;
-}
-.proof .command {
-  display: flex;
-  align-items: center;
-  gap: 45px;
-  padding: 30px 0;
-  border-bottom: 2px solid #50544b;
-}
-.proof .ok {
-  font: 35px Mono;
-  color: #e4f222;
-}
-.end pre {
-  font: 45px/1.65 Mono;
-  background: #e6e5db;
-  border-radius: 10px;
-  padding: 34px 42px;
-  margin: 66px 0 38px;
-}
-.end p {
-  font-size: 45px;
-}
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:block;src:url("../../plugin/skills/cleantake/assets/fonts/Inter.ttf") format("truetype")}
+@font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;font-display:block;src:url("../../plugin/skills/cleantake/assets/fonts/GeistMono.ttf") format("truetype")}
+html,body{margin:0;height:100%;background:#ffffff}
+body{display:grid;place-items:center;overflow:hidden}
+canvas{display:block;width:100vw;height:56.25vw;max-width:177.78vh;max-height:100vh;cursor:pointer}
 </style>
-<section class="cover"><header><span>cleantake</span><span>Native packages</span></header>
-<h1>One skill.<br>Three<br>harnesses.</h1><div class="spines"><b class="spine">Claude Code</b><b class="spine">Codex</b><b class="spine">Pi</b></div></section>
-<section class="single"><header><span>Plugin distribution</span><span>Before</span></header><h2>One way in.</h2><div class="tree">plugin/<br>└─ .claude-plugin/<small class="sub">plugin.json</small></div></section>
-<section class="build"><header><span>scripts/build-plugins.mjs</span><span>Build</span></header><h2>One source, three exports.</h2>
-<pre><code>const allTargets = ["claude", "codex", "pi"];
-
-for (const target of targets) await build(target);</code></pre>
-<div class="targets"><b>dist/claude</b><b>dist/codex</b><b>dist/pi</b></div></section>
-<section class="entries"><header><span>plugin/skills/cleantake</span><span>Entry points</span></header><h2>The same skill in each.</h2>
-<div class="entry"><b>Claude Code</b><code>/cleantake</code></div>
-<div class="entry"><b>Codex</b><code>$cleantake:cleantake</code></div>
-<div class="entry"><b>Pi</b><code>/skill:cleantake</code></div></section>
-<section class="proof"><header><span>Release checks</span><span>Terminal</span></header><h2>Build it. Check it.</h2>
-<div class="commands"><div class="command"><pre>npm run build:plugins</pre><span class="ok">✓  3 exports</span></div>
-<div class="command"><pre>npm run check:plugins</pre><span class="ok">✓  Manifests match</span></div>
-<div class="command"><pre>claude plugin validate plugin --strict</pre><span class="ok">✓  Valid</span></div></div></section>
-<section class="end"><header><span>cleantake</span><span>Claude Code</span></header><h2>Get the update.</h2>
-<pre>claude plugin marketplace update cleantake
-claude plugin update cleantake@cleantake</pre><p>Then restart Claude Code.</p></section>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
 <script>
-const cuts = [0, 3, 7.6, 16, 20.2, 26.4];
-const sections = [...document.querySelectorAll('section')];
-const progress = (t) => Math.max(0, Math.min(1, t));
-function draw(frame) {
-  const t = frame / 30;
-  const phase = cuts.findLastIndex((c) => t >= c);
-  const local = t - cuts[phase];
-  sections.forEach((s, i) => s.classList.toggle('active', i === phase));
-  if (phase === 0) {
-    document.querySelectorAll('.spine').forEach((el, i) => {
-      const p = progress((local - i * 0.16) / 0.9);
-      el.style.translate =
-        '0 ' + (Math.round((1 - p) ** 3 * 115) - i * 18) + 'px';
-    });
-  } else if (phase === 1) {
-    document.querySelector('.tree').style.clipPath =
-      'inset(0 0 ' + 100 * (1 - progress(local / 0.85)) + '% 0)';
-  } else if (phase === 2) {
-    document.querySelectorAll('.targets b').forEach((el, i) => {
-      const p = progress((local - 0.75 - i * 0.48) / 0.7);
-      el.style.opacity = p;
-      el.style.translate = '0 ' + Math.round(30 * (1 - p)) + 'px';
-    });
-  } else if (phase === 3) {
-    document
-      .querySelectorAll('.entry')
-      .forEach(
-        (el, i) =>
-          (el.style.opacity = 0.32 + 0.68 * progress((local - i * 0.32) / 0.4)),
-      );
-  } else if (phase === 4) {
-    document.querySelectorAll('.command').forEach((el, i) => {
-      const start = i * 1.25;
-      el.style.opacity = local >= start ? 1 : 0;
-      el.querySelector('.ok').style.opacity = progress(
-        (local - start - 0.45) / 0.25,
-      );
-    });
-  }
+const W=1920,H=1080,FPS=30,DUR=31.8,N=Math.round(DUR*FPS);
+const C={ground:"#ffffff",deep:"#f6f6f6",card:"#ffffff",line:"#e4e4e4",mute:"#767676",ink:"#1a1a1a",accent:"#1c6fd6",accent2:"#c2402c"};
+const cv=document.getElementById("c"),x=cv.getContext("2d");
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const p=(t,a,b)=>cl((t-a)/(b-a));
+const eo=v=>1-Math.pow(1-v,3);
+const eio=v=>v<.5?4*v*v*v:1-Math.pow(-2*v+2,3)/2;
+const e=(t,a,b)=>eo(p(t,a,b));
+const F={display:["Inter",600,-0.03],text:["Inter",450,-0.011],mono:["Geist Mono",400,0]};
+function setF(k,s,w){const f=F[k];x.font=`${w||f[1]} ${s}px "${f[0]}", ${k==="mono"?"ui-monospace, Menlo, Consolas, monospace":"system-ui, -apple-system, Helvetica, Arial, sans-serif"}`;if("letterSpacing" in x)x.letterSpacing=`${f[2]*s}px`;}
+function T(s,X,Y,o){o=o||{};setF(o.k||"text",o.s||32,o.w);x.fillStyle=o.c||C.ink;x.textAlign=o.a||"left";x.textBaseline="alphabetic";x.fillText(s,X,Y);}
+function M(s,k,size,w){setF(k,size,w);return x.measureText(s).width;}
+function R(X,Y,w,h,r){x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,r);else x.rect(X,Y,w,h);}
+function box(X,Y,w,h,o){o=o||{};R(X,Y,w,h,o.r??16);if(o.f!==null){x.fillStyle=o.f||C.card;x.fill();}if(o.st!==null){x.setLineDash(o.d||[]);x.lineWidth=o.lw||2;x.strokeStyle=o.st||C.line;x.stroke();x.setLineDash([]);}}
+function A(a,fn){a=cl(a);if(a<=0.001)return;x.save();x.globalAlpha*=a;fn();x.restore();}
+function curve(x1,y1,x2,y2,pr,col,lw,vert){if(pr<=0)return;const n=60,c1=vert?[x1,(y1+y2)/2]:[(x1+x2)/2,y1],c2=vert?[x2,(y1+y2)/2]:[(x1+x2)/2,y2];x.beginPath();x.moveTo(x1,y1);const m=Math.ceil(n*pr);for(let i=1;i<=m;i++){const u=Math.min(i/n,pr),v=1-u;x.lineTo(v*v*v*x1+3*v*v*u*c1[0]+3*v*u*u*c2[0]+u*u*u*x2,v*v*v*y1+3*v*v*u*c1[1]+3*v*u*u*c2[1]+u*u*u*y2);}x.strokeStyle=col;x.lineWidth=lw||2;x.lineCap="round";x.lineJoin="round";x.stroke();}
+function hline(x1,x2,y,pr,col,lw){if(pr<=0)return;x.beginPath();x.moveTo(x1,y);x.lineTo(x1+(x2-x1)*pr,y);x.strokeStyle=col;x.lineWidth=lw||2;x.lineCap="butt";x.stroke();}
+function tick(X,Y,s,pr,col){if(pr<=0)return;const ax=s*.38,ay=s*.36,bx=s*.62,by=-s*.78,l1=Math.hypot(ax,ay),l2=Math.hypot(bx,by),L=(l1+l2)*pr;x.beginPath();x.moveTo(X,Y);if(L<=l1)x.lineTo(X+ax*L/l1,Y+ay*L/l1);else{const k=(L-l1)/l2;x.lineTo(X+ax,Y+ay);x.lineTo(X+ax+bx*k,Y+ay+by*k);}x.strokeStyle=col;x.lineWidth=Math.max(3,s*.14);x.lineCap="round";x.lineJoin="round";x.stroke();}
+function dot(X,Y,r,col){x.beginPath();x.arc(X,Y,r,0,Math.PI*2);x.fillStyle=col;x.fill();}
+
+function s1(t){
+const a1=e(t,.05,.6),a2=e(t,.5,1.1),ta="One skill. ",tb="Three harnesses.";
+const w1=M(ta,"display",132),w2=M(tb,"display",132),X0=(W-w1-w2)/2;
+A(a1,()=>T(ta,X0,430+(1-a1)*24,{k:"display",s:132}));
+A(a2,()=>T(tb,X0+w1,430+(1-a2)*24,{k:"display",s:132,c:C.accent}));
+const chip="plugin/skills/cleantake",cw=M(chip,"mono",32)+72,ca=e(t,1.0,1.4);
+A(ca,()=>{box(W/2-cw/2,520,cw,76,{r:38,f:C.deep});T(chip,W/2,569,{k:"mono",s:32,a:"center"});});
+["Claude Code","Codex","Pi"].forEach((n,i)=>{const tx=W/2+(i-1)*480,st=1.4+i*.12;
+curve(W/2,596,tx,760,eio(p(t,st,st+.6)),C.accent,3,true);
+const la=e(t,st+.45,st+.85);A(la,()=>{box(tx-150,760+(1-la)*12,300,84,{r:42});T(n,tx,815+(1-la)*12,{k:"display",s:36,a:"center"});});});
 }
-window.draw = draw;
-draw(0);
+
+function s2(t){
+const h=e(t,3.15,3.7);
+A(h,()=>{T("BEFORE",160,262,{k:"mono",s:24,c:C.mute});T("CleanTake shipped for one harness.",160,344+(1-h)*20,{k:"display",s:76});});
+const cards=[["Claude Code","Claude Code plugin","Shipped",C.accent,false,3.8],["Codex","No native package","Not packaged",C.accent2,true,5.0],["Pi","No native package","Not packaged",C.accent2,true,5.3]];
+cards.forEach((c,i)=>{const X=160+i*560,Y=440,a=e(t,c[5],c[5]+.5),dy=(1-a)*20;
+A(a,()=>{box(X,Y+dy,480,340,{r:20,f:c[4]?C.deep:C.card,st:c[4]?C.mute:C.accent,d:c[4]?[10,10]:[]});
+T(c[0],X+44,Y+dy+104,{k:"display",s:52,c:c[4]?C.mute:C.ink});
+T(c[1],X+44,Y+dy+156,{k:"mono",s:24,c:C.mute});
+hline(X+44,X+436,Y+dy+230,1,C.line,2);
+dot(X+54,Y+dy+282,8,c[3]);
+T(c[2],X+76,Y+dy+292,{s:30,c:c[3]});});});
+}
+
+function s3(t){
+const h=e(t,7.8,8.4);
+A(h,()=>{T("NOW",160,262,{k:"mono",s:24,c:C.mute});T("One build script. Native packages.",160,344+(1-h)*20,{k:"display",s:76});});
+const sa=e(t,8.2,8.8);
+A(sa,()=>{box(740,440+(1-sa)*16,480,200,{r:20,st:C.accent});T("BUILD",780,500+(1-sa)*16,{k:"mono",s:22,c:C.accent});T("scripts/build-plugins.mjs",780,566+(1-sa)*16,{k:"mono",s:26});T("one script",780,610+(1-sa)*16,{s:24,c:C.mute});});
+const ma=e(t,9.4,10.0);
+A(ma,()=>{box(160,440+(1-ma)*16,440,200,{r:20,f:C.deep});T("READS",200,500+(1-ma)*16,{k:"mono",s:22,c:C.mute});T("plugin/manifest.json",200,566+(1-ma)*16,{k:"mono",s:30});T("one manifest",200,610+(1-ma)*16,{s:24,c:C.mute});});
+A(ma,()=>curve(600,540,740,540,eio(p(t,10.1,10.7)),C.accent,3));
+const outs=[["Claude Code",380,12.0],["Codex",540,13.2],["Pi",700,14.2]];
+outs.forEach(o=>{curve(1220,540,1360,o[1],eio(p(t,o[2]-.5,o[2])),C.accent,3);
+const a=e(t,o[2]-.1,o[2]+.4);
+A(a,()=>{const X=1360+(1-a)*16;box(X,o[1]-60,400,120,{r:18});T(o[0],X+36,o[1]-4,{k:"display",s:38});T("native package",X+36,o[1]+34,{k:"mono",s:22,c:C.mute});tick(X+338,o[1]-2,30,p(t,o[2]+.2,o[2]+.6),C.accent);});});
+}
+
+function s4(t){
+const h=e(t,16.1,16.6);
+A(h,()=>{T("EVERY HARNESS",160,262,{k:"mono",s:24,c:C.mute});T("Same skill. Same setup.",160,344+(1-h)*20,{k:"display",s:76});});
+const rows=[["skills/cleantake","mono",28,17.3],["Setup workflow","text",32,18.5]];
+rows.forEach((r,j)=>A(.5,()=>hline(160,1760,360+204+j*100-10,eio(p(t,r[3]-.2,r[3]+.7)),C.accent,2)));
+["Claude Code","Codex","Pi"].forEach((n,i)=>{const X=160+i*560,Y=360,a=e(t,16.3+i*.18,16.8+i*.18),dy=(1-a)*20;
+A(a,()=>{box(X,Y+dy,480,420,{r:20});T(n,X+40,Y+dy+82,{k:"display",s:44});hline(X+40,X+440,Y+dy+124,1,C.line,2);
+rows.forEach((r,j)=>{const ry=Y+dy+204+j*100,ra=e(t,r[3],r[3]+.4);
+A(ra,()=>{T(r[0],X+40,ry,{k:r[1],s:r[2]});tick(X+400,ry-10,28,p(t,r[3]+.1,r[3]+.5),C.accent);});
+if(j===0)A(ra,()=>hline(X+40,X+440,ry+50,1,C.line,2));});
+A(e(t,19.2,19.6),()=>T("identical",X+40,Y+dy+380,{k:"mono",s:22,c:C.mute}));});});
+}
+
+function s5(t){
+const h=e(t,20.3,20.8);
+A(h,()=>{T("ONE COMMAND",160,262,{k:"mono",s:24,c:C.mute});T("Build, check, validate.",160,344+(1-h)*20,{k:"display",s:76});});
+const ta=e(t,20.5,21.0);
+A(ta,()=>{const dy=(1-ta)*16;box(160,400+dy,1600,520,{r:20,f:C.deep});
+[0,1,2].forEach(i=>dot(204+i*28,440+dy,7,C.line));hline(160,1760,476+dy,1,C.line,2);
+const cmd="node scripts/build-plugins.mjs",n=Math.floor(cmd.length*p(t,20.8,21.9)),typed=cmd.slice(0,n);
+T("$",210,546+dy,{k:"mono",s:34,c:C.mute});T(typed,250,546+dy,{k:"mono",s:34});
+const cw=M(typed,"mono",34);if(t<22.2&&Math.floor(t*2.5)%2===0){x.fillStyle=C.accent;x.fillRect(254+cw,518+dy,16,34);}
+const lines=[["Claude Code package built",22.2],["Codex package built",22.6],["Pi package built",23.0],["Manifests checked",23.9],["Plugin validated",25.0]];
+lines.forEach((l,i)=>{const ly=624+i*60+dy,la=e(t,l[1],l[1]+.3);
+A(la,()=>{tick(212,ly-12,24,p(t,l[1],l[1]+.35),C.accent);T(l[0],260,ly,{k:"mono",s:30,c:i===4?C.accent:C.ink});});});});
+}
+
+function s6(t){
+const h=e(t,26.5,27.0);
+A(h,()=>{T("GET THE RELEASE",160,262,{k:"mono",s:24,c:C.mute});T("Update your marketplace and plugin.",160,344+(1-h)*20,{k:"display",s:76});});
+const cmds=["claude plugin marketplace update cleantake","claude plugin update cleantake@cleantake"];
+cmds.forEach((c,i)=>{const Y=420+i*144,a=e(t,26.9+i*.7,27.4+i*.7),dy=(1-a)*16;
+A(a,()=>{box(160,Y+dy,1600,112,{r:18,f:C.deep});T("$",208,Y+dy+70,{k:"mono",s:40,c:C.mute});T(c,256,Y+dy+70,{k:"mono",s:40});T(String(i+1),1712,Y+dy+68,{k:"mono",s:26,c:C.mute,a:"right"});});});
+const ra=e(t,29.3,29.9),pre="Then ",post="restart Claude Code.",pw=M(pre,"display",64);
+A(ra,()=>{T(pre,160,800+(1-ra)*16,{k:"display",s:64});T(post,160+pw,800+(1-ra)*16,{k:"display",s:64,c:C.accent});});
+A(e(t,30.2,30.7),()=>T("cleantake.dev",160,872,{k:"mono",s:26,c:C.mute}));
+}
+
+const S=[[0,3,s1],[3,7.6,s2],[7.6,16,s3],[16,20.2,s4],[20.2,26.4,s5],[26.4,31.8,s6]];
+const CUES=[[3,7.6,"Before this update, CleanTake only shipped as a Claude Code plugin."],[7.6,16,"Now one build script reads plugin/manifest.json and outputs native packages for Claude Code, Codex, and Pi."],[16,20.2,"Every harness runs the exact same skill and setup workflow."],[20.2,26.4,"One command builds every package, checks the manifests, and validates the plugin cleanly."],[26.4,31.8,"Update your marketplace and plugin to get the release, then restart Claude Code."]];
+
+function header(t){
+const i=S.findIndex(s=>t>=s[0]&&t<s[1]),k=i<0?S.length-1:i;
+T("CleanTake",160,118,{k:"display",s:32});
+T(`0${k+1} / 06`,1760,118,{k:"mono",s:24,c:C.mute,a:"right"});
+hline(160,1760,150,1,C.line,2);
+}
+
+function caption(t){
+const c=CUES.find(q=>t>=q[0]&&t<q[1]);if(!c)return;
+const a=Math.min(p(t,c[0],c[0]+.15),1-p(t,c[1]-.12,c[1]));
+const words=c[2].split(" "),lines=[];let cur="";
+words.forEach(w=>{const n=cur?cur+" "+w:w;if(M(n,"text",32)>1500&&cur){lines.push(cur);cur=w;}else cur=n;});lines.push(cur);
+A(a,()=>lines.forEach((l,i)=>T(l,W/2,1036-(lines.length-1-i)*44,{s:32,c:C.mute,a:"center"})));
+}
+
+function draw(frame){
+const t=cl((+frame||0)/FPS,0,DUR-1e-6);
+x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.fillStyle=C.ground;x.fillRect(0,0,W,H);
+header(t);
+S.forEach((s,i)=>{const a=(i===0?1:e(t,s[0],s[0]+.4))*(i===S.length-1?1:1-p(t,s[1]-.3,s[1]));if(t>=s[0]-.01&&t<=s[1]+.01)A(a,()=>s[2](t));});
+caption(t);
+}
+
+window.FPS=FPS;window.DURATION=DUR;window.FRAME_COUNT=N;window.draw=draw;
+window.ready=(document.fonts?Promise.all([document.fonts.load('600 64px "Inter"'),document.fonts.load('450 32px "Inter"'),document.fonts.load('400 32px "Geist Mono"')]).then(()=>document.fonts.ready):Promise.resolve()).catch(()=>{}).then(()=>draw(0));
+let playing=false;
+cv.addEventListener("click",()=>{if(playing)return;playing=true;const t0=performance.now();const loop=n=>{const f=(n-t0)/1000*FPS;if(f>=N){playing=false;draw(N-1);return;}draw(f);requestAnimationFrame(loop);};requestAnimationFrame(loop);});
 </script>
+</body>
 </html>

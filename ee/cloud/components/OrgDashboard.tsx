@@ -318,7 +318,7 @@ export function OrgDashboard({ org, viewer, initialRepos, brand, usage, renders 
               </div>
             ))}
           </div>
-        ) : <p style={{ margin: 0, fontSize: 13, color: "#a3a29d" }}>No cloud renders yet. Push a PR on an active repository or run <code>video_project.py render --cloud</code>.</p>}
+        ) : <p style={{ margin: 0, fontSize: 13, color: "#a3a29d" }}>No cloud renders yet. Open a pull request in a repository with PR videos enabled.</p>}
       </section>
     </main>
   );

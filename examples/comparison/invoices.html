@@ -1,353 +1,246 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<title>Bulk invoice export</title>
+<meta name="viewport" content="width=1920">
+<title>Bulk invoice export · CleanTake</title>
 <style>
-@font-face {
-  font-family: Roobert;
-  src: url(../../website/static/fonts/roobert-semibold.woff2);
-  font-weight: 600;
-}
-@font-face {
-  font-family: Inter;
-  src: url(../../website/static/fonts/inter-latin-400.woff2);
-}
-@font-face {
-  font-family: Mono;
-  src: url(../../website/static/fonts/ibm-plex-mono-latin-400.woff2);
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  width: 1920px;
-  height: 1080px;
-  overflow: hidden;
-  background: #171816;
-  color: #f8f6ef;
-  font:
-    36px Inter,
-    Arial,
-    sans-serif;
-}
-section {
-  position: absolute;
-  inset: 0;
-  padding: 100px 120px;
-  display: none;
-}
-section.active {
-  display: block;
-}
-h1,
-h2,
-p {
-  margin: 0;
-}
-h1,
-h2 {
-  font:
-    600 126px/0.98 Roobert,
-    Arial,
-    sans-serif;
-  letter-spacing: -0.055em;
-}
-.label,
-code,
-pre,
-small,
-.button {
-  font-family: Mono, monospace;
-}
-.label {
-  font-size: 30px;
-  letter-spacing: 0.04em;
-}
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 2px solid currentColor;
-  padding-bottom: 24px;
-}
-.hero h1 {
-  position: absolute;
-  left: 120px;
-  top: 324px;
-  font-size: 151px;
-}
-.accent {
-  color: #e4f222;
-}
-.receipt {
-  position: absolute;
-  width: 420px;
-  height: 520px;
-  right: 175px;
-  top: 280px;
-  background: #fcfaf2;
-  color: #272821;
-  padding: 40px 32px;
-  box-shadow: 0 6px 18px #0002;
-  transform-origin: 50% 90%;
-  border-bottom: 7px dotted #171816;
-}
-.receipt b {
-  display: block;
-  font: 600 78px/1 Roobert;
-  margin: 62px 0 18px;
-}
-.receipt small {
-  font-size: 26px;
-}
-.rules {
-  border-block: 3px solid #ccc9bd;
-  margin-top: 50px;
-  height: 68px;
-}
-.bill {
-  background: #f5f4ed;
-  color: #24261f;
-}
-.bill h2 {
-  margin-top: 62px;
-  font-size: 87px;
-}
-.bill .summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 24px 0 28px;
-  color: #53574c;
-}
-.select-all {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-.select-all i {
-  font: 25px Mono;
-  font-style: normal;
-  width: 35px;
-  height: 35px;
-  text-align: center;
-  border: 2px solid currentColor;
-  border-radius: 6px;
-}
-.button {
-  background: #22251e;
-  color: white;
-  font-size: 30px;
-  border-radius: 12px;
-  padding: 22px 40px;
-}
-.row {
-  height: 104px;
-  display: grid;
-  align-items: center;
-  grid-template-columns: 68px 1.1fr 1fr 245px;
-  border-top: 2px solid #cbcfc2;
-  font-size: 37px;
-}
-.row small {
-  font-size: 28px;
-  color: #596051;
-}
-.row i {
-  display: grid;
-  place-items: center;
-  width: 35px;
-  height: 35px;
-  line-height: 1;
-  font-size: 22px;
-  border: 2px solid #7d8277;
-  border-radius: 6px;
-  font-style: normal;
-}
-.row i.checked {
-  background: #2c3528;
-  color: white;
-}
-.row .action {
-  text-align: right;
-  font-size: 28px;
-}
-.pointer {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 45px;
-  height: 58px;
-  background: #121510;
-  clip-path: polygon(0 0, 95% 58%, 55% 61%, 75% 94%, 59% 100%, 38% 67%, 8% 98%);
-  filter: drop-shadow(0 2px 2px #fff);
-}
-.toast {
-  position: absolute;
-  right: 120px;
-  bottom: 40px;
-  background: #252921;
-  color: white;
-  border-radius: 14px;
-  padding: 24px 42px;
-  font: 30px Mono;
-}
-.diff {
-  background: #222421;
-}
-.diff .label {
-  color: #cacfc3;
-}
-.diff pre {
-  font: 51px/1.53 Mono;
-  margin: 88px 0 0;
-  letter-spacing: -0.035em;
-}
-.diff code {
-  display: block;
-  color: #9da498;
-}
-.diff .add {
-  color: #e4f222;
-}
-.diff .del {
-  color: #e3a79f;
-  text-decoration: line-through;
-}
-.end {
-  background: #e8e7df;
-  color: #1b1d17;
-}
-.end h2 {
-  font-size: 132px;
-  margin: 145px 0 55px;
-}
-.end pre {
-  font: 36px/1.55 Mono;
-  margin: 15px 0;
-}
-.end .foot {
-  margin-top: 22px;
-  color: #53574d;
-}
+@font-face{font-family:"CT Inter";src:url("../../plugin/skills/cleantake/assets/fonts/Inter.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"CT Mono";src:url("../../plugin/skills/cleantake/assets/fonts/GeistMono.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+html,body{margin:0;padding:0;background:#141414;overflow:hidden}
+canvas{display:block;width:1920px;height:1080px}
+.pre{position:absolute;left:-9999px;top:0;opacity:0}
 </style>
-<section class="hero">
-<header class="label"><span>cleantake</span><span>Feature release</span></header>
-<h1>48 invoices.<br><span class="accent">One click.</span></h1>
-<div id="receipts"></div>
-</section>
-<section class="bill">
-<header class="label"><span>Billing / Invoices</span><span>November</span></header>
-<h2>Monthly invoices</h2>
-<div class="summary"><span class="select-all"><i id="selectAll"></i><span id="selection"></span></span><span id="export" class="button"></span></div>
-<div id="rows"></div><div class="pointer"></div><div class="toast"></div>
-</section>
-<section class="diff">
-<header class="label"><span>feat: bulk invoice export</span><span>src/export/bulk.ts</span></header>
-<pre><code>  export async function run(ids) {</code><code class="del">−   for (const id of ids) await one(id)</code><code class="add">+   const jobs = ids.map(toJob)</code><code class="add">+   await queue.addAll(jobs)</code><code class="add">+   return zip(jobs)</code><code>  }</code></pre>
-</section>
-<section class="end">
-<header class="label"><span>cleantake</span><span>cleantake.dev</span></header>
-<h2>48 files. One archive.</h2><p>Update CleanTake</p>
-<pre>claude plugin marketplace update cleantake
-claude plugin update cleantake@cleantake</pre><p class="foot">Then restart Claude Code.</p>
-</section>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<span class="pre" style="font-family:'CT Inter';font-weight:600">Aa</span>
+<span class="pre" style="font-family:'CT Inter';font-weight:450">Aa</span>
+<span class="pre" style="font-family:'CT Mono';font-weight:400">Aa</span>
 <script>
-const $ = (selector) => document.querySelector(selector);
-const sections = [...document.querySelectorAll('section')];
-const names = [
-  'Northwind Studio',
-  'Cedar Labs',
-  'Harbor Co.',
-  'Maple Freight',
-  'Solis Design',
-];
-const amounts = ['$4,200', '$1,940', '$6,100', '$3,300', '$2,450'];
-const clamp = (t) => Math.max(0, Math.min(1, t));
-for (let i = 0; i < 5; i++) {
-  $('#receipts').insertAdjacentHTML(
-    'beforeend',
-    '<div class="receipt"><small>INVOICE</small><b>#' +
-      (1044 - i) +
-      '</b><small>' +
-      names[i] +
-      '</small><div class="rules"></div></div>',
-  );
-  $('#rows').insertAdjacentHTML(
-    'beforeend',
-    '<div class="row"><i></i><span>' +
-      names[i] +
-      '</span><small>INV-' +
-      (1044 - i) +
-      '</small><span class="action"></span></div>',
-  );
+const C={ground:"#141414",deep:"#1c1c1c",card:"#212121",line:"#303030",mute:"#9a9a9a",ink:"#ededed",accent:"#5fa4ec",accent2:"#e0695a"};
+const W=1920,H=1080,FPS=30,FRAMES=915;
+const cv=document.getElementById("c"),x=cv.getContext("2d");
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const lin=(t,a,b)=>cl((t-a)/(b-a));
+const eo=t=>1-Math.pow(1-t,3);
+const eio=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const mix=(a,b,t)=>a+(b-a)*t;
+let A=1,last=0;
+const ga=(a=1)=>{x.globalAlpha=A*cl(a)};
+const FACE={d:["600",'"CT Inter", Inter, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',-0.03],t:["450",'"CT Inter", Inter, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',-0.011],m:["400",'"CT Mono", "Geist Mono", ui-monospace, Menlo, monospace',0]};
+function font(k,s){const f=FACE[k];x.font=`${f[0]} ${s}px ${f[1]}`;x.letterSpacing=(f[2]*s).toFixed(2)+"px"}
+function txt(s,X,Y,k,size,col,al="left",a=1){font(k,size);x.textAlign=al;x.textBaseline="alphabetic";x.fillStyle=col;ga(a);x.fillText(s,X,Y)}
+function tw(s,k,size){font(k,size);return x.measureText(s).width}
+function rr(X,Y,w,h,r){x.beginPath();x.roundRect(X,Y,w,h,r)}
+function card(X,Y,w,h,a=1){rr(X,Y,w,h,18);ga(a);x.fillStyle=C.card;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke()}
+function hair(X,Y,w,a=1){ga(a);x.fillStyle=C.line;x.fillRect(X,Y,w,1)}
+function label(u,main,rest,col){const a=lin(u,0.1,0.5);txt(main,120,166,"m",22,col,"left",a);const w=tw(main,"m",22);txt(rest,120+w,166,"m",22,C.mute,"left",a)}
+const RE=/(\b(?:export|async|function|const|await|return|for|of)\b|"[^"]*"|\b\d+\b)/;
+const KW=/^(export|async|function|const|await|return|for|of)$/;
+function code(s,X,Y,size,n,a){font("m",size);x.textAlign="left";x.textBaseline="alphabetic";let cx=X,used=0;for(const tk of s.split(RE)){if(!tk)continue;const part=tk.slice(0,Math.max(0,n-used));used+=tk.length;if(part){ga(a);x.fillStyle=KW.test(tk)?C.accent:/^["\d]/.test(tk)?C.mute:C.ink;x.fillText(part,cx,Y)}cx+=x.measureText(tk).width}}
+function cursor(X,Y,a){if(a<=0)return;x.save();x.translate(X,Y);x.beginPath();x.moveTo(0,0);x.lineTo(0,34);x.lineTo(9,26);x.lineTo(15,40);x.lineTo(21,37);x.lineTo(15,24);x.lineTo(26,24);x.closePath();ga(a);x.fillStyle=C.ink;x.fill();x.lineWidth=2;x.strokeStyle=C.ground;x.stroke();x.restore()}
+function ripple(X,Y,p){if(p<=0||p>=1)return;ga(1-p);x.beginPath();x.arc(X,Y,10+38*eo(p),0,Math.PI*2);x.strokeStyle=C.accent;x.lineWidth=3;x.stroke()}
+function box(X,Y,s,on,a){rr(X,Y,s,s,6);ga(a);x.fillStyle=C.deep;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke();if(on>0){rr(X,Y,s,s,6);ga(a*on);x.fillStyle=C.accent;x.fill();x.beginPath();x.moveTo(X+s*.24,Y+s*.52);x.lineTo(X+s*.43,Y+s*.70);x.lineTo(X+s*.77,Y+s*.32);x.lineWidth=3;x.lineCap="round";x.lineJoin="round";x.strokeStyle=C.ground;x.stroke()}}
+const CUST=["Northwind Labs","Bluefin Studio","Kestrel Freight","Orbit Health","Paperline Co.","Halcyon Data","Mesa Robotics","Linden & Park","Quarry Supply","Tidewater AI"];
+const money=n=>"$"+(n>=1000?Math.floor(n/1000)+","+String(n%1000).padStart(3,"0"):String(n))+".00";
+const ROWS=Array.from({length:48},(_,i)=>({id:"INV-2611-"+String(i+1).padStart(3,"0"),c:CUST[i%10],a:money(((i*7919)%4200)+380),d:"Nov "+String(1+(i*3)%28).padStart(2,"0")+", 2026"}));
+
+function s1(u){
+  const k=eo(lin(u,0,1.2)),y0=mix(18,0,k);
+  txt("feat: bulk invoice export",W/2,350+y0,"m",28,C.accent,"center",1);
+  txt("Export every invoice",W/2,480+y0,"d",120,C.ink,"center",1);
+  const p1="in ",p2="one click.",w1=tw(p1,"d",120),w2=tw(p2,"d",120),sx=W/2-(w1+w2)/2;
+  txt(p1,sx,616+y0,"d",120,C.ink);txt(p2,sx+w1,616+y0,"d",120,C.accent);
+  const files=["src/export/bulk.ts","ExportButton.tsx","README.md"],ws=files.map(f=>tw(f,"m",22)+44),tot=ws.reduce((a,b)=>a+b,0)+16*2;
+  let cx=W/2-tot/2;
+  files.forEach((f,i)=>{const a=lin(u,0.9+i*0.2,1.3+i*0.2),yy=700+(1-eo(a))*10;rr(cx,yy,ws[i],52,12);ga(a);x.fillStyle=C.deep;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke();txt(f,cx+22,yy+34,"m",22,C.mute,"left",a);cx+=ws[i]+16});
 }
-function draw(frame) {
-  const t = frame / 30;
-  const bulk = t >= 16.4;
-  const phase = t < 3 ? 0 : t < 9.8 ? 1 : !bulk ? 2 : t < 24 ? 1 : 3;
-  sections.forEach((s, i) => s.classList.toggle('active', i === phase));
-  if (phase === 0) {
-    document.querySelectorAll('.receipt').forEach((el, i) => {
-      const fan = 0.35 + 0.65 * clamp(t / 1.1);
-      el.style.transform =
-        'translate(' +
-        (i - 2) * 28 * fan +
-        'px,' +
-        (4 - i) * 4 +
-        'px) rotate(' +
-        (i - 2) * 8 * fan +
-        'deg)';
-    });
+
+const BEFORE=["async function exportInvoices(ids) {","  for (const id of ids) {","    await downloadInvoice(id);","  }","}"];
+function s2(u){
+  label(u,"BEFORE"," · one invoice at a time",C.accent2);
+  const P={x:120,y:200,w:1000,h:720},T0=0.7,T=1.1,ap=lin(u,0,0.4);
+  card(P.x,P.y,P.w,P.h,ap);
+  txt("Invoices",P.x+40,P.y+66,"d",36,C.ink,"left",ap);
+  txt("November 2026 · 48 invoices",P.x+40,P.y+104,"t",22,C.mute,"left",ap);
+  let done=0;for(let i=0;i<9;i++)if(u>=T0+i*T+1.0)done++;
+  txt(`Downloaded ${done} of 48`,P.x+P.w-40,P.y+66,"t",26,C.ink,"right",ap);
+  txt(`about ${Math.ceil((48-done)*11/60)} min left`,P.x+P.w-40,P.y+104,"t",22,C.accent2,"right",ap);
+  const hy=P.y+156;
+  txt("INVOICE",P.x+40,hy,"m",18,C.mute,"left",ap);txt("CUSTOMER",P.x+290,hy,"m",18,C.mute,"left",ap);txt("AMOUNT",P.x+720,hy,"m",18,C.mute,"right",ap);
+  hair(P.x+24,hy+14,P.w-48,ap);
+  for(let i=0;i<9;i++){
+    const ry=hy+14+i*58,ra=ap*lin(u,0.15+i*0.04,0.45+i*0.04),r=ROWS[i];
+    txt(r.id,P.x+40,ry+37,"m",22,C.ink,"left",ra);
+    txt(r.c,P.x+290,ry+37,"t",24,C.ink,"left",ra);
+    txt(r.a,P.x+720,ry+37,"t",24,C.ink,"right",ra);
+    const st=T0+i*T,pr=lin(u,st+0.3,st+1.0),bx=P.x+P.w-40-170,by=ry+10;
+    if(u>=st+0.3&&pr<1){x.save();rr(bx,by,170,38,8);x.clip();ga(ra*0.28);x.fillStyle=C.accent2;x.fillRect(bx,by,170*pr,38);x.restore()}
+    rr(bx,by,170,38,8);ga(ra);x.strokeStyle=C.line;x.lineWidth=1.5;x.stroke();
+    if(u<st+0.3)txt("Download",bx+85,by+26,"t",20,C.ink,"center",ra);
+    else if(pr<1)txt("Downloading",bx+85,by+26,"t",20,C.ink,"center",ra);
+    else txt("✓ Saved",bx+85,by+26,"t",20,C.mute,"center",ra);
+    hair(P.x+24,ry+58,P.w-48,ra*0.7);
   }
-  if (phase === 2) {
-    document
-      .querySelectorAll('.diff .add')
-      .forEach(
-        (el, i) =>
-          (el.style.opacity = 0.32 + 0.68 * clamp((t - 10.0 - i * 1.3) * 2.2)),
-      );
-  }
-  if (phase !== 1) return;
-  const local = t - (bulk ? 16.4 : 3);
-  const selected = bulk && local > 0.92;
-  const ready = bulk && local > 3.74;
-  $('#selection').textContent = selected
-    ? '48 selected'
-    : bulk
-      ? 'Select all 48 invoices'
-      : '48 invoices';
-  $('#selectAll').style.display = bulk ? 'block' : 'none';
-  $('#selectAll').textContent = selected ? '✓' : '';
-  $('#export').textContent = bulk ? 'Export ZIP' : 'Download individually';
-  $('#export').style.transform =
-    'scale(' + (bulk && local > 2.65 && local < 2.86 ? 0.96 : 1) + ')';
-  const downloaded = Math.min(
-    3,
-    Math.max(0, Math.floor((local - 0.78) / 1.6) + 1),
-  );
-  document.querySelectorAll('.row').forEach((row, i) => {
-    const check = row.querySelector('i');
-    check.classList.toggle('checked', selected);
-    check.textContent = selected ? '✓' : '';
-    row.querySelector('.action').textContent = bulk
-      ? amounts[i]
-      : i < downloaded
-        ? 'Downloaded'
-        : 'Download ↓';
+  const Q={x:1180,y:200,w:620,h:400},qa=lin(u,0.2,0.6);
+  card(Q.x,Q.y,Q.w,Q.h,qa);
+  txt("src/export/bulk.ts",Q.x+36,Q.y+52,"m",20,C.mute,"left",qa);
+  hair(Q.x,Q.y+78,Q.w,qa);
+  const hl=lin(u,0.8,1.3)*(0.10+0.06*(0.5+0.5*Math.sin(u*4)));
+  ga(qa*hl);x.fillStyle=C.accent2;x.fillRect(Q.x+1,Q.y+130+48-32,Q.w-2,96);
+  ga(qa*lin(u,0.8,1.3));x.fillRect(Q.x+1,Q.y+130+48-32,3,96);
+  BEFORE.forEach((l,i)=>code(l,Q.x+36,Q.y+130+i*48,22,l.length,qa));
+  const ly=Q.y+Q.h+70,la=lin(u,0.4,0.8);
+  txt("requests · one at a time",Q.x,ly,"m",20,C.mute,"left",la);
+  const sw=(Q.w-47*3)/48;
+  for(let j=0;j<48;j++){const X=Q.x+j*(sw+3),Y=ly+24,f=j<9?lin(u,T0+j*T+0.3,T0+j*T+1.0):0;ga(la);x.fillStyle=C.line;x.fillRect(X,Y,sw,40);if(f>0){ga(la*(f<1?0.6:1));x.fillStyle=C.accent2;x.fillRect(X,Y+40*(1-f),sw,40*f)}}
+  txt("48 clicks, 48 waits",Q.x,ly+124,"t",30,C.ink,"left",la);
+  const bc=i=>({X:P.x+P.w-40-85,Y:hy+14+i*58+29});
+  let ci=0;for(let i=0;i<9;i++)if(u>=T0+i*T-0.35)ci=i;
+  const st=T0+ci*T,from=ci===0?{X:980,Y:1040}:bc(ci-1),to=bc(ci),m=eio(lin(u,st-0.35,st+0.2));
+  ripple(to.X,to.Y,lin(u,st+0.3,st+0.75));
+  cursor(mix(from.X,to.X,m),mix(from.Y,to.Y,m),lin(u,0.3,0.6));
+}
+
+const DIFF=[[" ","export async function exportInvoices(ids: string[]) {"],["-","  for (const id of ids) {"],["-","    await downloadInvoice(id);"],["-","  }"],["+","  const queue = createQueue({ concurrency: 8 });"],["+","  const files = await Promise.all("],["+","    ids.map((id) => queue.add(() => fetchInvoice(id))),"],["+","  );"],["+","  return zip(files, \"invoices-2026-11.zip\");"],[" ","}"]];
+function s3(u){
+  label(u,"AFTER"," · src/export/bulk.ts",C.accent);
+  const K={x:120,y:200,w:1000,h:680},R={x:1180,y:200,w:620,h:680},ap=lin(u,0,0.4),rp=lin(u,0.15,0.55);
+  card(K.x,K.y,K.w,K.h,ap);card(R.x,R.y,R.w,R.h,rp);
+  txt("src/export/bulk.ts",K.x+36,K.y+52,"m",20,C.mute,"left",ap);
+  const wm=tw("−3","m",20);
+  txt("−3",K.x+K.w-36,K.y+52,"m",20,C.accent2,"right",ap);
+  txt("+5",K.x+K.w-36-wm-16,K.y+52,"m",20,C.accent,"right",ap);
+  hair(K.x,K.y+78,K.w,ap);
+  let n=0;
+  DIFF.forEach(([s,l],i)=>{
+    const y=K.y+134+i*52;
+    if(s==="-"){
+      const r=lin(u,0.7+(i-1)*0.15,1.2+(i-1)*0.15);
+      ga(ap*r*0.16);x.fillStyle=C.accent2;x.fillRect(K.x+1,y-35,K.w-2,52);
+      txt("−",K.x+40,y,"m",24,C.accent2,"left",ap*r);
+      code(l,K.x+76,y,24,l.length,ap*(1-0.45*r));
+      const tr=l.trimStart(),ind=tw(l.slice(0,l.length-tr.length),"m",24),w=tw(tr,"m",24);
+      ga(ap*r);x.fillStyle=C.accent2;x.fillRect(K.x+76+ind,y-8,w*eo(r),2);
+    }else if(s==="+"){
+      const st=1.7+n*0.36;n++;const r=lin(u,st,st+0.45);
+      if(r>0){ga(ap*0.14*cl(r*3));x.fillStyle=C.accent;x.fillRect(K.x+1,y-35,K.w-2,52);txt("+",K.x+40,y,"m",24,C.accent,"left",ap);code(l,K.x+76,y,24,Math.ceil(l.length*r),ap)}
+    }else code(l,K.x+76,y,24,l.length,ap);
   });
-  const pointer = $('.pointer');
-  const from = clamp((local - 1.08) / 1.45);
-  pointer.style.transform = bulk
-    ? 'translate(' + (138 + from * 1540) + 'px,' + (380 - from * 5) + 'px)'
-    : 'translate(1670px,' +
-      (485 + 104 * Math.min(3, Math.max(0, (local - 0.6) / 1.6))) +
-      'px)';
-  $('.toast').style.opacity = ready ? '1' : '0';
-  $('.toast').textContent = '↓   invoices.zip   ·   48 PDFs';
+  txt("createQueue · concurrency 8",R.x+36,R.y+52,"m",20,C.mute,"left",rp);
+  hair(R.x,R.y+78,R.w,rp);
+  let got=0;const trk=R.w-36-96,sw=(trk-5*6)/6;
+  for(let l=0;l<8;l++){
+    const ly=R.y+112+l*54,pl=cl((u-2.5-l*0.07)/2.7)*6;
+    txt("w"+(l+1),R.x+36,ly+26,"m",18,C.mute,"left",rp);
+    for(let j=0;j<6;j++){
+      const X=R.x+96+j*(sw+6),f=cl(pl-j);
+      rr(X,ly,sw,36,6);ga(rp);x.fillStyle=C.deep;x.fill();
+      if(f>0){x.save();rr(X,ly,sw,36,6);x.clip();ga(rp*(f<1?0.55:0.9));x.fillStyle=C.accent;x.fillRect(X,ly,sw*f,36);x.restore()}
+      if(f>=1)got++;
+    }
+  }
+  txt(`${got} / 48`,R.x+R.w-36,R.y+52,"m",20,got===48?C.accent:C.ink,"right",rp);
+  const z=eo(lin(u,5.5,6.0));
+  if(z>0){const zy=R.y+R.h-108+(1-z)*16;rr(R.x+36,zy,R.w-72,72,12);ga(z);x.fillStyle=C.deep;x.fill();x.lineWidth=1.5;x.strokeStyle=C.accent;x.stroke();txt("zip(files) → invoices-2026-11.zip",R.x+R.w/2,zy+45,"m",22,C.ink,"center",z)}
 }
-window.draw = draw;
+
+function s4(u){
+  label(u,"AFTER"," · ExportButton.tsx",C.accent);
+  const P={x:260,y:200,w:1400,h:740},ap=lin(u,0,0.4);
+  card(P.x,P.y,P.w,P.h,ap);
+  txt("Invoices",P.x+40,P.y+70,"d",36,C.ink,"left",ap);
+  txt("November 2026 · 48 invoices",P.x+40,P.y+106,"t",22,C.mute,"left",ap);
+  const sel=lin(u,1.2,1.3),cnt=Math.round(48*lin(u,1.3,1.9));
+  box(P.x+40,P.y+136,28,sel,ap);
+  txt("Select all",P.x+84,P.y+159,"t",22,C.mute,"left",ap);
+  txt(`${cnt} selected`,P.x+84+tw("Select all","t",22)+28,P.y+159,"t",22,cnt?C.ink:C.mute,"left",ap);
+  const ep=lin(u,2.95,4.3);
+  hair(P.x+24,P.y+186,P.w-48,ap);
+  if(ep>0){ga(ap);x.fillStyle=C.accent;x.fillRect(P.x+24,P.y+185,(P.w-48)*ep,3)}
+  for(let i=0;i<9;i++){
+    const ry=P.y+187+i*54,ra=ap*lin(u,0.15+i*0.04,0.45+i*0.04),r=ROWS[i],on=lin(u,1.3+i*0.05,1.4+i*0.05);
+    if(on>0){ga(ra*on*0.06);x.fillStyle=C.accent;x.fillRect(P.x+1,ry,P.w-2,53)}
+    box(P.x+40,ry+13,28,on,ra);
+    txt(r.id,P.x+100,ry+35,"m",22,C.ink,"left",ra);
+    txt(r.c,P.x+400,ry+35,"t",24,C.ink,"left",ra);
+    txt(r.d,P.x+780,ry+35,"t",22,C.mute,"left",ra);
+    txt(r.a,P.x+P.w-40,ry+35,"t",24,C.ink,"right",ra);
+    hair(P.x+24,ry+54,P.w-48,ra*0.7);
+  }
+  txt("+ 39 more invoices",P.x+40,P.y+712,"t",20,C.mute,"left",ap);
+  const B={x:P.x+P.w-40-260,y:P.y+40,w:260,h:64},e=lin(u,1.3,1.6),pr=u>2.85&&u<3.05?0.96:1;
+  x.save();x.translate(B.x+B.w/2,B.y+B.h/2);x.scale(pr,pr);x.translate(-B.x-B.w/2,-B.y-B.h/2);
+  rr(B.x,B.y,B.w,B.h,12);ga(ap);x.fillStyle=C.card;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke();
+  if(e>0){rr(B.x,B.y,B.w,B.h,12);ga(ap*e);x.fillStyle=C.accent;x.fill()}
+  const bt=u<2.9?"Export ZIP":ep<1?`Exporting ${Math.round(48*ep)}/48`:"✓ Exported";
+  txt(bt,B.x+B.w/2,B.y+42,"d",26,e>0.5?C.ground:C.mute,"center",ap);
+  x.restore();
+  const start={X:1300,Y:1010},sa={X:P.x+54,Y:P.y+150},bc={X:B.x+B.w/2,Y:B.y+B.h/2};
+  const cp=u<1.9?{X:mix(start.X,sa.X,eio(lin(u,0.3,1.1))),Y:mix(start.Y,sa.Y,eio(lin(u,0.3,1.1)))}:{X:mix(sa.X,bc.X,eio(lin(u,1.9,2.7))),Y:mix(sa.Y,bc.Y,eio(lin(u,1.9,2.7)))};
+  ripple(sa.X,sa.Y,lin(u,1.2,1.65));ripple(bc.X,bc.Y,lin(u,2.85,3.3));
+  cursor(cp.X,cp.Y,lin(u,0.3,0.6)*(1-lin(u,4.2,4.6)));
+  const k=eo(lin(u,4.5,5.1));
+  if(k>0){
+    rr(P.x,P.y,P.w,P.h,18);ga(0.6*k);x.fillStyle=C.ground;x.fill();
+    const Z={w:760,h:260};Z.x=(W-Z.w)/2;Z.y=450+(1-k)*40;
+    rr(Z.x,Z.y,Z.w,Z.h,20);ga(k);x.fillStyle=C.card;x.fill();x.lineWidth=1.5;x.strokeStyle=C.accent;x.stroke();
+    const ix=Z.x+48,iy=Z.y+48;
+    rr(ix,iy,96,124,14);ga(k);x.lineWidth=3;x.strokeStyle=C.accent;x.stroke();
+    x.fillStyle=C.accent;for(let j=0;j<5;j++)x.fillRect(ix+42+(j%2?6:-6),iy+10+j*12,12,7);
+    txt("ZIP",ix+48,iy+104,"m",20,C.accent,"center",k);
+    txt("invoices-2026-11.zip",Z.x+180,Z.y+92,"m",30,C.ink,"left",k);
+    txt("48 invoices · one archive",Z.x+180,Z.y+132,"t",24,C.mute,"left",k);
+    txt("status",Z.x+Z.w-48,Z.y+64,"t",20,C.mute,"right",k);
+    txt("Ready",Z.x+Z.w-48,Z.y+112,"d",44,C.accent,"right",k);
+    for(let j=0;j<48;j++){const b=lin(u,4.9+j*0.02,5.0+j*0.02);ga(k*0.25);x.fillStyle=C.line;x.fillRect(Z.x+180+j*11,Z.y+176,7,36);if(b>0){ga(k*b);x.fillStyle=C.accent;x.fillRect(Z.x+180+j*11,Z.y+176+36*(1-b),7,36*b)}}
+  }
+}
+
+function s5(u){
+  const a1=lin(u,0.1,0.7),a2=lin(u,0.5,1.1),a3=lin(u,1.1,1.7),c1=lin(u,1.4,1.9),c2=lin(u,1.9,2.4),a4=lin(u,2.7,3.3),a5=lin(u,3.2,3.8);
+  txt("Bulk invoice export is live today.",W/2,310+(1-eo(a1))*14,"d",84,C.ink,"center",a1);
+  const p1="This launch video came straight from the code with ",p2="CleanTake.",w1=tw(p1,"t",32),w2=tw(p2,"t",32),sx=W/2-(w1+w2)/2;
+  txt(p1,sx,380,"t",32,C.mute,"left",a2);txt(p2,sx+w1,380,"t",32,C.ink,"left",a2);
+  const D={x:(W-1160)/2,y:460,w:1160,h:290};
+  card(D.x,D.y,D.w,D.h,a3);
+  txt("Update CleanTake in Claude Code",D.x+40,D.y+54,"m",20,C.mute,"left",a3);
+  [["claude plugin marketplace update cleantake",c1],["claude plugin update cleantake@cleantake",c2]].forEach(([s,a],i)=>{const y=D.y+84+i*92;rr(D.x+40,y,D.w-80,72,10);ga(a);x.fillStyle=C.deep;x.fill();x.lineWidth=1;x.strokeStyle=C.line;x.stroke();txt("$",D.x+72,y+47,"m",30,C.mute,"left",a);txt(s,D.x+112,y+47,"m",30,C.ink,"left",a)});
+  const r1="Then ",r2="restart Claude Code.",v1=tw(r1,"d",48),v2=tw(r2,"d",48),rx=W/2-(v1+v2)/2,ry=840+(1-eo(a4))*10;
+  txt(r1,rx,ry,"d",48,C.ink,"left",a4);txt(r2,rx+v1,ry,"d",48,C.accent,"left",a4);
+  txt("cleantake.dev",W/2,950,"d",32,C.ink,"center",a5);
+  txt("For software teams on Claude Code, Codex and Pi",W/2,992,"t",22,C.mute,"center",a5);
+}
+
+function chrome(t){
+  A=1;x.save();
+  rr(120,62,22,22,6);ga(1);x.fillStyle=C.accent;x.fill();
+  txt("CleanTake",154,83,"d",28,C.ink);
+  txt("feat: bulk invoice export",1800,83,"m",20,C.mute,"right",Math.min(lin(t,2.8,3.3),1-lin(t,23.7,24.1)));
+  hair(120,116,1680,1);
+  x.restore();
+}
+
+const SCENES=[[0,3,s1],[3,9.8,s2],[9.8,16.4,s3],[16.4,23.9,s4],[23.9,30.6,s5]];
+function draw(frame){
+  frame=Math.max(0,Math.min(FRAMES-1,Math.floor(frame||0)));last=frame;
+  const t=frame/FPS;
+  x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.fillStyle=C.ground;x.fillRect(0,0,W,H);
+  for(const [a,b,f] of SCENES){
+    const fi=a===0?1:lin(t,a-0.05,a+0.4),fo=b>30?1:1-lin(t,b-0.35,b+0.05),al=Math.min(fi,fo);
+    if(al<=0)continue;
+    A=al;x.save();f(t-a);x.restore();
+  }
+  chrome(t);
+  A=1;x.globalAlpha=1;
+}
+window.draw=draw;
+window.frames=FRAMES;
+window.fps=FPS;
+window.ready=Promise.all([document.fonts.load('600 40px "CT Inter"'),document.fonts.load('450 40px "CT Inter"'),document.fonts.load('400 40px "CT Mono"')]).catch(()=>{}).then(()=>document.fonts.ready).then(()=>draw(last));
 draw(0);
+if(location.hash==="#play"){window.ready.then(()=>{const s=performance.now();const loop=n=>{draw(Math.floor((n-s)/1000*FPS)%FRAMES);requestAnimationFrame(loop)};requestAnimationFrame(loop)})}
 </script>
+</body>
 </html>

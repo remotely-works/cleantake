@@ -1,5 +1,7 @@
 *
-!plugin/skills/cleantake/package.json
-!plugin/skills/cleantake/package-lock.json
+
 !ee/cloud/worker/server.mjs
 !ee/cloud/worker/map.mjs
+
+!package.json
+!package-lock.json

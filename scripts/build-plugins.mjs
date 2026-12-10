@@ -91,14 +91,11 @@ if (check) {
 
 // Git's file list excludes installed dependencies and ignored local data. Sort it so
 // every target copies the same reviewed source, including new non-ignored files.
-const sharedSkills = ["cleantake", "cleantake-setup"];
+const sharedSkill = "plugin/skills/cleantake";
 const files = execFileSync("git", [
   "ls-files", "--cached", "--others", "--exclude-standard", "-z",
-  ...sharedSkills.map(name => `plugin/skills/${name}`),
+  sharedSkill,
 ], { cwd: root, encoding: "utf8" }).split("\0").filter((file) => file && existsSync(path.join(root, file))).sort();
-for (const name of sharedSkills) {
-  if (!files.includes(`plugin/skills/${name}/SKILL.md`)) throw new Error(`Missing shared skill: ${name}`);
-}
 for (const file of files) {
   if (/(^|\/)(node_modules|__pycache__|\.env[^/]*|\.DS_Store)(\/|$)|\.(pyc|pem)$/.test(file)) {
     throw new Error(`Refusing to package local data: ${file}`);
@@ -119,12 +116,6 @@ async function writeTargetAdapter(target, output, packageRoot) {
   const marketplace = target === "claude" ? claudeMarketplace() : codexMarketplace();
   await write(path.join(packageRoot, folder, "plugin.json"), json(manifest));
   await write(path.join(output, catalog, "marketplace.json"), json(marketplace));
-  if (target === "claude") {
-    for (const command of ["cleantake.md", "make.md"]) {
-      await write(path.join(packageRoot, "commands", command),
-        await readFile(path.join(root, "plugin/commands", command), "utf8"));
-    }
-  }
 }
 
 /** Replace only the named dist target. Shared skill files are copied without rewriting. */
@@ -132,7 +123,7 @@ async function build(target) {
   const output = path.join("dist", target);
   await rm(path.join(root, output), { recursive: true, force: true });
   const packageRoot = target === "pi" ? output : path.join(output, "plugin");
-  for (const source of [...files, "plugin/CONTRACT.md"]) {
+  for (const source of files) {
     const destination = path.join(root, packageRoot, path.relative("plugin", source));
     await mkdir(path.dirname(destination), { recursive: true });
     await copyFile(path.join(root, source), destination);

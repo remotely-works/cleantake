@@ -57,17 +57,7 @@ From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-numbe
 draft locally with the same producer the container uses. It needs `gh` with access to the repository,
 `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` (or that one value in the repository `.env`). It produces
 one 30-second, light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
-Trusted templates and Cleantake's existing `init`, `seal`, `render`, and `thumbnail` commands create the film.
-Each scene's shot follows its evidence: a removed or added patch line becomes a diff (the old line is struck
-through, the new one appears), a single quoted line gets a highlight, and a scene without code is a large
-statement whose words ink in with the narration. `candidates/a.motion.json` lets `check` assert that each
-title and panel arrives in time and stays in frame. All scenes share one slot sized for the longest
-narration line, so a 30-second request can finish anywhere from 25 to 35 seconds (60 seconds: 50 to 70)
-and every line ends inside its scene. Only a line longer than the largest slot is sped up to fit; the
-Worker rejects a finished video outside that range. No other voice is substituted. Paid MP3s, the film plan,
-frozen batches, and packaged outputs are retained under `<films folder>/<repo>/pr-<repository>-<number>-<head>/`;
-local retries reuse completed work. The command verifies duration, 1920×1080 dimensions, an audio stream,
-and artifact hashes.
+The producer checks source quotes against the pinned patch, synthesizes the voice, and renders the authored cover and scenes directly through the project-format Nanoframes CLI. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
 
 ## Planning
 

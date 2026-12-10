@@ -72,6 +72,8 @@ test('30s dark composition has a complete Nanoframes shot plan and matching cove
     const last = await readFile(join(folder, 'scenes/s3.html'), 'utf8');
     const totalFrames = shotPlan.scenes.reduce((sum, s) => sum + s.duration, 0);
     assert.equal(totalFrames, 900);
+    assert.equal(shotPlan.scenes[0].duration, 1);
+    assert.equal(await readFile(join(folder, shotPlan.scenes[0].src), 'utf8'), coverHTML(context, quoted, selected));
     assert.equal(shotPlan.scenes.at(-1).id, 'end');
     assert.equal(shotPlan.scenes.at(-1).duration, 120);
     assert.match(last, /background: #0d1117/);

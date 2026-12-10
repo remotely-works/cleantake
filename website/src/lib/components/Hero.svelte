@@ -14,7 +14,7 @@
       <a class="button button-lg button-light" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View on GitHub<span class="sr-only"> (opens in a new tab)</span></a>
     </div>
     <ul class="deliverables" aria-label="What you keep">
-      <li><LineIcon name="check" size={16} />MP4 + matching thumbnail</li>
+      <li><LineIcon name="check" size={16} />Playable MP4</li>
       <li><LineIcon name="check" size={16} />Editable project files</li>
       <li><LineIcon name="check" size={16} />Saved outside your repository</li>
     </ul>
