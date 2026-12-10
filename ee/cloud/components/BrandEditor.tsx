@@ -182,7 +182,8 @@ function FieldControl({ field, own, base, inherits, set }: { field: Field; own: 
     return <input id={id} type="number" min="0" step="any" value={own ?? ""} placeholder={base === undefined ? "" : String(base)} onChange={event => set(event.target.value === "" ? undefined : Number(event.target.value))} />;
   }
   if (field.kind === "textarea") {
-    return <textarea id={id} rows={3} value={own ?? ""} placeholder={base ?? ""} onChange={event => set(event.target.value)} />;
+    const lines = String(own ?? base ?? "").split("\n").length;
+    return <textarea id={id} rows={Math.min(Math.max(lines + 1, 3), 12)} value={own ?? ""} placeholder={base ?? ""} onChange={event => set(event.target.value)} />;
   }
   return <input id={id} value={own ?? ""} placeholder={base ?? ""} autoComplete="off" onChange={event => set(event.target.value)} />;
 }
@@ -246,14 +247,20 @@ function BrandGlance({ brand }: { brand: BrandFile }) {
     "--bp-display": family("displayFont", "Roobert"), "--bp-body": family("bodyFont", "Inter"), "--bp-mono": family("monoFont", "ui-monospace"),
   } as CSSProperties;
   const signature = isHexColor(tokens.titleUnderline) ? "underline" : isHexColor(tokens.gradientFrom) && isHexColor(tokens.gradientTo) ? "gradient" : "plain";
-  const words = String(tokens.positioning || "A title card in your brand.").split(/\s+/);
+  const line = String(tokens.positioning || "A title card in your brand.").trim();
+  const sentences = line.split(/(?<=[.!?])\s+/);
+  const words = line.split(/\s+/);
+  const [lead, marked] = sentences.length > 1
+    ? [sentences.slice(0, -1).join(" "), sentences[sentences.length - 1]]
+    : ["", words.slice(0, 3).join(" ")];
+  const rest = sentences.length > 1 ? "" : words.slice(3).join(" ");
   const action = brand.cta?.line || String(brand.cta?.target || "").split("\n")[0];
   const swatches = colorFields.filter(field => isHexColor(readBrandValue(brand, field.path)));
   const fonts = [["Display", tokens.displayFont, "--bp-display"], ["Body", tokens.bodyFont, "--bp-body"], ["Mono", tokens.monoFont, "--bp-mono"]].filter(font => font[1]);
   return <section className="panel inset brand-glance" style={style} aria-label="Brand preview">
     <div className="brand-card"><div className="bc-frame">
       <div className="bc-top"><span className="bc-wordmark">{tokens.wordmark || brand.name || "brand"}</span><span className="bc-over">{brand.theme || "light"} theme</span></div>
-      <p className="bc-title"><span className="bc-mark" data-signature={signature}>{words.slice(0, 3).join(" ")}</span> {words.slice(3).join(" ")}</p>
+      <p className="bc-title">{lead} <span className="bc-mark" data-signature={signature}>{marked}</span> {rest}</p>
       <div className="bc-foot"><span className="bc-cta">{brand.cta?.kind === "update" ? "Update" : "Try it"}</span>{action && <span className="bc-line">{action}</span>}<span className="bc-sign">{tokens.footerLine || tokens.lockup}</span></div>
       <div className="bc-progress" data-signature={signature} />
     </div></div>

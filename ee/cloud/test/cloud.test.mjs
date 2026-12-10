@@ -100,6 +100,14 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
   const ctCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/cleantake");
   assert.equal(ctCfg.brand.tokens.titleUnderline, "#E4F222");
   assert.equal(ctCfg.brand.tokens.displayFont, "Roobert");
+  assert.equal(ctCfg.brand.tokens.positioning, "Don’t just announce your new feature. Show it in a video.");
+  assert.equal(ctCfg.brand.tokens.category, "Demo video");
+  assert.match(ctCfg.voice.rules, /Name no competitors/);
+  assert.equal(ctCfg.voice.default, "sarah");
+  for (const key of ["positioning", "promise", "audience", "category", "problem", "alternatives", "differentiators", "useCases"]) {
+    assert.equal(orgCfg.brand.tokens[key], undefined, `${key} is CleanTake positioning and must not reach the organization brand`);
+  }
+  assert.equal(orgCfg.voice.rules, undefined);
 
   // Repo override (Hindsight) inherits Roobert/footer from Remotely while overriding accent/ground/CTA
   const hsCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/hindsight");
@@ -110,6 +118,7 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
   assert.equal(hsCfg.brand.tokens.accent, "#6E56CF");
   assert.equal(hsCfg.brand.tokens.ground, "#F6F6F4");
   assert.equal(hsCfg.cta.target, "hindsight update");
+  assert.equal(hsCfg.brand.tokens.audience, undefined, "Hindsight does not inherit CleanTake positioning");
   // Inherited look-dark.json from org + overridden look-light.json & brand.css from repo
   assert(hsCfg.brand.files.some((f) => f.path === "look-dark.json" && f.source === "org"));
   assert(hsCfg.brand.files.some((f) => f.path === "look-light.json" && f.source === "repo"));

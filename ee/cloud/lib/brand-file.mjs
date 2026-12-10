@@ -26,9 +26,23 @@ export const BRAND_SECTIONS = [
       field("tokens.wordmark", "Wordmark", "How the name is written in the lockup, usually lowercase."),
       field("tokens.lockup", "Lockup", "The full signature, such as “CleanTake by Remotely”."),
       field("tokens.mark", "Mark", "The brand's own symbol. Name an uploaded asset or describe it."),
-      field("tokens.positioning", "Positioning", "One line in sentence case, used on title cards."),
       field("tokens.footerLine", "Footer line", "The closing endorsement, such as “A Remotely product”."),
       field("theme", "Default theme", "The ground a video starts on.", "select", ["light", "dark"], true),
+    ],
+  },
+  {
+    id: "positioning",
+    title: "Positioning",
+    note: "What the product is, who it is for and why it wins. Scripts and title cards draw on this.",
+    fields: [
+      field("tokens.positioning", "One-liner", "The headline claim in sentence case, used on title cards."),
+      field("tokens.promise", "Promise", "The sentence that follows the one-liner and says what you get.", "textarea"),
+      field("tokens.audience", "Audience", "Who the videos speak to."),
+      field("tokens.category", "Category", "What kind of product it is, in the viewer's words."),
+      field("tokens.problem", "Problem", "What is wrong with how people do this today.", "textarea"),
+      field("tokens.alternatives", "Alternatives", "What people use instead, one per line.", "textarea"),
+      field("tokens.differentiators", "Differentiators", "What sets the product apart, one per line.", "textarea"),
+      field("tokens.useCases", "Use cases", "The jobs it is used for, one per line.", "textarea"),
     ],
   },
   {
@@ -68,6 +82,7 @@ export const BRAND_SECTIONS = [
       field("voice.stability", "Delivery", "Creative varies most, robust stays closest to the script.", "select", ["creative", "natural", "robust"]),
       field("voice.model", "Voice model", "The narration model identifier."),
       field("voice.tone", "Writing voice", "How narration and captions should read.", "textarea"),
+      field("voice.rules", "Copy rules", "Words and claims to use or avoid, one per line.", "textarea"),
     ],
   },
   {
