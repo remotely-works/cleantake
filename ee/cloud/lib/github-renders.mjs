@@ -47,11 +47,10 @@ export async function syncGithubRender(sql, event, { origin, fetchImpl }) {
     if (updated && ready) await recordRenderUsage(tx, updated);
   });
   if (ready) {
-    await sql.begin(async tx => {
-      const [job] = await tx`SELECT * FROM render_jobs WHERE renderer_job_id = ${id} AND org_id = ${repo.org_id}
-        AND status = 'completed' AND audit_json->>'revision' = ${String(revision)} AND slack_message_ts IS NULL FOR UPDATE`;
-      if (job) await notifyRender(tx, job, origin, fetchImpl);
-    });
+    const [job] = await sql`SELECT * FROM render_jobs WHERE renderer_job_id = ${id} AND org_id = ${repo.org_id}
+      AND status = 'completed' AND audit_json->>'revision' = ${String(revision)}
+      AND (slack_video_sha256 IS DISTINCT FROM output_sha256 OR slack_pending_file_id IS NOT NULL)`;
+    if (job) await notifyRender(sql, job, origin, fetchImpl);
   }
   return { synced: true };
 }

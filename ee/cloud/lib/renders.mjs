@@ -135,9 +135,8 @@ export async function notifyRender(sql, updated, origin, fetchImpl) {
   let slackResult = { skipped: true };
   if (updated.pr_number && org && repo?.slack_notifications_enabled) {
     const reviewUrl = `${origin}/${org.slug}/reviews/${updated.id}`;
-    const thumbnailUrl = updated.thumbnail_storage_key ? `${origin}/v1/renders/${updated.id}/thumbnail` : null;
     slackResult = await postPrVideoToSlack(sql, {
-      org, repo, job: updated, reviewUrl, thumbnailUrl,
+      org, repo, job: updated, reviewUrl,
     }, fetchImpl);
   }
   return slackResult;

@@ -69,13 +69,13 @@ export async function getObject(key) {
 
 export async function videoResponse(key, request) {
   const headers = new Headers({ "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" });
-  const range = request.headers.get("range");
+  const range = request?.headers.get("range");
   const parts = range?.match(/^bytes=(\d*)-(\d*)$/);
   if (range && (!parts || !(parts[1] || parts[2]))) return new Response(null, { status: 416 });
   const client = getS3();
   if (client) {
     try {
-      const file = await client.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Range: range ?? undefined }), { abortSignal: request.signal });
+      const file = await client.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Range: range ?? undefined }), { abortSignal: request?.signal });
       headers.set("Content-Length", String(file.ContentLength));
       if (file.ContentRange) headers.set("Content-Range", file.ContentRange);
       return new Response(file.Body.transformToWebStream(), { status: file.ContentRange ? 206 : 200, headers });
@@ -91,5 +91,5 @@ export async function videoResponse(key, request) {
   if (range && (start > end || start >= size)) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
   if (range) headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
   headers.set("Content-Length", String(end - start + 1));
-  return new Response(size ? Readable.toWeb(createReadStream(file, { start, end, signal: request.signal })) : null, { status: range ? 206 : 200, headers });
+  return new Response(size ? Readable.toWeb(createReadStream(file, { start, end, signal: request?.signal })) : null, { status: range ? 206 : 200, headers });
 }

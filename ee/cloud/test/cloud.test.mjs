@@ -22,12 +22,45 @@ const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection,
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
 const { completeRenderJob, createRenderJob } = await import("../lib/renders.mjs");
-const { slackPlayer, isSharedPrVideo } = await import("../lib/slack-player.mjs");
+const { playerKey, slackPlayer, isSharedPrVideo } = await import("../lib/slack-player.mjs");
 const { syncGithubRender } = await import("../lib/github-renders.mjs");
 const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
 
+const { putObject } = await import("../lib/storage.mjs");
+
 const sql = getSql();
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
+
+function mockSlack() {
+  const calls = [];
+  let uploads = 0;
+  async function fetchImpl(url, init) {
+    if (url === "https://files.slack.com/upload") {
+      assert.equal(init.headers.Authorization, undefined);
+      const bytes = await new Response(init.body).text();
+      assert.equal(bytes.length, Number(init.headers["Content-Length"]));
+      calls.push({ method: "upload", bytes });
+      return new Response("OK");
+    }
+    const method = new URL(url).pathname.split("/").pop();
+    const body = init.body instanceof URLSearchParams ? Object.fromEntries(init.body) : JSON.parse(init.body);
+    calls.push({ method, body });
+    switch (method) {
+      case "files.getUploadURLExternal":
+        return Response.json({ ok: true, upload_url: "https://files.slack.com/upload", file_id: `F${++uploads}` });
+      case "files.completeUploadExternal":
+        assert.deepEqual(Object.keys(body), ["files"]);
+        return Response.json({ ok: true, files: body.files });
+      case "chat.postMessage":
+        return Response.json({ ok: true, ts: "1764600000.000100", channel: body.channel });
+      case "chat.update":
+        return Response.json({ ok: true, ts: body.ts, message: { files: body.file_ids.map(id => ({ id })) } });
+      default:
+        assert.fail(method);
+    }
+  }
+  return { calls, fetchImpl };
+}
 
 test.before(async () => {
   await sql.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
@@ -129,25 +162,31 @@ test("3. Repository sync and ordered, repeatable delivery of hosted PR jobs", as
     id: "a".repeat(64), number: 69, repository: "remotely-works/cleantake", headSha: "b".repeat(40),
     title: "PR video", createdAt: Date.now(), revision: 1, status: "running",
   };
-  let posts = 0;
-  const options = { origin: "http://127.0.0.1:5300", fetchImpl: async () => {
-    posts++;
-    return Response.json({ ok: true, ts: "1.1", channel: "local" });
+  const slack = mockSlack();
+  let rejectAttachment = true;
+  const options = { origin: "http://127.0.0.1:5300", fetchImpl: async (url, init) => {
+    if (url.endsWith("/chat.update") && rejectAttachment) return Response.json({ ok: false, error: "ratelimited" });
+    return slack.fetchImpl(url, init);
   } };
   assert.deepEqual(await syncGithubRender(sql, { ...event, repository: "remotely-works/internal-docs" }, options), { ignored: true });
   await syncGithubRender(sql, event, options);
   const [{ id }] = await sql`SELECT id FROM render_jobs WHERE renderer_job_id = ${event.id}`;
   await updateRepoSettings(sql, "org_remotely_works", event.repository, { pr_videos_enabled: false });
   const media = { video: `pr-videos/${event.id}/${"c".repeat(64)}.mp4`, thumbnail: `pr-videos/${event.id}/${"d".repeat(64)}.jpg`, width: 1920, height: 1080, duration: 30 };
+  await putObject(media.video, Buffer.from("renderer MP4"), "video/mp4");
   const ready = { ...event, status: "ready", revision: 2, media };
   await assert.rejects(syncGithubRender(sql, { ...ready, media: { ...media, video: media.video.replace(event.id, "x") } }, options), /Invalid renderer media/);
+  await assert.rejects(syncGithubRender(sql, ready, options), /ratelimited/);
+  rejectAttachment = false;
   await Promise.all([syncGithubRender(sql, ready, options), syncGithubRender(sql, ready, options)]);
   await syncGithubRender(sql, event, options);
   const [job] = await sql`SELECT * FROM render_jobs WHERE id = ${id}`;
   assert.equal(job.status, "completed");
   assert.equal(job.output_storage_key, media.video);
   assert.equal(job.thumbnail_storage_key, media.thumbnail);
-  assert.equal(posts, 1);
+  assert.equal(slack.calls.filter(call => call.method === "chat.postMessage").length, 1);
+  assert.equal(slack.calls.filter(call => call.method === "upload").length, 1);
+  assert.equal(slack.calls.filter(call => call.method === "chat.update").length, 1);
   assert.equal((await sql`SELECT id FROM usage_events WHERE render_job_id = ${id}`).length, 1);
   await updateRepoSettings(sql, "org_remotely_works", event.repository, { pr_videos_enabled: true });
   await syncGithubRender(sql, { ...event, id: "e".repeat(64), status: "failed", error: "Render stopped" }, options);
@@ -238,12 +277,7 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   // Complete the PR #599 render job -> posts to Slack #video-pr-updates, and second call updates in place via chat.update
   const [repo] = await sql`SELECT id FROM repositories WHERE full_name = 'remotely-works/hindsight'`;
   const job = await createRenderJob(sql, ctx, { pr_number: 599, repository_id: repo.id }, { origin: "http://127.0.0.1:5300" });
-  const slackCalls = [];
-  const fakeSlackFetch = async (url, init) => {
-    const body = JSON.parse(init.body);
-    slackCalls.push({ url, body });
-    return new Response(JSON.stringify({ ok: true, ts: "1764600000.000100", channel: body.channel }), { status: 200 });
-  };
+  const { calls: slackCalls, fetchImpl: fakeSlackFetch } = mockSlack();
   const completed1 = await completeRenderJob(sql, job.id, {
     videoBuffer: Buffer.from("mp4-v1"),
     thumbnailBuffer: Buffer.from("jpg-v1"),
@@ -253,7 +287,7 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
     origin: "http://127.0.0.1:5300",
   }, fakeSlackFetch);
   assert.equal(completed1.slack.skipped, false);
-  assert.equal(slackCalls[0].url, "https://slack.com/api/chat.postMessage");
+  assert.equal(slackCalls[0].method, "chat.postMessage");
   assert.equal(slackCalls[0].body.channel, "C_VIDEO_PR_UPDATES");
 
   const sharedJob = { ...completed1.job, slack_message_ts: completed1.slack.ts };
@@ -261,11 +295,15 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   for (const fields of [{ slack_message_ts: null }, { status: "running" }, { pr_number: null }, { output_storage_key: null }]) {
     assert.equal(isSharedPrVideo({ ...sharedJob, ...fields }), false);
   }
-  const block = slackCalls[0].body.blocks.find(block => block.type === "video");
-  assert(block.title_url.endsWith(`/remotely-works/reviews/${job.id}`));
-  assert.equal(block.thumbnail_url, `http://127.0.0.1:5300/v1/renders/${job.id}/thumbnail`);
-  const key = new URL(block.video_url).pathname.split("/").pop();
-  const player = await slackPlayer(new Request(block.video_url), completed1.job, key);
+  assert(slackCalls[0].body.text.includes(`/remotely-works/reviews/${job.id}|Watch & review>`));
+  assert.equal(slackCalls.find(call => call.method === "upload").bytes, "mp4-v1");
+  const attach = slackCalls.find(call => call.method === "chat.update").body;
+  assert.deepEqual(attach.file_ids, ["F1"]);
+  assert.deepEqual(attach.blocks, []);
+  assert.equal(attach.ts, completed1.slack.ts);
+  const key = playerKey(completed1.job);
+  const oldEmbed = `http://127.0.0.1:5300/v1/renders/${job.id}/slack/${key}`;
+  const player = await slackPlayer(new Request(oldEmbed), completed1.job, key);
   assert.doesNotMatch(player.headers.get("content-security-policy"), /frame-ancestors/);
   assert.equal(player.headers.get("x-frame-options"), null);
   assert.equal(player.headers.get("x-robots-tag"), "noindex, nofollow");
@@ -273,8 +311,7 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   assert.match(playerHtml, /<video .*controls/);
   assert(playerHtml.includes(`poster="/v1/renders/${job.id}/thumbnail"`));
   assert(playerHtml.includes('aria-label="Play video"'));
-  assert.equal(new URL(block.video_url).searchParams.get("autoplay"), "1");
-  const media = new Request(new URL("?media=1", block.video_url), { headers: { Range: "bytes=0-2" } });
+  const media = new Request(new URL("?media=1", oldEmbed), { headers: { Range: "bytes=0-2" } });
   const partial = await slackPlayer(media, completed1.job, key);
   assert.equal(partial.status, 206);
   assert.equal(partial.headers.get("x-robots-tag"), "noindex, nofollow");
@@ -290,8 +327,10 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   }, fakeSlackFetch);
   assert.equal(completed2.slack.updated, true);
   assert.equal((await slackPlayer(media, completed2.job, key)).status, 404);
-  assert.equal(slackCalls[1].url, "https://slack.com/api/chat.update");
-  assert.equal(slackCalls[1].body.ts, "1764600000.000100");
+  assert.equal(slackCalls.at(-1).method, "chat.update");
+  assert.deepEqual(slackCalls.at(-1).body.file_ids, ["F2"]);
+  assert.equal(slackCalls.at(-1).body.ts, completed1.slack.ts);
+  assert.equal(slackCalls.filter(call => call.method === "chat.postMessage").length, 1);
 
   // Usage summary reflects voice + plan + render events
   const summary = await orgUsageSummary(sql, "org_remotely_works");
