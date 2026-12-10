@@ -1,6 +1,47 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { newId } from "./auth.mjs";
+import { resolveOrgConfig } from "./brand.mjs";
+import { jsonResponse } from "./http.mjs";
 import { recordRenderUsage } from "./renders.mjs";
 import { notifyRender } from "./slack.mjs";
+import { VOICE_IDS } from "./voices.mjs";
+
+/**
+ * Check that a request carries the secret shared with the hosted renderer.
+ * Returns the response that refuses it, or null when the renderer may proceed.
+ */
+export function refuseRenderer(request) {
+  const secret = process.env.CLOUD_SYNC_SECRET;
+  if (!secret) return jsonResponse({ error: "Renderer sync is not configured" }, 503);
+  const digest = (value) => createHash("sha256").update(value).digest();
+  if (!timingSafeEqual(digest(request.headers.get("authorization") || ""), digest(`Bearer ${secret}`))) {
+    return jsonResponse({ error: "Unauthorized renderer" }, 401);
+  }
+  return null;
+}
+
+/**
+ * Resolve the brand a PR video of a repository uses: the organization brand with the repository's overrides,
+ * plus the ElevenLabs id of its narrator. `brand` is null unless one organization accepts PR videos for the repository.
+ */
+export async function rendererBrand(sql, repository) {
+  if (typeof repository !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw Object.assign(new Error("Invalid repository"), { status: 400 });
+  }
+  const repos = await sql`
+    SELECT r.org_id, r.full_name FROM repositories r JOIN orgs o ON o.id = r.org_id
+    WHERE lower(o.github_org) = lower(${repository.split("/")[0]}) AND lower(r.full_name) = lower(${repository})
+    AND r.connected AND r.pr_videos_enabled`;
+  if (!repos.length) return { repo: null, brand: null };
+  if (repos.length !== 1) throw Object.assign(new Error("Ambiguous repository owner"), { status: 409 });
+  const config = await resolveOrgConfig(sql, repos[0].org_id, repos[0].full_name);
+  return {
+    repo: config.repo,
+    brand: { name: config.brand.name, theme: config.defaults.theme, tokens: config.brand.tokens },
+    voice: { ...config.voice, id: VOICE_IDS[String(config.voice.default ?? "").toLowerCase()] ?? null },
+    cta: config.cta,
+  };
+}
 
 export async function syncGithubRender(sql, event, { origin, fetchImpl }) {
   const { id, revision, repository, number, title, author, headSha, createdAt, media } = event;

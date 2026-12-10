@@ -59,6 +59,23 @@ draft locally with the same producer the container uses. It needs `gh` with acce
 one light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
 The producer checks source quotes against the pinned patch, synthesizes the voice, and renders the authored cover and scenes directly through the project-format Nanoframes CLI. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
 
+## Brand
+
+When a job starts, the Worker asks CleanTake Cloud for the brand of the repository
+(`GET $CLOUD_JOB_URL/brand?repo=owner/name` with `CLOUD_SYNC_SECRET`, `src/brand.mjs`) and passes it to the container with the job.
+The film takes these from it:
+
+- colors (`accent`, `ink`, `muted`, `ground`, `surface2`, `border`) and font families, written to `styles/brand.css`;
+- `titleUnderline`, a band behind the key words of the cover title, which the planner picks;
+- the narrator, from the brand's voice;
+- `footerLine` as the sign-off and `cta.line` with `cta.target` on the end card. A target without a line is not shown;
+- `positioning`, `audience`, the writing voice and the copy rules, given to the planner as guidance for wording. Repository text stays the only evidence.
+
+Size, language, music, the planning model and the theme still come from `profile.mjs` and the request. Surface colors and the
+underline apply only when the film's theme is the brand's theme. A brand font the image does not ship (it ships Roobert, Inter and
+Geist Mono) falls back to the bundled face. Logos and uploaded brand files are not used. When Cloud has no brand for the repository,
+answers with an error or cannot be reached within eight seconds, the job runs on the fixed profile.
+
 ## Planning
 
 Each PR video is planned with `anthropic/claude-haiku-5.5` through OpenRouter (`src/openrouter.mjs`;

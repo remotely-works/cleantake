@@ -24,7 +24,7 @@ const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../li
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
 const { completeRenderJob, createRenderJob } = await import("../lib/renders.mjs");
 const { playerKey, signedVideoResponse, isSharedPrVideo } = await import("../lib/slack-player.mjs");
-const { syncGithubRender } = await import("../lib/github-renders.mjs");
+const { refuseRenderer, rendererBrand, syncGithubRender } = await import("../lib/github-renders.mjs");
 const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
 
 const { putObject } = await import("../lib/storage.mjs");
@@ -440,4 +440,39 @@ test("7. brand.json is the source of a brand: it validates, round-trips through 
   assert.equal(resolved.brand.tokens.ink, "#14151F");
   assert.equal(resolved.cta.line, "Try the platform.");
   assert.equal(resolved.cta.target, "https://remotely.works");
+});
+
+test("8. The hosted renderer reads a repository's layered brand and narrator id with the shared secret", async () => {
+  const request = (authorization) => new Request("http://127.0.0.1:5300/v1/renders/github/brand", { headers: authorization ? { authorization } : {} });
+  delete process.env.CLOUD_SYNC_SECRET;
+  assert.equal(refuseRenderer(request("Bearer renderer-secret")).status, 503);
+  process.env.CLOUD_SYNC_SECRET = "renderer-secret";
+  assert.equal(refuseRenderer(request()).status, 401);
+  assert.equal(refuseRenderer(request("Bearer another-secret")).status, 401);
+  assert.equal(refuseRenderer(request("Bearer renderer-secret")), null);
+
+  const film = await rendererBrand(sql, "Remotely-Works/CleanTake");
+  assert.equal(film.repo, "remotely-works/cleantake");
+  assert.deepEqual(Object.keys(film).sort(), ["brand", "cta", "repo", "voice"]);
+  assert.deepEqual(Object.keys(film.brand).sort(), ["name", "theme", "tokens"]);
+  assert.equal(film.brand.name, "cleantake");
+  assert.equal(film.brand.theme, "light");
+  assert.equal(film.brand.tokens.titleUnderline, "#E4F222");
+  assert.equal(film.brand.tokens.displayFont, "Roobert", "fonts are inherited from the organization");
+  assert.equal(film.brand.tokens.footerLine, "A Remotely product");
+  assert.match(film.brand.tokens.audience, /Product managers/);
+  assert.equal(film.voice.default, "sarah");
+  assert.equal(film.voice.id, "EXAVITQu4vr4xnSDxMaL");
+  assert.match(film.voice.rules, /Name no competitors/);
+  assert.match(film.cta.target, /claude plugin update cleantake@cleantake/);
+
+  const [{ voice_json: ownVoice }] = await sql`SELECT b.voice_json FROM repo_brands b JOIN repositories r ON r.id = b.repository_id WHERE r.full_name = 'remotely-works/cleantake'`;
+  await upsertRepoBrand(sql, "org_remotely_works", "remotely-works/cleantake", { voice_json: { ...ownVoice, default: "a voice nobody listed" } });
+  assert.equal((await rendererBrand(sql, "remotely-works/cleantake")).voice.id, null);
+  await upsertRepoBrand(sql, "org_remotely_works", "remotely-works/cleantake", { voice_json: ownVoice });
+
+  assert.deepEqual(await rendererBrand(sql, "remotely-works/internal-docs"), { repo: null, brand: null });
+  assert.deepEqual(await rendererBrand(sql, "another-owner/cleantake"), { repo: null, brand: null });
+  await assert.rejects(rendererBrand(sql, "not a repository"), { status: 400 });
+  await assert.rejects(rendererBrand(sql, null), { status: 400 });
 });

@@ -38,6 +38,7 @@ without approval. The Worker records and publishes jobs; each job runs in its ow
 No GitHub Action is involved. We pay for planning and narration through Worker secrets.
 `npm run check` and `npm run deploy` build the renderer image with Docker; with no local disk room,
 prefix them with `DOCKER_HOST=ssh://agentic-mac`. Hosted setup is in [`github-app/operations.md`](github-app/operations.md).
+A PR video takes the repository's Cloud brand (`github-app/src/brand.mjs`) and falls back to `github-app/profile.mjs` when Cloud has none or cannot be reached.
 No PR video work runs on a Mac. Planning uses OpenRouter only
 (`github-app/src/openrouter.mjs`, zero data retention); this app must never launch Codex or expose ChatGPT sign-in.
 Hosted project-format films use the older Nanoframes CLI pinned in the root lockfile. Local video creation uses the upstream shell exporter shipped in the skill.
