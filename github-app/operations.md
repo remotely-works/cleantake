@@ -58,7 +58,7 @@ is in the Cloudflare dashboard's container logs.
 3. The container verifies the expected head again. If OpenRouter planning fails, the job fails explicitly.
 4. OpenRouter chooses the scope and number of scenes from the PR description and inspected patches. Each shot is timed to its recorded narration. Exact source quotes, trusted escaped HTML,
    River narration, and the existing Cleantake project commands produce and verify actual media.
-   Quoted lines must match the pinned patch exactly before narration starts. Authored prose passes its tone check
+   Displayed excerpts must occur verbatim in an inspected patch. Diff rows must match complete changed lines. Authored prose passes its tone check
    before paid narration; rendered source code and file identifiers must match pinned patch literals,
    rather than being rewritten to satisfy prose punctuation rules.
 5. The container uploads the packaged MP4 and thumbnail to the Worker, which stores them in private R2.

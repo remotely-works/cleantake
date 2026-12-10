@@ -70,7 +70,7 @@ function panel(id, item, shot) {
   return `<div id="${id}-panel" class="panel"><div class="path">${html(item.evidencePath)}</div>${rows}</div>`;
 }
 
-function sceneHtml(context, item, index) {
+function sceneHtml(context, item, index, clip) {
   const id = `s${index + 1}`;
   const shot = sceneShot(item);
   const message = shot === "statement"
@@ -82,7 +82,7 @@ function sceneHtml(context, item, index) {
 <h1 id="${id}-title" class="title">${html(item.headline)}</h1>
 <p id="${id}-message" class="message">${message}</p>
 ${panel(id, item, shot)}
-<p id="${id}-caption" class="caption">${html(item.narration)}</p>
+<p id="${id}-caption" class="caption">${html(clip.captions?.[0]?.text ?? item.narration)}</p>
 </div></body></html>`;
 }
 
@@ -98,6 +98,7 @@ export function mount(body) {
   const message = body.querySelector('#${id}-message');
   const panelEl = body.querySelector('#${id}-panel');
   const caption = body.querySelector('#${id}-caption');
+  const cues = ${JSON.stringify(clip.captions ?? [])};
   const band = body.querySelector('#${id}-band');
   const strike = body.querySelector('#${id}-strike');
   const removedCode = body.querySelector('#${id}-removed code');
@@ -110,7 +111,8 @@ export function mount(body) {
       panelEl.style.opacity = String(pU.toFixed(3));
       panelEl.style.transform = 'translateY(' + ((1 - pU) * 24).toFixed(2) + 'px)';
     }
-    caption.style.opacity = String(clamp01((time - ${voiceOffset}) / 0.3).toFixed(3));
+    const cue = cues.findLast(c => c.start <= time - ${voiceOffset});
+    if (cue && caption.textContent !== cue.text) caption.textContent = cue.text;
     if (${JSON.stringify(shot)} === 'quote' && band) {
       band.style.transform = 'scaleX(' + easeOut((time - ${beat}) / 0.7).toFixed(4) + ')';
     }
@@ -168,7 +170,7 @@ export async function compose(project, context, plan, clips, selectedProfile = p
     const voiceFrames = Math.ceil(clips[index].duration * fps);
     const voiceStart = Math.round(voiceOffset * fps);
     const sceneFrames = voiceStart + voiceFrames + 3;
-    await writeFile(join(project, `scenes/${id}.html`), themed(sceneHtml(context, item, index), selectedProfile.theme));
+    await writeFile(join(project, `scenes/${id}.html`), themed(sceneHtml(context, item, index, clips[index]), selectedProfile.theme));
     await writeFile(join(project, `scenes/${id}-motion.js`), sceneMotion(item, index, clips[index]));
     scenes.push({ id, after: prev, src: `scenes/${id}.html`, motion: `scenes/${id}-motion.js`, duration: sceneFrames, poses: { beat: 0 } });
     audio.push({

@@ -17,7 +17,7 @@ export async function collectPR(repository, number, expectedSha, videoRequest) {
     for (const file of changed) {
       if (excluded.test(file.filename) || excluded.test(file.previous_filename ?? "")) skipped.push({ path: file.filename, reason: "credential file excluded" });
       else if (typeof file.patch !== "string") skipped.push({ path: file.filename, reason: "binary or patch unavailable" });
-      else files.push({ path: file.filename, status: file.status, additions: file.additions, deletions: file.deletions, patch: file.patch });
+      else files.push({ path: file.filename, previousPath: file.previous_filename, status: file.status, additions: file.additions, deletions: file.deletions, patch: file.patch });
     }
   }
   const latest = await github(`repos/${repository}/pulls/${number}`);

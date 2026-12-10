@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { normalizeRequest, parseVideoRequest, requestProfile } from '../src/video-request.mjs';
 import { filmRequest, validateFilm } from '../src/film-plan.mjs';
 import { enqueueVideo, videoAPI } from '../src/video-api.mjs';
+import { captionCues } from '../lib/narration.mjs';
 import { compose, coverHTML } from '../lib/composition.mjs';
 import { triggerMention } from '../src/mentions.mjs';
 
@@ -87,6 +88,17 @@ test('unequal narration lengths produce independent shots, immediate speech and 
     assert.ok(last.includes('const color = &quot;#fff&quot;;'));
     assert.match(coverHTML(context, plan, selected), /background: #0d1117/);
   } finally { await rm(folder, { recursive: true, force: true }); }
+});
+
+test('captions follow the original speech timestamps and preserve the closing words', () => {
+  const text = 'Open the repo. Use the site’s own brand.';
+  const starts = Array.from(text, (_, i) => i / 10);
+  const cues = captionCues({ characters: [...text], character_start_times_seconds: starts });
+  assert.deepEqual(cues, [{ start: 0, text: 'Open the repo.' }, { start: 1.5, text: 'Use the site’s own brand.' }]);
+  assert.deepEqual(captionCues(null), []);
+  const excerpt = { ...scene, codeQuote: 'attempts = 3' };
+  assert.equal(validateFilm(context, { ...plan, scenes: [excerpt] }).scenes[0].codeQuote, excerpt.codeQuote);
+  assert.throws(() => validateFilm(context, { ...plan, scenes: [{ ...excerpt, codeQuote: 'attempts = 4' }] }), /does not match/);
 });
 
 test('authorized mention passes requested changes through to the queued job', async t => {
