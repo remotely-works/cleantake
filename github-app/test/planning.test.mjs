@@ -4,27 +4,40 @@ import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { filmSchema, validateFilm } from '../src/film-plan.mjs';
 import { sceneShot, callToAction } from '../lib/composition.mjs';
-import { boundContext } from '../src/pr-evidence.mjs';
+import { planFilm } from '../lib/film-plan.mjs';
 
-test('large PRs retain whole source patches within budget and disclose every omission', () => {
-  const small = { path: 'src/ready.js', patch: '+const ready = true;' };
-  const large = { path: 'README.md', patch: '+' + '文'.repeat(2000) };
-  const context = { files: [large, small], skipped: [{ path: '.env', reason: 'credential file excluded' }] };
-  const bounded = boundContext(context, 600);
-  assert.ok(new TextEncoder().encode(JSON.stringify(bounded)).length <= 600);
-  assert.deepEqual(bounded.files, [small]);
-  assert.deepEqual(bounded.skipped.map(item => item.path), ['.env', 'README.md']);
-  assert.equal(context.files.length, 2);
-  assert.throws(() => boundContext({ files: [large], skipped: [] }, 600), /No complete PR patch/);
-});
-
-test('a PR with more than 60 small changes retains a file named in the brief', () => {
-  const files = Array.from({ length: 101 }, (_, index) => ({ path: `src/file-${index}.js`, patch: '+run();' }));
-  const focus = 'Show the change in src/file-100.js.';
-  const context = boundContext({ files, skipped: [], videoRequest: { focus } });
-  assert.equal(context.files.length, 60);
-  assert.equal(context.skipped.length, 41);
-  assert.equal(context.files[0].path, 'src/file-100.js');
+test('the planner chooses patches across a large PR and controls how much of each to read', async () => {
+  const files = Array.from({ length: 301 }, (_, i) => ({ path: `file-${i}`, patch: `+line ${i}` }));
+  files[300].patch = '+' + 'x'.repeat(65000) + '\n+user-visible result';
+  const context = { files, skipped: [], changedFiles: files.length, videoRequest: { duration: 30 } };
+  const makeCall = (id, name, args) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
+  let turn = 0;
+  let excerptBytes = 0;
+  const fetcher = async (_url, { body }) => {
+    const { messages } = JSON.parse(body);
+    let calls;
+    if (turn === 0) {
+      assert.match(messages[0].content, /file-300/);
+      assert.doesNotMatch(messages[0].content, /user-visible result/);
+      calls = files.slice(0, 60).map((f, i) => makeCall(String(i), 'read_patch', { path: f.path }));
+      calls.push(makeCall('long', 'read_patch', { path: 'file-300', start: 2 }));
+    } else if (turn === 1) {
+      assert.equal(messages.at(-1).content, '+user-visible result');
+      calls = [makeCall('full', 'read_patch', { path: 'file-300' })];
+    } else {
+      excerptBytes = messages.at(-1).content.length;
+      const scene = { headline: 'Result', message: 'What changed', narration: Array(14).fill('word').join(' '),
+        evidencePath: 'file-300', codeQuote: 'user-visible result', removedLine: '', addedLine: '' };
+      calls = [makeCall('finish', 'finish_film', { title: 'Result', subtitle: 'A change', limitations: [], scenes: Array(3).fill(scene) })];
+    }
+    turn++;
+    return Response.json({ model: 'test', choices: [{ message: { role: 'assistant', tool_calls: calls } }] });
+  };
+  const plan = await planFilm(context, { env: { OPENROUTER_API_KEY: 'test' }, fetcher });
+  assert.equal(turn, 3);
+  assert.ok(excerptBytes > 60000);
+  assert.equal(plan.planning.inspectedFiles, 61);
+  assert.equal(plan.planning.changedFiles, 301);
 });
 
 test('plans retain removed and added evidence for PR shots and the update end card', () => {
@@ -32,7 +45,7 @@ test('plans retain removed and added evidence for PR shots and the update end ca
   const scene = { headline: 'Change', message: 'Ready', narration: Array(22).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: '', removedLine: 'const ready = false;', addedLine: 'const ready = true;' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
   const item = filmSchema(context).properties.scenes.items;
-  assert.deepEqual(item.properties.evidencePath.enum, ['src/test.js']);
+  assert.equal(item.properties.evidencePath.type, 'string');
   assert.equal(JSON.stringify(item).includes(scene.addedLine), false);
   assert.equal(validateFilm(context, plan), plan);
   assert.equal(sceneShot(scene), 'diff');
@@ -48,7 +61,7 @@ test('remote film plans are validated before paid narration or rendering', () =>
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
   assert.equal(validateFilm(context, plan), plan);
   assert.throws(() => validateFilm(context, { ...plan, scenes: [scene] }), /5-scene/);
-  assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, evidencePath: 'unavailable.js' })) }), /PR patch/);
+  assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, evidencePath: 'unavailable.js' })) }), /evidencePath/);
 });
 
 test('allowed repositories without video production do not post legacy greetings', async t => {

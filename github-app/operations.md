@@ -11,10 +11,7 @@ The app needs Pull requests write, metadata read, and Issues read for comment we
 Posting tokens still request only Pull requests write. The hosted renderer reads the private PR patches
 with a per-job installation token limited to Pull requests read; the GitHub App does not need Contents
 permission. The renderer never checks out the PR.
-The renderer reads paginated PR files. Planning receives up to 60 complete patches within 60 KB.
-When all eligible patches do not fit, whole patch files are selected within that limit,
-with source files first. Every omitted file is listed in the planning context so the film
-can disclose its limits; patches are never truncated into misleading partial lines.
+The planner sees the changed-file index and reads the patches or line ranges it chooses, including dependency changes. GitHub’s PR files API exposes up to 3,000 paths and sometimes omits patches. The index reports unavailable evidence. Known credential files and their renamed counterparts are withheld.
 Only approved repositories send their eligible patch text to OpenRouter, with zero data retention.
 
 ## Hosted renderer

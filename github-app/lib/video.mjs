@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { projects, root, run, saveJSON } from "./runtime.mjs";
+import { patchIndex } from "../src/pr-evidence.mjs";
 import { collectPR } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
 import { narration } from "./narration.mjs";
@@ -48,7 +49,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     await mkdir(join(project, name), { recursive: true });
   }
   await prepareAssets(project);
-  await saveJSON(join(project, "metadata/pr-context.json"), context);
+  await saveJSON(join(project, "metadata/pr-context.json"), patchIndex(context));
   const planPath = join(project, "metadata/film-plan.json");
   let plan;
   if (await exists(planPath)) plan = JSON.parse(await readFile(planPath, "utf8"));
@@ -71,7 +72,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   if (Math.abs(Number(media.format.duration) - composed) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match the requested duration and narrated 1080p profile.");
   const receipt = {
     repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, title: context.title,
-    planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model }, profile, request, project,
+    planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model, inspectedFiles: plan.planning.inspectedFiles, changedFiles: plan.planning.changedFiles }, profile, request, project,
     video, thumbnail, videoSha256: await digest(video), thumbnailSha256: await digest(thumbnail),
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
     generatedAt: new Date().toISOString(), limitations: plan.limitations,
