@@ -23,6 +23,14 @@ try {
     "stream=codec_name,width,height,nb_read_frames", "-of", "json", output])).streams[0];
   assert.deepEqual([stream.codec_name, stream.width, stream.height, stream.nb_read_frames], ["h264", 128, 72, "24"]);
   assert.deepEqual(await readdir(subject), []);
+  const report = execFileSync(join(skill, "sheet"), [output, join(temp, "sheet.png")], { encoding: "utf8" });
+  assert.match(report, /128x72, 24\/1 fps, 1\.0 s, 24 frames/);
+  assert.match(report, /sound: none/);
+  assert.match(execFileSync(process.execPath, [join(skill, "browser/frames.mjs"), "--help"], { encoding: "utf8" }), /WIDTHxHEIGHT\[@SCALE\]/);
+  for (const file of ["kits/motion.js", "kits/effects.css", "assets/brands/cleantake/assets/cleantake-mark.svg",
+    "examples/pr-update-bulk-invoice-export.mp4", "examples/pr-update-one-prompt.mp4", "examples/launch-select-mage.mp4"]) {
+    await readFile(join(skill, file));
+  }
   console.log("PASS isolated plugin export made a 24-frame film without a workspace install");
 } finally {
   await rm(temp, { recursive: true, force: true });

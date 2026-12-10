@@ -78,7 +78,8 @@ def login(base, open_browser):
 def brand(base, token, repository, folder):
     if not token:
         if repository.startswith("remotely-works/"):
-            return {"name": "remotely", "directory": str(BRANDS / "remotely")}
+            pack = "cleantake" if repository == "remotely-works/cleantake" else "remotely"
+            return {"name": pack, "directory": str(BRANDS / pack)}
         return {"name": None}
     config = json.loads(request(base + "/v1/org/config?" + urlencode({"repo": repository}), token))
     kit = config.get("brand") or {}

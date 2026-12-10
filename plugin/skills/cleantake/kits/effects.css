@@ -1,0 +1,4 @@
+.nf-wipe { clip-path: inset(0 var(--covered, 0%) 0 0); }
+.nf-iris { clip-path: circle(var(--radius, 150%) at var(--center, 50% 50%)); }
+.nf-push { transform-origin: var(--origin, center); transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--scale, 1)); }
+.nf-focus { filter: blur(var(--blur, 0px)); opacity: var(--opacity, 1); }

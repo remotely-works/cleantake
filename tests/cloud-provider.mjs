@@ -46,7 +46,9 @@ try {
   await exec("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=d=0.3", join(temp, "fixture.wav")]);
   await assert.rejects(cli("narrate", "line.txt", "voice.wav"), /Sign in/);
   const local = JSON.parse((await cli("brand", "--repo", "remotely-works/cleantake", "--out", "brand")).stdout);
-  assert.equal(local.name, "remotely");
+  assert.equal(local.name, "cleantake");
+  await stat(join(local.directory, "assets/cleantake-mark.svg"));
+  assert.equal(JSON.parse((await cli("brand", "--repo", "remotely-works/platform", "--out", "brand")).stdout).name, "remotely");
   assert.equal(local.cta, undefined);
   await cli("login", "--api-url", base, "--no-open");
   const credentials = join(temp, "cleantake/credentials.json");
