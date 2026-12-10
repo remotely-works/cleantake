@@ -3,20 +3,16 @@
   "theme": "light",
   "tokens": {
     "wordmark": "remotely",
-    "footerLine": "A Remotely product",
+    "mark": "Remotely logo lockup, with the white wordmark on dark grounds",
     "accent": "#5047E2",
-    "accentStrong": "#4039B5",
-    "gradientFrom": "#B145B9",
-    "gradientTo": "#815AF0",
     "ink": "#14151F",
-    "muted": "#727379",
+    "muted": "#666666",
     "ground": "#FFFFFF",
-    "surface2": "#F7F7F7",
-    "frame": "#EBEBFA",
-    "border": "#EAEBEB",
+    "surface2": "#F5F5F5",
+    "border": "#D9D9D9",
     "displayFont": "Roobert",
     "bodyFont": "Inter",
-    "monoFont": "IBM Plex Mono"
+    "monoFont": "Geist Mono"
   },
   "voice": {
     "default": "sarah",

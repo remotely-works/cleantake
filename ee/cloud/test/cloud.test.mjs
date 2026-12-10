@@ -92,14 +92,16 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
   assert.equal(orgCfg.brand.name, "remotely");
   assert.equal(orgCfg.brand.tokens.displayFont, "Roobert");
   assert.equal(orgCfg.brand.tokens.ink, "#14151F");
-  assert.equal(orgCfg.brand.tokens.gradientFrom, "#B145B9");
-  assert.equal(orgCfg.brand.tokens.gradientTo, "#815AF0");
+  assert.equal(orgCfg.brand.tokens.accent, "#5047E2");
+  assert.equal(orgCfg.brand.tokens.muted, "#666666");
   assert.equal(orgCfg.brand.tokens.titleUnderline, undefined, "the lime underline belongs to CleanTake, not to Remotely");
+  assert.equal(orgCfg.brand.tokens.footerLine, undefined, "Remotely is the company, not one of its products");
   assert(!orgCfg.brand.files.some((f) => Buffer.from(f.content_base64, "base64").toString().includes("#E4F222")));
 
   const ctCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/cleantake");
   assert.equal(ctCfg.brand.tokens.titleUnderline, "#E4F222");
   assert.equal(ctCfg.brand.tokens.displayFont, "Roobert");
+  assert.equal(ctCfg.brand.tokens.footerLine, "A Remotely product");
   assert.equal(ctCfg.brand.tokens.positioning, "Don’t just announce your new feature. Show it in a video.");
   assert.equal(ctCfg.brand.tokens.category, "Demo video");
   assert.match(ctCfg.voice.rules, /Name no competitors/);

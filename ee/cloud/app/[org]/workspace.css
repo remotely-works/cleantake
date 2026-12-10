@@ -98,14 +98,12 @@
 .bc-over { font: 400 2cqi/1 var(--bp-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--bp-muted); }
 .bc-title { align-self: center; max-width: 17ch; margin: 0; font: 600 7.6cqi/1.1 var(--bp-display); letter-spacing: -.035em; }
 .bc-mark[data-signature=underline] { padding: 0 .04em; background: linear-gradient(transparent 62%, var(--bp-underline) 62%, var(--bp-underline) 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.bc-mark[data-signature=gradient] { color: transparent; background: var(--bp-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .bc-foot { display: flex; align-items: center; gap: 2.6cqi; min-width: 0; font-size: 2.5cqi; line-height: 1.3; color: var(--bp-muted); }
 .bc-cta { flex: none; padding: 1.4cqi 3.2cqi; border-radius: 999px; color: var(--bp-ground); background: var(--bp-ink); font-weight: 500; }
 .bc-line { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bc-sign { flex: none; margin-left: auto; }
 .bc-progress { position: absolute; inset: auto 0 0; height: 1.1cqi; background: var(--bp-frame); }
 .bc-progress::after { content: ''; display: block; width: 38%; height: 100%; background: var(--bp-accent); }
-.bc-progress[data-signature=gradient]::after { background: var(--bp-gradient); }
 .brand-summary h3 { margin: 0 0 8px; font: 500 12px/1.4 Inter, sans-serif; color: var(--muted); }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 9px 12px; margin: 0 0 18px; padding: 0; list-style: none; }
 .swatches li { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 12px; line-height: 1.3; }

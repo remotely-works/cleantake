@@ -242,11 +242,10 @@ function BrandGlance({ brand }: { brand: BrandFile }) {
   const style = {
     "--bp-ground": color("ground", "#FFFFFF"), "--bp-ink": color("ink", "#191918"), "--bp-muted": color("muted", "#656461"),
     "--bp-accent": color("accent", color("ink", "#191918")), "--bp-underline": color("titleUnderline", "transparent"),
-    "--bp-gradient": `linear-gradient(90deg, ${color("gradientFrom", "transparent")}, ${color("gradientTo", "transparent")})`,
     "--bp-border": color("border", "#E5E5E1"), "--bp-frame": color("frame", color("surface2", "#EFEFEB")),
     "--bp-display": family("displayFont", "Roobert"), "--bp-body": family("bodyFont", "Inter"), "--bp-mono": family("monoFont", "ui-monospace"),
   } as CSSProperties;
-  const signature = isHexColor(tokens.titleUnderline) ? "underline" : isHexColor(tokens.gradientFrom) && isHexColor(tokens.gradientTo) ? "gradient" : "plain";
+  const signature = isHexColor(tokens.titleUnderline) ? "underline" : "plain";
   const line = String(tokens.positioning || "A title card in your brand.").trim();
   const sentences = line.split(/(?<=[.!?])\s+/);
   const words = line.split(/\s+/);
@@ -262,7 +261,7 @@ function BrandGlance({ brand }: { brand: BrandFile }) {
       <div className="bc-top"><span className="bc-wordmark">{tokens.wordmark || brand.name || "brand"}</span><span className="bc-over">{brand.theme || "light"} theme</span></div>
       <p className="bc-title">{lead} <span className="bc-mark" data-signature={signature}>{marked}</span> {rest}</p>
       <div className="bc-foot"><span className="bc-cta">{brand.cta?.kind === "update" ? "Update" : "Try it"}</span>{action && <span className="bc-line">{action}</span>}<span className="bc-sign">{tokens.footerLine || tokens.lockup}</span></div>
-      <div className="bc-progress" data-signature={signature} />
+      <div className="bc-progress" />
     </div></div>
     <div className="brand-summary">
       <h3>Palette</h3>

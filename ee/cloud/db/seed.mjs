@@ -29,47 +29,47 @@ export const REMOTELY_REPOS = [
 
 const remotelyLightLook = JSON.stringify({
   name: "remotely-light",
-  from: "Remotely Marketing Design System",
+  from: "cleantake neutral starter with Remotely reference assets; not an official full-frame specification",
   color: {
     ground: "#FFFFFF",
-    deep: "#F7F7F7",
-    card: "#FFFFFF",
-    line: "#EAEBEB",
-    mute: "#727379",
+    deep: "#F5F5F5",
+    card: "#FAFAFA",
+    line: "#D9D9D9",
+    mute: "#666666",
     ink: "#14151F",
     accent: "#5047E2",
-    accent2: "#815AF0",
+    accent2: "#737373",
   },
   type: {
-    display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: -0.025 },
-    text: { face: "Inter", weight: 400, tracking: -0.01 },
+    display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: 0 },
+    text: { face: "Inter", weight: 400, tracking: 0 },
     mono: { face: "Geist Mono", weight: 400, tracking: 0 },
   },
 }, null, 2) + "\n";
 
 const remotelyDarkLook = JSON.stringify({
   name: "remotely-dark",
-  from: "Remotely Marketing Design System",
+  from: "cleantake neutral dark starter with Remotely reference assets; not an official full-frame specification",
   color: {
-    ground: "#14151F",
-    deep: "#08080D",
-    card: "#24252E",
-    line: "#43444C",
-    mute: "#A1A1A5",
+    ground: "#000000",
+    deep: "#141414",
+    card: "#202020",
+    line: "#444444",
+    mute: "#B5B5B5",
     ink: "#FFFFFF",
-    accent: "#A58BEF",
-    accent2: "#D681B5",
+    accent: "#5047E2",
+    accent2: "#B5B5B5",
   },
   type: {
-    display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: -0.025 },
-    text: { face: "Inter", weight: 400, tracking: -0.01 },
+    display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: 0 },
+    text: { face: "Inter", weight: 400, tracking: 0 },
     mono: { face: "Geist Mono", weight: 400, tracking: 0 },
   },
 }, null, 2) + "\n";
 
 const remotelyBrandCss = `:root {
-  --title-gradient: linear-gradient(90deg, #B145B9 0%, #815AF0 100%);
-  --progress-color: var(--title-gradient);
+  --accent-stripe: var(--accent, #5047E2);
+  --progress-color: var(--accent, #5047E2);
 }
 `;
 
