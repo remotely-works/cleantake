@@ -4,7 +4,8 @@
 
 Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates the app.
 Automatic jobs default to one 1920×1080 light-theme draft, English, the default ElevenLabs River
-voice, no music, and one thumbnail. The planner chooses the runtime. Tagged requests can supply a duration target, light or dark theme,
+voice, no music, and one thumbnail. A repository with a brand in CleanTake Cloud gets that brand's colors, fonts,
+narrator, sign-off and call to action instead; see `README.md`. The planner chooses the runtime. Tagged requests can supply a duration target, light or dark theme,
 a title, and editorial focus; see `manual-triggers.md`. This is a separate app, not a plugin hook or GitHub Action.
 
 The app needs Pull requests write, metadata read, and Issues read for comment webhooks.

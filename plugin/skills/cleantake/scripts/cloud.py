@@ -98,7 +98,8 @@ def brand(base, token, repository, folder):
         assets.append((target, content))
     for target, content in assets:
         write_file(target, content)
-    return {**kit, "directory": str(folder) if assets else None, "defaults": config.get("defaults"), "voice": config.get("voice")}
+    return {**kit, "directory": str(folder) if assets else None, "defaults": config.get("defaults"),
+            "voice": config.get("voice"), "cta": config.get("cta")}
 
 
 def main():

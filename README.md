@@ -21,7 +21,7 @@ FFmpeg and ffprobe are needed for the bundled exporter. Only the Cloud client ne
 
 ## Brand and narration
 
-Start CleanTake in the product repo. By default the film uses the featured product’s own site or app for its marks, typography and visual style. Team defaults fill gaps. To choose another brand, name a bundled pack (Remotely, Hindsight or Notion) or give a brand folder in the brief. The Cloud service merges repository overrides over the organization brand. Ask for the voice in the same brief. On first use the agent opens device sign-in; the company ElevenLabs key stays on the server.
+Start CleanTake in the product repo. The film uses the brand your team keeps in CleanTake Cloud for that repository: colors, fonts, sign-off, positioning, writing voice, copy rules, call to action and narrator. The Cloud service merges repository overrides over the organization brand. The featured product’s own site or app supplies what the team brand leaves out, such as marks and layout, and the whole look when there is no team brand. To choose another brand, name a bundled pack (Remotely, Hindsight or Notion) or give a brand folder in the brief. Ask for the voice in the same brief. On first use the agent opens device sign-in; the company ElevenLabs key stays on the server.
 
 From the installed skill directory:
 

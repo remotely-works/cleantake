@@ -22,6 +22,8 @@ Each organization has one brand file. Its sections are `name`, `theme`, `tokens`
 
 The seed brands in `db/brands/*.json` use the same format.
 
+The hosted PR-video renderer reads the same layered brand from `GET /v1/renders/github/brand?repo=owner/name` with `CLOUD_SYNC_SECRET`. The reply holds `brand` (name, theme, tokens), `voice` with the narrator's ElevenLabs `id`, and `cta`. `brand` is null unless the repository is connected with PR videos on.
+
 ## Stripe Billing ($20/month per seat + 100% Forever Promo Code)
 
 ```bash

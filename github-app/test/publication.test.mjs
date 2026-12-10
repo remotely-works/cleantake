@@ -71,3 +71,20 @@ test('publication scans later pages and never fails a ready video when historica
   assert.deepEqual(writes.map(w => w.path.split('/').at(-1)), ['60', '10']);
   assert.match(writes[1].body, /superseded by a successful video/);
 });
+
+test('a failed PR reaction never stops a comment from being published', async t => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const warnings = t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const path = new URL(url).pathname;
+    if (path === '/app/installations/3/access_tokens') return Response.json({ token: 'fixture-token' });
+    if (path === '/repos/remotely-works/cleantake/pulls/25') return Response.json({ head: { sha: job.headSha }, state: 'open', node_id: 'fixture' });
+    if (path === '/graphql') return Response.json({ errors: [{ message: 'Something went wrong while executing your query' }] });
+    if (path.endsWith('/issues/25/comments')) return options.method === 'GET' ? Response.json([]) : Response.json({ id: 61, html_url: latestUrl });
+    throw new Error(`Unexpected GitHub call: ${path}`);
+  });
+  const published = await publishJob({ ...job, status: 'queued', result: undefined, watchUrl: undefined }, { GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: privateKey });
+  assert.equal(published.html_url, latestUrl);
+  assert.equal(warnings.mock.callCount(), 1);
+  assert.match(warnings.mock.calls[0].arguments.join(' '), /could not update the PR reaction.*Something went wrong/);
+});

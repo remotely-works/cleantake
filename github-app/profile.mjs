@@ -6,4 +6,4 @@ export const profile = {
 export const planning = { provider: "openrouter", model: "anthropic/claude-haiku-5.5", reasoningEffort: "medium" };
 
 // Invalidate pre-shot plans and videos when the rendering contract changes.
-export const filmVersion = "video-requests-v8";
+export const filmVersion = "video-requests-v9";

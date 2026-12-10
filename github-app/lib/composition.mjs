@@ -8,7 +8,12 @@ const fps = 30;
 const endFrames = 3 * fps;
 const voiceOffset = 0.1;
 
-export function callToAction(context) {
+/**
+ * Choose what the end card asks of the viewer.
+ * A brand with a call-to-action line supplies it with its link or commands. Otherwise the repository's built-in card applies.
+ */
+export function callToAction(context, brand = null) {
+  if (brand?.cta.line) return { kind: "brand", title: brand.cta.line, line: "", commands: brand.cta.commands, evidence: "The repository's Cloud brand" };
   if (context.repository === "remotely-works/cleantake") return {
     kind: "update", title: "Update cleantake", line: "Get this change in Claude Code, then restart it.",
     commands: ["claude plugin marketplace update cleantake", "claude plugin update cleantake@cleantake"],
@@ -19,14 +24,14 @@ export function callToAction(context) {
 
 const sharedCss = `
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff; color: #1f2328; font-family: var(--text, Inter, sans-serif); }
-.scene-root { position: relative; width: 1920px; height: 1080px; background: #fff; color: #1f2328; overflow: hidden; }
-.header { position: absolute; left: 192px; right: 192px; top: 90px; display: flex; justify-content: space-between; align-items: center; font-size: 28px; color: #59636e; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground, #fff); color: var(--ink, #1f2328); font-family: var(--text, Inter, sans-serif); }
+.scene-root { position: relative; width: 1920px; height: 1080px; background: var(--ground, #fff); color: var(--ink, #1f2328); overflow: hidden; }
+.header { position: absolute; left: 192px; right: 192px; top: 90px; display: flex; justify-content: space-between; align-items: center; font-size: 28px; color: var(--muted, #59636e); }
 .header img { width: 48px; height: 48px; border-radius: 10px; }
 h1 { position: absolute; left: 192px; right: 192px; top: 162px; margin: 0; font-family: var(--display, Inter, sans-serif); font-weight: 600; font-size: 76px; line-height: 1.06; letter-spacing: -2px; }
-.message { position: absolute; left: 192px; right: 192px; top: 330px; margin: 0; font-size: 34px; line-height: 1.4; color: #45505e; }
-.panel { position: absolute; left: 192px; right: 192px; top: 448px; border: 2px solid #d8dee4; border-radius: 16px; background: #f6f8fa; padding: 26px 34px 30px; overflow: hidden; }
-.path { font-family: var(--mono, monospace); font-size: 28px; line-height: 1.2; color: #59636e; overflow-wrap: anywhere; }
+.message { position: absolute; left: 192px; right: 192px; top: 330px; margin: 0; font-size: 34px; line-height: 1.4; color: var(--muted, #45505e); }
+.panel { position: absolute; left: 192px; right: 192px; top: 448px; border: 2px solid var(--border, #d8dee4); border-radius: 16px; background: var(--surface2, #f6f8fa); padding: 26px 34px 30px; overflow: hidden; }
+.path { font-family: var(--mono, monospace); font-size: 28px; line-height: 1.2; color: var(--muted, #59636e); overflow-wrap: anywhere; }
 .row { position: relative; margin-top: 22px; padding: 10px 18px 10px 64px; border-radius: 10px; }
 .row::before { position: absolute; left: 22px; top: 10px; font-family: var(--mono, monospace); font-size: 30px; line-height: 1.5; font-weight: 600; }
 .row.removed { background: #ffebe9; }
@@ -34,13 +39,13 @@ h1 { position: absolute; left: 192px; right: 192px; top: 162px; margin: 0; font-
 .row.added { background: #dafbe1; }
 .row.added::before { content: "+"; color: #1a7f37; }
 .row.quote { padding-left: 18px; }
-.band { position: absolute; inset: 0; border-radius: 10px; background: #ddf4ff; transform-origin: left center; }
+.band { position: absolute; inset: 0; border-radius: 10px; background: var(--accent-tint, #ddf4ff); transform-origin: left center; }
 .strike { position: absolute; left: 64px; right: 18px; top: 50%; height: 3px; background: #cf222e; transform-origin: left center; }
 code { position: relative; display: block; font-family: var(--mono, monospace); font-size: 30px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: #14273e; }
 .comparison { position: absolute; top: 460px; left: 192px; right: 192px; display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
-.comparison div { border-top: 5px solid #d8dee4; padding: 18px 12px 0 0; }
-.comparison div:last-child { border-color: #1a7f37; }
-.comparison small { display: block; font-size: 24px; color: #59636e; margin-bottom: 12px; }
+.comparison div { border-top: 5px solid var(--border, #d8dee4); padding: 18px 12px 0 0; }
+.comparison div:last-child { border-color: var(--accent, #1a7f37); }
+.comparison small { display: block; font-size: 24px; color: var(--muted, #59636e); margin-bottom: 12px; }
 .comparison strong { display: block; font: 600 42px/1.16 var(--display, sans-serif); }
 .caption { position: absolute; left: 224px; right: 224px; top: 846px; margin: 0; font-size: 30px; line-height: 1.45; color: #303943; }
 `;
@@ -79,7 +84,7 @@ function sceneHtml(context, item, index, clip) {
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><style>${sharedCss}
 .capture { display: grid; grid-template-rows: auto minmax(0,1fr) 100px; gap: 20px; padding: 48px 80px 24px; }
 .capture header { display: flex; align-items: baseline; gap: 28px; }
-.capture header span { font-size: 32px; color: #59636e; }
+.capture header span { font-size: 32px; color: var(--muted, #59636e); }
 .capture h1 { position: static; font-size: 56px; }
 .capture img { width: 100%; height: 100%; object-fit: contain; }
 .capture .caption { position: static; align-self: center; text-align: center; }
@@ -150,31 +155,35 @@ export function mount(body) {
 `;
 }
 
-function endingHtml(context) {
-  const cta = callToAction(context);
+function endingHtml(context, brand) {
+  const cta = callToAction(context, brand);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff; color: #1f2328; font-family: var(--text, Inter, sans-serif); }
-.scene-root { position: relative; width: 1920px; height: 1080px; background: #fff; color: #1f2328; }
-.identity { position: absolute; left: 192px; top: 136px; display: flex; align-items: center; gap: 20px; font-size: 28px; color: #59636e; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground, #fff); color: var(--ink, #1f2328); font-family: var(--text, Inter, sans-serif); }
+.scene-root { position: relative; width: 1920px; height: 1080px; background: var(--ground, #fff); color: var(--ink, #1f2328); }
+.identity { position: absolute; left: 192px; top: 136px; display: flex; align-items: center; gap: 20px; font-size: 28px; color: var(--muted, #59636e); }
 .identity img { width: 64px; height: 64px; border-radius: 12px; }
-h1 { position: absolute; left: 192px; right: 192px; top: 250px; margin: 0; font-family: var(--display, Inter, sans-serif); font-size: 96px; line-height: 1.03; letter-spacing: -3px; font-weight: 600; }
-.line { position: absolute; left: 192px; right: 192px; top: 390px; margin: 0; font-size: 40px; line-height: 1.35; color: #45505e; }
-.commands { position: absolute; left: 192px; right: 192px; top: 520px; border: 2px solid #d8dee4; border-radius: 16px; background: #f6f8fa; padding: 30px 36px; }
+.action { position: absolute; left: 192px; right: 192px; top: 250px; }
+h1 { margin: 0; font-family: var(--display, Inter, sans-serif); font-size: 96px; line-height: 1.03; letter-spacing: -3px; font-weight: 600; }
+.brand h1 { font-size: 72px; line-height: 1.08; letter-spacing: -2px; }
+.line { margin: 41px 0 0; font-size: 40px; line-height: 1.35; color: var(--muted, #45505e); }
+.commands { margin-top: 76px; border: 2px solid var(--border, #d8dee4); border-radius: 16px; background: var(--surface2, #f6f8fa); padding: 30px 36px; }
 code { display: block; font-family: var(--mono, monospace); font-size: 36px; line-height: 1.6; color: #14273e; overflow-wrap: anywhere; }
+.signoff { position: absolute; left: 192px; right: 192px; bottom: 96px; margin: 0; font-size: 28px; color: var(--muted, #59636e); }
 </style></head><body><div id="end" class="scene-root">
 <div class="identity"><img src="../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div>
-<h1 id="end-title">${html(cta.title)}</h1><p id="end-line" class="line">${html(cta.line)}</p>
-<div id="end-commands" class="commands">${cta.commands.map(command => `<code>${html(command)}</code>`).join("")}</div>
+<div class="action ${cta.kind}"><h1 id="end-title">${html(cta.title)}</h1>${cta.line ? `<p id="end-line" class="line">${html(cta.line)}</p>` : ""}
+${cta.commands.length ? `<div id="end-commands" class="commands">${cta.commands.map(command => `<code>${html(command)}</code>`).join("")}</div>` : ""}</div>
+${brand?.footerLine ? `<p id="end-signoff" class="signoff">${html(brand.footerLine)}</p>` : ""}
 </div></body></html>`;
 }
 
-export async function compose(project, context, plan, clips, selectedProfile = profile) {
+export async function compose(project, context, plan, clips, selectedProfile = profile, brand = null) {
   await mkdir(join(project, "scenes"), { recursive: true });
   await mkdir(join(project, "edit"), { recursive: true });
 
-  await writeFile(join(project, "scenes/cover.html"), coverHTML(context, plan, selectedProfile));
-  await writeFile(join(project, "scenes/end.html"), themed(endingHtml(context), selectedProfile.theme));
+  await writeFile(join(project, "scenes/cover.html"), coverHTML(context, plan, selectedProfile, brand));
+  await writeFile(join(project, "scenes/end.html"), themed(endingHtml(context, brand), selectedProfile.theme));
   const scenes = [{ id: "cover", src: "scenes/cover.html", duration: 1 }];
   const audio = [];
 
@@ -215,16 +224,24 @@ export async function compose(project, context, plan, clips, selectedProfile = p
   return scenes.reduce((frames, scene) => frames + scene.duration, 0) / fps;
 }
 
-export function coverHTML(context, plan, selectedProfile = profile) {
+/** Wrap the planner's key words of the title in the brand's underline, when the brand has one. */
+function markedTitle(plan, brand) {
+  const at = brand?.colors.titleUnderline && plan.titleMark ? plan.title.indexOf(plan.titleMark) : -1;
+  if (at < 0) return html(plan.title);
+  return `${html(plan.title.slice(0, at))}<span class="mark">${html(plan.titleMark)}</span>${html(plan.title.slice(at + plan.titleMark.length))}`;
+}
+
+export function coverHTML(context, plan, selectedProfile = profile, brand = null) {
   return themed(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(plan.title)}</title><link rel="stylesheet" href="../styles/brand.css"><style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff; color: #1f2328; font-family: var(--text, Inter, sans-serif); }
-#cover { width: 1920px; height: 1080px; background: #fff; color: #1f2328; position: relative; }
-.identity { position: absolute; left: 192px; top: 136px; display: flex; align-items: center; gap: 20px; font-size: 28px; color: #59636e; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground, #fff); color: var(--ink, #1f2328); font-family: var(--text, Inter, sans-serif); }
+#cover { width: 1920px; height: 1080px; background: var(--ground, #fff); color: var(--ink, #1f2328); position: relative; }
+.identity { position: absolute; left: 192px; top: 136px; display: flex; align-items: center; gap: 20px; font-size: 28px; color: var(--muted, #59636e); }
 .identity img { width: 64px; height: 64px; border-radius: 12px; }
 h1 { position: absolute; left: 192px; right: 192px; top: 286px; font-family: var(--display, Inter, sans-serif); font-size: 104px; line-height: 1.03; font-weight: 600; letter-spacing: -3px; margin: 0; }
-p { position: absolute; left: 192px; right: 192px; top: 698px; font-size: 32px; line-height: 1.4; margin: 0; color: #45505e; }
-</style></head><body><div id="cover"><div class="identity"><img src="../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div><h1>${html(plan.title)}</h1><p>${html(plan.subtitle)}</p></div></body></html>`, selectedProfile.theme);
+p { position: absolute; left: 192px; right: 192px; top: 698px; font-size: 32px; line-height: 1.4; margin: 0; color: var(--muted, #45505e); }
+.mark { background: linear-gradient(transparent 62%, var(--title-underline) 62%, var(--title-underline) 92%, transparent 92%); }
+</style></head><body><div id="cover"><div class="identity"><img src="../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div><h1>${markedTitle(plan, brand)}</h1><p>${html(plan.subtitle)}</p></div></body></html>`, selectedProfile.theme);
 }
 
 function themed(source, theme) {

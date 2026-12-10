@@ -36,7 +36,7 @@ export class Renderer {
         entrypoint: ["node", "github-app/scripts/render-job.mjs"],
         enableInternet: true,
         env: {
-          JOB: JSON.stringify({ id: job.id, repository: job.repository, number: job.number, headSha: job.headSha, request: job.request, profile: job.profile, startedAt: Date.now() }),
+          JOB: JSON.stringify({ id: job.id, repository: job.repository, number: job.number, headSha: job.headSha, request: job.request, profile: job.profile, brand: job.brand ?? null, startedAt: Date.now() }),
           GH_TOKEN: githubToken, RENDER_SECRET: job.renderSecret, CLEANTAKE_WORKER_URL: this.env.PUBLIC_ORIGIN,
           OPENROUTER_API_KEY: this.env.OPENROUTER_API_KEY, ELEVENLABS_API_KEY: this.env.ELEVENLABS_API_KEY,
         },

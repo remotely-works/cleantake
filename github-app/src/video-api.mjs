@@ -7,6 +7,7 @@ import { publishJob } from "./github.mjs";
 import { publicFailure } from "../failure.mjs";
 import { filmVersion, planning } from "../profile.mjs";
 import { normalizeRequest, requestProfile } from "./video-request.mjs";
+import { brandProfile, cloudBrand } from "./brand.mjs";
 
 const escaped = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 export const videoEnabled = (repository, env) => (env.VIDEO_REPOSITORIES ?? "").split(",").map(value => value.trim().toLowerCase()).includes(repository.toLowerCase());
@@ -25,6 +26,10 @@ export async function enqueueVideo(input, env, retry = false) {
 }
 
 export async function notifyJob(job, env) {
+  if (job.status === "queued" && !job.error) {
+    const brand = await cloudBrand(env, job.repository);
+    job = { ...job, brand, profile: brandProfile(job.profile, brand) };
+  }
   let comment;
   try { comment = await publishJob(job, env); }
   catch (error) {
@@ -38,10 +43,10 @@ export async function notifyJob(job, env) {
   return published;
 }
 
-/** Moves an announced job to running and starts its own container with a fresh render secret. */
+/** Moves an announced job to running with its brand and starts its own container with a fresh render secret. */
 async function beginRender(env, job) {
   const renderSecret = randomBytes(32).toString("hex");
-  const started = await jobStore(env, `/job/${job.id}/start`, { renderSecretHash: digest(renderSecret) });
+  const started = await jobStore(env, `/job/${job.id}/start`, { renderSecretHash: digest(renderSecret), brand: job.brand, profile: job.profile });
   if (!started.ok) return;
   console.log(`Cleantake renderer ${job.id.slice(0, 8)}:`, await startRenderer(env, job, renderSecret));
 }
