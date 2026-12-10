@@ -22,7 +22,7 @@ const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection,
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
 const { completeRenderJob, createRenderJob } = await import("../lib/renders.mjs");
-const { slackPlayer } = await import("../lib/slack-player.mjs");
+const { slackPlayer, isSharedPrVideo } = await import("../lib/slack-player.mjs");
 const { syncGithubRender } = await import("../lib/github-renders.mjs");
 const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
 
@@ -256,6 +256,11 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   assert.equal(slackCalls[0].url, "https://slack.com/api/chat.postMessage");
   assert.equal(slackCalls[0].body.channel, "C_VIDEO_PR_UPDATES");
 
+  const sharedJob = { ...completed1.job, slack_message_ts: completed1.slack.ts };
+  assert(isSharedPrVideo(sharedJob));
+  for (const fields of [{ slack_message_ts: null }, { status: "running" }, { pr_number: null }, { output_storage_key: null }]) {
+    assert.equal(isSharedPrVideo({ ...sharedJob, ...fields }), false);
+  }
   const block = slackCalls[0].body.blocks.find(block => block.type === "video");
   assert(block.title_url.endsWith(`/remotely-works/reviews/${job.id}`));
   assert.equal(block.thumbnail_url, `http://127.0.0.1:5300/v1/renders/${job.id}/thumbnail`);

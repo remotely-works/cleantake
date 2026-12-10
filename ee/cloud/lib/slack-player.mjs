@@ -1,6 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { videoResponse } from "./storage.mjs";
 
+export function isSharedPrVideo(job) {
+  return Boolean(job?.pr_number && job.status === "completed" && job.slack_message_ts && job.output_storage_key);
+}
+
 export function playerKey(job) {
   return createHmac("sha256", process.env.SLACK_BOT_TOKEN).update(`slack-video:${job.id}:${job.output_sha256}`).digest("hex");
 }
