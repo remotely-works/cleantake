@@ -29,7 +29,7 @@ try {
   if (!response.ok) throw new Error(`Publishing the video link failed: HTTP ${response.status}.`);
   console.log(JSON.stringify(timings));
 } catch (error) {
-  const message = publicFailure(error, [secret, process.env.GH_TOKEN, process.env.OPENROUTER_API_KEY, process.env.ELEVENLABS_API_KEY]).replaceAll("/app/", "<repo>/");
+  const message = publicFailure(error, [secret, process.env.GH_TOKEN, process.env.BRIDGE_TOKEN, process.env.OPENROUTER_API_KEY, process.env.ELEVENLABS_API_KEY]).replaceAll("/app/", "<repo>/");
   console.error("Cleantake renderer:", message);
   await post("failed", { error: message, failureStage: stage }).catch(notification => console.error("Cleantake failure report:", notification.message));
   process.exitCode = 1;

@@ -16,8 +16,8 @@ A mention requests the current PR head, which the app fetches from GitHub. The c
 duration, theme, title, focus, and editorial instructions as shown below; it cannot choose another
 revision, execute tools, or override the repository allowlist. The default is one planner-timed
 1920×1080 light-theme video, English, River narration, no music, and a matching thumbnail.
-Planning uses `anthropic/claude-haiku-5.5` with medium reasoning through OpenRouter, with zero data retention.
-Rendering runs in a hosted Cloudflare Container; we pay for planning and narration.
+Planning uses `claude-opus-5-5` with medium reasoning on the Claude subscription bridge. OpenRouter, with zero data retention, is the fallback.
+Rendering runs in a hosted Cloudflare Container; we pay for narration and fallback planning.
 
 The app posts one response for the request:
 

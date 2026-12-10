@@ -1,17 +1,63 @@
 import { filmRequest, validateFilm } from "../src/film-plan.mjs";
 import { readPatch } from "../src/pr-evidence.mjs";
+import { bridgeConfigured, requestJSON } from "../src/bridge.mjs";
 import { requestMessage } from "../src/openrouter.mjs";
+import { planning, fallbackPlanning } from "../profile.mjs";
 export { filmSchema } from "../src/film-plan.mjs";
 
-export async function planFilm(context, { env = process.env, fetcher, visualEvidence = [] } = {}) {
+const patchRange = { path: { type: "string" }, start: { type: "integer", minimum: 1 }, end: { type: "integer", minimum: 1 } };
+
+function finish(context, inspected, film, usage, record) {
+  const plan = validateFilm({ ...context, files: context.files.filter(file => inspected.has(file.path)) }, film);
+  return { ...plan, usage, planning: { ...record, inspectedFiles: inspected.size, changedFiles: context.changedFiles ?? context.files.length } };
+}
+
+/**
+ * Plans through the Claude subscription bridge. The bridge is single-shot and tool-free, so each turn
+ * resends the prompt with the patches read so far and receives either more reads or the film.
+ */
+async function planWithBridge(context, { env, fetcher, visualEvidence }) {
   const { prompt, schema } = filmRequest(context);
-  const content = visualEvidence.length ? [{ type: "text", text: prompt }, ...visualEvidence.flatMap(({ role, url }) => [
-    { type: "text", text: `Requester-supplied ${role} screenshot` }, { type: "image_url", image_url: { url } },
+  const turn = {
+    type: "object", additionalProperties: false, required: ["reads"],
+    properties: { reads: { type: "array", items: { type: "object", additionalProperties: false, required: ["path"], properties: patchRange } }, film: schema },
+  };
+  const images = visualEvidence.map(({ data }) => ({ media_type: "image/png", data }));
+  const notes = [
+    "Answer with JSON. To read patches, list them in reads: each entry names a path from the file index and optional inclusive, one-based start and end lines of that file's unified diff. The patches arrive in your next turn. When the plan is ready, supply it as film with empty reads.",
+    ...(images.length ? [`The attached images are the requester-supplied screenshots, in this order: ${visualEvidence.map(({ role }) => role).join(", ")}.`] : []),
+  ];
+  const inspected = new Set();
+  const usage = { prompt_tokens: 0, completion_tokens: 0 };
+  for (;;) {
+    const reply = await requestJSON([prompt, ...notes].join("\n\n"), turn, env, { fetcher, images });
+    usage.prompt_tokens += (reply.usage?.input_tokens ?? 0) + (reply.usage?.cache_read_input_tokens ?? 0) + (reply.usage?.cache_creation_input_tokens ?? 0);
+    usage.completion_tokens += reply.usage?.output_tokens ?? 0;
+    const { reads = [], film } = reply.value;
+    if (film) {
+      try {
+        return finish(context, inspected, film, usage, { provider: planning.provider, model: reply.model, requestId: reply.requestId });
+      } catch (error) { notes.push(`Your film was not accepted: ${error.message}`); }
+    } else if (!reads.length) throw new Error("The planner returned without submitting a film.");
+    for (const read of reads) {
+      const label = `Patch ${JSON.stringify(read)}:`;
+      try {
+        notes.push(`${label}\n${readPatch(context.files, read)}`);
+        inspected.add(read.path);
+      } catch (error) { notes.push(`${label}\n${error.message}`); }
+    }
+  }
+}
+
+async function planWithOpenRouter(context, { env, fetcher, visualEvidence }) {
+  const { prompt, schema } = filmRequest(context);
+  const content = visualEvidence.length ? [{ type: "text", text: prompt }, ...visualEvidence.flatMap(({ role, data }) => [
+    { type: "text", text: `Requester-supplied ${role} screenshot` }, { type: "image_url", image_url: { url: `data:image/png;base64,${data}` } },
   ])] : prompt;
   const messages = [{ role: "user", content }];
   const tools = [
     { type: "function", function: { name: "read_patch", description: "Read a changed file's unified diff. Optional start and end are inclusive, one-based lines of the patch.", parameters: {
-      type: "object", properties: { path: { type: "string" }, start: { type: "integer", minimum: 1 }, end: { type: "integer", minimum: 1 } }, required: ["path"], additionalProperties: false,
+      type: "object", properties: patchRange, required: ["path"], additionalProperties: false,
     } } },
     { type: "function", function: { name: "finish_film", description: "Submit the film plan supported by the patches you inspected.", parameters: schema } },
   ];
@@ -42,12 +88,7 @@ export async function planFilm(context, { env = process.env, fetcher, visualEvid
       try {
         const args = JSON.parse(call.function.arguments);
         if (call.function.name === "finish_film") {
-          const evidence = context.files.filter(file => inspected.has(file.path));
-          const plan = validateFilm({ ...context, files: evidence }, args);
-          return { ...plan, usage, planning: {
-            provider: "openrouter", model: reply.model, requestId: reply.requestId,
-            inspectedFiles: inspected.size, changedFiles: context.changedFiles ?? context.files.length,
-          } };
+          return finish(context, inspected, args, usage, { provider: fallbackPlanning.provider, model: reply.model, requestId: reply.requestId });
         }
         if (call.function.name !== "read_patch") throw new Error("Choose read_patch or finish_film.");
         response.content = readPatch(context.files, args);
@@ -57,5 +98,25 @@ export async function planFilm(context, { env = process.env, fetcher, visualEvid
       }
       messages.push(response);
     }
+  }
+}
+
+/**
+ * Plans the film with Opus on the Claude subscription bridge. OpenRouter plans it only when the bridge
+ * is not configured or fails and OPENROUTER_API_KEY is set. Each visualEvidence item is { role, data },
+ * where data is a base64 PNG.
+ */
+export async function planFilm(context, { env = process.env, fetcher, visualEvidence = [] } = {}) {
+  const options = { env, fetcher, visualEvidence };
+  if (!bridgeConfigured(env)) {
+    if (!env.OPENROUTER_API_KEY) throw new Error("Planning is not configured. Set BRIDGE_URL and BRIDGE_TOKEN, or OPENROUTER_API_KEY.");
+    return planWithOpenRouter(context, options);
+  }
+  try {
+    return await planWithBridge(context, options);
+  } catch (error) {
+    if (error.code !== "bridge_unavailable" || !env.OPENROUTER_API_KEY) throw error;
+    console.error(`Cleantake planner: ${error.message} Planning with OpenRouter instead.`);
+    return planWithOpenRouter(context, options);
   }
 }

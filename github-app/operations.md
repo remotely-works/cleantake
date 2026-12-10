@@ -13,7 +13,7 @@ Posting tokens still request only Pull requests write. The hosted renderer reads
 with a per-job installation token limited to Pull requests read; the GitHub App does not need Contents
 permission. The renderer never checks out the PR.
 The planner sees the changed-file index and reads the patches or line ranges it chooses, including dependency changes. GitHub’s PR files API exposes up to 3,000 paths and sometimes omits patches. The index reports unavailable evidence. Known credential files and their renamed counterparts are withheld.
-Only approved repositories send their eligible patch text to OpenRouter, with zero data retention.
+Only approved repositories send their eligible patch text to the planner: the Claude subscription bridge on the Mac mini, or OpenRouter with zero data retention when the bridge is unavailable.
 
 ## Hosted renderer
 
@@ -24,15 +24,22 @@ five at once), the private R2 bucket `cleantake-pr-videos` (binding `VIDEOS`), a
 When the bot has posted its working comment, the Worker gives the job a random render secret (it
 stores only the hash) and asks the `Renderer` named by the job ID to start a container. The `Renderer`
 mints an installation token limited to that repository's Pull requests read and starts
-`github-app/scripts/render-job.mjs` with the job, that token, the render secret, `OPENROUTER_API_KEY`,
-and `ELEVENLABS_API_KEY`. The script reads the PR, plans, narrates, renders, uploads both files to
+`github-app/scripts/render-job.mjs` with the job, that token, the render secret, the planning settings
+(its bridge proxy address on the Worker, and `OPENROUTER_API_KEY`), and `ELEVENLABS_API_KEY`. The script reads the PR, plans, narrates, renders, uploads both files to
 the Worker, and reports `complete` or `failed`; only a request with that job's render secret is accepted.
 The container then exits. A failed start, for example in the few minutes after a deploy while
 Cloudflare rolls out containers, retries every 30 seconds up to ten times. A job that has not reported
 after 45 minutes fails with an explicit message, and its container is stopped.
 
 Worker secrets: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`,
-`OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY`. We pay for planning (about $0.001 per video) and
+`BRIDGE_TOKEN`, `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY`. `BRIDGE_TOKEN` is the bearer token of
+ai-api-sub-bridge on the Mac mini (`ssh mini`, user `jans-agent`, LaunchAgent `works.remotely.ai-bridge`).
+The Worker reaches it through the `BRIDGE` Workers VPC binding: service `pr-updates`, HTTP `127.0.0.1:8788`,
+on the mini's shared private tunnel `ai-bridge-mini` (LaunchAgent `works.remotely.ad-studio-tunnel`), which also
+carries the Ad Studio's `ad-studio` service. The host
+config sets `claudeModel` to `claude-opus-5-5`, and the host needs `claude auth login` with the subscription.
+Check the host with `ai-bridge doctor claude`; `connected: false` sends every plan to OpenRouter. Planning draws on that Claude
+subscription; an OpenRouter fallback plan costs about $0.10. We pay for
 narration; installing organizations supply no keys. A job takes about two minutes from the
 `@cleantake` comment to the published link; nearly all of it is planning, narration, and rendering.
 
@@ -44,7 +51,7 @@ That host's non-interactive SSH `PATH` must contain `docker` (on the agentic Mac
 
 To debug a render outside Cloudflare, build the image and run the producer in it:
 `docker run --rm --env-file <file> --entrypoint node <image> github-app/scripts/render-pr.mjs owner/repo <pr>`,
-with `GH_TOKEN`, `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` in the env file.
+with `GH_TOKEN`, `BRIDGE_URL` and `BRIDGE_TOKEN` or `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` in the env file.
 `npx wrangler tail` shows Worker logs, including each container start and exit; container output
 is in the Cloudflare dashboard's container logs.
 
@@ -56,8 +63,8 @@ is in the Cloudflare dashboard's container logs.
    the author's original PR description. Its own comment describes the work and shows the video
    and planning settings as fenced YAML, sourced from `profile.mjs`.
    The Worker then starts that job's container.
-3. The container verifies the expected head again. If OpenRouter planning fails, the job fails explicitly.
-4. OpenRouter chooses the scope and number of scenes from the PR description and inspected patches. Each shot is timed to its recorded narration. Exact source quotes, trusted escaped HTML,
+3. The container verifies the expected head again. If the bridge fails, OpenRouter plans instead; if both fail, the job fails explicitly.
+4. The planner chooses the scope and number of scenes from the PR description and inspected patches. Each shot is timed to its recorded narration. Exact source quotes, trusted escaped HTML,
    River narration, and the existing Cleantake project commands produce and verify actual media.
    Displayed excerpts must occur verbatim in an inspected patch. Diff rows must match complete changed lines. Authored prose passes its tone check
    before paid narration; rendered source code and file identifiers must match pinned patch literals,
@@ -117,7 +124,7 @@ with origin `https://cleantake-github-app.jan-carbonell.workers.dev`. The accoun
 is pinned in `wrangler.json`; the GitHub App remains owned by `jcllobet`.
 
 Before switching the GitHub App webhook, provision `GITHUB_APP_ID`,
-`GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `OPENROUTER_API_KEY`, and
+`GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `BRIDGE_TOKEN`, `OPENROUTER_API_KEY`, and
 `ELEVENLABS_API_KEY` on the new Worker, then test a real `@cleantake` request.
 Update the existing app's webhook URL and matching webhook secret only after the
 new instance is ready. No installation transfer or broader repository access is needed.

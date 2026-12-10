@@ -5,7 +5,7 @@ import { serveArtifact, storeArtifact, verifyArtifacts } from "./artifacts.mjs";
 import { startRenderer } from "./renderer.mjs";
 import { publishJob } from "./github.mjs";
 import { publicFailure } from "../failure.mjs";
-import { filmVersion, planning } from "../profile.mjs";
+import { filmVersion, planning, fallbackPlanning } from "../profile.mjs";
 import { normalizeRequest, requestProfile } from "./video-request.mjs";
 import { brandProfile, cloudBrand } from "./brand.mjs";
 
@@ -84,6 +84,20 @@ async function page(request, env, id) {
   } });
 }
 
+/**
+ * Forwards a running job's planning request to ai-api-sub-bridge on the Mac mini. The BRIDGE Workers VPC
+ * binding reaches it through a private Cloudflare Tunnel, and the bridge token stays in the Worker.
+ */
+async function planningBridge(request, env) {
+  if (!env.BRIDGE || !env.BRIDGE_TOKEN) return Response.json({ error: { code: "bridge_not_configured" } }, { status: 503 });
+  try {
+    return await env.BRIDGE.fetch("http://127.0.0.1:8788/ask", {
+      method: "POST", redirect: "manual", body: request.body,
+      headers: { Authorization: `Bearer ${env.BRIDGE_TOKEN}`, "Content-Type": "application/json" },
+    });
+  } catch { return Response.json({ error: { code: "bridge_offline" } }, { status: 502 }); }
+}
+
 export async function videoAPI(request, env) {
   const url = new URL(request.url);
   if (!env.VIDEO_JOBS) return new Response("Video jobs are not configured", { status: 503 });
@@ -94,7 +108,7 @@ export async function videoAPI(request, env) {
     const job = await watchable(request, env, media[1]);
     return job instanceof Response ? job : serveArtifact(request, env, job, media[2]);
   }
-  const route = url.pathname.match(/^\/api\/jobs\/([a-f0-9]{64})\/(artifacts\/video|artifacts\/thumbnail|complete|failed)$/);
+  const route = url.pathname.match(/^\/api\/jobs\/([a-f0-9]{64})\/(artifacts\/video|artifacts\/thumbnail|complete|failed|bridge\/ask)$/);
   if (!route) return new Response("Not found", { status: 404 });
   const [, id, operation] = route;
   const current = await jobStore(env, `/job/${id}`);
@@ -105,13 +119,14 @@ export async function videoAPI(request, env) {
   try {
     if (operation.startsWith("artifacts/") && request.method === "PUT") return storeArtifact(request, env, job, operation.slice(10));
     if (request.method !== "POST") return new Response("Not found", { status: 404 });
+    if (operation === "bridge/ask") return await planningBridge(request, env);
     const text = await request.text();
     if (text.length > 20000) return new Response("Request too large", { status: 413 });
     const input = JSON.parse(text);
     if (operation === "failed") return await failJob(env, id, input.error, input.failureStage);
     const result = input.result;
     if (!result || !Number.isFinite(result.duration) || !Number.isFinite(result.expiresAt) || result.duration <= 0 || result.width !== 1920 || result.height !== 1080 || result.expiresAt <= Date.now() || result.expiresAt > Date.now() + 605100000) throw new Error("Invalid video receipt.");
-    if (result.planning !== undefined && (result.planning?.provider !== planning.provider || !/^[\w./:-]{1,80}$/.test(result.planning?.model ?? ""))) throw new Error("Invalid planning record.");
+    if (result.planning !== undefined && (![planning.provider, fallbackPlanning.provider].includes(result.planning?.provider) || !/^[\w./:-]{1,80}$/.test(result.planning?.model ?? ""))) throw new Error("Invalid planning record.");
     await verifyArtifacts(env, job, result);
     const watchToken = job.watchToken ?? randomBytes(32).toString("hex");
     const watchUrl = `${url.origin}/watch/${id}?token=${watchToken}`;

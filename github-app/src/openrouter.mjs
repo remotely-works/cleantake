@@ -1,4 +1,4 @@
-import { planning } from "../profile.mjs";
+import { fallbackPlanning as planning } from "../profile.mjs";
 
 export async function requestMessage(messages, tools, env, { fetcher = fetch } = {}) {
   if (!env.OPENROUTER_API_KEY) throw new Error("Planning is not configured. Set OPENROUTER_API_KEY.");

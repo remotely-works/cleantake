@@ -4,7 +4,7 @@ This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
 A new private, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
-Cloudflare Container for that job, which plans with OpenRouter, narrates with ElevenLabs, renders, and
+Cloudflare Container for that job, which plans with Claude Opus, narrates with ElevenLabs, renders, and
 uploads the video. The bot comment then becomes a private, seven-day viewing link.
 The renderer reads patch evidence and can show before/after screenshots supplied in a manual request. It never checks out or runs the PR's code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
@@ -55,7 +55,7 @@ Change the app avatar in its GitHub settings to update its identity beside PR co
 
 From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-number>` to render one
 draft locally with the same producer the container uses. It needs `gh` with access to the repository,
-`OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` (or that one value in the repository `.env`). It produces
+`BRIDGE_URL` with `BRIDGE_TOKEN` or `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` (or that one value in the repository `.env`). It produces
 one light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
 The producer checks source quotes against the pinned patch, synthesizes the voice, and renders the authored cover and scenes directly through the project-format Nanoframes CLI. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
 
@@ -78,11 +78,27 @@ answers with an error or cannot be reached within eight seconds, the job runs on
 
 ## Planning
 
-Each PR video is planned with `anthropic/claude-haiku-5.5` through OpenRouter (`src/openrouter.mjs`;
-`profile.mjs` sets the model and medium reasoning). Requests use strict JSON-schema output and require
-zero data retention (`provider: {zdr: true, data_collection: "deny"}`), because they contain private PR
-patches. The renderer receives `OPENROUTER_API_KEY` from the Worker for its job only. The plan and the
-finished PR comment name the model. A plan costs about $0.001. Missing settings are an error; nothing
+Each PR video is planned with `claude-opus-5-5` at medium reasoning (`profile.mjs`) on Jan's Claude
+subscription, through [ai-api-sub-bridge](https://github.com/remotely-works/ai-api-sub-bridge) running on
+the always-on Mac mini (`src/bridge.mjs`). The bridge runs the official Claude Code CLI without tools, one
+request at a time, so the planner works in turns: each turn resends the prompt with the patches read so far
+and returns more reads or the film (`lib/film-plan.mjs`). The client sends `provider: "claude"`, waits up to
+three minutes while the bridge is busy, and accepts only a `claude-code-subscription` receipt for the
+configured model. Private PR patches go to the mini and to Anthropic under that subscription's data settings.
+
+The bridge has no public address. The container sends each request to the Worker at
+`/api/jobs/<id>/bridge/ask` with its job's render secret; the Worker forwards it over the `BRIDGE` Workers VPC
+binding (service `pr-updates` in `wrangler.json`) through the mini's private Cloudflare Tunnel `ai-bridge-mini` and adds
+`BRIDGE_TOKEN`, which never enters the container. A local `render-pr` run instead reads `BRIDGE_URL` and
+`BRIDGE_TOKEN` for a bridge it can reach itself, for example over `ssh -N -L 18788:127.0.0.1:8788 mini`.
+
+OpenRouter (`src/openrouter.mjs`) is the fallback only. It plans with `anthropic/claude-opus-5.5` when
+the bridge is not configured or a bridge request fails (unreachable, signed out, usage limit,
+or screenshots, which the bridge does not accept for Claude yet), and only if `OPENROUTER_API_KEY` is set.
+Those requests use native tools and require zero data retention (`provider: {zdr: true, data_collection: "deny"}`).
+A fallback plan costs about $0.10; a bridge plan draws on the subscription. The renderer receives the
+planning settings from the Worker for its job only. The plan and the finished PR comment name the model,
+and the receipt records the provider. With neither route configured, planning is an error; nothing
 falls back to a local Codex or ChatGPT login.
 
 `npm test` covers webhook and render-callback authentication, allowlists, planning requests, container
@@ -100,6 +116,7 @@ npm run deploy
 npx wrangler secret put GITHUB_APP_ID
 npx wrangler secret put GITHUB_WEBHOOK_SECRET
 npx wrangler secret put GITHUB_APP_PRIVATE_KEY
+npx wrangler secret put BRIDGE_TOKEN
 npx wrangler secret put OPENROUTER_API_KEY
 npx wrangler secret put ELEVENLABS_API_KEY
 ```

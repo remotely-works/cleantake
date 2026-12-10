@@ -45,12 +45,12 @@ test("the planner sees both pictures and the composition uses the matching local
   const ctx = { repository: "team/product", number: 9, title: "Dashboard", files: [file], captures: roles.map(role => ({ role })) };
   const scenes = roles.map(capture => ({ headline: capture, message: "Dashboard", narration: "See the dashboard change.", evidencePath: file.path, capture }));
   const plan = { title: "Dashboard", subtitle: "Repository settings", scenes, limitations: [] };
-  const visualEvidence = roles.map(role => ({ role, url: `data:image/png;base64,${png.toString("base64")}` }));
+  const visualEvidence = roles.map(role => ({ role, data: png.toString("base64") }));
   let turn = 0;
   try {
     const result = await planFilm(ctx, { env: { OPENROUTER_API_KEY: "test" }, visualEvidence, fetcher: async (_, args) => {
       const { messages } = JSON.parse(args.body);
-      assert.deepEqual(messages[0].content.filter(c => c.type === "image_url").map(c => c.image_url.url), visualEvidence.map(c => c.url));
+      assert.deepEqual(messages[0].content.filter(c => c.type === "image_url").map(c => c.image_url.url), visualEvidence.map(c => `data:image/png;base64,${c.data}`));
       const call = turn++ ? { name: "finish_film", arguments: JSON.stringify(plan) } : { name: "read_patch", arguments: JSON.stringify({ path: file.path }) };
       return Response.json({ model: "test", choices: [{ message: { role: "assistant", tool_calls: [{ id: String(turn), type: "function", function: call }] } }] });
     } });

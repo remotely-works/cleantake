@@ -3,7 +3,8 @@ export const profile = {
   narrator: "River", voice: "SAz9YHcvj6GT2YYXdXww", language: "en", music: false,
 };
 
-export const planning = { provider: "openrouter", model: "anthropic/claude-haiku-5.5", reasoningEffort: "medium" };
+export const planning = { provider: "ai-api-sub-bridge", model: "claude-opus-5-5", reasoningEffort: "medium" };
+export const fallbackPlanning = { provider: "openrouter", model: "anthropic/claude-opus-5.5", reasoningEffort: "medium" };
 
 // Invalidate pre-shot plans and videos when the rendering contract changes.
-export const filmVersion = "video-requests-v9";
+export const filmVersion = "video-requests-v10";

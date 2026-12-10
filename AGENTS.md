@@ -35,12 +35,15 @@ not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
 The repository allowlist defaults to `remotely-works/cleantake`; never widen it or installation access
 without approval. The Worker records and publishes jobs; each job runs in its own Cloudflare Container
 (`Renderer`, `github-app/renderer.Dockerfile`), and the Worker stores videos in private R2.
-No GitHub Action is involved. We pay for planning and narration through Worker secrets.
+No GitHub Action is involved. We pay for narration and fallback planning through Worker secrets.
 `npm run check` and `npm run deploy` build the renderer image with Docker; with no local disk room,
 prefix them with `DOCKER_HOST=ssh://agentic-mac`. Hosted setup is in [`github-app/operations.md`](github-app/operations.md).
 A PR video takes the repository's Cloud brand (`github-app/src/brand.mjs`) and falls back to `github-app/profile.mjs` when Cloud has none or cannot be reached.
-No PR video work runs on a Mac. Planning uses OpenRouter only
-(`github-app/src/openrouter.mjs`, zero data retention); this app must never launch Codex or expose ChatGPT sign-in.
+Rendering and narration never run on a Mac. Planning uses `claude-opus-5-5` on Jan's Claude subscription through
+[ai-api-sub-bridge](https://github.com/remotely-works/ai-api-sub-bridge) on the always-on Mac mini (`github-app/src/bridge.mjs`,
+`provider: "claude"`). The Worker forwards each job's planning requests over the `BRIDGE` Workers VPC binding and the mini's
+private Cloudflare Tunnel; the bridge has no public address and its token stays in the Worker. OpenRouter (`github-app/src/openrouter.mjs`, zero data retention) plans only when the bridge is not
+configured or fails. This app must never launch Codex or expose ChatGPT sign-in.
 Hosted project-format films use the older Nanoframes CLI pinned in the root lockfile. Local video creation uses the upstream shell exporter shipped in the skill.
 
 ## Videos made in this repository

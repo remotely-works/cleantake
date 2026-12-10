@@ -30,7 +30,10 @@ export class Renderer {
     await this.ctx.storage.put("starts", starts);
     try {
       if (!container) throw new Error("The renderer container is not configured.");
-      for (const name of ["PUBLIC_ORIGIN", "OPENROUTER_API_KEY", "ELEVENLABS_API_KEY"]) if (!this.env[name]) throw new Error(`Set ${name} for the hosted renderer.`);
+      for (const name of ["PUBLIC_ORIGIN", "ELEVENLABS_API_KEY"]) if (!this.env[name]) throw new Error(`Set ${name} for the hosted renderer.`);
+      const bridge = this.env.BRIDGE && this.env.BRIDGE_TOKEN ? { BRIDGE_URL: `${this.env.PUBLIC_ORIGIN}/api/jobs/${job.id}/bridge`, BRIDGE_TOKEN: job.renderSecret } : {};
+      const fallback = this.env.OPENROUTER_API_KEY ? { OPENROUTER_API_KEY: this.env.OPENROUTER_API_KEY } : {};
+      if (!bridge.BRIDGE_URL && !fallback.OPENROUTER_API_KEY) throw new Error("Bind BRIDGE and set BRIDGE_TOKEN, or set OPENROUTER_API_KEY, for the hosted renderer.");
       const githubToken = await installationToken(job, this.env, AbortSignal.timeout(10000), { pull_requests: "read" });
       container.start({
         entrypoint: ["node", "github-app/scripts/render-job.mjs"],
@@ -38,7 +41,7 @@ export class Renderer {
         env: {
           JOB: JSON.stringify({ id: job.id, repository: job.repository, number: job.number, headSha: job.headSha, request: job.request, profile: job.profile, brand: job.brand ?? null, startedAt: Date.now() }),
           GH_TOKEN: githubToken, RENDER_SECRET: job.renderSecret, CLEANTAKE_WORKER_URL: this.env.PUBLIC_ORIGIN,
-          OPENROUTER_API_KEY: this.env.OPENROUTER_API_KEY, ELEVENLABS_API_KEY: this.env.ELEVENLABS_API_KEY,
+          ...bridge, ...fallback, ELEVENLABS_API_KEY: this.env.ELEVENLABS_API_KEY,
         },
       });
       await container.setInactivityTimeout(deadline);
