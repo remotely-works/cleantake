@@ -5,20 +5,23 @@
 <meta name="viewport" content="width=1920">
 <title>Bulk invoice export · CleanTake</title>
 <style>
-@font-face{font-family:"CT Inter";src:url("../../plugin/skills/cleantake/assets/fonts/Inter.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
-@font-face{font-family:"CT Mono";src:url("../../plugin/skills/cleantake/assets/fonts/GeistMono.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
-html,body{margin:0;padding:0;background:#141414;overflow:hidden}
+@font-face{font-family:"CT Roobert";src:url("../../website/static/fonts/roobert-semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:block}
+@font-face{font-family:"CT Inter";src:url("../../website/static/fonts/inter-latin-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"CT Inter";src:url("../../website/static/fonts/inter-latin-500.woff2") format("woff2");font-weight:500;font-style:normal;font-display:block}
+@font-face{font-family:"CT Plex";src:url("../../website/static/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:block}
+html,body{margin:0;padding:0;background:#F5F4F1;overflow:hidden}
 canvas{display:block;width:1920px;height:1080px}
 .pre{position:absolute;left:-9999px;top:0;opacity:0}
 </style>
 </head>
 <body>
 <canvas id="c" width="1920" height="1080"></canvas>
-<span class="pre" style="font-family:'CT Inter';font-weight:600">Aa</span>
-<span class="pre" style="font-family:'CT Inter';font-weight:450">Aa</span>
-<span class="pre" style="font-family:'CT Mono';font-weight:400">Aa</span>
+<span class="pre" style="font-family:'CT Roobert';font-weight:600">Aa</span>
+<span class="pre" style="font-family:'CT Inter';font-weight:400">Aa</span>
+<span class="pre" style="font-family:'CT Inter';font-weight:500">Aa</span>
+<span class="pre" style="font-family:'CT Plex';font-weight:400">Aa</span>
 <script>
-const C={ground:"#141414",deep:"#1c1c1c",card:"#212121",line:"#303030",mute:"#9a9a9a",ink:"#ededed",accent:"#5fa4ec",accent2:"#e0695a"};
+const C={surface:"#F5F4F1",white:"#FFFFFF",s2:"#FAFAF8",frame:"#E8E6DF",line:"#DDDCD5",ink:"#0C0A08",soft:"#1A1815",muted:"#6B6A64",lime:"#E4F222",strong:"#8C9A00"};
 const W=1920,H=1080,FPS=30,FRAMES=915;
 const cv=document.getElementById("c"),x=cv.getContext("2d");
 const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
@@ -28,197 +31,204 @@ const eio=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const mix=(a,b,t)=>a+(b-a)*t;
 let A=1,last=0;
 const ga=(a=1)=>{x.globalAlpha=A*cl(a)};
-const FACE={d:["600",'"CT Inter", Inter, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',-0.03],t:["450",'"CT Inter", Inter, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif',-0.011],m:["400",'"CT Mono", "Geist Mono", ui-monospace, Menlo, monospace',0]};
+const SANS='"Helvetica Neue", Arial, sans-serif',MONO='ui-monospace, Menlo, monospace';
+const FACE={d:["600",'"CT Roobert", '+SANS,-0.02],t:["400",'"CT Inter", '+SANS,-0.01],m:["500",'"CT Inter", '+SANS,-0.01],o:["400",'"CT Plex", '+MONO,0.01],c:["400",'"CT Plex", '+MONO,0]};
 function font(k,s){const f=FACE[k];x.font=`${f[0]} ${s}px ${f[1]}`;x.letterSpacing=(f[2]*s).toFixed(2)+"px"}
 function txt(s,X,Y,k,size,col,al="left",a=1){font(k,size);x.textAlign=al;x.textBaseline="alphabetic";x.fillStyle=col;ga(a);x.fillText(s,X,Y)}
 function tw(s,k,size){font(k,size);return x.measureText(s).width}
 function rr(X,Y,w,h,r){x.beginPath();x.roundRect(X,Y,w,h,r)}
-function card(X,Y,w,h,a=1){rr(X,Y,w,h,18);ga(a);x.fillStyle=C.card;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke()}
+function card(X,Y,w,h,a=1){rr(X,Y,w,h,32);ga(a);x.fillStyle=C.white;x.fill()}
+function frag(X,Y,w,h,r,a){x.save();x.shadowColor="rgba(12,10,8,0.12)";x.shadowBlur=48;x.shadowOffsetY=16;rr(X,Y,w,h,r);ga(a);x.fillStyle=C.white;x.fill();x.restore()}
 function hair(X,Y,w,a=1){ga(a);x.fillStyle=C.line;x.fillRect(X,Y,w,1)}
-function label(u,main,rest,col){const a=lin(u,0.1,0.5);txt(main,120,166,"m",22,col,"left",a);const w=tw(main,"m",22);txt(rest,120+w,166,"m",22,C.mute,"left",a)}
+function dot(X,Y,r,col,a=1){ga(a);x.beginPath();x.arc(X,Y,r,0,Math.PI*2);x.fillStyle=col;x.fill()}
+function under(X,Y,w,s,p,a=1){if(p<=0)return;ga(a);x.fillStyle=C.lime;x.fillRect(X-0.04*s,Y-0.21*s,(w+0.08*s)*p,0.36*s)}
+function head(u,o,t){const a=lin(u,.05,.5);txt(o,120,208,"o",20,C.muted,"left",a);txt(t,120,272+(1-eo(a))*12,"d",60,C.ink,"left",a)}
 const RE=/(\b(?:export|async|function|const|await|return|for|of)\b|"[^"]*"|\b\d+\b)/;
 const KW=/^(export|async|function|const|await|return|for|of)$/;
-function code(s,X,Y,size,n,a){font("m",size);x.textAlign="left";x.textBaseline="alphabetic";let cx=X,used=0;for(const tk of s.split(RE)){if(!tk)continue;const part=tk.slice(0,Math.max(0,n-used));used+=tk.length;if(part){ga(a);x.fillStyle=KW.test(tk)?C.accent:/^["\d]/.test(tk)?C.mute:C.ink;x.fillText(part,cx,Y)}cx+=x.measureText(tk).width}}
-function cursor(X,Y,a){if(a<=0)return;x.save();x.translate(X,Y);x.beginPath();x.moveTo(0,0);x.lineTo(0,34);x.lineTo(9,26);x.lineTo(15,40);x.lineTo(21,37);x.lineTo(15,24);x.lineTo(26,24);x.closePath();ga(a);x.fillStyle=C.ink;x.fill();x.lineWidth=2;x.strokeStyle=C.ground;x.stroke();x.restore()}
-function ripple(X,Y,p){if(p<=0||p>=1)return;ga(1-p);x.beginPath();x.arc(X,Y,10+38*eo(p),0,Math.PI*2);x.strokeStyle=C.accent;x.lineWidth=3;x.stroke()}
-function box(X,Y,s,on,a){rr(X,Y,s,s,6);ga(a);x.fillStyle=C.deep;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke();if(on>0){rr(X,Y,s,s,6);ga(a*on);x.fillStyle=C.accent;x.fill();x.beginPath();x.moveTo(X+s*.24,Y+s*.52);x.lineTo(X+s*.43,Y+s*.70);x.lineTo(X+s*.77,Y+s*.32);x.lineWidth=3;x.lineCap="round";x.lineJoin="round";x.strokeStyle=C.ground;x.stroke()}}
+function code(s,X,Y,size,n,a){font("c",size);x.textAlign="left";x.textBaseline="alphabetic";let cx=X,used=0;for(const tk of s.split(RE)){if(!tk)continue;const part=tk.slice(0,Math.max(0,n-used));used+=tk.length;if(part){ga(a);x.fillStyle=KW.test(tk)||/^["\d]/.test(tk)?C.muted:C.ink;x.fillText(part,cx,Y)}cx+=x.measureText(tk).width}}
+function cursor(X,Y,a){if(a<=0)return;x.save();x.translate(X,Y);x.beginPath();x.moveTo(0,0);x.lineTo(0,34);x.lineTo(9,26);x.lineTo(15,40);x.lineTo(21,37);x.lineTo(15,24);x.lineTo(26,24);x.closePath();ga(a);x.fillStyle=C.ink;x.fill();x.lineWidth=2;x.strokeStyle=C.white;x.stroke();x.restore()}
+function ripple(X,Y,p){if(p<=0||p>=1)return;ga((1-p)*.5);x.beginPath();x.arc(X,Y,10+36*eo(p),0,Math.PI*2);x.strokeStyle=C.ink;x.lineWidth=2.5;x.stroke()}
+function box(X,Y,s,on,a){rr(X,Y,s,s,7);ga(a);x.fillStyle=C.white;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke();if(on>0){rr(X,Y,s,s,7);ga(a*on);x.fillStyle=C.ink;x.fill();x.beginPath();x.moveTo(X+s*.26,Y+s*.52);x.lineTo(X+s*.44,Y+s*.69);x.lineTo(X+s*.75,Y+s*.33);x.lineWidth=2.6;x.lineCap="round";x.lineJoin="round";x.strokeStyle=C.white;x.stroke()}}
+function mark(X,Y,h,col,a=1){const k=h/30;x.save();x.translate(X,Y);x.scale(k,k);ga(a);x.beginPath();x.moveTo(11,1.5);x.lineTo(4.5,28.5);x.moveTo(21.5,1.5);x.lineTo(15,28.5);x.lineWidth=2.55;x.lineCap="round";x.strokeStyle=col;x.stroke();x.restore()}
 const CUST=["Northwind Labs","Bluefin Studio","Kestrel Freight","Orbit Health","Paperline Co.","Halcyon Data","Mesa Robotics","Linden & Park","Quarry Supply","Tidewater AI"];
 const money=n=>"$"+(n>=1000?Math.floor(n/1000)+","+String(n%1000).padStart(3,"0"):String(n))+".00";
 const ROWS=Array.from({length:48},(_,i)=>({id:"INV-2611-"+String(i+1).padStart(3,"0"),c:CUST[i%10],a:money(((i*7919)%4200)+380),d:"Nov "+String(1+(i*3)%28).padStart(2,"0")+", 2026"}));
 
 function s1(u){
-  const k=eo(lin(u,0,1.2)),y0=mix(18,0,k);
-  txt("feat: bulk invoice export",W/2,350+y0,"m",28,C.accent,"center",1);
-  txt("Export every invoice",W/2,480+y0,"d",120,C.ink,"center",1);
-  const p1="in ",p2="one click.",w1=tw(p1,"d",120),w2=tw(p2,"d",120),sx=W/2-(w1+w2)/2;
-  txt(p1,sx,616+y0,"d",120,C.ink);txt(p2,sx+w1,616+y0,"d",120,C.accent);
-  const files=["src/export/bulk.ts","ExportButton.tsx","README.md"],ws=files.map(f=>tw(f,"m",22)+44),tot=ws.reduce((a,b)=>a+b,0)+16*2;
+  const k=eo(lin(u,0,1)),y0=(1-k)*20;
+  txt("FEAT: BULK INVOICE EXPORT",W/2,330,"o",22,C.muted,"center",lin(u,0,.6));
+  txt("Export every invoice",W/2,480+y0,"d",128,C.ink,"center",1);
+  const p1="in ",p2="one click.",w1=tw(p1,"d",128),w2=tw(p2,"d",128),sx=W/2-(w1+w2)/2;
+  under(sx+w1,616+y0,w2,128,eo(lin(u,.8,1.4)),1);
+  txt(p1,sx,616+y0,"d",128,C.ink);txt(p2,sx+w1,616+y0,"d",128,C.ink);
+  const files=["src/export/bulk.ts","ExportButton.tsx","README.md"],ws=files.map(f=>tw(f,"c",20)+70),tot=ws.reduce((a,b)=>a+b,0)+16*2;
   let cx=W/2-tot/2;
-  files.forEach((f,i)=>{const a=lin(u,0.9+i*0.2,1.3+i*0.2),yy=700+(1-eo(a))*10;rr(cx,yy,ws[i],52,12);ga(a);x.fillStyle=C.deep;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke();txt(f,cx+22,yy+34,"m",22,C.mute,"left",a);cx+=ws[i]+16});
+  files.forEach((f,i)=>{const a=lin(u,1.1+i*.18,1.5+i*.18),yy=710+(1-eo(a))*10;rr(cx,yy,ws[i],52,26);ga(a);x.fillStyle=C.white;x.fill();dot(cx+28,yy+26,5,C.strong,a);txt(f,cx+44,yy+33,"c",20,C.ink,"left",a);cx+=ws[i]+16});
 }
 
 const BEFORE=["async function exportInvoices(ids) {","  for (const id of ids) {","    await downloadInvoice(id);","  }","}"];
 function s2(u){
-  label(u,"BEFORE"," · one invoice at a time",C.accent2);
-  const P={x:120,y:200,w:1000,h:720},T0=0.7,T=1.1,ap=lin(u,0,0.4);
+  head(u,"BEFORE","One invoice at a time.");
+  const P={x:120,y:320,w:1040,h:640},ap=lin(u,0,.4),T0=.8,T=.72,N=7,bw=170,bh=36;
   card(P.x,P.y,P.w,P.h,ap);
-  txt("Invoices",P.x+40,P.y+66,"d",36,C.ink,"left",ap);
-  txt("November 2026 · 48 invoices",P.x+40,P.y+104,"t",22,C.mute,"left",ap);
-  let done=0;for(let i=0;i<9;i++)if(u>=T0+i*T+1.0)done++;
-  txt(`Downloaded ${done} of 48`,P.x+P.w-40,P.y+66,"t",26,C.ink,"right",ap);
-  txt(`about ${Math.ceil((48-done)*11/60)} min left`,P.x+P.w-40,P.y+104,"t",22,C.accent2,"right",ap);
-  const hy=P.y+156;
-  txt("INVOICE",P.x+40,hy,"m",18,C.mute,"left",ap);txt("CUSTOMER",P.x+290,hy,"m",18,C.mute,"left",ap);txt("AMOUNT",P.x+720,hy,"m",18,C.mute,"right",ap);
-  hair(P.x+24,hy+14,P.w-48,ap);
-  for(let i=0;i<9;i++){
-    const ry=hy+14+i*58,ra=ap*lin(u,0.15+i*0.04,0.45+i*0.04),r=ROWS[i];
-    txt(r.id,P.x+40,ry+37,"m",22,C.ink,"left",ra);
-    txt(r.c,P.x+290,ry+37,"t",24,C.ink,"left",ra);
-    txt(r.a,P.x+720,ry+37,"t",24,C.ink,"right",ra);
-    const st=T0+i*T,pr=lin(u,st+0.3,st+1.0),bx=P.x+P.w-40-170,by=ry+10;
-    if(u>=st+0.3&&pr<1){x.save();rr(bx,by,170,38,8);x.clip();ga(ra*0.28);x.fillStyle=C.accent2;x.fillRect(bx,by,170*pr,38);x.restore()}
-    rr(bx,by,170,38,8);ga(ra);x.strokeStyle=C.line;x.lineWidth=1.5;x.stroke();
-    if(u<st+0.3)txt("Download",bx+85,by+26,"t",20,C.ink,"center",ra);
-    else if(pr<1)txt("Downloading",bx+85,by+26,"t",20,C.ink,"center",ra);
-    else txt("✓ Saved",bx+85,by+26,"t",20,C.mute,"center",ra);
-    hair(P.x+24,ry+58,P.w-48,ra*0.7);
+  txt("Invoices",P.x+48,P.y+80,"d",40,C.ink,"left",ap);
+  txt("November 2026 · 48 invoices",P.x+48,P.y+116,"t",22,C.muted,"left",ap);
+  let done=0;for(let i=0;i<N;i++)if(u>=T0+i*T+.65)done++;
+  txt(`${done} of 48 saved`,P.x+P.w-48,P.y+80,"m",24,C.ink,"right",ap);
+  txt(`about ${Math.ceil((48-done)*10/60)} min left`,P.x+P.w-48,P.y+116,"t",22,C.muted,"right",ap);
+  const hy=P.y+170;
+  txt("INVOICE",P.x+48,hy,"o",16,C.muted,"left",ap);txt("CUSTOMER",P.x+300,hy,"o",16,C.muted,"left",ap);txt("AMOUNT",P.x+700,hy,"o",16,C.muted,"right",ap);
+  hair(P.x+32,hy+18,P.w-64,ap);
+  const bc=i=>({X:P.x+P.w-48-bw+bw/2,Y:hy+18+i*52+8+bh/2});
+  for(let i=0;i<N;i++){
+    const ry=hy+18+i*52,ra=ap*lin(u,.15+i*.04,.45+i*.04),r=ROWS[i];
+    txt(r.id,P.x+48,ry+34,"c",20,C.ink,"left",ra);
+    txt(r.c,P.x+300,ry+34,"t",22,C.ink,"left",ra);
+    txt(r.a,P.x+700,ry+34,"t",22,C.ink,"right",ra);
+    const st=T0+i*T,pr=lin(u,st+.15,st+.65),bx=P.x+P.w-48-bw,by=ry+8;
+    if(u<st+.15){rr(bx,by,bw,bh,18);ga(ra);x.fillStyle=C.surface;x.fill();txt("Download",bx+bw/2,by+25,"m",18,C.ink,"center",ra)}
+    else if(pr<1){rr(bx,by,bw,bh,18);ga(ra);x.fillStyle=C.surface;x.fill();x.save();rr(bx,by,bw,bh,18);x.clip();ga(ra*.14);x.fillStyle=C.ink;x.fillRect(bx,by,bw*pr,bh);x.restore();txt("Downloading",bx+bw/2,by+25,"m",18,C.muted,"center",ra)}
+    else{dot(bx+52,by+bh/2,5,C.strong,ra);txt("Saved",bx+66,by+25,"m",18,C.muted,"left",ra)}
+    hair(P.x+32,ry+52,P.w-64,ra*.8);
   }
-  const Q={x:1180,y:200,w:620,h:400},qa=lin(u,0.2,0.6);
+  txt("+ 41 more invoices",P.x+48,P.y+600,"t",20,C.muted,"left",ap);
+  const Q={x:1200,y:320,w:600,h:330},qa=lin(u,.2,.6);
   card(Q.x,Q.y,Q.w,Q.h,qa);
-  txt("src/export/bulk.ts",Q.x+36,Q.y+52,"m",20,C.mute,"left",qa);
-  hair(Q.x,Q.y+78,Q.w,qa);
-  const hl=lin(u,0.8,1.3)*(0.10+0.06*(0.5+0.5*Math.sin(u*4)));
-  ga(qa*hl);x.fillStyle=C.accent2;x.fillRect(Q.x+1,Q.y+130+48-32,Q.w-2,96);
-  ga(qa*lin(u,0.8,1.3));x.fillRect(Q.x+1,Q.y+130+48-32,3,96);
-  BEFORE.forEach((l,i)=>code(l,Q.x+36,Q.y+130+i*48,22,l.length,qa));
-  const ly=Q.y+Q.h+70,la=lin(u,0.4,0.8);
-  txt("requests · one at a time",Q.x,ly,"m",20,C.mute,"left",la);
-  const sw=(Q.w-47*3)/48;
-  for(let j=0;j<48;j++){const X=Q.x+j*(sw+3),Y=ly+24,f=j<9?lin(u,T0+j*T+0.3,T0+j*T+1.0):0;ga(la);x.fillStyle=C.line;x.fillRect(X,Y,sw,40);if(f>0){ga(la*(f<1?0.6:1));x.fillStyle=C.accent2;x.fillRect(X,Y+40*(1-f),sw,40*f)}}
-  txt("48 clicks, 48 waits",Q.x,ly+124,"t",30,C.ink,"left",la);
-  const bc=i=>({X:P.x+P.w-40-85,Y:hy+14+i*58+29});
-  let ci=0;for(let i=0;i<9;i++)if(u>=T0+i*T-0.35)ci=i;
-  const st=T0+ci*T,from=ci===0?{X:980,Y:1040}:bc(ci-1),to=bc(ci),m=eio(lin(u,st-0.35,st+0.2));
-  ripple(to.X,to.Y,lin(u,st+0.3,st+0.75));
-  cursor(mix(from.X,to.X,m),mix(from.Y,to.Y,m),lin(u,0.3,0.6));
+  txt("src/export/bulk.ts",Q.x+40,Q.y+56,"c",18,C.muted,"left",qa);
+  hair(Q.x+24,Q.y+84,Q.w-48,qa);
+  const hl=lin(u,.8,1.3);
+  rr(Q.x+20,Q.y+152,Q.w-40,124,10);ga(qa*hl*(.75+.25*Math.sin(u*4)));x.fillStyle=C.frame;x.fill();
+  ga(qa*hl);x.fillStyle=C.ink;x.fillRect(Q.x+20,Q.y+152,4,124);
+  BEFORE.forEach((l,i)=>code(l,Q.x+40,Q.y+140+i*40,22,l.length,qa));
+  const F={x:1200,y:690,w:600,h:270},fa=lin(u,.4,.8);
+  card(F.x,F.y,F.w,F.h,fa);
+  txt("REQUESTS · ONE AT A TIME",F.x+40,F.y+56,"o",18,C.muted,"left",fa);
+  const sw=(F.w-80-47*4)/48;
+  for(let j=0;j<48;j++){const X=F.x+40+j*(sw+4),Y=F.y+84,f=j<N?lin(u,T0+j*T+.15,T0+j*T+.65):0;rr(X,Y,sw,44,3);ga(fa);x.fillStyle=C.frame;x.fill();if(f>0){ga(fa*(f<1?.5:1));x.fillStyle=C.ink;x.fillRect(X,Y+44*(1-f),sw,44*f)}}
+  txt(`${done} / 48`,F.x+40,F.y+212,"d",64,C.ink,"left",fa);
+  txt("48 clicks, 48 waits",F.x+F.w-40,F.y+206,"t",22,C.muted,"right",fa);
+  let ci=0;for(let i=0;i<N;i++)if(u>=T0+i*T-.3)ci=i;
+  const st=T0+ci*T,from=ci===0?{X:900,Y:1060}:bc(ci-1),to=bc(ci),m=eio(lin(u,st-.3,st+.05));
+  ripple(to.X,to.Y,lin(u,st+.05,st+.5));
+  cursor(mix(from.X,to.X,m),mix(from.Y,to.Y,m),lin(u,.3,.6));
 }
 
 const DIFF=[[" ","export async function exportInvoices(ids: string[]) {"],["-","  for (const id of ids) {"],["-","    await downloadInvoice(id);"],["-","  }"],["+","  const queue = createQueue({ concurrency: 8 });"],["+","  const files = await Promise.all("],["+","    ids.map((id) => queue.add(() => fetchInvoice(id))),"],["+","  );"],["+","  return zip(files, \"invoices-2026-11.zip\");"],[" ","}"]];
 function s3(u){
-  label(u,"AFTER"," · src/export/bulk.ts",C.accent);
-  const K={x:120,y:200,w:1000,h:680},R={x:1180,y:200,w:620,h:680},ap=lin(u,0,0.4),rp=lin(u,0.15,0.55);
+  head(u,"AFTER · SRC/EXPORT/BULK.TS","A parallel queue replaces the loop.");
+  const K={x:120,y:320,w:1040,h:640},R={x:1200,y:320,w:600,h:640},ap=lin(u,0,.4),rp=lin(u,.15,.55);
   card(K.x,K.y,K.w,K.h,ap);card(R.x,R.y,R.w,R.h,rp);
-  txt("src/export/bulk.ts",K.x+36,K.y+52,"m",20,C.mute,"left",ap);
-  const wm=tw("−3","m",20);
-  txt("−3",K.x+K.w-36,K.y+52,"m",20,C.accent2,"right",ap);
-  txt("+5",K.x+K.w-36-wm-16,K.y+52,"m",20,C.accent,"right",ap);
-  hair(K.x,K.y+78,K.w,ap);
+  txt("src/export/bulk.ts",K.x+48,K.y+60,"c",18,C.muted,"left",ap);
+  const wm=tw("−3","c",18);
+  txt("−3",K.x+K.w-48,K.y+60,"c",18,C.muted,"right",ap);
+  txt("+5",K.x+K.w-48-wm-16,K.y+60,"c",18,C.strong,"right",ap);
+  hair(K.x+32,K.y+88,K.w-64,ap);
   let n=0;
   DIFF.forEach(([s,l],i)=>{
-    const y=K.y+134+i*52;
+    const y=K.y+150+i*48;
     if(s==="-"){
-      const r=lin(u,0.7+(i-1)*0.15,1.2+(i-1)*0.15);
-      ga(ap*r*0.16);x.fillStyle=C.accent2;x.fillRect(K.x+1,y-35,K.w-2,52);
-      txt("−",K.x+40,y,"m",24,C.accent2,"left",ap*r);
-      code(l,K.x+76,y,24,l.length,ap*(1-0.45*r));
-      const tr=l.trimStart(),ind=tw(l.slice(0,l.length-tr.length),"m",24),w=tw(tr,"m",24);
-      ga(ap*r);x.fillStyle=C.accent2;x.fillRect(K.x+76+ind,y-8,w*eo(r),2);
+      const r=lin(u,.6+(i-1)*.15,1.1+(i-1)*.15);
+      rr(K.x+24,y-32,K.w-48,46,8);ga(ap*r*.7);x.fillStyle=C.frame;x.fill();
+      txt("−",K.x+48,y,"c",22,C.muted,"left",ap*r);
+      code(l,K.x+84,y,22,l.length,ap*(1-.5*r));
+      const tr=l.trimStart(),ind=tw(l.slice(0,l.length-tr.length),"c",22),w=tw(tr,"c",22);
+      ga(ap*r);x.fillStyle=C.ink;x.fillRect(K.x+84+ind,y-8,w*eo(r),2);
     }else if(s==="+"){
-      const st=1.7+n*0.36;n++;const r=lin(u,st,st+0.45);
-      if(r>0){ga(ap*0.14*cl(r*3));x.fillStyle=C.accent;x.fillRect(K.x+1,y-35,K.w-2,52);txt("+",K.x+40,y,"m",24,C.accent,"left",ap);code(l,K.x+76,y,24,Math.ceil(l.length*r),ap)}
-    }else code(l,K.x+76,y,24,l.length,ap);
+      const st=1.6+n*.34;n++;const r=lin(u,st,st+.4);
+      if(r>0){rr(K.x+24,y-32,K.w-48,46,8);ga(ap*cl(r*3));x.fillStyle=C.surface;x.fill();x.fillStyle=C.strong;x.fillRect(K.x+24,y-32,4,46);txt("+",K.x+48,y,"c",22,C.strong,"left",ap);code(l,K.x+84,y,22,Math.ceil(l.length*r),ap)}
+    }else code(l,K.x+84,y,22,l.length,ap);
   });
-  txt("createQueue · concurrency 8",R.x+36,R.y+52,"m",20,C.mute,"left",rp);
-  hair(R.x,R.y+78,R.w,rp);
-  let got=0;const trk=R.w-36-96,sw=(trk-5*6)/6;
+  txt("createQueue · concurrency 8",R.x+40,R.y+60,"c",18,C.muted,"left",rp);
+  hair(R.x+24,R.y+88,R.w-48,rp);
+  let got=0;const bw=(R.w-88-40-30)/6;
   for(let l=0;l<8;l++){
-    const ly=R.y+112+l*54,pl=cl((u-2.5-l*0.07)/2.7)*6;
-    txt("w"+(l+1),R.x+36,ly+26,"m",18,C.mute,"left",rp);
+    const ly=R.y+116+l*50,pl=cl((u-2.4-l*.07)/2.6)*6;
+    txt("w"+(l+1),R.x+40,ly+23,"c",16,C.muted,"left",rp);
     for(let j=0;j<6;j++){
-      const X=R.x+96+j*(sw+6),f=cl(pl-j);
-      rr(X,ly,sw,36,6);ga(rp);x.fillStyle=C.deep;x.fill();
-      if(f>0){x.save();rr(X,ly,sw,36,6);x.clip();ga(rp*(f<1?0.55:0.9));x.fillStyle=C.accent;x.fillRect(X,ly,sw*f,36);x.restore()}
+      const X=R.x+88+j*(bw+6),f=cl(pl-j);
+      rr(X,ly,bw,32,8);ga(rp);x.fillStyle=C.surface;x.fill();
+      if(f>0){x.save();rr(X,ly,bw,32,8);x.clip();ga(rp*(f<1?.5:1));x.fillStyle=C.ink;x.fillRect(X,ly,bw*f,32);x.restore()}
       if(f>=1)got++;
     }
   }
-  txt(`${got} / 48`,R.x+R.w-36,R.y+52,"m",20,got===48?C.accent:C.ink,"right",rp);
-  const z=eo(lin(u,5.5,6.0));
-  if(z>0){const zy=R.y+R.h-108+(1-z)*16;rr(R.x+36,zy,R.w-72,72,12);ga(z);x.fillStyle=C.deep;x.fill();x.lineWidth=1.5;x.strokeStyle=C.accent;x.stroke();txt("zip(files) → invoices-2026-11.zip",R.x+R.w/2,zy+45,"m",22,C.ink,"center",z)}
+  txt(`${got} / 48`,R.x+R.w-40,R.y+60,"c",18,C.ink,"right",rp);
+  const z=eo(lin(u,5.2,5.7));
+  if(z>0){const zy=R.y+536+(1-z)*14;rr(R.x+32,zy,R.w-64,72,16);ga(z);x.fillStyle=C.surface;x.fill();dot(R.x+60,zy+36,5,C.strong,z);txt("invoices-2026-11.zip",R.x+80,zy+44,"c",22,C.ink,"left",z);txt("48 files",R.x+R.w-56,zy+44,"t",20,C.muted,"right",z)}
 }
 
 function s4(u){
-  label(u,"AFTER"," · ExportButton.tsx",C.accent);
-  const P={x:260,y:200,w:1400,h:740},ap=lin(u,0,0.4);
+  head(u,"AFTER · EXPORTBUTTON.TSX","One click, one archive.");
+  const P={x:120,y:320,w:1680,h:640},ap=lin(u,0,.4);
   card(P.x,P.y,P.w,P.h,ap);
-  txt("Invoices",P.x+40,P.y+70,"d",36,C.ink,"left",ap);
-  txt("November 2026 · 48 invoices",P.x+40,P.y+106,"t",22,C.mute,"left",ap);
+  txt("Invoices",P.x+48,P.y+76,"d",40,C.ink,"left",ap);
+  txt("November 2026 · 48 invoices",P.x+48,P.y+110,"t",22,C.muted,"left",ap);
   const sel=lin(u,1.2,1.3),cnt=Math.round(48*lin(u,1.3,1.9));
-  box(P.x+40,P.y+136,28,sel,ap);
-  txt("Select all",P.x+84,P.y+159,"t",22,C.mute,"left",ap);
-  txt(`${cnt} selected`,P.x+84+tw("Select all","t",22)+28,P.y+159,"t",22,cnt?C.ink:C.mute,"left",ap);
-  const ep=lin(u,2.95,4.3);
-  hair(P.x+24,P.y+186,P.w-48,ap);
-  if(ep>0){ga(ap);x.fillStyle=C.accent;x.fillRect(P.x+24,P.y+185,(P.w-48)*ep,3)}
-  for(let i=0;i<9;i++){
-    const ry=P.y+187+i*54,ra=ap*lin(u,0.15+i*0.04,0.45+i*0.04),r=ROWS[i],on=lin(u,1.3+i*0.05,1.4+i*0.05);
-    if(on>0){ga(ra*on*0.06);x.fillStyle=C.accent;x.fillRect(P.x+1,ry,P.w-2,53)}
-    box(P.x+40,ry+13,28,on,ra);
-    txt(r.id,P.x+100,ry+35,"m",22,C.ink,"left",ra);
-    txt(r.c,P.x+400,ry+35,"t",24,C.ink,"left",ra);
-    txt(r.d,P.x+780,ry+35,"t",22,C.mute,"left",ra);
-    txt(r.a,P.x+P.w-40,ry+35,"t",24,C.ink,"right",ra);
-    hair(P.x+24,ry+54,P.w-48,ra*0.7);
+  box(P.x+48,P.y+146,28,sel,ap);
+  txt("Select all",P.x+92,P.y+168,"m",20,C.ink,"left",ap);
+  txt(`${cnt} selected`,P.x+92+tw("Select all","m",20)+24,P.y+168,"t",20,C.muted,"left",ap);
+  const ep=lin(u,2.95,4.0);
+  hair(P.x+32,P.y+200,P.w-64,ap);
+  if(ep>0){ga(ap);x.fillStyle=C.ink;x.fillRect(P.x+32,P.y+199,(P.w-64)*ep,3)}
+  for(let i=0;i<7;i++){
+    const ry=P.y+200+i*52,ra=ap*lin(u,.15+i*.04,.45+i*.04),r=ROWS[i],on=lin(u,1.3+i*.05,1.4+i*.05);
+    if(on>0){ga(ra*on);x.fillStyle=C.s2;x.fillRect(P.x+32,ry+1,P.w-64,51)}
+    box(P.x+48,ry+12,28,on,ra);
+    txt(r.id,P.x+104,ry+34,"c",20,C.ink,"left",ra);
+    txt(r.c,P.x+400,ry+34,"t",22,C.ink,"left",ra);
+    txt(r.d,P.x+820,ry+34,"t",22,C.muted,"left",ra);
+    txt(r.a,P.x+P.w-48,ry+34,"t",22,C.ink,"right",ra);
+    hair(P.x+32,ry+52,P.w-64,ra*.8);
   }
-  txt("+ 39 more invoices",P.x+40,P.y+712,"t",20,C.mute,"left",ap);
-  const B={x:P.x+P.w-40-260,y:P.y+40,w:260,h:64},e=lin(u,1.3,1.6),pr=u>2.85&&u<3.05?0.96:1;
+  txt("+ 41 more invoices",P.x+48,P.y+612,"t",20,C.muted,"left",ap);
+  const B={x:P.x+P.w-48-260,y:P.y+40,w:260,h:60},e=lin(u,1.3,1.6),pr=u>2.85&&u<3.05?.96:1;
   x.save();x.translate(B.x+B.w/2,B.y+B.h/2);x.scale(pr,pr);x.translate(-B.x-B.w/2,-B.y-B.h/2);
-  rr(B.x,B.y,B.w,B.h,12);ga(ap);x.fillStyle=C.card;x.fill();x.lineWidth=1.5;x.strokeStyle=C.line;x.stroke();
-  if(e>0){rr(B.x,B.y,B.w,B.h,12);ga(ap*e);x.fillStyle=C.accent;x.fill()}
-  const bt=u<2.9?"Export ZIP":ep<1?`Exporting ${Math.round(48*ep)}/48`:"✓ Exported";
-  txt(bt,B.x+B.w/2,B.y+42,"d",26,e>0.5?C.ground:C.mute,"center",ap);
+  rr(B.x,B.y,B.w,B.h,30);ga(ap*(.4+.6*e));x.fillStyle=C.ink;x.fill();
+  const bt=u<2.9?"Export ZIP":ep<1?`Exporting ${Math.round(48*ep)}/48`:"Exported";
+  txt(bt,B.x+B.w/2,B.y+38,"m",22,C.white,"center",ap);
   x.restore();
-  const start={X:1300,Y:1010},sa={X:P.x+54,Y:P.y+150},bc={X:B.x+B.w/2,Y:B.y+B.h/2};
-  const cp=u<1.9?{X:mix(start.X,sa.X,eio(lin(u,0.3,1.1))),Y:mix(start.Y,sa.Y,eio(lin(u,0.3,1.1)))}:{X:mix(sa.X,bc.X,eio(lin(u,1.9,2.7))),Y:mix(sa.Y,bc.Y,eio(lin(u,1.9,2.7)))};
+  const start={X:1300,Y:1060},sa={X:P.x+62,Y:P.y+160},bc={X:B.x+B.w/2,Y:B.y+B.h/2};
+  const cp=u<1.9?{X:mix(start.X,sa.X,eio(lin(u,.3,1.1))),Y:mix(start.Y,sa.Y,eio(lin(u,.3,1.1)))}:{X:mix(sa.X,bc.X,eio(lin(u,1.9,2.7))),Y:mix(sa.Y,bc.Y,eio(lin(u,1.9,2.7)))};
   ripple(sa.X,sa.Y,lin(u,1.2,1.65));ripple(bc.X,bc.Y,lin(u,2.85,3.3));
-  cursor(cp.X,cp.Y,lin(u,0.3,0.6)*(1-lin(u,4.2,4.6)));
-  const k=eo(lin(u,4.5,5.1));
+  cursor(cp.X,cp.Y,lin(u,.3,.6)*(1-lin(u,4.0,4.4)));
+  const k=eo(lin(u,4.3,4.9));
   if(k>0){
-    rr(P.x,P.y,P.w,P.h,18);ga(0.6*k);x.fillStyle=C.ground;x.fill();
-    const Z={w:760,h:260};Z.x=(W-Z.w)/2;Z.y=450+(1-k)*40;
-    rr(Z.x,Z.y,Z.w,Z.h,20);ga(k);x.fillStyle=C.card;x.fill();x.lineWidth=1.5;x.strokeStyle=C.accent;x.stroke();
+    rr(P.x,P.y,P.w,P.h,32);ga(.75*k);x.fillStyle=C.surface;x.fill();
+    const Z={w:820,h:280};Z.x=(W-Z.w)/2;Z.y=480+(1-k)*30;
+    frag(Z.x,Z.y,Z.w,Z.h,24,k);
     const ix=Z.x+48,iy=Z.y+48;
-    rr(ix,iy,96,124,14);ga(k);x.lineWidth=3;x.strokeStyle=C.accent;x.stroke();
-    x.fillStyle=C.accent;for(let j=0;j<5;j++)x.fillRect(ix+42+(j%2?6:-6),iy+10+j*12,12,7);
-    txt("ZIP",ix+48,iy+104,"m",20,C.accent,"center",k);
-    txt("invoices-2026-11.zip",Z.x+180,Z.y+92,"m",30,C.ink,"left",k);
-    txt("48 invoices · one archive",Z.x+180,Z.y+132,"t",24,C.mute,"left",k);
-    txt("status",Z.x+Z.w-48,Z.y+64,"t",20,C.mute,"right",k);
-    txt("Ready",Z.x+Z.w-48,Z.y+112,"d",44,C.accent,"right",k);
-    for(let j=0;j<48;j++){const b=lin(u,4.9+j*0.02,5.0+j*0.02);ga(k*0.25);x.fillStyle=C.line;x.fillRect(Z.x+180+j*11,Z.y+176,7,36);if(b>0){ga(k*b);x.fillStyle=C.accent;x.fillRect(Z.x+180+j*11,Z.y+176+36*(1-b),7,36*b)}}
+    rr(ix,iy,88,112,14);ga(k);x.lineWidth=3;x.strokeStyle=C.ink;x.stroke();
+    x.fillStyle=C.ink;for(let j=0;j<5;j++)x.fillRect(ix+38+(j%2?6:-6),iy+12+j*11,12,6);
+    txt("ZIP",ix+44,iy+96,"c",18,C.ink,"center",k);
+    txt("invoices-2026-11.zip",Z.x+176,Z.y+96,"c",32,C.ink,"left",k);
+    txt("48 invoices · one archive",Z.x+176,Z.y+138,"t",24,C.muted,"left",k);
+    const rw=tw("Ready","m",24);
+    dot(Z.x+Z.w-48-rw-16,Z.y+88,6,C.strong,k);
+    txt("Ready",Z.x+Z.w-48,Z.y+96,"m",24,C.ink,"right",k);
+    for(let j=0;j<48;j++){const b=lin(u,4.7+j*.025,4.8+j*.025),X=Z.x+176+j*12,Y=Z.y+190;rr(X,Y,8,40,3);ga(k);x.fillStyle=C.frame;x.fill();if(b>0){ga(k*b);x.fillStyle=C.ink;x.fillRect(X,Y+40*(1-b),8,40*b)}}
   }
 }
 
 function s5(u){
-  const a1=lin(u,0.1,0.7),a2=lin(u,0.5,1.1),a3=lin(u,1.1,1.7),c1=lin(u,1.4,1.9),c2=lin(u,1.9,2.4),a4=lin(u,2.7,3.3),a5=lin(u,3.2,3.8);
-  txt("Bulk invoice export is live today.",W/2,310+(1-eo(a1))*14,"d",84,C.ink,"center",a1);
-  const p1="This launch video came straight from the code with ",p2="CleanTake.",w1=tw(p1,"t",32),w2=tw(p2,"t",32),sx=W/2-(w1+w2)/2;
-  txt(p1,sx,380,"t",32,C.mute,"left",a2);txt(p2,sx+w1,380,"t",32,C.ink,"left",a2);
-  const D={x:(W-1160)/2,y:460,w:1160,h:290};
+  const a1=lin(u,.1,.7),a2=lin(u,.6,1.2),a3=lin(u,1.6,2.2),c1=lin(u,2.0,2.5),c2=lin(u,2.5,3.0),a4=lin(u,3.3,3.9),a5=lin(u,3.9,4.5);
+  const t1="Bulk invoice export is ",t2="live today.",w1=tw(t1,"d",88),w2=tw(t2,"d",88),sx=W/2-(w1+w2)/2,ty=300+(1-eo(a1))*14;
+  under(sx+w1,ty,w2,88,eo(lin(u,.6,1.2)),a1);
+  txt(t1,sx,ty,"d",88,C.ink,"left",a1);txt(t2,sx+w1,ty,"d",88,C.ink,"left",a1);
+  txt("This launch video came straight from the code with CleanTake.",W/2,372,"t",30,C.muted,"center",a2);
+  const D={x:(W-1240)/2,y:440,w:1240,h:330};
   card(D.x,D.y,D.w,D.h,a3);
-  txt("Update CleanTake in Claude Code",D.x+40,D.y+54,"m",20,C.mute,"left",a3);
-  [["claude plugin marketplace update cleantake",c1],["claude plugin update cleantake@cleantake",c2]].forEach(([s,a],i)=>{const y=D.y+84+i*92;rr(D.x+40,y,D.w-80,72,10);ga(a);x.fillStyle=C.deep;x.fill();x.lineWidth=1;x.strokeStyle=C.line;x.stroke();txt("$",D.x+72,y+47,"m",30,C.mute,"left",a);txt(s,D.x+112,y+47,"m",30,C.ink,"left",a)});
-  const r1="Then ",r2="restart Claude Code.",v1=tw(r1,"d",48),v2=tw(r2,"d",48),rx=W/2-(v1+v2)/2,ry=840+(1-eo(a4))*10;
-  txt(r1,rx,ry,"d",48,C.ink,"left",a4);txt(r2,rx+v1,ry,"d",48,C.accent,"left",a4);
-  txt("cleantake.dev",W/2,950,"d",32,C.ink,"center",a5);
-  txt("For software teams on Claude Code, Codex and Pi",W/2,992,"t",22,C.mute,"center",a5);
+  txt("UPDATE CLEANTAKE IN CLAUDE CODE",D.x+48,D.y+64,"o",18,C.muted,"left",a3);
+  [["claude plugin marketplace update cleantake",c1],["claude plugin update cleantake@cleantake",c2]].forEach(([s,a],i)=>{const y=D.y+100+i*100;rr(D.x+40,y,D.w-80,80,16);ga(a*a3);x.fillStyle=C.surface;x.fill();txt("$",D.x+76,y+51,"c",30,C.muted,"left",a*a3);txt(s,D.x+116,y+51,"c",30,C.ink,"left",a*a3);txt(String(i+1),D.x+D.w-76,y+49,"c",20,C.muted,"right",a*a3)});
+  txt("Then restart Claude Code.",W/2,880+(1-eo(a4))*10,"d",56,C.ink,"center",a4);
+  txt("cleantake.dev",W/2,962,"c",22,C.muted,"center",a5);
 }
 
 function chrome(t){
   A=1;x.save();
-  rr(120,62,22,22,6);ga(1);x.fillStyle=C.accent;x.fill();
-  txt("CleanTake",154,83,"d",28,C.ink);
-  txt("feat: bulk invoice export",1800,83,"m",20,C.mute,"right",Math.min(lin(t,2.8,3.3),1-lin(t,23.7,24.1)));
-  hair(120,116,1680,1);
+  mark(120,61,36,C.ink,1);
+  txt("cleantake",169,90,"d",30,C.ink);
+  const ww=tw("cleantake","d",30);
+  txt("by Remotely",169+ww+10,90,"m",15,C.muted);
+  txt("FEAT: BULK INVOICE EXPORT",1800,88,"o",18,C.muted,"right",Math.min(lin(t,2.8,3.3),1-lin(t,23.6,24.0)));
   x.restore();
 }
 
@@ -226,9 +236,9 @@ const SCENES=[[0,3,s1],[3,9.8,s2],[9.8,16.4,s3],[16.4,23.9,s4],[23.9,30.6,s5]];
 function draw(frame){
   frame=Math.max(0,Math.min(FRAMES-1,Math.floor(frame||0)));last=frame;
   const t=frame/FPS;
-  x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.fillStyle=C.ground;x.fillRect(0,0,W,H);
+  x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.fillStyle=C.surface;x.fillRect(0,0,W,H);
   for(const [a,b,f] of SCENES){
-    const fi=a===0?1:lin(t,a-0.05,a+0.4),fo=b>30?1:1-lin(t,b-0.35,b+0.05),al=Math.min(fi,fo);
+    const fi=a===0?1:lin(t,a-.05,a+.4),fo=b>30?1:1-lin(t,b-.35,b+.05),al=Math.min(fi,fo);
     if(al<=0)continue;
     A=al;x.save();f(t-a);x.restore();
   }
@@ -238,7 +248,7 @@ function draw(frame){
 window.draw=draw;
 window.frames=FRAMES;
 window.fps=FPS;
-window.ready=Promise.all([document.fonts.load('600 40px "CT Inter"'),document.fonts.load('450 40px "CT Inter"'),document.fonts.load('400 40px "CT Mono"')]).catch(()=>{}).then(()=>document.fonts.ready).then(()=>draw(last));
+window.ready=Promise.all([document.fonts.load('600 40px "CT Roobert"'),document.fonts.load('400 40px "CT Inter"'),document.fonts.load('500 40px "CT Inter"'),document.fonts.load('400 40px "CT Plex"')]).catch(()=>{}).then(()=>document.fonts.ready).then(()=>draw(last));
 draw(0);
 if(location.hash==="#play"){window.ready.then(()=>{const s=performance.now();const loop=n=>{draw(Math.floor((n-s)/1000*FPS)%FRAMES);requestAnimationFrame(loop)};requestAnimationFrame(loop)})}
 </script>

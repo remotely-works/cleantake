@@ -14,14 +14,14 @@ In Claude Code with access to this private repository:
 Restart Claude Code and enter:
 
 ```text
-/cleantake:cleantake Make a 30-second walkthrough of this change. Use Remotely.
+/cleantake:cleantake Make a 30-second walkthrough of this change.
 ```
 
 FFmpeg and ffprobe are needed for the bundled exporter. Only the Cloud client needs Python 3. From a checkout you can load the plugin directly with `claude --plugin-dir ./plugin`. For a standalone native package, run `npm run build:plugins`. Codex users add `dist/codex` as a marketplace, install `cleantake@cleantake` and invoke `$cleantake:cleantake`. Pi users run `pi install /absolute/path/to/dist/pi` and invoke `/skill:cleantake`.
 
 ## Brand and narration
 
-Name a bundled brand (Remotely, Hindsight or Notion), give a brand folder, or use the signed-in team's defaults. The Cloud service merges repository overrides over the organization brand. An explicit choice in the brief takes priority. Ask for the voice in the same brief. On first use the agent opens device sign-in; the company ElevenLabs key stays on the server.
+Start CleanTake in the product repo. By default the film uses the featured product’s own site or app for its marks, typography and visual style. Team defaults fill gaps. To choose another brand, name a bundled pack (Remotely, Hindsight or Notion) or give a brand folder in the brief. The Cloud service merges repository overrides over the organization brand. Ask for the voice in the same brief. On first use the agent opens device sign-in; the company ElevenLabs key stays on the server.
 
 From the installed skill directory:
 

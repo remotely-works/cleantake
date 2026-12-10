@@ -1,10 +1,10 @@
 # CleanTake and Nanoframes
 
-Ship **CleanTake** as one team product. A creator installs one skill, names a brand and describes a film. CleanTake Cloud supplies the team’s ElevenLabs account and the GitHub App. Keep Nanoframes independently usable and bundle its small exporter with the skill. Changing models or narration providers should never require a new film project format.
+Ship **CleanTake** as one team product. A creator installs one skill and describes a film from the product repo. CleanTake Cloud supplies the team’s ElevenLabs account and the GitHub App. Keep Nanoframes independently usable and bundle its small exporter with the skill. Changing models or narration providers should never require a new film project format.
 
 | Area | Decision |
 | --- | --- |
-| Brand | Keep bundled brand folders and optional organization and repository defaults for colors, fonts, marks and voice. The brief can override them. |
+| Brand | An explicit brand in the brief takes priority. Otherwise use the featured product’s shipped identity. Bundled packs and team defaults can supply missing assets or a voice. |
 | Claude Code, Codex and Pi | Ship one skill through three native adapters. The agent chooses its tools, scenes and checks and delivers a playable film with editable sources. |
 | Creative workflow | Remove the setup skill, project CLI, frozen batches, selection records, required storyboard, copy checks and thumbnail approval. Remove the local editor from the install. Existing projects open with the [previous checkout](https://github.com/remotely-works/cleantake/tree/87d984b3204cd0b146824ac9a568a58ed5c0c1ae). |
 | Hosted services | Keep team sign-in, brand resolution, managed narration, usage accounting and GitHub App delivery. The App keeps its own PR planning profile. Its authored scenes and existing hosted render bundles use the older Nanoframes CLI. |
@@ -18,7 +18,7 @@ The older Cloud branch also has FigCraft mapping, versioned storyboards and Slac
 
 The [comparison page](../website/static/compare/index.html) contains two playable pairs. The invoice film asks whether a viewer can follow 48 separate downloads becoming one ZIP. The packaging film asks whether they can follow one skill source into three native packages and read the update commands. The verbatim batch request, expanded production brief and transcript are on the page.
 
-The released films shipped in CleanTake 0.5.8 on December 1, using HyperFrames. They predate the change to Nanoframes and the Cloud branch at `87d984b`. For each new cut, Claude Code loaded the 0.8.0 plugin and ran `/cleantake:cleantake` with Opus 5.5. Each run received the archived request, production brief, original CleanTake brand and timed narration. We requested editable HTML for remote capture, resolved the local font paths, fitted one filename and removed an invented export-time figure. A separate Mac mini rendered the pictures with the plugin’s Nanoframes exporter. The original Darian narration and music were muxed back in. These runs exercise Claude authoring and rendering. Billing and first-time Cloud sign-in are separate from this comparison.
+The released films shipped in CleanTake 0.5.8 on December 1, using HyperFrames. They predate the change to Nanoframes and the Cloud branch at `87d984b`. For the 0.8.1 replay, Claude Code ran `/cleantake:cleantake` with Opus 5.5 from a clean checkout of the subject repo for each film. Both runs received the archived request, brief and narration timings. The 0.8.0 experiment had passed in an archived blue palette from outside the repo. This time the prompts supplied no palette, font names or brand paths. Both runs read the product design guide and the website’s logo component. Their HTML loads the site’s bundled Roobert, Inter and IBM Plex Mono fonts. A separate Mac mini rendered the pictures, which share the original Darian narration and music.
 
 The Freehand paper reports a 5.1-point average gain and 49% lower cost against first-party harnesses across 11 model–benchmark settings. It did not study creative video quality. The two cuts here can support a judgment about legibility, faithfulness and taste. The archive has no matched end-to-end timing or token data from which to claim a CleanTake speedup. [Freehand, §4](https://arxiv.org/abs/2612.02442)
 
@@ -28,7 +28,7 @@ Verify a real member can produce one paid take and see its usage entry. Restrict
 
 ### Reproduce a comparison export
 
-Run from the CleanTake repository root with a checkout of Nanoframes at `ffc1ddad527d41b3038976ce9078799855987194`. Install that checkout’s browser dependencies once with `npm ci --prefix "$NF/browser"`. The two HTML files in `examples/comparison` are the editable picture sources. They reference the fonts shipped in the skill.
+Run from the CleanTake repository root with a checkout of Nanoframes at `ffc1ddad527d41b3038976ce9078799855987194`. Install that checkout’s browser dependencies once with `npm ci --prefix "$NF/browser"`. The two HTML files in `examples/comparison` are the editable picture sources. They reference assets in the website, including its fonts and the three harness marks.
 
 ```sh
 NF=/path/to/nanoframes

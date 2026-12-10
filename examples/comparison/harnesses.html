@@ -5,9 +5,11 @@
 <title>CleanTake — One skill. Three harnesses.</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:block;src:url("../../plugin/skills/cleantake/assets/fonts/Inter.ttf") format("truetype")}
-@font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;font-display:block;src:url("../../plugin/skills/cleantake/assets/fonts/GeistMono.ttf") format("truetype")}
-html,body{margin:0;height:100%;background:#ffffff}
+@font-face{font-family:"Roobert";font-style:normal;font-weight:600;font-display:block;src:url("../../website/static/fonts/roobert-semibold.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:400;font-display:block;src:url("../../website/static/fonts/inter-latin-400.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:500;font-display:block;src:url("../../website/static/fonts/inter-latin-500.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:block;src:url("../../website/static/fonts/ibm-plex-mono-latin-400.woff2") format("woff2")}
+html,body{margin:0;height:100%;background:#F5F4F1}
 body{display:grid;place-items:center;overflow:hidden}
 canvas{display:block;width:100vw;height:56.25vw;max-width:177.78vh;max-height:100vh;cursor:pointer}
 </style>
@@ -16,132 +18,132 @@ canvas{display:block;width:100vw;height:56.25vw;max-width:177.78vh;max-height:10
 <canvas id="c" width="1920" height="1080"></canvas>
 <script>
 const W=1920,H=1080,FPS=30,DUR=31.8,N=Math.round(DUR*FPS);
-const C={ground:"#ffffff",deep:"#f6f6f6",card:"#ffffff",line:"#e4e4e4",mute:"#767676",ink:"#1a1a1a",accent:"#1c6fd6",accent2:"#c2402c"};
+const C={surface:"#F5F4F1",frame:"#E8E6DF",border:"#DDDCD5",ink:"#0C0A08",muted:"#6B6A64",lime:"#E4F222",strong:"#8C9A00",white:"#FFFFFF",dk:"#A8A69E",dl:"#2A2824"};
 const cv=document.getElementById("c"),x=cv.getContext("2d");
 const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const p=(t,a,b)=>cl((t-a)/(b-a));
 const eo=v=>1-Math.pow(1-v,3);
 const eio=v=>v<.5?4*v*v*v:1-Math.pow(-2*v+2,3)/2;
 const e=(t,a,b)=>eo(p(t,a,b));
-const F={display:["Inter",600,-0.03],text:["Inter",450,-0.011],mono:["Geist Mono",400,0]};
-function setF(k,s,w){const f=F[k];x.font=`${w||f[1]} ${s}px "${f[0]}", ${k==="mono"?"ui-monospace, Menlo, Consolas, monospace":"system-ui, -apple-system, Helvetica, Arial, sans-serif"}`;if("letterSpacing" in x)x.letterSpacing=`${f[2]*s}px`;}
-function T(s,X,Y,o){o=o||{};setF(o.k||"text",o.s||32,o.w);x.fillStyle=o.c||C.ink;x.textAlign=o.a||"left";x.textBaseline="alphabetic";x.fillText(s,X,Y);}
-function M(s,k,size,w){setF(k,size,w);return x.measureText(s).width;}
+const F={d:['"Roobert", "Inter", system-ui, sans-serif',600,-0.02],t:['"Inter", system-ui, sans-serif',400,-0.011],tm:['"Inter", system-ui, sans-serif',500,-0.011],m:['"IBM Plex Mono", ui-monospace, Menlo, monospace',400,0]};
+function setF(k,s){const f=F[k];x.font=`${f[1]} ${s}px ${f[0]}`;if("letterSpacing" in x)x.letterSpacing=`${(f[2]*s).toFixed(2)}px`;}
+function T(s,X,Y,k,size,col,al){setF(k,size);x.fillStyle=col||C.ink;x.textAlign=al||"left";x.textBaseline="alphabetic";x.fillText(s,X,Y);}
+function M(s,k,size){setF(k,size);return x.measureText(s).width;}
 function R(X,Y,w,h,r){x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,r);else x.rect(X,Y,w,h);}
-function box(X,Y,w,h,o){o=o||{};R(X,Y,w,h,o.r??16);if(o.f!==null){x.fillStyle=o.f||C.card;x.fill();}if(o.st!==null){x.setLineDash(o.d||[]);x.lineWidth=o.lw||2;x.strokeStyle=o.st||C.line;x.stroke();x.setLineDash([]);}}
+function box(X,Y,w,h,r,fill,stroke,dash){R(X,Y,w,h,r);if(fill){x.fillStyle=fill;x.fill();}if(stroke){x.setLineDash(dash||[]);x.lineWidth=2;x.strokeStyle=stroke;x.stroke();x.setLineDash([]);}}
 function A(a,fn){a=cl(a);if(a<=0.001)return;x.save();x.globalAlpha*=a;fn();x.restore();}
-function curve(x1,y1,x2,y2,pr,col,lw,vert){if(pr<=0)return;const n=60,c1=vert?[x1,(y1+y2)/2]:[(x1+x2)/2,y1],c2=vert?[x2,(y1+y2)/2]:[(x1+x2)/2,y2];x.beginPath();x.moveTo(x1,y1);const m=Math.ceil(n*pr);for(let i=1;i<=m;i++){const u=Math.min(i/n,pr),v=1-u;x.lineTo(v*v*v*x1+3*v*v*u*c1[0]+3*v*u*u*c2[0]+u*u*u*x2,v*v*v*y1+3*v*v*u*c1[1]+3*v*u*u*c2[1]+u*u*u*y2);}x.strokeStyle=col;x.lineWidth=lw||2;x.lineCap="round";x.lineJoin="round";x.stroke();}
-function hline(x1,x2,y,pr,col,lw){if(pr<=0)return;x.beginPath();x.moveTo(x1,y);x.lineTo(x1+(x2-x1)*pr,y);x.strokeStyle=col;x.lineWidth=lw||2;x.lineCap="butt";x.stroke();}
-function tick(X,Y,s,pr,col){if(pr<=0)return;const ax=s*.38,ay=s*.36,bx=s*.62,by=-s*.78,l1=Math.hypot(ax,ay),l2=Math.hypot(bx,by),L=(l1+l2)*pr;x.beginPath();x.moveTo(X,Y);if(L<=l1)x.lineTo(X+ax*L/l1,Y+ay*L/l1);else{const k=(L-l1)/l2;x.lineTo(X+ax,Y+ay);x.lineTo(X+ax+bx*k,Y+ay+by*k);}x.strokeStyle=col;x.lineWidth=Math.max(3,s*.14);x.lineCap="round";x.lineJoin="round";x.stroke();}
+function hair(x1,x2,Y,col){x.fillStyle=col||C.border;x.fillRect(x1,Y,x2-x1,2);}
 function dot(X,Y,r,col){x.beginPath();x.arc(X,Y,r,0,Math.PI*2);x.fillStyle=col;x.fill();}
+function vcurve(x1,y1,x2,y2,pr,col,lw){if(pr<=0)return;const n=48,my=(y1+y2)/2;x.beginPath();x.moveTo(x1,y1);const m=Math.ceil(n*pr);for(let i=1;i<=m;i++){const u=Math.min(i/n,pr),v=1-u;x.lineTo(v*v*v*x1+3*v*v*u*x1+3*v*u*u*x2+u*u*u*x2,v*v*v*y1+3*v*v*u*my+3*v*u*u*my+u*u*u*y2);}x.strokeStyle=col;x.lineWidth=lw||2;x.lineCap="round";x.stroke();}
+function tick(X,Y,s,pr,col){if(pr<=0)return;const ax=s*.38,ay=s*.36,bx=s*.62,by=-s*.78,l1=Math.hypot(ax,ay),l2=Math.hypot(bx,by),L=(l1+l2)*pr;x.beginPath();x.moveTo(X,Y);if(L<=l1)x.lineTo(X+ax*L/l1,Y+ay*L/l1);else{const k=(L-l1)/l2;x.lineTo(X+ax,Y+ay);x.lineTo(X+ax+bx*k,Y+ay+by*k);}x.strokeStyle=col;x.lineWidth=Math.max(3,s*.13);x.lineCap="round";x.lineJoin="round";x.stroke();}
+function underline(X,Y,w,s,pr){if(pr<=0)return;x.fillStyle=C.lime;x.fillRect(X-.04*s,Y-.18*s,(w+.08*s)*pr,.3*s);}
+function mark(X,Y,h,col){const k=h/30;x.save();x.translate(X,Y);x.scale(k,k);x.beginPath();x.moveTo(11,1.5);x.lineTo(4.5,28.5);x.moveTo(21.5,1.5);x.lineTo(15,28.5);x.strokeStyle=col;x.lineWidth=2.55;x.lineCap="round";x.stroke();x.restore();}
+const IM={};["claude","codex","pi"].forEach(n=>{const i=new Image();i.src=`../../website/static/images/agents/${n}.svg`;IM[n]=i;});
+function icon(n,X,Y,s){const i=IM[n];if(i&&i.complete)try{x.drawImage(i,X,Y,s,s);}catch(_){}}
+
+function head(t,t0,over,pre,ul){const a=e(t,t0,t0+.5),dy=(1-a)*16;A(a,()=>{T(over,120,236,"m",22,C.muted);if(ul){const w0=M(pre,"d",72),w1=M(ul,"d",72);underline(120+w0,316+dy,w1,72,eio(p(t,t0+.5,t0+1.1)));}T(pre+(ul||""),120,316+dy,"d",72,C.ink);});}
 
 function s1(t){
-const a1=e(t,.05,.6),a2=e(t,.5,1.1),ta="One skill. ",tb="Three harnesses.";
-const w1=M(ta,"display",132),w2=M(tb,"display",132),X0=(W-w1-w2)/2;
-A(a1,()=>T(ta,X0,430+(1-a1)*24,{k:"display",s:132}));
-A(a2,()=>T(tb,X0+w1,430+(1-a2)*24,{k:"display",s:132,c:C.accent}));
-const chip="plugin/skills/cleantake",cw=M(chip,"mono",32)+72,ca=e(t,1.0,1.4);
-A(ca,()=>{box(W/2-cw/2,520,cw,76,{r:38,f:C.deep});T(chip,W/2,569,{k:"mono",s:32,a:"center"});});
-["Claude Code","Codex","Pi"].forEach((n,i)=>{const tx=W/2+(i-1)*480,st=1.4+i*.12;
-curve(W/2,596,tx,760,eio(p(t,st,st+.6)),C.accent,3,true);
-const la=e(t,st+.45,st+.85);A(la,()=>{box(tx-150,760+(1-la)*12,300,84,{r:42});T(n,tx,815+(1-la)*12,{k:"display",s:36,a:"center"});});});
+A(e(t,0,.5),()=>T("CLEANTAKE / ENGINEERING UPDATE",120,300,"m",22,C.muted));
+const a1=e(t,.1,.7),a2=e(t,.45,1.05),L2="Three harnesses.",w2=M(L2,"d",132);
+A(a2,()=>underline(120,610+(1-a2)*20,w2,132,eio(p(t,1.1,1.7))));
+A(a1,()=>T("One skill.",120,470+(1-a1)*20,"d",132));
+A(a2,()=>T(L2,120,610+(1-a2)*20,"d",132));
+const rl=eio(p(t,.8,1.4));if(rl>0){x.fillStyle=C.ink;x.fillRect(1320,370,3,280*rl);}
+[["claude","Claude Code"],["codex","Codex"],["pi","Pi"]].forEach((r,i)=>{const Y=440+i*92,a=e(t,1.0+i*.2,1.5+i*.2),dx=(1-a)*16;
+A(a,()=>{icon(r[0],1380+dx,Y-38,44);T(r[1],1448+dx,Y,"t",42);});});
 }
 
 function s2(t){
-const h=e(t,3.15,3.7);
-A(h,()=>{T("BEFORE",160,262,{k:"mono",s:24,c:C.mute});T("CleanTake shipped for one harness.",160,344+(1-h)*20,{k:"display",s:76});});
-const cards=[["Claude Code","Claude Code plugin","Shipped",C.accent,false,3.8],["Codex","No native package","Not packaged",C.accent2,true,5.0],["Pi","No native package","Not packaged",C.accent2,true,5.3]];
-cards.forEach((c,i)=>{const X=160+i*560,Y=440,a=e(t,c[5],c[5]+.5),dy=(1-a)*20;
-A(a,()=>{box(X,Y+dy,480,340,{r:20,f:c[4]?C.deep:C.card,st:c[4]?C.mute:C.accent,d:c[4]?[10,10]:[]});
-T(c[0],X+44,Y+dy+104,{k:"display",s:52,c:c[4]?C.mute:C.ink});
-T(c[1],X+44,Y+dy+156,{k:"mono",s:24,c:C.mute});
-hline(X+44,X+436,Y+dy+230,1,C.line,2);
-dot(X+54,Y+dy+282,8,c[3]);
-T(c[2],X+76,Y+dy+292,{s:30,c:c[3]});});});
+head(t,3.1,"BEFORE","Only a Claude Code plugin.");
+const K=[["claude","Claude Code",".claude-plugin/plugin.json","Shipped",1,3.5],["codex","Codex","No native package","Not packaged",0,5.0],["pi","Pi","No native package","Not packaged",0,5.4]];
+K.forEach((k,i)=>{const X=120+i*568,Y=420,a=e(t,k[5],k[5]+.5),dy=(1-a)*20,on=k[4];
+A(a,()=>{if(on)box(X,Y+dy,544,420,32,C.white,C.border);else box(X,Y+dy,544,420,32,null,"#C9C7BF",[10,10]);
+A(on?1:.35,()=>icon(k[0],X+40,Y+dy+40,64));
+T(k[1],X+40,Y+dy+180,"d",52,on?C.ink:C.muted);
+T(k[2],X+40,Y+dy+226,"m",20,C.muted);
+hair(X+40,X+504,Y+dy+290,on?C.border:"#D3D1C9");
+dot(X+50,Y+dy+352,8,on?C.strong:"#B5B3AB");
+T(k[3],X+72,Y+dy+362,"tm",30,on?C.ink:C.muted);});});
 }
 
+const CODE=[[9,'const metadata = JSON.parse(await readFile(path.join(root, "plugin/manifest.json"), "utf8"));',8.6,11.0],[10,'const allTargets = ["claude", "codex", "pi"];',11.0,12.4],[94,'const sharedSkill = "plugin/skills/cleantake";',null,null],[136,'for (const target of targets) await build(target);',12.4,16.2]];
+const KW=/^(const|await|for|of)$/;
+function code(s,X,Y){setF("m",24);x.textAlign="left";x.textBaseline="alphabetic";let cx=X;for(const tk of s.split(/("[^"]*"|\b(?:const|await|for|of)\b)/)){if(!tk)continue;x.fillStyle=KW.test(tk)?C.muted:C.ink;x.fillText(tk,cx,Y);cx+=x.measureText(tk).width;}}
 function s3(t){
-const h=e(t,7.8,8.4);
-A(h,()=>{T("NOW",160,262,{k:"mono",s:24,c:C.mute});T("One build script. Native packages.",160,344+(1-h)*20,{k:"display",s:76});});
-const sa=e(t,8.2,8.8);
-A(sa,()=>{box(740,440+(1-sa)*16,480,200,{r:20,st:C.accent});T("BUILD",780,500+(1-sa)*16,{k:"mono",s:22,c:C.accent});T("scripts/build-plugins.mjs",780,566+(1-sa)*16,{k:"mono",s:26});T("one script",780,610+(1-sa)*16,{s:24,c:C.mute});});
-const ma=e(t,9.4,10.0);
-A(ma,()=>{box(160,440+(1-ma)*16,440,200,{r:20,f:C.deep});T("READS",200,500+(1-ma)*16,{k:"mono",s:22,c:C.mute});T("plugin/manifest.json",200,566+(1-ma)*16,{k:"mono",s:30});T("one manifest",200,610+(1-ma)*16,{s:24,c:C.mute});});
-A(ma,()=>curve(600,540,740,540,eio(p(t,10.1,10.7)),C.accent,3));
-const outs=[["Claude Code",380,12.0],["Codex",540,13.2],["Pi",700,14.2]];
-outs.forEach(o=>{curve(1220,540,1360,o[1],eio(p(t,o[2]-.5,o[2])),C.accent,3);
-const a=e(t,o[2]-.1,o[2]+.4);
-A(a,()=>{const X=1360+(1-a)*16;box(X,o[1]-60,400,120,{r:18});T(o[0],X+36,o[1]-4,{k:"display",s:38});T("native package",X+36,o[1]+34,{k:"mono",s:22,c:C.mute});tick(X+338,o[1]-2,30,p(t,o[2]+.2,o[2]+.6),C.accent);});});
+head(t,7.7,"NOW","One script. ","Three native packages.");
+const pa=e(t,8.0,8.5),pdy=(1-pa)*16;
+A(pa,()=>{box(120,372+pdy,1680,340,24,C.white,C.border);T("scripts/build-plugins.mjs",160,420+pdy,"m",20,C.muted);hair(120,1800,444+pdy);
+CODE.forEach((c,j)=>{const Y=500+j*54+pdy,ra=e(t,8.2+j*.08,8.6+j*.08);
+A(ra,()=>{if(c[2]!==null){const h=Math.min(e(t,c[2],c[2]+.3),1-p(t,c[3]-.25,c[3]));if(h>0)A(h,()=>{x.fillStyle=C.frame;x.fillRect(122,Y-36,1676,52);x.fillStyle=C.strong;x.fillRect(122,Y-36,5,52);});}
+T(String(c[0]),214,Y,"m",22,C.muted,"right");code(c[1],244,Y);});});});
+const P=[["claude","Claude Code","dist/claude/plugin",".claude-plugin/plugin.json",12.9],["codex","Codex","dist/codex/plugin",".codex-plugin/plugin.json",13.9],["pi","Pi","dist/pi","package.json",14.8]];
+P.forEach((k,i)=>{const X=120+i*568,cx=X+272,ts=k[4];
+A(pa,()=>vcurve(W/2,712,cx,772,eio(p(t,ts-.5,ts)),C.muted,2));
+const a=e(t,ts-.1,ts+.4),dy=(1-a)*16,Y=772+dy;
+A(a,()=>{box(X,Y,544,208,24,C.white,C.border);icon(k[0],X+32,Y+30,44);T(k[1],X+92,Y+66,"d",36);
+T(k[2],X+32,Y+128,"m",20,C.muted);T(k[3],X+32,Y+166,"m",20,C.ink);tick(X+484,Y+56,30,p(t,ts+.2,ts+.6),C.strong);});});
 }
 
 function s4(t){
-const h=e(t,16.1,16.6);
-A(h,()=>{T("EVERY HARNESS",160,262,{k:"mono",s:24,c:C.mute});T("Same skill. Same setup.",160,344+(1-h)*20,{k:"display",s:76});});
-const rows=[["skills/cleantake","mono",28,17.3],["Setup workflow","text",32,18.5]];
-rows.forEach((r,j)=>A(.5,()=>hline(160,1760,360+204+j*100-10,eio(p(t,r[3]-.2,r[3]+.7)),C.accent,2)));
-["Claude Code","Codex","Pi"].forEach((n,i)=>{const X=160+i*560,Y=360,a=e(t,16.3+i*.18,16.8+i*.18),dy=(1-a)*20;
-A(a,()=>{box(X,Y+dy,480,420,{r:20});T(n,X+40,Y+dy+82,{k:"display",s:44});hline(X+40,X+440,Y+dy+124,1,C.line,2);
-rows.forEach((r,j)=>{const ry=Y+dy+204+j*100,ra=e(t,r[3],r[3]+.4);
-A(ra,()=>{T(r[0],X+40,ry,{k:r[1],s:r[2]});tick(X+400,ry-10,28,p(t,r[3]+.1,r[3]+.5),C.accent);});
-if(j===0)A(ra,()=>hline(X+40,X+440,ry+50,1,C.line,2));});
-A(e(t,19.2,19.6),()=>T("identical",X+40,Y+dy+380,{k:"mono",s:22,c:C.mute}));});});
+head(t,16.1,"EVERY HARNESS","Same skill. Same setup.");
+const P=[["claude","Claude Code","dist/claude/plugin/skills/cleantake"],["codex","Codex","dist/codex/plugin/skills/cleantake"],["pi","Pi","dist/pi/skills/cleantake"]];
+const ba=e(t,16.9,17.4),bdy=(1-ba)*16;
+A(ba,()=>{box(120,720+bdy,1680,190,32,C.white,C.border);mark(160,772+bdy,40,C.ink);T("plugin/skills/cleantake",224,806+bdy,"m",34);T("One shared source, copied into every package without rewriting.",160,868+bdy,"t",28,C.muted);});
+P.forEach((k,i)=>{const X=120+i*568,cx=X+272,a=e(t,16.3+i*.15,16.8+i*.15),dy=(1-a)*20,Y=380+dy;
+A(a,()=>{box(X,Y,544,250,32,C.white,C.border);icon(k[0],X+36,Y+36,52);T(k[1],X+104,Y+76,"d",40);hair(X+36,X+508,Y+120);
+T(k[2],X+36,Y+170,"m",20,C.muted);T("SKILL.md + setup workflow",X+36,Y+214,"t",26);tick(X+484,Y+214,28,p(t,18.3+i*.2,18.7+i*.2),C.strong);});
+A(ba,()=>{vcurve(cx,630,cx,720,eio(p(t,17.3+i*.1,17.9+i*.1)),C.muted,2);if(t>17.9+i*.1)dot(cx,720,7,C.strong);});});
 }
 
+const TERM=[["c","npm run build:plugins",20.7,21.5],["o","claude: dist/claude",21.9],["o","codex: dist/codex",22.2],["o","pi: dist/pi",22.5],["c","npm run check:plugins",23.0,23.6],["p","PASS generated repository adapters match plugin/manifest.json",23.9],["c","claude plugin validate plugin --strict",24.4,25.3]];
 function s5(t){
-const h=e(t,20.3,20.8);
-A(h,()=>{T("ONE COMMAND",160,262,{k:"mono",s:24,c:C.mute});T("Build, check, validate.",160,344+(1-h)*20,{k:"display",s:76});});
-const ta=e(t,20.5,21.0);
-A(ta,()=>{const dy=(1-ta)*16;box(160,400+dy,1600,520,{r:20,f:C.deep});
-[0,1,2].forEach(i=>dot(204+i*28,440+dy,7,C.line));hline(160,1760,476+dy,1,C.line,2);
-const cmd="node scripts/build-plugins.mjs",n=Math.floor(cmd.length*p(t,20.8,21.9)),typed=cmd.slice(0,n);
-T("$",210,546+dy,{k:"mono",s:34,c:C.mute});T(typed,250,546+dy,{k:"mono",s:34});
-const cw=M(typed,"mono",34);if(t<22.2&&Math.floor(t*2.5)%2===0){x.fillStyle=C.accent;x.fillRect(254+cw,518+dy,16,34);}
-const lines=[["Claude Code package built",22.2],["Codex package built",22.6],["Pi package built",23.0],["Manifests checked",23.9],["Plugin validated",25.0]];
-lines.forEach((l,i)=>{const ly=624+i*60+dy,la=e(t,l[1],l[1]+.3);
-A(la,()=>{tick(212,ly-12,24,p(t,l[1],l[1]+.35),C.accent);T(l[0],260,ly,{k:"mono",s:30,c:i===4?C.accent:C.ink});});});});
+head(t,20.3,"ONE COMMAND","Build. Check. Validate.");
+const ta=e(t,20.4,20.9),dy=(1-ta)*16;
+A(ta,()=>{box(120,372+dy,1680,600,32,C.ink);[0,1,2].forEach(i=>dot(170+i*28,414+dy,7,"#3A3833"));hair(120,1800,452+dy,C.dl);
+let cur=null;
+TERM.forEach((r,i)=>{const Y=520+i*58+dy;if(t<r[2])return;
+if(r[0]==="c"){const n=Math.floor(r[1].length*p(t,r[2],r[3])),s=r[1].slice(0,n);T("$",168,Y,"m",30,C.dk);T(s,208,Y,"m",30,C.surface);if(t<r[3]+.3)cur=[208+M(s,"m",30),Y];
+if(i===TERM.length-1)tick(208+M(r[1],"m",30)+28,Y-10,26,p(t,25.6,26.0),C.surface);}
+else A(e(t,r[2],r[2]+.25),()=>{if(r[0]==="p"){T("PASS",208,Y,"m",30,C.surface);T(r[1].slice(4),208+M("PASS","m",30),Y,"m",30,C.dk);}else T(r[1],208,Y,"m",30,C.dk);});});
+if(cur&&Math.floor(t*2.5)%2===0){x.fillStyle=C.surface;x.fillRect(cur[0]+4,cur[1]-26,15,32);}});
 }
 
 function s6(t){
-const h=e(t,26.5,27.0);
-A(h,()=>{T("GET THE RELEASE",160,262,{k:"mono",s:24,c:C.mute});T("Update your marketplace and plugin.",160,344+(1-h)*20,{k:"display",s:76});});
-const cmds=["claude plugin marketplace update cleantake","claude plugin update cleantake@cleantake"];
-cmds.forEach((c,i)=>{const Y=420+i*144,a=e(t,26.9+i*.7,27.4+i*.7),dy=(1-a)*16;
-A(a,()=>{box(160,Y+dy,1600,112,{r:18,f:C.deep});T("$",208,Y+dy+70,{k:"mono",s:40,c:C.mute});T(c,256,Y+dy+70,{k:"mono",s:40});T(String(i+1),1712,Y+dy+68,{k:"mono",s:26,c:C.mute,a:"right"});});});
-const ra=e(t,29.3,29.9),pre="Then ",post="restart Claude Code.",pw=M(pre,"display",64);
-A(ra,()=>{T(pre,160,800+(1-ra)*16,{k:"display",s:64});T(post,160+pw,800+(1-ra)*16,{k:"display",s:64,c:C.accent});});
-A(e(t,30.2,30.7),()=>T("cleantake.dev",160,872,{k:"mono",s:26,c:C.mute}));
+head(t,26.5,"GET THE RELEASE","Update your marketplace and plugin.");
+["claude plugin marketplace update cleantake","claude plugin update cleantake@cleantake"].forEach((c,i)=>{const Y=400+i*140,a=e(t,26.9+i*.7,27.4+i*.7),dy=(1-a)*16;
+A(a,()=>{box(120,Y+dy,1680,112,24,C.white,C.border);T("$",168,Y+dy+70,"m",40,C.muted);T(c,216,Y+dy+70,"m",40);T(String(i+1),1760,Y+dy+68,"m",24,C.muted,"right");});});
+const ra=e(t,29.2,29.7),pre="Then ",ul="restart Claude Code.",pw=M(pre,"d",72),uw=M(ul,"d",72),dy=(1-ra)*16;
+A(ra,()=>{underline(120+pw,800+dy,uw,72,eio(p(t,29.6,30.2)));T(pre+ul,120,800+dy,"d",72);});
+A(e(t,30.2,30.7),()=>T("cleantake.dev",120,880,"m",26,C.muted));
 }
 
-const S=[[0,3,s1],[3,7.6,s2],[7.6,16,s3],[16,20.2,s4],[20.2,26.4,s5],[26.4,31.8,s6]];
-const CUES=[[3,7.6,"Before this update, CleanTake only shipped as a Claude Code plugin."],[7.6,16,"Now one build script reads plugin/manifest.json and outputs native packages for Claude Code, Codex, and Pi."],[16,20.2,"Every harness runs the exact same skill and setup workflow."],[20.2,26.4,"One command builds every package, checks the manifests, and validates the plugin cleanly."],[26.4,31.8,"Update your marketplace and plugin to get the release, then restart Claude Code."]];
+const S=[[0,3,s1,"opening"],[3,7.6,s2,"before"],[7.6,16,s3,"code-highlight"],[16,20.2,s4,"shared"],[20.2,26.4,s5,"proof"],[26.4,31.8,s6,"close"]];
 
 function header(t){
 const i=S.findIndex(s=>t>=s[0]&&t<s[1]),k=i<0?S.length-1:i;
-T("CleanTake",160,118,{k:"display",s:32});
-T(`0${k+1} / 06`,1760,118,{k:"mono",s:24,c:C.mute,a:"right"});
-hline(160,1760,150,1,C.line,2);
-}
-
-function caption(t){
-const c=CUES.find(q=>t>=q[0]&&t<q[1]);if(!c)return;
-const a=Math.min(p(t,c[0],c[0]+.15),1-p(t,c[1]-.12,c[1]));
-const words=c[2].split(" "),lines=[];let cur="";
-words.forEach(w=>{const n=cur?cur+" "+w:w;if(M(n,"text",32)>1500&&cur){lines.push(cur);cur=w;}else cur=n;});lines.push(cur);
-A(a,()=>lines.forEach((l,i)=>T(l,W/2,1036-(lines.length-1-i)*44,{s:32,c:C.mute,a:"center"})));
+mark(120,54,34,C.ink);
+T("cleantake",161,82,"d",30);
+T("by Remotely",161+M("cleantake","d",30)+8,82,"tm",15,C.muted);
+T(`0${k+1} / 06 · ${S[k][3]}`,1800,82,"m",20,C.muted,"right");
+hair(120,1800,124);
 }
 
 function draw(frame){
 const t=cl((+frame||0)/FPS,0,DUR-1e-6);
-x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.fillStyle=C.ground;x.fillRect(0,0,W,H);
+x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.fillStyle=C.surface;x.fillRect(0,0,W,H);
 header(t);
-S.forEach((s,i)=>{const a=(i===0?1:e(t,s[0],s[0]+.4))*(i===S.length-1?1:1-p(t,s[1]-.3,s[1]));if(t>=s[0]-.01&&t<=s[1]+.01)A(a,()=>s[2](t));});
-caption(t);
+S.forEach((s,i)=>{if(t<s[0]-.01||t>s[1]+.01)return;const a=(i===0?1:e(t,s[0],s[0]+.35))*(i===S.length-1?1:1-p(t,s[1]-.3,s[1]));A(a,()=>s[2](t));});
 }
 
 window.FPS=FPS;window.DURATION=DUR;window.FRAME_COUNT=N;window.draw=draw;
-window.ready=(document.fonts?Promise.all([document.fonts.load('600 64px "Inter"'),document.fonts.load('450 32px "Inter"'),document.fonts.load('400 32px "Geist Mono"')]).then(()=>document.fonts.ready):Promise.resolve()).catch(()=>{}).then(()=>draw(0));
+const imgs=Object.values(IM).map(i=>i.decode?i.decode().catch(()=>{}):new Promise(r=>{i.onload=i.onerror=r;}));
+window.ready=(document.fonts?Promise.all([document.fonts.load('600 72px "Roobert"'),document.fonts.load('400 32px "Inter"'),document.fonts.load('500 32px "Inter"'),document.fonts.load('400 32px "IBM Plex Mono"')]).then(()=>document.fonts.ready):Promise.resolve()).catch(()=>{}).then(()=>Promise.all(imgs)).then(()=>draw(0));
+draw(0);
 let playing=false;
-cv.addEventListener("click",()=>{if(playing)return;playing=true;const t0=performance.now();const loop=n=>{const f=(n-t0)/1000*FPS;if(f>=N){playing=false;draw(N-1);return;}draw(f);requestAnimationFrame(loop);};requestAnimationFrame(loop);});
+function play(){if(playing)return;playing=true;const t0=performance.now();const loop=n=>{const f=(n-t0)/1000*FPS;if(f>=N){playing=false;draw(N-1);return;}draw(f);requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+cv.addEventListener("click",play);
+if(location.hash==="#play")window.ready.then(play);
 </script>
 </body>
 </html>
