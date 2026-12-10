@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.000
+Export every invoice in one click.
+
+00:00:03.000 --> 00:00:09.800
+Before this release, downloading monthly invoices meant clicking and waiting on each file one by one.
+
+00:00:09.800 --> 00:00:16.400
+In bulk.ts, a parallel job queue replaces the loop and zips every invoice together.
+
+00:00:16.400 --> 00:00:23.900
+Select every invoice, click Export ZIP once, and 48 files land in one archive in seconds.
+
+00:00:23.900 --> 00:00:30.500
+Bulk invoice export is live today. This launch video came straight from the code with CleanTake.

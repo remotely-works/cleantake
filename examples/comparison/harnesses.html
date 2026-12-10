@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>One skill. Three harnesses.</title>
+<style>
+@font-face {
+  font-family: Roobert;
+  src: url(../../website/static/fonts/roobert-semibold.woff2);
+  font-weight: 600;
+}
+@font-face {
+  font-family: Inter;
+  src: url(../../website/static/fonts/inter-latin-400.woff2);
+}
+@font-face {
+  font-family: Mono;
+  src: url(../../website/static/fonts/ibm-plex-mono-latin-400.woff2);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  font:
+    36px Inter,
+    Arial,
+    sans-serif;
+  background: #f5f4ed;
+  color: #201f1b;
+}
+section {
+  position: absolute;
+  inset: 0;
+  padding: 92px 110px;
+  display: none;
+}
+section.active {
+  display: block;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  font: 29px Mono;
+  padding-bottom: 24px;
+  border-bottom: 2px solid currentColor;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2,
+.big {
+  font:
+    600 120px/0.98 Roobert,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.05em;
+}
+h1 {
+  position: absolute;
+  top: 270px;
+  left: 105px;
+  font-size: 154px;
+}
+.spines {
+  display: flex;
+  position: absolute;
+  top: 245px;
+  right: 132px;
+  height: 580px;
+  gap: 14px;
+  align-items: flex-end;
+}
+.spine {
+  font: 600 60px Roobert;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  background: #dedfd6;
+  color: #24271e;
+  border-radius: 4px;
+  padding: 35px 18px;
+  height: 560px;
+}
+.spine:first-child {
+  background: #282b24;
+  color: white;
+}
+.spine:last-child {
+  background: #e4f222;
+}
+.single h2 {
+  margin-top: 110px;
+}
+.tree {
+  font: 52px/1.6 Mono;
+  margin: 68px 0 0;
+  padding-left: 44px;
+  border-left: 9px solid #22231f;
+}
+.tree .sub {
+  color: #64655e;
+  font-size: 38px;
+  display: block;
+  margin-left: 100px;
+}
+.build,
+.proof {
+  background: #1c1e19;
+  color: #f5f3ed;
+}
+.build h2,
+.proof h2 {
+  margin-top: 78px;
+  font-size: 95px;
+}
+.build pre,
+.proof pre {
+  font: 42px/1.45 Mono;
+  white-space: pre-wrap;
+  margin: 58px 0 50px;
+}
+code {
+  font: inherit;
+}
+.targets {
+  display: flex;
+  gap: 26px;
+  border-top: 2px solid #666960;
+  padding-top: 32px;
+}
+.targets b {
+  padding: 27px 48px;
+  background: #dce4d0;
+  color: #141611;
+  font: 44px Mono;
+  border-radius: 7px;
+}
+.targets b:nth-child(2) {
+  background: #e4f222;
+}
+.targets b:nth-child(3) {
+  background: #f9f8f2;
+}
+.entries h2,
+.end h2 {
+  margin-top: 98px;
+}
+.entry {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr;
+  border-bottom: 2px solid #c5c6bc;
+  align-items: center;
+  height: 142px;
+}
+.entry b {
+  font: 600 67px Roobert;
+}
+.entry code {
+  font: 44px Mono;
+}
+.entry:first-of-type {
+  margin-top: 65px;
+}
+.proof pre {
+  margin: 0;
+  font: 43px/1.35 Mono;
+}
+.proof .commands {
+  margin-top: 62px;
+}
+.proof .command {
+  display: flex;
+  align-items: center;
+  gap: 45px;
+  padding: 30px 0;
+  border-bottom: 2px solid #50544b;
+}
+.proof .ok {
+  font: 35px Mono;
+  color: #e4f222;
+}
+.end pre {
+  font: 45px/1.65 Mono;
+  background: #e6e5db;
+  border-radius: 10px;
+  padding: 34px 42px;
+  margin: 66px 0 38px;
+}
+.end p {
+  font-size: 45px;
+}
+</style>
+<section class="cover"><header><span>cleantake</span><span>Native packages</span></header>
+<h1>One skill.<br>Three<br>harnesses.</h1><div class="spines"><b class="spine">Claude Code</b><b class="spine">Codex</b><b class="spine">Pi</b></div></section>
+<section class="single"><header><span>Plugin distribution</span><span>Before</span></header><h2>One way in.</h2><div class="tree">plugin/<br>└─ .claude-plugin/<small class="sub">plugin.json</small></div></section>
+<section class="build"><header><span>scripts/build-plugins.mjs</span><span>Build</span></header><h2>One source, three exports.</h2>
+<pre><code>const allTargets = ["claude", "codex", "pi"];
+
+for (const target of targets) await build(target);</code></pre>
+<div class="targets"><b>dist/claude</b><b>dist/codex</b><b>dist/pi</b></div></section>
+<section class="entries"><header><span>plugin/skills/cleantake</span><span>Entry points</span></header><h2>The same skill in each.</h2>
+<div class="entry"><b>Claude Code</b><code>/cleantake</code></div>
+<div class="entry"><b>Codex</b><code>$cleantake:cleantake</code></div>
+<div class="entry"><b>Pi</b><code>/skill:cleantake</code></div></section>
+<section class="proof"><header><span>Release checks</span><span>Terminal</span></header><h2>Build it. Check it.</h2>
+<div class="commands"><div class="command"><pre>npm run build:plugins</pre><span class="ok">✓  3 exports</span></div>
+<div class="command"><pre>npm run check:plugins</pre><span class="ok">✓  Manifests match</span></div>
+<div class="command"><pre>claude plugin validate plugin --strict</pre><span class="ok">✓  Valid</span></div></div></section>
+<section class="end"><header><span>cleantake</span><span>Claude Code</span></header><h2>Get the update.</h2>
+<pre>claude plugin marketplace update cleantake
+claude plugin update cleantake@cleantake</pre><p>Then restart Claude Code.</p></section>
+<script>
+const cuts = [0, 3, 7.6, 16, 20.2, 26.4];
+const sections = [...document.querySelectorAll('section')];
+const progress = (t) => Math.max(0, Math.min(1, t));
+function draw(frame) {
+  const t = frame / 30;
+  const phase = cuts.findLastIndex((c) => t >= c);
+  const local = t - cuts[phase];
+  sections.forEach((s, i) => s.classList.toggle('active', i === phase));
+  if (phase === 0) {
+    document.querySelectorAll('.spine').forEach((el, i) => {
+      const p = progress((local - i * 0.16) / 0.9);
+      el.style.translate =
+        '0 ' + (Math.round((1 - p) ** 3 * 115) - i * 18) + 'px';
+    });
+  } else if (phase === 1) {
+    document.querySelector('.tree').style.clipPath =
+      'inset(0 0 ' + 100 * (1 - progress(local / 0.85)) + '% 0)';
+  } else if (phase === 2) {
+    document.querySelectorAll('.targets b').forEach((el, i) => {
+      const p = progress((local - 0.75 - i * 0.48) / 0.7);
+      el.style.opacity = p;
+      el.style.translate = '0 ' + Math.round(30 * (1 - p)) + 'px';
+    });
+  } else if (phase === 3) {
+    document
+      .querySelectorAll('.entry')
+      .forEach(
+        (el, i) =>
+          (el.style.opacity = 0.32 + 0.68 * progress((local - i * 0.32) / 0.4)),
+      );
+  } else if (phase === 4) {
+    document.querySelectorAll('.command').forEach((el, i) => {
+      const start = i * 1.25;
+      el.style.opacity = local >= start ? 1 : 0;
+      el.querySelector('.ok').style.opacity = progress(
+        (local - start - 0.45) / 0.25,
+      );
+    });
+  }
+}
+window.draw = draw;
+draw(0);
+</script>
+</html>

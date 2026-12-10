@@ -1,6 +1,6 @@
 {
   "name": "cleantake",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Make a creative video about the current project. Maps real product screens from the repository into an interactive infinite-canvas storyboard (with optional FigCraft export), makes one focused video by default with variations on request, and renders with Nanoframes. Ships the project CLI, brand packs, SFX search, a no-hype copy gate, and guardrails that keep video work out of your git history.",
   "author": {
     "name": "Remotely",

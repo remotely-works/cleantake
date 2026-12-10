@@ -120,8 +120,10 @@ async function writeTargetAdapter(target, output, packageRoot) {
   await write(path.join(packageRoot, folder, "plugin.json"), json(manifest));
   await write(path.join(output, catalog, "marketplace.json"), json(marketplace));
   if (target === "claude") {
-    await write(path.join(packageRoot, "commands/cleantake.md"),
-      await readFile(path.join(root, "plugin/commands/cleantake.md"), "utf8"));
+    for (const command of ["cleantake.md", "make.md"]) {
+      await write(path.join(packageRoot, "commands", command),
+        await readFile(path.join(root, "plugin/commands", command), "utf8"));
+    }
   }
 }
 

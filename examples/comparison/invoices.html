@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Bulk invoice export</title>
+<style>
+@font-face {
+  font-family: Roobert;
+  src: url(../../website/static/fonts/roobert-semibold.woff2);
+  font-weight: 600;
+}
+@font-face {
+  font-family: Inter;
+  src: url(../../website/static/fonts/inter-latin-400.woff2);
+}
+@font-face {
+  font-family: Mono;
+  src: url(../../website/static/fonts/ibm-plex-mono-latin-400.woff2);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: #171816;
+  color: #f8f6ef;
+  font:
+    36px Inter,
+    Arial,
+    sans-serif;
+}
+section {
+  position: absolute;
+  inset: 0;
+  padding: 100px 120px;
+  display: none;
+}
+section.active {
+  display: block;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font:
+    600 126px/0.98 Roobert,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.055em;
+}
+.label,
+code,
+pre,
+small,
+.button {
+  font-family: Mono, monospace;
+}
+.label {
+  font-size: 30px;
+  letter-spacing: 0.04em;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid currentColor;
+  padding-bottom: 24px;
+}
+.hero h1 {
+  position: absolute;
+  left: 120px;
+  top: 324px;
+  font-size: 151px;
+}
+.accent {
+  color: #e4f222;
+}
+.receipt {
+  position: absolute;
+  width: 420px;
+  height: 520px;
+  right: 175px;
+  top: 280px;
+  background: #fcfaf2;
+  color: #272821;
+  padding: 40px 32px;
+  box-shadow: 0 6px 18px #0002;
+  transform-origin: 50% 90%;
+  border-bottom: 7px dotted #171816;
+}
+.receipt b {
+  display: block;
+  font: 600 78px/1 Roobert;
+  margin: 62px 0 18px;
+}
+.receipt small {
+  font-size: 26px;
+}
+.rules {
+  border-block: 3px solid #ccc9bd;
+  margin-top: 50px;
+  height: 68px;
+}
+.bill {
+  background: #f5f4ed;
+  color: #24261f;
+}
+.bill h2 {
+  margin-top: 62px;
+  font-size: 87px;
+}
+.bill .summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 24px 0 28px;
+  color: #53574c;
+}
+.select-all {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.select-all i {
+  font: 25px Mono;
+  font-style: normal;
+  width: 35px;
+  height: 35px;
+  text-align: center;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+}
+.button {
+  background: #22251e;
+  color: white;
+  font-size: 30px;
+  border-radius: 12px;
+  padding: 22px 40px;
+}
+.row {
+  height: 104px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 68px 1.1fr 1fr 245px;
+  border-top: 2px solid #cbcfc2;
+  font-size: 37px;
+}
+.row small {
+  font-size: 28px;
+  color: #596051;
+}
+.row i {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  line-height: 1;
+  font-size: 22px;
+  border: 2px solid #7d8277;
+  border-radius: 6px;
+  font-style: normal;
+}
+.row i.checked {
+  background: #2c3528;
+  color: white;
+}
+.row .action {
+  text-align: right;
+  font-size: 28px;
+}
+.pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 45px;
+  height: 58px;
+  background: #121510;
+  clip-path: polygon(0 0, 95% 58%, 55% 61%, 75% 94%, 59% 100%, 38% 67%, 8% 98%);
+  filter: drop-shadow(0 2px 2px #fff);
+}
+.toast {
+  position: absolute;
+  right: 120px;
+  bottom: 40px;
+  background: #252921;
+  color: white;
+  border-radius: 14px;
+  padding: 24px 42px;
+  font: 30px Mono;
+}
+.diff {
+  background: #222421;
+}
+.diff .label {
+  color: #cacfc3;
+}
+.diff pre {
+  font: 51px/1.53 Mono;
+  margin: 88px 0 0;
+  letter-spacing: -0.035em;
+}
+.diff code {
+  display: block;
+  color: #9da498;
+}
+.diff .add {
+  color: #e4f222;
+}
+.diff .del {
+  color: #e3a79f;
+  text-decoration: line-through;
+}
+.end {
+  background: #e8e7df;
+  color: #1b1d17;
+}
+.end h2 {
+  font-size: 132px;
+  margin: 145px 0 55px;
+}
+.end pre {
+  font: 36px/1.55 Mono;
+  margin: 15px 0;
+}
+.end .foot {
+  margin-top: 22px;
+  color: #53574d;
+}
+</style>
+<section class="hero">
+<header class="label"><span>cleantake</span><span>Feature release</span></header>
+<h1>48 invoices.<br><span class="accent">One click.</span></h1>
+<div id="receipts"></div>
+</section>
+<section class="bill">
+<header class="label"><span>Billing / Invoices</span><span>November</span></header>
+<h2>Monthly invoices</h2>
+<div class="summary"><span class="select-all"><i id="selectAll"></i><span id="selection"></span></span><span id="export" class="button"></span></div>
+<div id="rows"></div><div class="pointer"></div><div class="toast"></div>
+</section>
+<section class="diff">
+<header class="label"><span>feat: bulk invoice export</span><span>src/export/bulk.ts</span></header>
+<pre><code>  export async function run(ids) {</code><code class="del">−   for (const id of ids) await one(id)</code><code class="add">+   const jobs = ids.map(toJob)</code><code class="add">+   await queue.addAll(jobs)</code><code class="add">+   return zip(jobs)</code><code>  }</code></pre>
+</section>
+<section class="end">
+<header class="label"><span>cleantake</span><span>cleantake.dev</span></header>
+<h2>48 files. One archive.</h2><p>Update CleanTake</p>
+<pre>claude plugin marketplace update cleantake
+claude plugin update cleantake@cleantake</pre><p class="foot">Then restart Claude Code.</p>
+</section>
+<script>
+const $ = (selector) => document.querySelector(selector);
+const sections = [...document.querySelectorAll('section')];
+const names = [
+  'Northwind Studio',
+  'Cedar Labs',
+  'Harbor Co.',
+  'Maple Freight',
+  'Solis Design',
+];
+const amounts = ['$4,200', '$1,940', '$6,100', '$3,300', '$2,450'];
+const clamp = (t) => Math.max(0, Math.min(1, t));
+for (let i = 0; i < 5; i++) {
+  $('#receipts').insertAdjacentHTML(
+    'beforeend',
+    '<div class="receipt"><small>INVOICE</small><b>#' +
+      (1044 - i) +
+      '</b><small>' +
+      names[i] +
+      '</small><div class="rules"></div></div>',
+  );
+  $('#rows').insertAdjacentHTML(
+    'beforeend',
+    '<div class="row"><i></i><span>' +
+      names[i] +
+      '</span><small>INV-' +
+      (1044 - i) +
+      '</small><span class="action"></span></div>',
+  );
+}
+function draw(frame) {
+  const t = frame / 30;
+  const bulk = t >= 16.4;
+  const phase = t < 3 ? 0 : t < 9.8 ? 1 : !bulk ? 2 : t < 24 ? 1 : 3;
+  sections.forEach((s, i) => s.classList.toggle('active', i === phase));
+  if (phase === 0) {
+    document.querySelectorAll('.receipt').forEach((el, i) => {
+      const fan = 0.35 + 0.65 * clamp(t / 1.1);
+      el.style.transform =
+        'translate(' +
+        (i - 2) * 28 * fan +
+        'px,' +
+        (4 - i) * 4 +
+        'px) rotate(' +
+        (i - 2) * 8 * fan +
+        'deg)';
+    });
+  }
+  if (phase === 2) {
+    document
+      .querySelectorAll('.diff .add')
+      .forEach(
+        (el, i) =>
+          (el.style.opacity = 0.32 + 0.68 * clamp((t - 10.0 - i * 1.3) * 2.2)),
+      );
+  }
+  if (phase !== 1) return;
+  const local = t - (bulk ? 16.4 : 3);
+  const selected = bulk && local > 0.92;
+  const ready = bulk && local > 3.74;
+  $('#selection').textContent = selected
+    ? '48 selected'
+    : bulk
+      ? 'Select all 48 invoices'
+      : '48 invoices';
+  $('#selectAll').style.display = bulk ? 'block' : 'none';
+  $('#selectAll').textContent = selected ? '✓' : '';
+  $('#export').textContent = bulk ? 'Export ZIP' : 'Download individually';
+  $('#export').style.transform =
+    'scale(' + (bulk && local > 2.65 && local < 2.86 ? 0.96 : 1) + ')';
+  const downloaded = Math.min(
+    3,
+    Math.max(0, Math.floor((local - 0.78) / 1.6) + 1),
+  );
+  document.querySelectorAll('.row').forEach((row, i) => {
+    const check = row.querySelector('i');
+    check.classList.toggle('checked', selected);
+    check.textContent = selected ? '✓' : '';
+    row.querySelector('.action').textContent = bulk
+      ? amounts[i]
+      : i < downloaded
+        ? 'Downloaded'
+        : 'Download ↓';
+  });
+  const pointer = $('.pointer');
+  const from = clamp((local - 1.08) / 1.45);
+  pointer.style.transform = bulk
+    ? 'translate(' + (138 + from * 1540) + 'px,' + (380 - from * 5) + 'px)'
+    : 'translate(1670px,' +
+      (485 + 104 * Math.min(3, Math.max(0, (local - 0.6) / 1.6))) +
+      'px)';
+  $('.toast').style.opacity = ready ? '1' : '0';
+  $('.toast').textContent = '↓   invoices.zip   ·   48 PDFs';
+}
+window.draw = draw;
+draw(0);
+</script>
+</html>

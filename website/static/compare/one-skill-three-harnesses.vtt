@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.000
+One skill. Three harnesses.
+
+00:00:03.000 --> 00:00:07.600
+Before this update, CleanTake only shipped as a Claude Code plugin.
+
+00:00:07.600 --> 00:00:16.000
+Now one build script reads plugin/manifest.json and outputs native packages for Claude Code, Codex, and Pi.
+
+00:00:16.000 --> 00:00:20.200
+Every harness runs the exact same skill and setup workflow.
+
+00:00:20.200 --> 00:00:26.400
+One command builds every package, checks the manifests, and validates the plugin cleanly.
+
+00:00:26.400 --> 00:00:31.800
+Update your marketplace and plugin to get the release, then restart Claude Code.
