@@ -8,7 +8,7 @@
     <p class="lede">Set up CleanTake in the coding agent you already use. Then turn the next feature your team ships into a video people can understand.</p>
     <div class="actions">
       <a class="button button-lg button-primary" href="#start">Set up CleanTake</a>
-      <a class="button button-lg button-light" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View on GitHub<span class="sr-only"> (opens in a new tab)</span></a>
+      <a class="button button-lg button-light" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View source on GitHub<span class="sr-only"> (opens in a new tab)</span></a>
     </div>
     <p class="license">Free and open source under the MIT License.</p>
   </div>
