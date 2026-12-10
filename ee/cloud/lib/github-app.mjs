@@ -92,23 +92,3 @@ export async function fetchInstallationRepos(installationId, fetchImpl = fetch) 
   }
   return all;
 }
-
-/** List the file paths a pull request changed (up to 3,000, GitHub's limit). */
-export async function fetchPullRequestFiles(installationId, fullName, number, fetchImpl = fetch) {
-  const repoName = String(fullName).split("/").pop();
-  const token = await createInstallationToken(installationId, { repositories: [repoName], permissions: { pull_requests: "read" } }, fetchImpl);
-  const files = [];
-  for (let page = 1; page <= 30; page++) {
-    const res = await fetchImpl(`https://api.github.com/repos/${fullName}/pulls/${number}/files?per_page=100&page=${page}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "cleantake-cloud" },
-    });
-    const data = await res.json();
-    if (!res.ok) throw Object.assign(new Error(`GitHub list PR files failed (${res.status}): ${data.message || "unknown"}`), { status: 502 });
-    for (const file of data) {
-      files.push(file.filename);
-      if (file.previous_filename) files.push(file.previous_filename);
-    }
-    if (data.length < 100) break;
-  }
-  return files;
-}

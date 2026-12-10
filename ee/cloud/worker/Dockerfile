@@ -1,4 +1,3 @@
-# CleanTake Cloud Stateless Linux Worker (Nanoframes 4K Render + Headless FigCraft)
 # Build context: repository root.
 FROM node:22.23.4-bookworm-slim
 
@@ -32,7 +31,7 @@ ENV CHROME_PATH=/usr/bin/chromium \
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --workspaces=false --omit=dev --ignore-scripts --no-audit --no-fund
-COPY ee/cloud/worker/server.mjs ee/cloud/worker/map.mjs ee/cloud/worker/
+COPY ee/cloud/worker/server.mjs ee/cloud/worker/
 
 EXPOSE 5310
 CMD ["node", "ee/cloud/worker/server.mjs"]

@@ -7,12 +7,12 @@ import { runMigrations } from "./migrate.mjs";
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
 export const REMOTELY_REPOS = [
-  { full_name: "remotely-works/hindsight", name: "hindsight", pr_videos_enabled: true, storyboard_auto_update: true, slack_notifications_enabled: true },
-  { full_name: "remotely-works/platform", name: "platform", pr_videos_enabled: true, storyboard_auto_update: true, slack_notifications_enabled: true },
-  { full_name: "remotely-works/cleantake", name: "cleantake", pr_videos_enabled: true, storyboard_auto_update: true, slack_notifications_enabled: true },
-  { full_name: "remotely-works/skunkworks-experiements", name: "skunkworks-experiements", pr_videos_enabled: true, storyboard_auto_update: true, slack_notifications_enabled: true },
-  { full_name: "remotely-works/remotely-automations", name: "remotely-automations", pr_videos_enabled: true, storyboard_auto_update: true, slack_notifications_enabled: true },
-  { full_name: "remotely-works/select-mage", name: "select-mage", pr_videos_enabled: true, storyboard_auto_update: true, slack_notifications_enabled: true },
+  { full_name: "remotely-works/hindsight", name: "hindsight", pr_videos_enabled: true, slack_notifications_enabled: true },
+  { full_name: "remotely-works/platform", name: "platform", pr_videos_enabled: true, slack_notifications_enabled: true },
+  { full_name: "remotely-works/cleantake", name: "cleantake", pr_videos_enabled: true, slack_notifications_enabled: true },
+  { full_name: "remotely-works/skunkworks-experiements", name: "skunkworks-experiements", pr_videos_enabled: true, slack_notifications_enabled: true },
+  { full_name: "remotely-works/remotely-automations", name: "remotely-automations", pr_videos_enabled: true, slack_notifications_enabled: true },
+  { full_name: "remotely-works/select-mage", name: "select-mage", pr_videos_enabled: true, slack_notifications_enabled: true },
 ];
 
 const remotelyLightLook = JSON.stringify({
@@ -149,14 +149,13 @@ export async function seedDatabase(sql = getSql()) {
     await sql`
       INSERT INTO repositories (
         id, org_id, full_name, name, default_branch, is_private, connected,
-        pr_videos_enabled, storyboard_auto_update, slack_notifications_enabled
+        pr_videos_enabled, slack_notifications_enabled
       ) VALUES (
         ${repoId}, ${orgId}, ${repo.full_name}, ${repo.name}, 'main', TRUE, TRUE,
-        ${repo.pr_videos_enabled}, ${repo.storyboard_auto_update}, ${repo.slack_notifications_enabled}
+        ${repo.pr_videos_enabled}, ${repo.slack_notifications_enabled}
       )
       ON CONFLICT (org_id, full_name) DO UPDATE SET
         pr_videos_enabled = EXCLUDED.pr_videos_enabled,
-        storyboard_auto_update = EXCLUDED.storyboard_auto_update,
         slack_notifications_enabled = EXCLUDED.slack_notifications_enabled,
         updated_at = NOW()
     `;

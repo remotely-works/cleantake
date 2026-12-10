@@ -1,6 +1,6 @@
 # CleanTake Cloud (`ee/cloud`)
 
-CleanTake Cloud is the Enterprise Edition (EE) multi-tenant control plane, Brand Vault, versioned storyboard canvas, managed voice/planning proxy, 4K render worker, and Slack `#video-pr-updates` PR notifier. It is licensed under [`ee/LICENSE`](../LICENSE) (`LicenseRef-CleanTake-EE`).
+CleanTake Cloud is the Enterprise Edition (EE) multi-tenant control plane, Brand Vault, managed voice/planning proxy, 4K render worker, and Slack `#video-pr-updates` PR notifier. It is licensed under [`ee/LICENSE`](../LICENSE) (`LicenseRef-CleanTake-EE`).
 
 ## Quick Start (Local)
 
@@ -20,13 +20,13 @@ npm run dev           # listens on http://127.0.0.1:5300
 STRIPE_SECRET_KEY=sk_... PROMO_CODE=REMOTELY100 npm run stripe:setup
 ```
 
-Copy the printed `STRIPE_PRICE_ID` and `STRIPE_FREE_FOREVER_COUPON_ID` into `.env`. Every org's voice, planning, render, and FigCraft calls are recorded in `usage_events` and gated by `orgs.monthly_spend_cap_cents`.
+Copy the printed `STRIPE_PRICE_ID` and `STRIPE_FREE_FOREVER_COUPON_ID` into `.env`. Every org's voice, planning, and render calls are recorded in `usage_events` and gated by `orgs.monthly_spend_cap_cents`.
 
 ## Slack PR Video Updates (`#video-pr-updates`)
 
 1. Create a Slack App with `chat:write` scope and invite the bot to `#video-pr-updates`.
 2. Set `SLACK_BOT_TOKEN` and `SLACK_DEFAULT_CHANNEL_ID` in `.env` (or per-repo `slack_channel_override`).
-3. Completed PR videos post one Block Kit card with thumbnail + **Watch & Review** + **Inspect Storyboard** links, updating in place on retries.
+3. Completed PR videos post one Block Kit card with thumbnail + a **Watch & Review** link, updating in place on retries.
 
 ## Verification
 

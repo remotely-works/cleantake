@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Stateless CleanTake Cloud Worker (Nanoframes render/audit + headless FigCraft conversion).
- * Endpoints:
- *   GET  /health
- *   POST /render            { job_id, bundle, scale, callback_url }
- *   POST /map               { job_id, repository, branch, github_token, api_url, api_token, model, deadline_minutes, base, pr }
- * Jobs run in the background; GET /health reports how many are still running.
- */
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
@@ -14,7 +6,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { runMapJob } from "./map.mjs";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -97,15 +88,6 @@ const server = http.createServer(async (req, res) => {
           });
         }
       });
-      return reply(202, { accepted: true, job_id: body.job_id });
-    }
-    if (req.method === "POST" && req.url === "/map") {
-      const body = await readJson(req);
-      for (const key of ["job_id", "repository", "branch", "github_token", "api_url", "api_token", "model", "base", "pr"]) {
-        if (!body[key]) return reply(400, { error: `${key} is required` });
-      }
-      if (!Array.isArray(body.base.screens) || !body.base.screens.length) return reply(400, { error: "base.screens must list at least one screen" });
-      background(`map ${body.job_id}`, Number(body.deadline_minutes) || 40, () => runMapJob(body));
       return reply(202, { accepted: true, job_id: body.job_id });
     }
     return reply(404, { error: "Not found" });

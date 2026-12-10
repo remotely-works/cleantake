@@ -3,20 +3,9 @@ import { newId } from "./auth.mjs";
 export async function listOrgRepos(sql, orgId, { includeDisconnected = false } = {}) {
   if (includeDisconnected) {
     return sql`
-      SELECT r.*,
-             rb.name AS brand_override_name,
-             sb.id AS storyboard_id,
-             sb.latest_version_number AS storyboard_version,
-             mj.id AS map_job_id,
-             CASE WHEN mj.status IN ('queued', 'running') AND mj.created_at < NOW() - INTERVAL '45 minutes' THEN 'failed' ELSE mj.status END AS map_status,
-             CASE WHEN mj.status IN ('queued', 'running') AND mj.created_at < NOW() - INTERVAL '45 minutes' THEN 'The mapping worker did not report back within 45 minutes.' ELSE mj.error END AS map_error
+      SELECT r.*, rb.name AS brand_override_name
       FROM repositories r
       LEFT JOIN repo_brands rb ON rb.repository_id = r.id
-      LEFT JOIN storyboards sb ON sb.repository_id = r.id
-      LEFT JOIN LATERAL (
-        SELECT id, status, error, created_at FROM storyboard_map_jobs
-        WHERE repository_id = r.id ORDER BY created_at DESC LIMIT 1
-      ) mj ON TRUE
       WHERE r.org_id = ${orgId}
       ORDER BY
         CASE r.connection_mode WHEN 'github_app' THEN 0 WHEN 'repo_webhook' THEN 1 ELSE 2 END,
@@ -25,20 +14,9 @@ export async function listOrgRepos(sql, orgId, { includeDisconnected = false } =
     `;
   }
   return sql`
-    SELECT r.*,
-           rb.name AS brand_override_name,
-           sb.id AS storyboard_id,
-           sb.latest_version_number AS storyboard_version,
-           mj.id AS map_job_id,
-           CASE WHEN mj.status IN ('queued', 'running') AND mj.created_at < NOW() - INTERVAL '45 minutes' THEN 'failed' ELSE mj.status END AS map_status,
-           CASE WHEN mj.status IN ('queued', 'running') AND mj.created_at < NOW() - INTERVAL '45 minutes' THEN 'The mapping worker did not report back within 45 minutes.' ELSE mj.error END AS map_error
+    SELECT r.*, rb.name AS brand_override_name
     FROM repositories r
     LEFT JOIN repo_brands rb ON rb.repository_id = r.id
-    LEFT JOIN storyboards sb ON sb.repository_id = r.id
-    LEFT JOIN LATERAL (
-      SELECT id, status, error, created_at FROM storyboard_map_jobs
-      WHERE repository_id = r.id ORDER BY created_at DESC LIMIT 1
-    ) mj ON TRUE
     WHERE r.org_id = ${orgId}
       AND r.connection_mode IN ('github_app', 'repo_webhook')
     ORDER BY
@@ -49,7 +27,7 @@ export async function listOrgRepos(sql, orgId, { includeDisconnected = false } =
 
 /**
  * Sync repositories accessible via a GitHub App installation (either all org repos or a chosen subset).
- * Newly discovered repos default to `pr_videos_enabled = false`, `storyboard_auto_update = false`,
+ * Newly discovered repos default to `pr_videos_enabled = false`,
  * and `slack_notifications_enabled = false`. Repos previously connected via `github_app` that are no
  * longer in the installation subset revert to `connection_mode = 'none'` without deleting history.
  */
@@ -84,10 +62,10 @@ export async function syncOrgRepos(sql, orgId, githubRepos, { installationScope 
       await sql`
         INSERT INTO repositories (
           id, org_id, full_name, name, default_branch, is_private, connected, connection_mode,
-          pr_videos_enabled, storyboard_auto_update, slack_notifications_enabled
+          pr_videos_enabled, slack_notifications_enabled
         ) VALUES (
           ${id}, ${orgId}, ${fullName}, ${name}, ${defaultBranch}, ${isPrivate}, TRUE, 'github_app',
-          FALSE, FALSE, FALSE
+          FALSE, FALSE
         )
       `;
       added.push(fullName);
@@ -99,7 +77,7 @@ export async function syncOrgRepos(sql, orgId, githubRepos, { installationScope 
   const disconnectedRows = syncedNames.length
     ? await sql`
         UPDATE repositories
-        SET connection_mode = 'none', pr_videos_enabled = FALSE, storyboard_auto_update = FALSE, slack_notifications_enabled = FALSE, updated_at = NOW()
+        SET connection_mode = 'none', pr_videos_enabled = FALSE, slack_notifications_enabled = FALSE, updated_at = NOW()
         WHERE org_id = ${orgId}
           AND connection_mode = 'github_app'
           AND NOT (full_name = ANY(${syncedNames}))
@@ -107,7 +85,7 @@ export async function syncOrgRepos(sql, orgId, githubRepos, { installationScope 
       `
     : await sql`
         UPDATE repositories
-        SET connection_mode = 'none', pr_videos_enabled = FALSE, storyboard_auto_update = FALSE, slack_notifications_enabled = FALSE, updated_at = NOW()
+        SET connection_mode = 'none', pr_videos_enabled = FALSE, slack_notifications_enabled = FALSE, updated_at = NOW()
         WHERE org_id = ${orgId} AND connection_mode = 'github_app'
         RETURNING full_name
       `;
@@ -155,10 +133,10 @@ export async function connectRepoWebhook(sql, orgId, fullName, { webhookId = nul
   const [created] = await sql`
     INSERT INTO repositories (
       id, org_id, full_name, name, default_branch, is_private, connected, connection_mode, github_webhook_id,
-      pr_videos_enabled, storyboard_auto_update, slack_notifications_enabled
+      pr_videos_enabled, slack_notifications_enabled
     ) VALUES (
       ${id}, ${orgId}, ${clean}, ${name}, 'main', TRUE, TRUE, 'repo_webhook', ${webhookId},
-      ${Boolean(enablePrVideos)}, TRUE, TRUE
+      ${Boolean(enablePrVideos)}, TRUE
     )
     RETURNING *
   `;
@@ -174,7 +152,6 @@ export async function updateRepoSettings(sql, orgId, repoIdOrName, patch) {
   if (!existing) throw Object.assign(new Error("Repository not found in this organization."), { status: 404 });
 
   const prVideos = patch.pr_videos_enabled !== undefined ? Boolean(patch.pr_videos_enabled) : existing.pr_videos_enabled;
-  const sbAuto = patch.storyboard_auto_update !== undefined ? Boolean(patch.storyboard_auto_update) : existing.storyboard_auto_update;
   const slackOn = patch.slack_notifications_enabled !== undefined ? Boolean(patch.slack_notifications_enabled) : existing.slack_notifications_enabled;
   const connected = patch.connected !== undefined ? Boolean(patch.connected) : existing.connected;
   const channelOverride = patch.slack_channel_override !== undefined
@@ -184,7 +161,6 @@ export async function updateRepoSettings(sql, orgId, repoIdOrName, patch) {
   const [saved] = await sql`
     UPDATE repositories
     SET pr_videos_enabled = ${prVideos},
-        storyboard_auto_update = ${sbAuto},
         slack_notifications_enabled = ${slackOn},
         connected = ${connected},
         slack_channel_override = ${channelOverride},

@@ -126,12 +126,10 @@ export async function completeRenderJob(sql, jobId, {
 
   let slackResult = { skipped: true };
   if (updated.pr_number && org && repo?.slack_notifications_enabled) {
-    const [sb] = await sql`SELECT id, latest_version_number FROM storyboards WHERE repository_id = ${repo.id} LIMIT 1`;
     const reviewUrl = `${origin}/${org.slug}/reviews/${updated.id}`;
-    const storyboardUrl = sb ? `${origin}/${org.slug}/storyboards/${sb.id}` : null;
     const thumbnailUrl = thumbKey ? `${origin}/v1/renders/${updated.id}/thumbnail` : null;
     slackResult = await postPrVideoToSlack(sql, {
-      org, repo, job: updated, reviewUrl, storyboardUrl, storyboardVersion: sb?.latest_version_number, thumbnailUrl,
+      org, repo, job: updated, reviewUrl, thumbnailUrl,
     }, fetchImpl);
   }
 
@@ -171,7 +169,7 @@ export async function getRenderJobStatus(sql, orgId, jobId, { origin = "http://1
 
 /**
  * Multi-repo GitHub PR webhook dispatcher.
- * Checks `repositories.pr_videos_enabled` (and `storyboard_auto_update`) so connected repos
+ * Checks `repositories.pr_videos_enabled` so connected repos
  * with PR videos turned off are cleanly ignored until activated by an org admin.
  */
 export async function handleGithubPrWebhook(sql, payload, { origin }) {
@@ -226,7 +224,6 @@ export async function handleGithubPrWebhook(sql, payload, { origin }) {
     job_id: created.id,
     repository: fullName,
     pr_number: pr.number,
-    storyboard_auto_update: repo.storyboard_auto_update,
     review_url: created.review_url,
   };
 }

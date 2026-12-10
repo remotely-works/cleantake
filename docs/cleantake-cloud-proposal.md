@@ -10,7 +10,7 @@ Ship **CleanTake** as one team product. A creator installs one skill and describ
 | Hosted services | Keep team sign-in, brand resolution, managed narration, usage accounting and GitHub App delivery. The App keeps its own PR planning profile. Its authored scenes and existing hosted render bundles use the older Nanoframes CLI. |
 | Website | Keep the site and both historical examples. Put the original prompts and synchronized players on the comparison page. |
 
-The older Cloud branch also has FigCraft mapping, versioned storyboards and Slack review. The new skill has no dependency on those services. Retire the hosted endpoints after identifying any teams or integrations that still use them.
+For a UI change the skill captures the affected flow on demand and keeps the selected images with the film. Cloud no longer inventories repositories or refreshes screen maps after merges. Existing storyboard links and explicit uploads from older clients still work. New Slack notifications link to the film review. The automated GitHub App currently makes patch-based videos.
 
 [Installation and team voice](../README.md) · [Current skill](../plugin/skills/cleantake/SKILL.md)
 

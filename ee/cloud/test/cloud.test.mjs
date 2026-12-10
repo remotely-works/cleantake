@@ -23,7 +23,6 @@ const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../li
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
 const { completeRenderJob, handleGithubPrWebhook } = await import("../lib/renders.mjs");
 const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
-const { affectedScreenIds, refreshStoryboardForMergedPr, storeMapCapture, completeStoryboardMap, getStoryboardMap } = await import("../lib/storyboard-maps.mjs");
 
 const sql = getSql();
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
@@ -50,7 +49,7 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
     "remotely-works/select-mage",
     "remotely-works/skunkworks-experiements",
   ]);
-  assert(repos.every((r) => r.pr_videos_enabled && r.storyboard_auto_update && r.slack_notifications_enabled));
+  assert(repos.every((r) => r.pr_videos_enabled && !r.storyboard_auto_update && r.slack_notifications_enabled));
 
   // Org default brand (Remotely)
   const orgCfg = await resolveOrgConfig(sql, "org_remotely_works");
@@ -142,7 +141,9 @@ test("3. Syncing new org repos defaults pr_videos_enabled=false and PR webhook r
   };
   const queued = await handleGithubPrWebhook(sql, prPayload, { origin: "http://127.0.0.1:5300" });
   assert.equal(queued.queued, true);
-  assert.equal(queued.storyboard_auto_update, true);
+  const merged = await handleGithubPrWebhook(sql, { ...prPayload, action: "closed", pull_request: { ...prPayload.pull_request, merged: true } }, { origin: "http://127.0.0.1:5300" });
+  assert.equal(merged.ignored, true);
+  assert.equal((await sql`SELECT id FROM storyboard_map_jobs`).length, 0);
   const dup = await handleGithubPrWebhook(sql, prPayload, { origin: "http://127.0.0.1:5300" });
   assert.equal(dup.deduplicated, true);
   assert.equal(dup.job_id, queued.job_id);
@@ -307,117 +308,4 @@ test("6. GitHub installation webhooks resync approved repos and uninstall keeps 
   assert(afterUninstall.some((r) => r.full_name === "remotely-works/cleantake"));
   const [org] = await sql`SELECT github_installation_id FROM orgs WHERE id = 'org_remotely_works'`;
   assert.equal(org.github_installation_id, null);
-});
-
-test("7. Affected screens follow route files, route folders, component names, and global styles", () => {
-  const screens = [
-    { id: "01-home", route: "src/routes/+page.svelte", components: ["Hero"] },
-    { id: "02-desk", route: "/desks", components: ["DeskTable", "ui"] },
-    { id: "03-cards", route: "src/routes/cards/+page.svelte", components: [] },
-  ];
-  assert.deepEqual(affectedScreenIds(screens, ["README.md", "server/api.ts"]), []);
-  assert.deepEqual(affectedScreenIds(screens, ["src/routes/+page.svelte"]), ["01-home"]);
-  assert.deepEqual(affectedScreenIds(screens, ["src/routes/cards/+page.server.ts"]), ["03-cards"]);
-  assert.deepEqual(affectedScreenIds(screens, ["src/lib/desk-table.tsx"]), ["02-desk"]);
-  assert.deepEqual(affectedScreenIds(screens, ["src/lib/ui.ts"]), [], "component names of two letters never match");
-  assert.deepEqual(affectedScreenIds(screens, ["tailwind.config.ts"]), ["01-home", "02-desk", "03-cards"]);
-  const prose = [
-    { id: "a", route: "website/src/routes/+page.svelte (Hero, HeroOutcome)", components: [] },
-    { id: "b", route: "/home (platform/app/src/home/CustomerHome.tsx)", components: [] },
-    { id: "c", route: "src/routes/welcome/+page.svelte, src/lib/components/SignIn.svelte", components: [] },
-    { id: "d", route: "README.md#install", components: [] },
-    { id: "e", route: "apps/web/src/routes/r/[repo]/overview/+page.svelte", components: [] },
-    { id: "f", route: "app/(marketing)/pricing/page.tsx", components: [] },
-  ];
-  assert.deepEqual(affectedScreenIds(prose, ["app/(marketing)/pricing/layout.tsx"]), ["f"]);
-  assert.deepEqual(affectedScreenIds(prose, ["website/src/routes/+layout.svelte"]), ["a"]);
-  assert.deepEqual(affectedScreenIds(prose, ["platform/app/src/home/ThingsToDo.tsx"]), ["b"]);
-  assert.deepEqual(affectedScreenIds(prose, ["src/lib/components/SignIn.svelte"]), ["c"]);
-  assert.deepEqual(affectedScreenIds(prose, ["README.md"]), ["d"]);
-  assert.deepEqual(affectedScreenIds(prose, ["docs/README.md"]), []);
-  assert.deepEqual(affectedScreenIds(prose, ["apps/web/src/routes/r/[repo]/overview/+page.ts"]), ["e"]);
-});
-
-test("8. Merged PRs refresh only touched screens and publish a version that keeps the rest", async () => {
-  process.env.WORKER_URL = "https://worker.test";
-  await sql`UPDATE orgs SET github_installation_id = 4242, subscription_status = 'active' WHERE id = 'org_remotely_works'`;
-  await syncOrgRepos(sql, "org_remotely_works", [{ full_name: "remotely-works/ai-readiness", name: "ai-readiness", private: true, default_branch: "main" }]);
-  const [user] = await sql`SELECT user_id FROM memberships WHERE org_id = 'org_remotely_works' ORDER BY user_id LIMIT 1`;
-  const ctx = { org_id: "org_remotely_works", user_id: user.user_id, org_slug: "remotely-works" };
-  const png = (n) => Buffer.from(`89504e470d0a1a0a0000000d4948445${n}`, "hex");
-  const v1 = await pushStoryboardVersion(sql, ctx, {
-    manifest: { app: "AI Readiness", repository: "remotely-works/ai-readiness", platform: "Web", device: { kind: "mac", width: 1280, height: 800 }, screens: [
-      { id: "01-home", title: "1. Home", flow: "Lands.", route: "app/page.tsx", components: ["Hero"] },
-      { id: "02-score", title: "2. Score", flow: "Sees the score.", route: "app/score/page.tsx", components: ["ScoreCard"] },
-    ] },
-    captures: [
-      { id: "01-home", filename: "01-home.png", content_base64: png(1).toString("base64"), anchors: { cta: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 } } },
-      { id: "02-score", filename: "02-score.png", content_base64: png(2).toString("base64") },
-    ],
-    origin: "https://app.test",
-  });
-
-  const merged = (number, files) => ({
-    payload: { action: "closed", repository: { full_name: "remotely-works/ai-readiness" }, pull_request: { number, title: `PR ${number}`, merged: true } },
-    deps: { origin: "https://app.test", listPrFiles: async () => files, mintToken: async () => "ghs_scoped", fetchImpl: async (url, init) => { dispatched.push({ url, body: JSON.parse(init.body) }); return new Response("{}", { status: 202 }); } },
-  });
-  const dispatched = [];
-
-  let run = merged(10, ["app/score/ScoreCard.tsx"]);
-  assert.match((await refreshStoryboardForMergedPr(sql, run.payload, run.deps)).reason, /Auto Storyboard is off/);
-  await updateRepoSettings(sql, "org_remotely_works", "remotely-works/ai-readiness", { storyboard_auto_update: true });
-  assert.equal((await refreshStoryboardForMergedPr(sql, { ...run.payload, pull_request: { ...run.payload.pull_request, merged: false } }, run.deps)).ignored, true);
-
-  run = merged(11, ["docs/README.md"]);
-  const untouched = await refreshStoryboardForMergedPr(sql, run.payload, run.deps);
-  assert.equal(untouched.refreshed, false);
-  assert.equal(dispatched.length, 0, "no worker call and no model spend when no mapped screen changed");
-
-  run = merged(12, ["app/score/ScoreCard.tsx"]);
-  const started = await refreshStoryboardForMergedPr(sql, run.payload, run.deps);
-  assert.deepEqual(started.screens, ["02-score"]);
-  assert.equal(dispatched[0].url, "https://worker.test/map");
-  assert.deepEqual(dispatched[0].body.base.screens.map((s) => s.id), ["02-score"]);
-  assert.deepEqual(dispatched[0].body.pr, { number: 12, title: "PR 12", files: ["app/score/ScoreCard.tsx"], total_files: 1 });
-  assert.equal(dispatched[0].body.base.device.width, 1280);
-  const session = dispatched[0].body.api_token;
-  assert.equal((await requireAuth(new Request("https://app.test", { headers: { authorization: `Bearer ${session}` } }), { minRole: "creator", sql })).org_id, "org_remotely_works");
-  assert.equal((await refreshStoryboardForMergedPr(sql, merged(13, ["app/score/ScoreCard.tsx"]).payload, run.deps)).reason, "a storyboard refresh is already running");
-
-  const jobId = started.job_id;
-  const newShot = png(3);
-  const { sha256: shotSha } = await storeMapCapture(sql, jobId, newShot, "02-score.png");
-  const { sha256: htmlSha } = await storeMapCapture(sql, jobId, Buffer.from("<html>score</html>"), "02-score.html");
-  const done = await completeStoryboardMap(sql, jobId, {
-    commit_sha: "def456",
-    screens: [{ id: "02-score", title: "2. Score", flow: "Sees the new score card.", route: "app/score/page.tsx", components: ["ScoreCard"] }, { id: "99-extra", title: "x", flow: "x", route: "x" }],
-    captures: [{ id: "02-score", filename: "02-score.png", sha256: shotSha, source_sha256: htmlSha }, { id: "99-extra", filename: "x.png", sha256: shotSha }],
-  }, { origin: "https://app.test" });
-  assert.equal(done.job.status, "completed");
-  assert.equal(done.storyboard.id, v1.id);
-  assert.equal(done.storyboard.version_number, v1.version_number + 1);
-  assert.deepEqual(done.storyboard.diff_summary.updated, ["02-score"]);
-  assert.deepEqual(done.storyboard.diff_summary.unchanged, ["01-home"]);
-  const { version } = await getStoryboardWithVersions(sql, "org_remotely_works", v1.id);
-  assert.equal(version.pr_number, 12);
-  assert.deepEqual(version.screens_json.map((s) => s.id), ["01-home", "02-score"], "the agent cannot add screens");
-  assert.equal(version.screens_json[0].anchors.cta.x, 0.1);
-  assert.equal(version.screens_json[1].flow, "Sees the new score card.");
-  assert.equal(version.screens_json[1].source_sha256, htmlSha);
-  await assert.rejects(requireAuth(new Request("https://app.test", { headers: { authorization: `Bearer ${session}` } }), { sql }), /Unauthorized/);
-  const status = await getStoryboardMap(sql, "org_remotely_works", jobId, { origin: "https://app.test" });
-  assert.equal(status.storyboard_url, done.storyboard.url);
-  assert.equal(status.session_id, undefined);
-
-  run = merged(14, ["app/page.tsx"]);
-  const second = await refreshStoryboardForMergedPr(sql, run.payload, run.deps);
-  assert.equal(dispatched.at(-1).body.base.screens[0].html, undefined, "screens mapped locally have no HTML source yet");
-  const failed = await completeStoryboardMap(sql, second.job_id, { error: "clone failed" }, { origin: "https://app.test" });
-  assert.equal(failed.job.status, "failed");
-  await assert.rejects(storeMapCapture(sql, second.job_id, newShot, "x.png"), /is failed/);
-
-  run = merged(15, ["app/score/ScoreCard.tsx"]);
-  await refreshStoryboardForMergedPr(sql, run.payload, run.deps);
-  assert.equal(dispatched.at(-1).body.base.screens[0].html, "<html>score</html>", "refresh starts from the stored HTML source");
-  delete process.env.WORKER_URL;
 });
