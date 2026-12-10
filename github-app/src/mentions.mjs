@@ -36,7 +36,7 @@ export async function triggerMention(payload, env, ctx) {
   let request;
   try { request = parseVideoRequest(comment.body); }
   catch (cause) { error = `INVALID_VIDEO_REQUEST: ${cause.message}`; }
-  const queued = await enqueueVideo({ ...context, headSha: pr.head.sha, baseSha: pr.base.sha, title: pr.title,
+  const queued = await enqueueVideo({ ...context, headSha: pr.head.sha, baseSha: pr.base.sha, title: pr.title, author: pr.user?.login,
     request,
     trigger: { id: comment.id, login: user.login, url: `https://github.com/${context.repository}/pull/${issue.number}#issuecomment-${comment.id}` },
     error, failureStage: error ? "Validating the manual request" : null,

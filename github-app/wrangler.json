@@ -12,7 +12,8 @@
   "vars": {
     "ALLOWED_REPOSITORIES": "remotely-works/cleantake",
     "VIDEO_REPOSITORIES": "remotely-works/cleantake",
-    "PUBLIC_ORIGIN": "https://cleantake-github-app.jan-carbonell.workers.dev"
+    "PUBLIC_ORIGIN": "https://cleantake-github-app.jan-carbonell.workers.dev",
+    "CLOUD_JOB_URL": "https://app.cleantake.dev/v1/renders/github"
   },
   "durable_objects": {
     "bindings": [
@@ -56,6 +57,10 @@
     {
       "binding": "VIDEOS",
       "bucket_name": "cleantake-pr-videos"
+    },
+    {
+      "binding": "CLOUD_VIDEOS",
+      "bucket_name": "cleantake-cloud"
     }
   ],
   "triggers": {

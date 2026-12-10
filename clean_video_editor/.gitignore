@@ -1,9 +1,0 @@
-/node_modules/
-/dist/
-/.next/
-next-env.d.ts
-*.tsbuildinfo
-npm-debug.log*
-.env*
-*.pem
-.DS_Store

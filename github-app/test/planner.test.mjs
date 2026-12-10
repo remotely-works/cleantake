@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { requestJSON } from '../src/openrouter.mjs';
+import { requestMessage } from '../src/openrouter.mjs';
 import { Renderer } from '../src/renderer.mjs';
 const exec = promisify(execFile);
-const schema = { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false };
+const messages = [{ role: "user", content: "fixture" }];
+const tools = [{ type: "function", function: { name: "read_patch" } }];
 const env = { OPENROUTER_API_KEY: 'openrouter-key' };
 const completion = Response.json({ id: 'gen-fixture', model: 'anthropic/claude-haiku-5.5', choices: [{ message: { role: 'assistant', content: '{"ok":true}' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } });
 
@@ -28,9 +29,9 @@ test('missing planning settings cannot launch an installed local Codex', async (
   } finally { await rm(folder, { recursive: true, force: true }); }
 });
 
-test('planning calls OpenRouter once with the schema and zero data retention', async () => {
+test('planning calls OpenRouter with native tools and zero data retention', async () => {
   let calls = 0;
-  const result = await requestJSON('fixture', schema, env, { fetcher: async (url, options) => {
+  const result = await requestMessage(messages, tools, env, { fetcher: async (url, options) => {
     calls++;
     assert.equal(String(url), 'https://openrouter.ai/api/v1/chat/completions');
     assert.equal(options.headers.Authorization, 'Bearer openrouter-key');
@@ -38,18 +39,18 @@ test('planning calls OpenRouter once with the schema and zero data retention', a
     const body = JSON.parse(options.body);
     assert.equal(body.model, 'anthropic/claude-haiku-5.5'); assert.equal(body.reasoning_effort, 'medium');
     assert.deepEqual(body.provider, { zdr: true, data_collection: 'deny', require_parameters: true });
-    assert.deepEqual(body.response_format.json_schema.schema, schema);
+    assert.deepEqual(body.messages, messages); assert.deepEqual(body.tools, tools);
     return completion.clone();
   } });
-  assert.deepEqual(result.value, { ok: true });
+  assert.deepEqual(JSON.parse(result.message.content), { ok: true });
   assert.deepEqual([result.provider, result.model, calls], ['openrouter', 'anthropic/claude-haiku-5.5', 1]);
 });
 
 test('OpenRouter failures never expose upstream text', async () => {
-  await assert.rejects(requestJSON('fixture', schema, env, { fetcher: async () => { throw new Error('socket failed: secret'); } }), error => /unreachable/.test(error.message) && !error.message.includes('secret'));
-  await assert.rejects(requestJSON('fixture', schema, env, { fetcher: async () => Response.json({ error: { code: 400, message: 'sensitive prompt' } }, { status: 400 }) }),
+  await assert.rejects(requestMessage(messages, tools, env, { fetcher: async () => { throw new Error('socket failed: secret'); } }), error => /unreachable/.test(error.message) && !error.message.includes('secret'));
+  await assert.rejects(requestMessage(messages, tools, env, { fetcher: async () => Response.json({ error: { code: 400, message: 'sensitive prompt' } }, { status: 400 }) }),
     error => /HTTP 400, 400/.test(error.message) && !error.message.includes('sensitive'));
-  await assert.rejects(requestJSON('fixture', schema, {}, { fetcher: async () => completion.clone() }), /OPENROUTER_API_KEY/);
+  await assert.rejects(requestMessage(messages, tools, {}, { fetcher: async () => completion.clone() }), /OPENROUTER_API_KEY/);
 });
 
 function rendererFixture(start) {

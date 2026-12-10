@@ -3,22 +3,13 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "clean_video_editor",
-    "plugin/skills/cleantake",
     "website"
   ],
   "scripts": {
     "build:plugins": "node scripts/build-plugins.mjs",
     "check:plugins": "node scripts/build-plugins.mjs --check",
-    "dev": "npm --workspace clean-video-editor run dev",
-    "build": "npm --workspace clean-video-editor run build",
-    "start": "npm --workspace clean-video-editor run start",
-    "test:editor": "node clean_video_editor/scripts/run-tests.mjs --unit",
-    "test:ui": "node clean_video_editor/scripts/run-tests.mjs",
-    "test:agent": "node clean_video_editor/scripts/run-tests.mjs --agent=codex",
     "test:standalone": "node tests/standalone.mjs",
     "test:cloud": "node tests/cloud-provider.mjs",
-    "clean_video": "node plugin/skills/cleantake/scripts/clean-video.mjs",
     "dev:website": "npm --workspace @cleantake/website run dev",
     "check:website": "npm --workspace @cleantake/website run check",
     "build:website": "npm --workspace @cleantake/website run build",

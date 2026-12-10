@@ -2,14 +2,13 @@
  * Slack Bot notifier for PR videos (default target: private `#video-pr-updates` channel).
  * Idempotent per render job: updates the existing Slack message via `chat.update` if `slack_message_ts` is set.
  */
-export function buildPrVideoBlocks({ repoFullName, prNumber, prTitle, prUrl, prAuthor, durationSeconds, reviewUrl, storyboardUrl, storyboardVersion, thumbnailUrl }) {
+export function buildPrVideoBlocks({ repoFullName, prNumber, prTitle, prUrl, prAuthor, durationSeconds, reviewUrl, thumbnailUrl }) {
   const header = prNumber
     ? `*<${prUrl || "#"}|${repoFullName} #${prNumber}>* — ${prTitle || "Pull request update"}`
     : `*${repoFullName}* — Video ready`;
   const metaParts = [
     prAuthor ? `Author: ${prAuthor}` : null,
     durationSeconds ? `Duration: ${Math.round(durationSeconds)}s` : null,
-    storyboardVersion ? `Storyboard v${storyboardVersion}` : null,
   ].filter(Boolean);
 
   const blocks = [
@@ -25,14 +24,11 @@ export function buildPrVideoBlocks({ repoFullName, prNumber, prTitle, prUrl, prA
   const actions = [
     { type: "button", style: "primary", text: { type: "plain_text", text: "Watch & Review" }, url: reviewUrl },
   ];
-  if (storyboardUrl) {
-    actions.push({ type: "button", text: { type: "plain_text", text: "Inspect Storyboard" }, url: storyboardUrl });
-  }
   blocks.push({ type: "actions", elements: actions });
   return blocks;
 }
 
-export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl, storyboardUrl = null, storyboardVersion = null, thumbnailUrl = null }, fetchImpl = fetch) {
+export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl, thumbnailUrl = null }, fetchImpl = fetch) {
   const token = process.env.SLACK_BOT_TOKEN;
   const channel = repo?.slack_channel_override || org?.slack_channel_id || process.env.SLACK_DEFAULT_CHANNEL_ID;
   if (!token || !channel) {
@@ -50,8 +46,6 @@ export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl, story
     prAuthor: job.pr_author,
     durationSeconds: job.duration_seconds,
     reviewUrl,
-    storyboardUrl,
-    storyboardVersion,
     thumbnailUrl,
   });
 

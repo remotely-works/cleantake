@@ -25,7 +25,7 @@
       <Brand />
       <div class="links">
         <a href="#how">How it works</a>
-        <a href="#editor">The editor</a>
+        <a href="#editor">Earlier editor</a>
       </div>
       <a class="button button-primary cta" href="#start">Set up CleanTake</a>
       <button class="menu" type="button" aria-expanded={menuOpen} aria-controls="nav-sheet" aria-label={menuOpen ? 'Close menu' : 'Open menu'} onclick={() => menuOpen = !menuOpen}>
@@ -37,7 +37,7 @@
     {#if menuOpen}
       <div class="sheet" id="nav-sheet">
         <a href="#how" onclick={closeMenu}>How it works</a>
-        <a href="#editor" onclick={closeMenu}>The editor</a>
+        <a href="#editor" onclick={closeMenu}>Earlier editor</a>
         <a class="button button-primary" href="#start" onclick={closeMenu}>Set up CleanTake</a>
       </div>
     {/if}

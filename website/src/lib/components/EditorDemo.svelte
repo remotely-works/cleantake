@@ -16,16 +16,14 @@
       </figcaption>
     </figure>
     <div class="editor-story">
-      <p class="overline">The editor</p>
-      <h2 class="section-heading" id="editor-heading">Let CleanTake make the cut. <span class="mark">Fine-tune it if you want.</span></h2>
-      <p class="lede">Use default-auto to go straight from your request to a finished draft. If you want more control, open the editor and get as specific as you like.</p>
-      <p class="body-2">Select a title, scene, layer, transcript line, or time range. Ask Clippy for a change, adjust the timing yourself, or leave a note directly on a frame.</p>
+      <p class="overline">Earlier releases</p>
+      <h2 class="section-heading" id="editor-heading">The original <span class="mark">CleanTake editor.</span></h2>
+      <p class="lede">Existing projects can still be opened with the earlier editor. New films use the agent and a folder of editable sources.</p>
+      <p class="body-2">These screenshots show how teams edited titles and left feedback on individual frames.</p>
       <div class="editor-controls" role="group" aria-label="Explore real editor screenshots">
         <button type="button" class:active={view === 'selected'} aria-pressed={view === 'selected'} onclick={() => view = 'selected'}><i></i>Ask for an edit</button>
         <button type="button" class:active={view === 'feedback'} aria-pressed={view === 'feedback'} onclick={() => view = 'feedback'}><i></i>Leave a note</button>
       </div>
-      <p class="body-2 version-copy"><b>Every version stays within reach.</b> Compare cuts, restore an earlier version, and keep refining without losing previous work.</p>
-      <p class="note">Clippy works with Claude Code and Codex.</p>
       <div class="editor-cta">
         <a class="button button-primary" href={`/images/editor-${view}-v1-1600.webp`} target="_blank" rel="noopener noreferrer">Explore the editor<span class="sr-only"> (opens full-size screenshot in a new tab)</span></a>
       </div>
@@ -47,9 +45,6 @@
   .editor-controls button i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
   .editor-controls button.active { border-color: var(--line); }
   .editor-controls button.active i { background: var(--accent-strong); }
-  .version-copy { padding-top: 4px; }
-  b { color: var(--ink); font-weight: 600; }
-  .note { margin: 0; color: var(--muted); font-size: 14px; line-height: 20px; }
   .editor-cta { padding-top: 8px; }
   @keyframes frame-in { from { opacity: 0.6; } to { opacity: 1; } }
   @media (max-width: 991px) { figure, .editor-story { grid-column: 1 / -1; } .editor-story { order: 2; } figure { order: 1; } }

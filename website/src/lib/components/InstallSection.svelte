@@ -13,7 +13,7 @@
       <h2 class="section-heading" id="trust-heading">One paste to set up. One command to make a video.</h2>
       <ul>
         <li><LineIcon name="check" size={18} />Videos are saved outside your repository.</li>
-        <li><LineIcon name="check" size={18} />Nothing is exported until you approve it.</li>
+        <li><LineIcon name="check" size={18} />Your team can supply the brand and narration.</li>
         <li><LineIcon name="check" size={18} />You keep the editable project files for the next revision.</li>
       </ul>
     </div>
@@ -34,16 +34,6 @@
           {/each}
         </div>
       </fieldset>
-      {#if harness.id === 'pi'}
-        <p class="pi-note" role="note">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4" />
-            <path d="M8 7v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            <circle cx="8" cy="4.8" r="0.9" fill="currentColor" />
-          </svg>
-          <span>CleanTake makes videos in Pi. Clippy in the editor needs Claude Code or Codex.</span>
-        </p>
-      {/if}
       <label class="field-label" for="setup-prompt">Your setup prompt</label>
       <textarea id="setup-prompt" readonly value={prompt} rows="2" spellcheck="false" aria-describedby="paste-help"></textarea>
       <CopyButton text={prompt} label="Copy setup prompt" successMessage={`Setup prompt for ${harness.name} copied. Paste it into ${harness.name}.`} />
@@ -55,7 +45,6 @@
           <pre>{manualInstallCommands(harness)}</pre>
           <p>{harness.restart} Open the project you want to explain, then send:</p>
           <pre>{harness.firstVideo}</pre>
-          <p>CleanTake runs its bundled setup when needed. Keep the editor terminal open; press Ctrl+C to stop it.</p>
         </div>
       </details>
       <p class="note">CleanTake is open source under the MIT License. <a class="text-link" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
@@ -81,8 +70,6 @@
   .chosen-check { display: inline-flex; color: var(--accent); }
   .field-label { margin: 4px 0 0; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 18px; }
   textarea { display: block; width: 100%; padding: 14px 16px; resize: vertical; border: 0; border-radius: 16px; background: var(--surface); color: var(--ink); font: 400 13px/20px var(--mono); }
-  .pi-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--ink); font-size: 14px; line-height: 20px; }
-  .pi-note svg { flex: none; margin-top: 2px; }
   .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 20px; }
   .card :global(.copy) { margin-top: 4px; }
   .manual-setup { padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }

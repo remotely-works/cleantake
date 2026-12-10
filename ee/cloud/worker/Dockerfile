@@ -1,4 +1,3 @@
-# CleanTake Cloud Stateless Linux Worker (Nanoframes 4K Render + Headless FigCraft)
 # Build context: repository root.
 FROM node:22.23.4-bookworm-slim
 
@@ -20,7 +19,7 @@ RUN case "$(dpkg --print-architecture)" in \
       arm64) FF_ARCH=linuxarm64; FF_SHA256="$FFMPEG_SHA256_ARM64" ;; \
       *) echo "unsupported arch" >&2; exit 1 ;; \
     esac \
-    && curl -fsSL -o /tmp/ffmpeg.tar.xz "$FFMPEG_RELEASE/$FFMPEG_BUILD-$FF_ARCH-gpl-8.0.tar.xz" \
+    && curl -fsSL -A "OpenAI File Downloader, XaiImageApiFetch/1.0" -o /tmp/ffmpeg.tar.xz "$FFMPEG_RELEASE/$FFMPEG_BUILD-$FF_ARCH-gpl-8.0.tar.xz" \
     && echo "$FF_SHA256  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/ffmpeg.tar.xz -C /usr/local/bin --strip-components=2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe' \
     && rm /tmp/ffmpeg.tar.xz
@@ -30,9 +29,9 @@ ENV CHROME_PATH=/usr/bin/chromium \
     PORT=5310
 
 WORKDIR /app
-COPY plugin/skills/cleantake/package.json plugin/skills/cleantake/package-lock.json plugin/skills/cleantake/
-RUN cd plugin/skills/cleantake && npm ci --ignore-scripts --no-audit --no-fund
-COPY ee/cloud/worker ee/cloud/worker
+COPY package.json package-lock.json ./
+RUN npm ci --workspaces=false --omit=dev --ignore-scripts --no-audit --no-fund
+COPY ee/cloud/worker/server.mjs ee/cloud/worker/
 
 EXPOSE 5310
 CMD ["node", "ee/cloud/worker/server.mjs"]

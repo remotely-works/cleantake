@@ -85,7 +85,7 @@ export default {
         const queued = await enqueueVideo({
           repository: payload.repository.full_name, repositoryId: payload.repository.id,
           installationId: payload.installation.id, number: payload.number,
-          headSha: pr.head.sha, baseSha: pr.base.sha, title: pr.title,
+          headSha: pr.head.sha, baseSha: pr.base.sha, title: pr.title, author: pr.user?.login,
         }, env);
         if (!queued.ok) return queued;
         const created = queued.headers.get("x-cleantake-created") === "1";

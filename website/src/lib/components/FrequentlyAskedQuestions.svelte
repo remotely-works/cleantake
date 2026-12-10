@@ -12,37 +12,37 @@
     },
     {
       q: 'Does CleanTake upload the project?',
-      a: 'No. CleanTake reads the project locally. It does not commit, push, or upload the work.',
+      a: 'The skill works with local files. Managed narration sends the script to CleanTake Cloud and ElevenLabs. The GitHub App reads pull requests in repositories where it is enabled.',
       open: false
     },
     {
       q: 'What does it cost?',
-      a: 'CleanTake is free and open source under the MIT License. You need an account for the coding agent you use. ElevenLabs voices and music may cost extra; the local Kokoro voice and no-voice videos are free.',
+      a: 'The local plugin is MIT licensed. Your coding agent and any team narration are billed through their respective accounts.',
       open: false
     },
     {
       q: 'Do I have to use narration?',
-      a: 'No. Choose no voice, the free local Kokoro voice, ElevenLabs, or a recording of your own.',
+      a: 'You can request a silent film, provide a recording, or use your team’s ElevenLabs voice.',
       open: false
     },
     {
       q: 'Is music added automatically?',
-      a: 'No. Music is optional and is only added with approval.',
+      a: 'Tell the agent if you want a particular track, a score, or a silent film.',
       open: false
     },
     {
       q: 'Can CleanTake make a video for every pull request automatically?',
-      a: 'Not yet. CleanTake creates a video when someone asks their agent to make one. A separate GitHub App for automatic pull-request videos is in pilot.',
+      a: 'The CleanTake GitHub App can make videos for enabled repositories. A maintainer can also request one in a PR.',
       open: false
     },
     {
       q: 'What does CleanTake produce?',
-      a: 'An MP4, a matching thumbnail, and the editable project files.',
+      a: 'A playable film and its editable source. Ask for a thumbnail if you want one.',
       open: false
     },
     {
       q: 'What computer setup does it require?',
-      a: 'Git, Node 22+, npm, Python 3.12+, FFmpeg, and ffprobe. The setup prompt checks these requirements and asks before installing anything. CleanTake is currently tested on macOS.',
+      a: 'The supplied exporter uses Bash, FFmpeg and ffprobe. Team sign-in and narration use Python 3. The frame producer depends on what you ask the agent to make.',
       open: false
     }
   ] as const;

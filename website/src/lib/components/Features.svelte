@@ -19,7 +19,7 @@
     {
       icon: 'voice',
       title: 'Voice and music',
-      text: 'Give the video a voice that fits the moment—clear and reassuring for a walkthrough, or energetic for a launch. Add music to build anticipation and momentum. CleanTake handles both in the same workflow.'
+      text: 'Use your team’s ElevenLabs voice, bring an existing take, or make a silent film.'
     }
   ];
 </script>

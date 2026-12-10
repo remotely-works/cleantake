@@ -21,7 +21,7 @@ let product = existingProducts.data.find((p) => p.name === "CleanTake Cloud Seat
 if (!product) {
   product = await stripe.products.create({
     name: "CleanTake Cloud Seat",
-    description: "Organization seat for CleanTake Cloud: shared brand vault, managed ElevenLabs/OpenRouter proxies, versioned storyboards, and 4K PR videos.",
+    description: "Organization seat for CleanTake Cloud: shared brand vault, managed ElevenLabs/OpenRouter proxies, and 4K PR videos.",
   });
 }
 

@@ -104,7 +104,9 @@
           controls
           playsinline
           preload="metadata"
-        ></video>
+        >
+          <track kind="captions" src="/compare/one-skill-three-harnesses.vtt" srclang="en" label="English" />
+        </video>
       </div>
     </div>
   </dialog>

@@ -21,13 +21,10 @@ RUN case "$(dpkg --print-architecture)" in \
       arm64) FF_ARCH=linuxarm64; FF_SHA256="$FFMPEG_SHA256_ARM64" ;; \
       *) echo "unsupported architecture $(dpkg --print-architecture)" >&2; exit 1 ;; \
     esac \
-    && curl -fsSL -o /tmp/ffmpeg.tar.xz "$FFMPEG_RELEASE/$FFMPEG_BUILD-$FF_ARCH-gpl-8.0.tar.xz" \
+    && curl -fsSL -A "OpenAI File Downloader, XaiImageApiFetch/1.0" -o /tmp/ffmpeg.tar.xz "$FFMPEG_RELEASE/$FFMPEG_BUILD-$FF_ARCH-gpl-8.0.tar.xz" \
     && echo "$FF_SHA256  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/ffmpeg.tar.xz -C /usr/local/bin --strip-components=2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe' \
     && rm /tmp/ffmpeg.tar.xz
-
-COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
-RUN uv python install 3.13 && ln -s "$(uv python find 3.13)" /usr/local/bin/python3.13
 
 ENV CHROME_PATH=/usr/bin/chromium \
     CONTAINER=true \
@@ -35,12 +32,14 @@ ENV CHROME_PATH=/usr/bin/chromium \
     DO_NOT_TRACK=1
 
 WORKDIR /app
-COPY plugin/skills/cleantake/package.json plugin/skills/cleantake/package-lock.json plugin/skills/cleantake/
-COPY plugin/skills/cleantake/scripts/setup.sh plugin/skills/cleantake/scripts/
-RUN cd plugin/skills/cleantake && npm ci --ignore-scripts --no-audit --no-fund
-COPY plugin plugin
+COPY package.json package-lock.json ./
+RUN npm ci --workspaces=false --omit=dev --ignore-scripts --no-audit --no-fund
+COPY plugin/skills/cleantake/assets/fonts plugin/skills/cleantake/assets/fonts
+COPY website/static/fonts/roobert-semibold.woff2 website/static/fonts/roobert-semibold.woff2
 COPY assets/app-icons assets/app-icons
-COPY github-app github-app
-RUN bash plugin/skills/cleantake/scripts/setup.sh
+COPY github-app/src github-app/src
+COPY github-app/lib github-app/lib
+COPY github-app/scripts/render-job.mjs github-app/scripts/render-job.mjs
+COPY github-app/profile.mjs github-app/failure.mjs github-app/
 
 ENTRYPOINT ["node"]

@@ -6,15 +6,9 @@ import { startRenderer } from "./renderer.mjs";
 import { publishJob } from "./github.mjs";
 import { publicFailure } from "../failure.mjs";
 import { filmVersion, planning } from "../profile.mjs";
-import { acceptedRange, normalizeRequest, requestProfile } from "./video-request.mjs";
+import { normalizeRequest, requestProfile } from "./video-request.mjs";
 
 const escaped = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
-/** Accept a finished length inside the requested duration's range, with 0.15 s for encoding. */
-function withinAcceptedRange(seconds, requested) {
-  const [minimum, maximum] = acceptedRange(requested);
-  return seconds >= minimum - 0.15 && seconds <= maximum + 0.15;
-}
-
 export const videoEnabled = (repository, env) => (env.VIDEO_REPOSITORIES ?? "").split(",").map(value => value.trim().toLowerCase()).includes(repository.toLowerCase());
 const digest = value => createHash("sha256").update(value).digest("hex");
 const equal = (a, b) => { const x = Buffer.from(a ?? ""); const y = Buffer.from(b ?? ""); return x.length === y.length && timingSafeEqual(x, y); };
@@ -111,7 +105,7 @@ export async function videoAPI(request, env) {
     const input = JSON.parse(text);
     if (operation === "failed") return await failJob(env, id, input.error, input.failureStage);
     const result = input.result;
-    if (!result || !Number.isFinite(result.duration) || !Number.isFinite(result.expiresAt) || !withinAcceptedRange(result.duration, job.profile?.duration ?? 60) || result.width !== 1920 || result.height !== 1080 || result.expiresAt <= Date.now() || result.expiresAt > Date.now() + 605100000) throw new Error("Invalid video receipt.");
+    if (!result || !Number.isFinite(result.duration) || !Number.isFinite(result.expiresAt) || result.duration <= 0 || result.width !== 1920 || result.height !== 1080 || result.expiresAt <= Date.now() || result.expiresAt > Date.now() + 605100000) throw new Error("Invalid video receipt.");
     if (result.planning !== undefined && (result.planning?.provider !== planning.provider || !/^[\w./:-]{1,80}$/.test(result.planning?.model ?? ""))) throw new Error("Invalid planning record.");
     await verifyArtifacts(env, job, result);
     const watchToken = job.watchToken ?? randomBytes(32).toString("hex");

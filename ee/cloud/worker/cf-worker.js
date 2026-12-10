@@ -10,7 +10,6 @@ export class RenderWorker extends Container {
     if (env.WORKER_SECRET) this.envVars = { WORKER_SECRET: env.WORKER_SECRET };
   }
 
-  /** Keep the container alive while it still runs background render or map jobs. */
   async onActivityExpired() {
     const health = await this.containerFetch("http://container/health", {}, 5310).then((r) => r.json()).catch(() => null);
     if (health?.busy > 0) {
@@ -33,7 +32,7 @@ export default {
         return Response.json({ error: "Unauthorized" }, { status: 401 });
       }
     }
-    if (request.method === "POST" && ["/render", "/render-pr", "/map"].includes(url.pathname)) {
+    if (request.method === "POST" && ["/render", "/render-pr"].includes(url.pathname)) {
       const bodyText = await request.text();
       let parsed = {};
       try { parsed = JSON.parse(bodyText); } catch {}
