@@ -1,0 +1,32 @@
+{
+  "name": "cleantake-light",
+  "from": "docs/design-system.md, CleanTake product sheet",
+  "mood": "warm paper ground, near-black ink, one lime band behind the key words of a title",
+  "color": {
+    "ground": "#F5F4F1",
+    "deep": "#FAFAF8",
+    "card": "#FFFFFF",
+    "line": "#DDDCD5",
+    "mute": "#6B6A64",
+    "ink": "#0C0A08",
+    "accent": "#E4F222",
+    "accent2": "#8C9A00"
+  },
+  "type": {
+    "display": {
+      "face": "Roobert",
+      "weight": 600,
+      "tracking": -0.02
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 400,
+      "tracking": 0
+    },
+    "mono": {
+      "face": "Geist Mono",
+      "weight": 400,
+      "tracking": 0
+    }
+  }
+}

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -eo pipefail
+usage='sheet [-w WORDS.txt] FILM [SHEET.png]'
+if [[ ${1:-} == --help ]]; then echo "$usage"; exit 0; fi
+
+words=
+if [[ ${1:-} == -w && $# -ge 2 ]]; then
+  words=$2
+  shift 2
+fi
+if (( $# < 1 || $# > 2 )); then echo "$usage" >&2; exit 2; fi
+film=$1
+sheet=${2:-${film%.*}.sheet.png}
+probe() { ffprobe -v error -select_streams "$1" -show_entries "$2" -of default=nw=1:nk=1 "$film"; }
+
+size=$(probe v:0 stream=width,height | paste -sd x -)
+rate=$(probe v:0 stream=r_frame_rate)
+frames=$(ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of default=nw=1:nk=1 "$film")
+seconds=$(probe v:0 format=duration)
+if [[ -z $frames || $frames == 0 ]]; then echo "No picture in $film" >&2; exit 1; fi
+
+picks=$(awk -v n="$frames" 'BEGIN { k = n < 12 ? n : 12; for (i = 0; i < k; i++) printf "%s%d", (i ? " " : ""), (k > 1 ? int(i * (n - 1) / (k - 1)) : 0) }')
+count=$(wc -w <<<"$picks")
+chosen=$(sed -E 's/[0-9]+/eq(n\\,&)/g; s/ /+/g' <<<"$picks")
+ffmpeg -nostdin -hide_banner -loglevel error -y -i "$film" \
+  -vf "select='$chosen',scale=480:-2,tile=4x$(( (count + 3) / 4 ))" -fps_mode passthrough -frames:v 1 -update 1 "$sheet"
+
+printf '%s: %s, %s fps, %.1f s, %s frames\n' "$film" "$size" "$rate" "$seconds" "$frames"
+printf '%s: frames %s, left to right, top to bottom\n' "$sheet" "$picks"
+if [[ -n $(probe a:0 stream=codec_type) ]]; then
+  ffmpeg -nostdin -hide_banner -i "$film" -map 0:a:0 -af ebur128=peak=true -f null - 2>&1 |
+    awk '/^ *I:/ {loud=$2} /^ *Peak:/ {peak=$2} END {printf "sound: %s LUFS integrated, %s dBFS true peak\n", loud, peak}'
+else
+  echo 'sound: none'
+fi
+if [[ -n $words ]]; then
+  awk -v n="$(wc -w < "$words")" -v s="$seconds" 'BEGIN {printf "speech: %d words, %.1f per second\n", n, n / s}'
+fi

@@ -1,6 +1,6 @@
 # CleanTake
 
-Make a branded video in Claude Code, Codex or Pi. CleanTake supplies the brand files, a small Nanoframes exporter and optional ElevenLabs narration billed to the team. The agent chooses how to make the film.
+Make a branded video in Claude Code, Codex or Pi. CleanTake supplies the brand files, the Nanoframes exporter and helpers, three example films and optional ElevenLabs narration billed to the team. The agent chooses how to make the film.
 
 ## Install
 
@@ -35,7 +35,7 @@ A self-hosted team can pass `login --api-url URL`. `CLEANTAKE_API_URL` and `CLEA
 
 ## Project
 
-- [Skill and exporter](plugin/skills/cleantake/) · [Nanoframes upstream](https://github.com/jcllobet/nanoframes/tree/ffc1ddad527d41b3038976ce9078799855987194)
+- [Skill and exporter](plugin/skills/cleantake/) · [Nanoframes upstream](https://github.com/jcllobet/nanoframes/tree/fc629c2b2b5e460c8694cd61b7356d709291a314)
 - [Hosted cleantake](ee/cloud/README.md) · [Hosted PR videos](github-app/README.md)
 - [Website](website/README.md) · [Film comparison](website/static/compare/index.html)
 - [Previous editor and project CLI](https://github.com/remotely-works/cleantake/tree/87d984b3204cd0b146824ac9a568a58ed5c0c1ae). To edit a sealed project, use a separate checkout at that revision and its setup instructions. Installing the new skill does not migrate any films.

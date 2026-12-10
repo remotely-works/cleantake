@@ -1,10 +1,10 @@
 # Working on CleanTake
 
-The plugin ships one video skill, brand assets, a Nanoframes frame exporter and a Python standard-library client for managed narration. Update the [skill](plugin/skills/cleantake/SKILL.md) when changing what the video agent sees. Hosted services and the website run separately.
+The plugin ships one video skill, brand assets, example films, the Nanoframes exporter with its frame capture, contact sheet and kits, and a Python standard-library client for managed narration. Update the [skill](plugin/skills/cleantake/SKILL.md) when changing what the video agent sees. Hosted services and the website run separately.
 
 `plugin/manifest.json` is the canonical package version. Bump the 0.x minor for a major change or the patch for a minor one. Run `npm run build:plugins`, `npm run check:plugins`, `claude plugin validate . --strict` and `claude plugin validate plugin --strict`. Keep the Claude, Codex and Pi exports self-contained and free of node_modules. Verify with `npm run test:standalone` and `npm run test:cloud`.
 
-The bundled `render` is copied from upstream Nanoframes at the revision linked in the README. Preserve its licence. Brand packs contain licensed marks and fonts. Remotely uses Roobert SemiBold 600 for display and Inter Regular 400 for body. Creative direction belongs to the brief.
+The bundled `render`, `sheet`, `browser/` and `kits/` are copied from upstream Nanoframes at the revision linked in the README. Preserve its licence. Brand packs contain licensed marks and fonts. Remotely uses Roobert SemiBold 600 for display and Inter Regular 400 for body. Creative direction belongs to the brief.
 
 Never commit credentials. Keep film assets outside the subject repository. The retired editor and project CLI are available at the revision linked from the README.
 

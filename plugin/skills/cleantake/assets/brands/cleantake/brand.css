@@ -1,0 +1,8 @@
+:root {
+  --title-underline: #E4F222;
+  --progress-color: #E4F222;
+}
+
+.underline {
+  background: linear-gradient(transparent 62%, var(--title-underline) 62%, var(--title-underline) 92%, transparent 92%);
+}
