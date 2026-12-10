@@ -6,7 +6,7 @@ export const harnesses = [
     id: 'claude', name: 'Claude Code',
     commands: 'claude plugin marketplace add "$PWD/dist/claude"\nclaude plugin install cleantake@cleantake',
     firstVideo: '/cleantake:cleantake Make a 30-second walkthrough without narration.',
-    restart: 'Restart Claude Code after installing.'
+    restart: 'Restart Claude Code, then run the first video prompt in your project.'
   },
   {
     id: 'codex', name: 'Codex',
