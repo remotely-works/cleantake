@@ -40,6 +40,10 @@ export async function authenticateRequest(request, sql = getSql()) {
     const match = cookie.match(/(?:^|;\s*)ct_session=([^;]+)/);
     if (match) token = decodeURIComponent(match[1]);
   }
+  return authenticateToken(token, sql);
+}
+
+export async function authenticateToken(token, sql = getSql()) {
   if (!token) return null;
   const tokenHash = hashToken(token);
   const rows = await sql`
@@ -79,6 +83,8 @@ export async function requireAuth(request, { minRole = "reviewer", sql = getSql(
   if (!ctx) {
     throw Object.assign(new Error("Unauthorized: sign in with CleanTake Cloud first."), { status: 401 });
   }
+  const org = request.headers.get("x-cleantake-org");
+  if (org && org !== ctx.org_slug) throw Object.assign(new Error("Your active organization has changed. Reload this page."), { status: 403 });
   if ((ROLE_ORDER[ctx.role] || 0) < (ROLE_ORDER[minRole] || 0)) {
     throw Object.assign(new Error(`Forbidden: requires ${minRole} role (current role: ${ctx.role}).`), { status: 403 });
   }

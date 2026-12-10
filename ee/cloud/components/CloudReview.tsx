@@ -1,10 +1,11 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { FeedRefresh } from "./FeedRefresh";
 
 type Props = {
   orgSlug: string;
-  job: { id: string; repo_full_name?: string; pr_number?: number; pr_title?: string; pr_url?: string; status: string; duration_seconds?: number; width?: number; height?: number; thumbnail_storage_key?: string; slack_message_ts?: string };
+  job: { id: string; repo_full_name?: string; pr_number?: number; pr_title?: string; pr_url?: string; status: string; error?: string; duration_seconds?: number; width?: number; height?: number; thumbnail_storage_key?: string; slack_message_ts?: string };
   initialComments: { id: string; author_name: string; timestamp_seconds: number; body: string }[];
 };
 
@@ -29,8 +30,19 @@ export function CloudReview({ orgSlug, job, initialComments }: Props) {
     setDraft("");
   }
 
+  if (job.status !== "completed") {
+    const active = job.status === "queued" || job.status === "running";
+    return <main className="workpage">
+      {active && <FeedRefresh />}
+      <Link href={`/${orgSlug}`}>← Video feed</Link>
+      <header className="page-head"><h1>{job.pr_title || "Cloud render"}</h1></header>
+      <section className="panel inset"><h2>{job.status === "queued" ? "Queued" : job.status === "running" ? "Generating video" : "Render failed"}</h2>
+        <p>{active ? "This page updates when the video is ready." : job.error || "The renderer did not produce a video."}</p>
+      </section>
+    </main>;
+  }
   return (
-    <main style={{ maxWidth: 1120, margin: "0 auto", padding: "28px 24px 64px", display: "grid", gridTemplateColumns: "1fr 340px", gap: 20 }}>
+    <main className="review-grid">
       <section style={{ background: "#fff", borderRadius: 20, border: "1px solid rgba(25,25,24,0.1)", padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <Link href={`/${orgSlug}`} style={{ color: "#656461", textDecoration: "none", fontSize: 13 }}>← {orgSlug}</Link>

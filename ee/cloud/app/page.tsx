@@ -1,6 +1,11 @@
 import Link from "next/link";
 
-export default function HomePage() {
+import { redirect } from "next/navigation";
+import { workspaceSession } from "@/lib/workspace";
+
+export default async function HomePage() {
+  const session = await workspaceSession();
+  if (session) redirect(`/${session.org_slug}`);
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 32 }}>
       <section style={{ maxWidth: 560, width: "100%", background: "#ffffff", borderRadius: 20, border: "1px solid rgba(25,25,24,0.1)", padding: "36px 40px", display: "flex", flexDirection: "column", gap: 18 }}>

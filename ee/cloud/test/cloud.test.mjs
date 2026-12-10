@@ -88,6 +88,9 @@ test("2. CLI device flow auth, OAuth user upsert, and RBAC enforcement", async (
   const adminReq = new Request("http://127.0.0.1/v1/org/config", { headers: { Authorization: `Bearer ${issued.access_token}` } });
   const adminCtx = await requireAuth(adminReq, { minRole: "admin", sql });
   assert.equal(adminCtx.role, "admin");
+  const staleOrg = new Request(adminReq);
+  staleOrg.headers.set("X-CleanTake-Org", "another-workspace");
+  await assert.rejects(requireAuth(staleOrg, { minRole: "admin", sql }), { status: 403 });
 
   // OAuth creator user blocked from admin role
   const { userId, orgId } = await upsertOAuthUser(sql, { email: "dev@remotely.works", name: "Dev", githubId: "gh_999" });
