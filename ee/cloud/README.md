@@ -1,6 +1,6 @@
-# CleanTake Cloud (`ee/cloud`)
+# cleantake
 
-CleanTake Cloud is the Enterprise Edition (EE) multi-tenant control plane, Brand Vault, managed voice/planning proxy, 4K render worker, and Slack `#video-pr-updates` PR notifier. It is licensed under [`ee/LICENSE`](../LICENSE) (`LicenseRef-CleanTake-EE`).
+The hosted app is the Enterprise Edition (EE) multi-tenant control plane, Brand Vault, managed voice/planning proxy, 4K render worker, and Slack `#video-pr-updates` PR notifier. It is licensed under [`ee/LICENSE`](../LICENSE) (`LicenseRef-CleanTake-EE`).
 
 ## Quick Start (Local)
 
@@ -24,9 +24,9 @@ Copy the printed `STRIPE_PRICE_ID` and `STRIPE_FREE_FOREVER_COUPON_ID` into `.en
 
 ## Slack PR Video Updates (`#video-pr-updates`)
 
-1. Create a Slack App with `chat:write` scope and invite the bot to `#video-pr-updates`.
-2. Set `SLACK_BOT_TOKEN` and `SLACK_DEFAULT_CHANNEL_ID` in `.env` (or per-repo `slack_channel_override`).
-3. Completed PR videos post one Block Kit card with thumbnail + a **Watch & Review** link, updating in place on retries.
+1. Name the Slack app and bot **cleantake** and upload [the app icon](app/icon.png). Give the bot `chat:write` and `files:write`, then invite it to the channel.
+2. Set `SLACK_BOT_TOKEN` and `SLACK_DEFAULT_CHANNEL_ID` in `.env`, or set a per-repository `slack_channel_override`.
+3. Each PR gets one Slack post with the MP4 attached for native playback and a **Watch & review** link. Anyone with the link can watch without signing in. The unlisted watch page requests no indexing. The feed and comments require a team login. Delivery retries reuse the post and any completed upload.
 
 ## Verification
 

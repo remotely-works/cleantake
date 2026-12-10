@@ -3,9 +3,12 @@ import { readPatch } from "../src/pr-evidence.mjs";
 import { requestMessage } from "../src/openrouter.mjs";
 export { filmSchema } from "../src/film-plan.mjs";
 
-export async function planFilm(context, { env = process.env, fetcher } = {}) {
+export async function planFilm(context, { env = process.env, fetcher, visualEvidence = [] } = {}) {
   const { prompt, schema } = filmRequest(context);
-  const messages = [{ role: "user", content: prompt }];
+  const content = visualEvidence.length ? [{ type: "text", text: prompt }, ...visualEvidence.flatMap(({ role, url }) => [
+    { type: "text", text: `Requester-supplied ${role} screenshot` }, { type: "image_url", image_url: { url } },
+  ])] : prompt;
+  const messages = [{ role: "user", content }];
   const tools = [
     { type: "function", function: { name: "read_patch", description: "Read a changed file's unified diff. Optional start and end are inclusive, one-based lines of the patch.", parameters: {
       type: "object", properties: { path: { type: "string" }, start: { type: "integer", minimum: 1 }, end: { type: "integer", minimum: 1 } }, required: ["path"], additionalProperties: false,

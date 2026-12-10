@@ -1,7 +1,7 @@
 {
   "name": "cleantake",
-  "version": "0.8.2",
-  "description": "Make a branded video with Nanoframes and optional narration through your team’s CleanTake Cloud account.",
+  "version": "0.8.8",
+  "description": "Make a branded video with Nanoframes and optional narration through your team’s CleanTake account.",
   "author": {
     "name": "Remotely",
     "url": "https://remotely.works"

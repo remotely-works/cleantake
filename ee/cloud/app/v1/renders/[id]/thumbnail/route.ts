@@ -10,7 +10,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const bytes = await getObject(job.thumbnail_storage_key);
     return new Response(bytes, {
       status: 200,
-      headers: { "Content-Type": "image/jpeg", "Content-Length": String(bytes.length), "Cache-Control": "private, max-age=3600" },
+      headers: { "Content-Type": "image/jpeg", "Content-Length": String(bytes.length), "Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex, nofollow" },
     });
   } catch (error) {
     return errorResponse(error);

@@ -31,6 +31,20 @@ The app reacts to the original PR description, not the trigger comment: 👀 whi
 publication, or 😕 for a failed request on the current open head. It preserves other people's reactions
 and does not edit the PR description. No status check, workflow job, or merge gate is added.
 
+## Show a screenshot in the video
+
+In the same PR conversation comment as `@cleantake`, type `Before:` or `After:` on its own line and paste the corresponding screenshot underneath it in GitHub’s editor. Use both labels for a comparison, or just one for a single screen. PNG and JPEG files up to 10 MiB each are supported. Add a sentence explaining what the viewer should notice.
+
+```text
+@cleantake Show how the repository controls changed.
+Before:
+![Repository settings before](https://github.com/user-attachments/assets/…)
+After:
+![Repository settings after](https://github.com/user-attachments/assets/…)
+```
+
+A direct image link from Cloudflare R2 also works after either label. Use a short-lived, read-only link for a private object. The planner sees the images and the PR evidence. The renderer shows the supplied captures at their original aspect ratio during narration. If an image cannot be read, the bot reports the failure on the PR before planning or narration.
+
 ## After more commits
 
 Pushing commits does **not** request another video. Post a new mention to request the updated head.
