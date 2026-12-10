@@ -142,7 +142,7 @@ export async function proxyPlan(sql, ctx, { messages, model = "anthropic/claude-
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
       "HTTP-Referer": "https://cleantake.dev",
-      "X-Title": "CleanTake Cloud",
+      "X-Title": "cleantake",
     },
     body: JSON.stringify({
       model,

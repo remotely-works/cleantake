@@ -36,7 +36,7 @@ A self-hosted team can pass `login --api-url URL`. `CLEANTAKE_API_URL` and `CLEA
 ## Project
 
 - [Skill and exporter](plugin/skills/cleantake/) · [Nanoframes upstream](https://github.com/jcllobet/nanoframes/tree/ffc1ddad527d41b3038976ce9078799855987194)
-- [CleanTake Cloud](ee/cloud/README.md) · [Hosted PR videos](github-app/README.md)
+- [Hosted cleantake](ee/cloud/README.md) · [Hosted PR videos](github-app/README.md)
 - [Website](website/README.md) · [Film comparison](website/static/compare/index.html)
 - [Previous editor and project CLI](https://github.com/remotely-works/cleantake/tree/87d984b3204cd0b146824ac9a568a58ed5c0c1ae). To edit a sealed project, use a separate checkout at that revision and its setup instructions. Installing the new skill does not migrate any films.
 

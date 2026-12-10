@@ -1,32 +1,4 @@
-/**
- * Slack Bot notifier for PR videos (default target: private `#video-pr-updates` channel).
- * Idempotent per render job: updates the existing Slack message via `chat.update` if `slack_message_ts` is set.
- */
-export function buildPrVideoBlocks({ repoFullName, prNumber, prTitle, prUrl, prAuthor, durationSeconds, reviewUrl, thumbnailUrl }) {
-  const header = prNumber
-    ? `*<${prUrl || "#"}|${repoFullName} #${prNumber}>* — ${prTitle || "Pull request update"}`
-    : `*${repoFullName}* — Video ready`;
-  const metaParts = [
-    prAuthor ? `Author: ${prAuthor}` : null,
-    durationSeconds ? `Duration: ${Math.round(durationSeconds)}s` : null,
-  ].filter(Boolean);
-
-  const blocks = [
-    { type: "section", text: { type: "mrkdwn", text: `${header}\n${metaParts.join("  ·  ")}` } },
-  ];
-  if (thumbnailUrl) {
-    blocks.push({
-      type: "image",
-      image_url: thumbnailUrl,
-      alt_text: `${repoFullName} PR #${prNumber || ""} video thumbnail`.trim(),
-    });
-  }
-  const actions = [
-    { type: "button", style: "primary", text: { type: "plain_text", text: "Watch & Review" }, url: reviewUrl },
-  ];
-  blocks.push({ type: "actions", elements: actions });
-  return blocks;
-}
+import { playerKey } from "./slack-player.mjs";
 
 export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl, thumbnailUrl = null }, fetchImpl = fetch) {
   const token = process.env.SLACK_BOT_TOKEN;
@@ -38,16 +10,15 @@ export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl, thumb
     return { skipped: true, reason: "slack_notifications_enabled is off for this repository" };
   }
 
-  const blocks = buildPrVideoBlocks({
-    repoFullName: repo?.full_name || org.slug,
-    prNumber: job.pr_number,
-    prTitle: job.pr_title,
-    prUrl: job.pr_url,
-    prAuthor: job.pr_author,
-    durationSeconds: job.duration_seconds,
-    reviewUrl,
-    thumbnailUrl,
-  });
+  const origin = new URL(reviewUrl).origin;
+  const label = `${repo?.full_name || org.slug} #${job.pr_number}`;
+  const meta = [job.pr_author, job.duration_seconds && `${Math.round(job.duration_seconds)}s`].filter(Boolean).join(" · ");
+  const blocks = [
+    { type: "section", text: { type: "mrkdwn", text: `${job.pr_url ? `<${job.pr_url}|${label}>` : label} · <${reviewUrl}|Watch & review>${meta ? `\n${meta}` : ""}` } },
+    { type: "video", title: { type: "plain_text", text: (job.pr_title || label).slice(0, 199) },
+      title_url: reviewUrl, video_url: `${origin}/v1/renders/${job.id}/slack/${playerKey(job)}`,
+      thumbnail_url: thumbnailUrl || `${origin}/icon.png`, alt_text: `Video update for ${label}`, provider_name: "cleantake" },
+  ];
 
   const isUpdate = Boolean(job.slack_message_ts && job.slack_channel_id);
   const endpoint = isUpdate ? "https://slack.com/api/chat.update" : "https://slack.com/api/chat.postMessage";
@@ -62,7 +33,7 @@ export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl, thumb
 
   const resp = await fetchImpl(endpoint, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" },
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" },
     body: JSON.stringify(payload),
   });
   const data = await resp.json();

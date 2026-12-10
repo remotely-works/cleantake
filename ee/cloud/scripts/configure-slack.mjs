@@ -48,7 +48,7 @@ do {
 } while (cursor);
 
 if (!channelId) {
-  throw new Error(`Channel #${targetName} not found. Invite the Slack bot to #${targetName} first (/invite @CleanTake Cloud) and rerun.`);
+  throw new Error(`Channel #${targetName} not found. Invite the Slack bot to #${targetName} first (/invite @cleantake) and rerun.`);
 }
 
 let content = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";

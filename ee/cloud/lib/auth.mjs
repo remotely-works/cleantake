@@ -81,7 +81,7 @@ export async function orgMember(sql, rawToken, orgId) {
 export async function requireAuth(request, { minRole = "reviewer", sql = getSql() } = {}) {
   const ctx = await authenticateRequest(request, sql);
   if (!ctx) {
-    throw Object.assign(new Error("Unauthorized: sign in with CleanTake Cloud first."), { status: 401 });
+    throw Object.assign(new Error("Unauthorized: sign in with cleantake first."), { status: 401 });
   }
   const org = request.headers.get("x-cleantake-org");
   if (org && org !== ctx.org_slug) throw Object.assign(new Error("Your active organization has changed. Reload this page."), { status: 403 });

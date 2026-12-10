@@ -1,6 +1,6 @@
-# CleanTake Cloud (`ee/cloud`)
+# cleantake
 
-CleanTake Cloud is the Enterprise Edition (EE) multi-tenant control plane, Brand Vault, managed voice/planning proxy, 4K render worker, and Slack `#video-pr-updates` PR notifier. It is licensed under [`ee/LICENSE`](../LICENSE) (`LicenseRef-CleanTake-EE`).
+The hosted app is the Enterprise Edition (EE) multi-tenant control plane, Brand Vault, managed voice/planning proxy, 4K render worker, and Slack `#video-pr-updates` PR notifier. It is licensed under [`ee/LICENSE`](../LICENSE) (`LicenseRef-CleanTake-EE`).
 
 ## Quick Start (Local)
 
@@ -24,9 +24,10 @@ Copy the printed `STRIPE_PRICE_ID` and `STRIPE_FREE_FOREVER_COUPON_ID` into `.en
 
 ## Slack PR Video Updates (`#video-pr-updates`)
 
-1. Create a Slack App with `chat:write` scope and invite the bot to `#video-pr-updates`.
+1. Name the Slack app and bot **cleantake** and upload [the app icon](app/icon.png). Give the bot `chat:write`, `links.embed:write`, and `links:read`. Invite it to the channel.
 2. Set `SLACK_BOT_TOKEN` and `SLACK_DEFAULT_CHANNEL_ID` in `.env` (or per-repo `slack_channel_override`).
-3. Completed PR videos post one Block Kit card with thumbnail + a **Watch & Review** link, updating in place on retries.
+3. Register your HTTPS app hostname under unfurl domains, set the Events API request URL to `/api/slack/events` on that host, subscribe to `link_shared`, and reinstall the Slack app. Slack requires this configuration to register the player domain.
+4. Each automated PR post includes an inline video player and the signed-in review link. The player URL grants playback of that render to anyone who has it. Replacing the render or rotating the bot token invalidates that URL. Retries update the original post.
 
 ## Verification
 

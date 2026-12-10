@@ -22,6 +22,7 @@ const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection,
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
 const { completeRenderJob, createRenderJob } = await import("../lib/renders.mjs");
+const { slackPlayer } = await import("../lib/slack-player.mjs");
 const { syncGithubRender } = await import("../lib/github-renders.mjs");
 const { handleInstallationWebhook } = await import("../lib/org-sync.mjs");
 
@@ -255,6 +256,19 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   assert.equal(slackCalls[0].url, "https://slack.com/api/chat.postMessage");
   assert.equal(slackCalls[0].body.channel, "C_VIDEO_PR_UPDATES");
 
+  const block = slackCalls[0].body.blocks.find(block => block.type === "video");
+  assert(block.title_url.endsWith(`/remotely-works/reviews/${job.id}`));
+  assert.equal(block.thumbnail_url, `http://127.0.0.1:5300/v1/renders/${job.id}/thumbnail`);
+  const key = new URL(block.video_url).pathname.split("/").pop();
+  const player = await slackPlayer(new Request(block.video_url), completed1.job, key);
+  assert.match(await player.text(), /<video .*controls/);
+  const media = new Request(block.video_url + "?media=1", { headers: { Range: "bytes=0-2" } });
+  const partial = await slackPlayer(media, completed1.job, key);
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get("content-range"), "bytes 0-2/6");
+  assert.equal(await partial.text(), "mp4");
+  assert.equal((await slackPlayer(media, completed1.job, "0".repeat(64))).status, 404);
+
   const completed2 = await completeRenderJob(sql, job.id, {
     videoBuffer: Buffer.from("mp4-v2"),
     thumbnailBuffer: Buffer.from("jpg-v2"),
@@ -262,6 +276,7 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
     origin: "http://127.0.0.1:5300",
   }, fakeSlackFetch);
   assert.equal(completed2.slack.updated, true);
+  assert.equal((await slackPlayer(media, completed2.job, key)).status, 404);
   assert.equal(slackCalls[1].url, "https://slack.com/api/chat.update");
   assert.equal(slackCalls[1].body.ts, "1764600000.000100");
 

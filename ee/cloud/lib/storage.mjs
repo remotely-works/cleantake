@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 
@@ -63,4 +65,31 @@ export async function getObject(key) {
     return Buffer.concat(chunks);
   }
   return readFile(safeStoragePath(key));
+}
+
+export async function videoResponse(key, request) {
+  const headers = new Headers({ "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "private, no-store" });
+  const range = request.headers.get("range");
+  const parts = range?.match(/^bytes=(\d*)-(\d*)$/);
+  if (range && (!parts || !(parts[1] || parts[2]))) return new Response(null, { status: 416 });
+  const client = getS3();
+  if (client) {
+    try {
+      const file = await client.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Range: range ?? undefined }), { abortSignal: request.signal });
+      headers.set("Content-Length", String(file.ContentLength));
+      if (file.ContentRange) headers.set("Content-Range", file.ContentRange);
+      return new Response(file.Body.transformToWebStream(), { status: file.ContentRange ? 206 : 200, headers });
+    } catch (error) {
+      if (error.$metadata?.httpStatusCode === 416) return new Response(null, { status: 416 });
+      throw error;
+    }
+  }
+  const file = safeStoragePath(key);
+  const { size } = await stat(file);
+  const start = parts && !parts[1] ? Math.max(0, size - Number(parts[2])) : Number(parts?.[1] || 0);
+  const end = parts?.[1] && parts[2] ? Math.min(Number(parts[2]), size - 1) : size - 1;
+  if (range && (start > end || start >= size)) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  if (range) headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+  headers.set("Content-Length", String(end - start + 1));
+  return new Response(size ? Readable.toWeb(createReadStream(file, { start, end, signal: request.signal })) : null, { status: range ? 206 : 200, headers });
 }
