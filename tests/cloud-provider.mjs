@@ -15,6 +15,7 @@ const env = { ...process.env, XDG_CONFIG_HOME: temp, CLEANTAKE_TOKEN: "", CLEANT
 const cli = (...args) => exec("python3", [script, ...args], { env, cwd: temp });
 const css = Buffer.from(":root { --ink: #123; }");
 const words = [{ word: "Hello", start: 0, end: 0.3 }];
+const cta = { line: "Try the subject.", target: "https://subject.example" };
 let voiceCalls = 0;
 let logouts = 0;
 let base;
@@ -26,7 +27,7 @@ const server = http.createServer(async (req, res) => {
   if (req.url === "/v1/auth/logout") { logouts++; return json({ ok: true }); }
   if (req.url === "/v1/org/config?repo=owner%2Fsubject") {
     return json({ brand: { name: "test-brand", files: [{ path: "brand.css", content_base64: css.toString("base64"),
-      sha256: createHash("sha256").update(css).digest("hex") }] }, voice: { default: "river" } });
+      sha256: createHash("sha256").update(css).digest("hex") }] }, voice: { default: "river" }, cta });
   }
   if (req.url === "/v1/voice/narrate") {
     const chunks = [];
@@ -46,11 +47,13 @@ try {
   await assert.rejects(cli("narrate", "line.txt", "voice.wav"), /Sign in/);
   const local = JSON.parse((await cli("brand", "--repo", "remotely-works/cleantake", "--out", "brand")).stdout);
   assert.equal(local.name, "remotely");
+  assert.equal(local.cta, undefined);
   await cli("login", "--api-url", base, "--no-open");
   const credentials = join(temp, "cleantake/credentials.json");
   assert.equal((await stat(credentials)).mode & 0o777, 0o600);
   const brand = JSON.parse((await cli("brand", "--repo", "owner/subject", "--out", "brand")).stdout);
   assert.equal(brand.name, "test-brand");
+  assert.deepEqual(brand.cta, cta);
   assert.deepEqual(await readFile(join(brand.directory, "brand.css")), css);
   await cli("narrate", "line.txt", "voice.wav", "--voice", brand.voice.default, "--words", "words.json");
   assert.deepEqual(await readFile(join(temp, "voice.wav")), await readFile(join(temp, "fixture.wav")));

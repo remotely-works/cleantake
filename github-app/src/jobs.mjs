@@ -90,7 +90,8 @@ export class VideoJobs {
       }
       if (match[2] === "start") {
         if (job.status !== "queued") return Response.json({ error: "Only a queued job can start" }, { status: 409 });
-        return Response.json(await this.transition({ ...job, status: "running", progress: "Rendering in the hosted container", renderSecretHash: input.renderSecretHash, startedAt: Date.now() }));
+        return Response.json(await this.transition({ ...job, status: "running", progress: "Rendering in the hosted container", renderSecretHash: input.renderSecretHash, startedAt: Date.now(),
+          brand: input.brand ?? null, profile: input.profile ?? job.profile }));
       }
       if (match[2] === "failed") {
         if (job.published || job.status === "ready") return Response.json(job);

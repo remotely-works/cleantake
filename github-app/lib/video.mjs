@@ -10,13 +10,27 @@ import { narration } from "./narration.mjs";
 import { compose } from "./composition.mjs";
 import { filmVersion } from "../profile.mjs";
 import { normalizeRequest, requestProfile } from "../src/video-request.mjs";
+import { brandForTheme, brandProfile } from "../src/brand.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
 const engine = process.env.NANOFRAMES_CLI || join(root, "node_modules/nanoframes/cli.mjs");
 const fontsDir = join(root, "plugin/skills/cleantake/assets/fonts");
 
-async function prepareAssets(project) {
+/**
+ * Write the `:root` rule of a film's brand.css: its font stacks, then the brand's colors when it has any.
+ * A brand font the renderer does not ship falls back to the bundled face behind it.
+ */
+export function brandRule(brand = null) {
+  const stack = (name, bundled, generic) => [...new Set([name, bundled].filter(Boolean))].map(face => `"${face}"`).join(", ") + `, ${generic}`;
+  const names = { accent: "accent", ground: "ground", ink: "ink", muted: "muted", surface2: "surface2", border: "border", titleUnderline: "title-underline" };
+  const colors = Object.entries(brand?.colors ?? {}).map(([key, value]) => `--${names[key]}: ${value};`);
+  if (brand?.colors.accent) colors.push(`--accent-tint: color-mix(in srgb, ${brand.colors.accent} 24%, transparent);`);
+  return [":root {", `--display: ${stack(brand?.fonts.display, "Roobert", "sans-serif")};`, `--text: ${stack(brand?.fonts.text, "Inter", "sans-serif")};`,
+    `--mono: ${stack(brand?.fonts.mono, "Geist Mono", "monospace")};`, ...colors, "}"].join(" ");
+}
+
+async function prepareAssets(project, brand) {
   const fonts = [
     ["Roobert", join(root, "website/static/fonts/roobert-semibold.woff2"), "600"],
     ["Inter", join(fontsDir, "Inter.ttf"), "100 900"],
@@ -28,14 +42,15 @@ async function prepareAssets(project) {
     await copyFile(file, join(project, "assets", name));
     css.push(`@font-face { font-family: "${family}"; src: url("../assets/${name}"); font-weight: ${weight}; }`);
   }
-  css.push(':root { --display: "Roobert", sans-serif; --text: Inter, sans-serif; --mono: "Geist Mono", monospace; }');
+  css.push(brandRule(brand));
   await writeFile(join(project, "styles/brand.css"), css.join("\n"));
   await copyFile(join(root, "assets/app-icons/play.svg"), join(project, "assets/cleantake.svg"));
 }
 
-export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}) {
+export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}, repositoryBrand = null) {
   const { captures = {}, ...request } = normalizeRequest(options);
-  const profile = requestProfile(request);
+  const brand = brandForTheme(repositoryBrand, request.theme);
+  const profile = brandProfile(requestProfile(request), brand);
   await progress("Reading the pinned PR changes");
   const context = await collectPR(repository, number, expectedSha, request);
   const images = [];
@@ -44,7 +59,8 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     images.push({ role, ...await downloadCapture(url) });
   }
   context.captures = images.map(({ role, hash }) => ({ role, hash }));
-  const profileHash = createHash("sha256").update(JSON.stringify({ profile, request, baseSha: context.baseSha, captures: context.captures, filmVersion })).digest("hex").slice(0, 12);
+  context.brand = brand;
+  const profileHash = createHash("sha256").update(JSON.stringify({ profile, brand, request, baseSha: context.baseSha, captures: context.captures, filmVersion })).digest("hex").slice(0, 12);
   const project = join(projects, repository.split("/")[1], `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
   const receiptPath = join(project, "out/pr-video.json");
   if (await exists(receiptPath)) {
@@ -62,7 +78,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
       "-frames:v", "1", "-vf", "scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease", path], { input: bytes });
     visualEvidence.push({ role, data: (await readFile(path)).toString("base64") });
   }
-  await prepareAssets(project);
+  await prepareAssets(project, brand);
   await saveJSON(join(project, "metadata/pr-context.json"), patchIndex(context));
   const planPath = join(project, "metadata/film-plan.json");
   let plan;
@@ -74,7 +90,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   }
   await progress(`Generating ${profile.narrator}'s narration`);
   const clips = await narration(project, plan.scenes, profile);
-  const composed = await compose(project, context, plan, clips, profile);
+  const composed = await compose(project, context, plan, clips, profile, brand);
   const video = join(project, "out/video.mp4");
   const thumbnail = join(project, "out/thumbnail.jpg");
   await progress("Rendering the narrated film");

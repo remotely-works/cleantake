@@ -84,9 +84,9 @@ test('unequal narration lengths produce independent shots, immediate speech and 
     assert.equal(await readFile(join(folder, shotPlan.scenes[0].src), 'utf8'), coverHTML(context, quoted, selected));
     assert.equal(shotPlan.scenes.at(-1).id, 'end');
     assert.equal(shotPlan.scenes.at(-1).duration, 90);
-    assert.match(last, /background: #0d1117/);
+    assert.match(last, /background: var\(--ground, #0d1117\)/);
     assert.ok(last.includes('const color = &quot;#fff&quot;;'));
-    assert.match(coverHTML(context, plan, selected), /background: #0d1117/);
+    assert.match(coverHTML(context, plan, selected), /background: var\(--ground, #0d1117\)/);
   } finally { await rm(folder, { recursive: true, force: true }); }
 });
 

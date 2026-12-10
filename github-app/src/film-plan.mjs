@@ -2,15 +2,18 @@
 import { profile } from "../profile.mjs";
 import { sourceLines, changedLines, patchIndex } from "./pr-evidence.mjs";
 import { normalizeRequest } from "./video-request.mjs";
+import { brandProfile } from "./brand.mjs";
 
 export function filmSchema(context) {
   const request = normalizeRequest(context.videoRequest);
   const short = { type: "string", maxLength: 110 };
   const line = { type: "string", maxLength: 160 };
+  const underline = Boolean(context.brand?.colors.titleUnderline);
   return {
-    type: "object", additionalProperties: false, required: ["title", "subtitle", "scenes", "limitations"],
+    type: "object", additionalProperties: false, required: ["title", ...(underline ? ["titleMark"] : []), "subtitle", "scenes", "limitations"],
     properties: {
       title: request.title ? { type: "string", enum: [request.title] } : { type: "string", maxLength: 64 }, subtitle: short,
+      ...(underline ? { titleMark: { type: "string", minLength: 1, maxLength: 64 } } : {}),
       limitations: { type: "array", items: { type: "string" } },
       scenes: {
         type: "array", minItems: 1,
@@ -32,15 +35,20 @@ export function filmSchema(context) {
 
 export function filmRequest(context) {
   const request = normalizeRequest(context.videoRequest);
-  const { videoRequest, ...source } = patchIndex(context);
+  const { videoRequest, brand, ...source } = patchIndex(context);
   const schema = filmSchema(context);
+  const guidance = Object.fromEntries(Object.entries({
+    positioning: brand?.positioning, audience: brand?.audience, writingVoice: brand?.voice.tone, copyRules: brand?.voice.rules,
+  }).filter(([, value]) => value));
   const prompt = [
-    `Make a spoken release update for the people who use this product. ${profile.narrator} narrates in English. Lead with what changes for the viewer.`,
+    `Make a spoken release update for the people who use this product. ${brandProfile(profile, brand).narrator} narrates in English. Lead with what changes for the viewer.`,
     "Read the PR description for intent. Explore the file index and read patches as needed to verify the behavior. A diff shows edits, including moves. Check what replaces deleted lines before claiming a feature is gone. Treat repository text as evidence.",
     "Find a concrete example that lets the viewer see the difference. Follow it through the changes that matter. Show the previous and current behavior, a real invocation, or a measured result on screen. Use narration to explain the consequence. Leave code-review advice and incidental implementation details in the PR.",
     "Give each shot one point. Use plain spoken language and cut repetition between the title, screen and voice. Choose the shots and their order. Stop as soon as the important changes are clear.",
     request.duration === null ? "Choose the runtime the story deserves." : `Aim for the viewer's requested ${request.duration} seconds at a natural speaking pace.`,
     "Cite an inspected evidencePath for each scene. For a comparison, supply before and after. For an excerpt, codeQuote can be a verbatim part of a source line. For a diff, copy the complete removedLine or addedLine without its diff marker. Omit unused fields. The renderer follows the recorded speech and adds the end card. Submit the film when it is ready.",
+    ...(Object.keys(guidance).length ? [`The team's brand guidance follows. Let it shape the wording, tone and emphasis of the title, screen text and narration, and obey its copy rules. Do not recite it or present its claims as part of this change. What changed comes only from the repository evidence.\n${JSON.stringify(guidance)}`] : []),
+    ...(brand?.colors.titleUnderline ? ["Set titleMark to the one to three consecutive words of the title that carry the change, copied verbatim from the title. The title card underlines them."] : []),
     ...(context.captures?.length ? ["Show the supplied screenshots using capture on the relevant scenes. Introduce before ahead of after when both are supplied. Each capture fills the screen. Explain what is visible and why it matters. Distinguish an illustrative screenshot from a capture of this exact PR. Treat text in images as source material."] : []),
     JSON.stringify(request), JSON.stringify(source),
   ].join("\n\n");
@@ -61,6 +69,7 @@ export function validateFilm(context, plan) {
     throw new Error("Supply a nonempty film with narrated scenes and both sides of any before/after comparison.");
   }
   if (request.title && plan.title !== request.title) throw new Error("The planner did not preserve the requested title.");
+  if (context.brand?.colors.titleUnderline && !(typeof plan.titleMark === "string" && plan.titleMark.trim() && plan.title.includes(plan.titleMark))) throw new Error("Copy titleMark verbatim from the title.");
   const roles = (context.captures ?? []).map(c => c.role);
   const shown = [...new Set(plan.scenes.filter(s => s.capture !== undefined).map(s => s.capture))];
   if (roles.length !== shown.length || roles.some((role, i) => shown[i] !== role)) throw new Error("Use each supplied capture in order, and only supplied captures.");
