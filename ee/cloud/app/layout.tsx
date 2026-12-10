@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "CleanTake Cloud",
+  title: "cleantake",
   description: "Team brands, managed narration and PR videos.",
 };
 

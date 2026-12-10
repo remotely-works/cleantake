@@ -10,7 +10,7 @@
     },
     {
       title: 'A shared voice account',
-      text: 'Sign in to CleanTake Cloud once to use the company ElevenLabs account.'
+      text: 'Sign in to CleanTake once to use the company ElevenLabs account.'
     },
     {
       title: 'Control without starting over',

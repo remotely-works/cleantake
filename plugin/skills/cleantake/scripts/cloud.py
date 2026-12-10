@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use the team's CleanTake Cloud brand and narration account."""
+"""Use the team's CleanTake brand and narration account."""
 import argparse
 import base64
 import hashlib
@@ -67,7 +67,7 @@ def login(base, open_browser):
         if reply.get("access_token"):
             write_file(CREDENTIALS, json.dumps({"api_url": base, "token": reply["access_token"],
                        "org": reply.get("org"), "expires_at": reply.get("expires_at")}).encode())
-            print("Signed in to", reply.get("org") or "CleanTake Cloud")
+            print("Signed in to", reply.get("org") or "CleanTake")
             return
         if reply.get("status") != "pending":
             raise ValueError("Device login " + str(reply.get("status")))

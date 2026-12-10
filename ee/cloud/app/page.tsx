@@ -1,3 +1,4 @@
+import { Wordmark } from "@/components/Wordmark";
 import Link from "next/link";
 
 import { redirect } from "next/navigation";
@@ -9,7 +10,7 @@ export default async function HomePage() {
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 32 }}>
       <section style={{ maxWidth: 560, width: "100%", background: "#ffffff", borderRadius: 20, border: "1px solid rgba(25,25,24,0.1)", padding: "36px 40px", display: "flex", flexDirection: "column", gap: 18 }}>
-        <div style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12, color: "#656461", letterSpacing: "0.08em" }}>CLEANTAKE CLOUD · EE</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 11, fontSize: 24, fontWeight: 600, letterSpacing: "-0.04em" }}><Wordmark /></div>
         <h1 style={{ fontSize: 34, lineHeight: 1.08, margin: 0, letterSpacing: "-0.03em" }}>
           One team login for <span style={{ boxShadow: "inset 0 -8px 0 #E4F222" }}>product videos.</span>
         </h1>

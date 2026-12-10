@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Wordmark } from "./Wordmark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2, Clapperboard, GitFork, Menu, Palette, Settings, Users } from "lucide-react";
@@ -17,8 +18,7 @@ export function Sidebar({ slug, name, viewer, role }: { slug: string; name: stri
   const pathname = usePathname();
   return <aside className="sidebar">
     <Link className="wordmark" href={`/${slug}`} aria-label="CleanTake home">
-      <svg viewBox="0 0 26 30" width="23" height="27" fill="none" stroke="currentColor" strokeWidth="2.55" strokeLinecap="round" aria-hidden="true"><path d="M11 1.5 4.5 28.5M21.5 1.5 15 28.5" /></svg>
-      cleantake
+      <Wordmark />
     </Link>
     <div className="workspace-name"><Building2 size={17} />{name}</div>
     <button type="button" className="menu-button" aria-label="Workspace menu" aria-expanded={open} aria-controls="workspace-nav" onClick={() => setOpen(!open)}><Menu size={19} /></button>

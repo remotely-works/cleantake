@@ -97,3 +97,10 @@
   .job-meta { gap: 4px 8px; } .feed-copy h2 { margin: 4px 0 6px; }
   .page-head { align-items: start; gap: 12px; } .workpage :is(th, td) { padding: 10px; }
 }
+
+.shared-film { width: min(1120px, calc(100% - 40px)); margin: 32px auto; font-family: Inter, sans-serif; }
+.shared-film header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.shared-film .wordmark { padding: 0; }
+.shared-film header a { color: inherit; font-size: 14px; }
+.shared-film h1 { margin: 36px 0 16px; font: 600 clamp(24px, 4vw, 42px)/1.1 Roobert, sans-serif; }
+.shared-film video { display: block; width: 100%; aspect-ratio: 16/9; border-radius: 12px; background: #111; }

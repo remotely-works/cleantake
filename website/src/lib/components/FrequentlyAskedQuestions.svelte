@@ -12,7 +12,7 @@
     },
     {
       q: 'Does CleanTake upload the project?',
-      a: 'The skill works with local files. Managed narration sends the script to CleanTake Cloud and ElevenLabs. The GitHub App reads pull requests in repositories where it is enabled.',
+      a: 'The skill works with local files. Managed narration sends the script to CleanTake and ElevenLabs. The GitHub App reads pull requests in repositories where it is enabled.',
       open: false
     },
     {

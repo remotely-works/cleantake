@@ -1,78 +1,91 @@
-/**
- * Slack Bot notifier for PR videos (default target: private `#video-pr-updates` channel).
- * Idempotent per render job: updates the existing Slack message via `chat.update` if `slack_message_ts` is set.
- */
-export function buildPrVideoBlocks({ repoFullName, prNumber, prTitle, prUrl, prAuthor, durationSeconds, reviewUrl, thumbnailUrl }) {
-  const header = prNumber
-    ? `*<${prUrl || "#"}|${repoFullName} #${prNumber}>* — ${prTitle || "Pull request update"}`
-    : `*${repoFullName}* — Video ready`;
-  const metaParts = [
-    prAuthor ? `Author: ${prAuthor}` : null,
-    durationSeconds ? `Duration: ${Math.round(durationSeconds)}s` : null,
-  ].filter(Boolean);
+import { videoResponse } from "./storage.mjs";
 
-  const blocks = [
-    { type: "section", text: { type: "mrkdwn", text: `${header}\n${metaParts.join("  ·  ")}` } },
-  ];
-  if (thumbnailUrl) {
-    blocks.push({
-      type: "image",
-      image_url: thumbnailUrl,
-      alt_text: `${repoFullName} PR #${prNumber || ""} video thumbnail`.trim(),
-    });
-  }
-  const actions = [
-    { type: "button", style: "primary", text: { type: "plain_text", text: "Watch & Review" }, url: reviewUrl },
-  ];
-  blocks.push({ type: "actions", elements: actions });
-  return blocks;
+const userAgent = "OpenAI File Downloader, XaiImageApiFetch/1.0";
+
+async function slackApi(fetchImpl, method, body) {
+  const form = body instanceof URLSearchParams;
+  const response = await fetchImpl(`https://slack.com/api/${method}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}`,
+      "User-Agent": userAgent,
+      "Content-Type": form ? "application/x-www-form-urlencoded" : "application/json; charset=utf-8",
+    },
+    body: form ? body : JSON.stringify(body),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(`Slack ${method} failed: ${result.error || response.status}`);
+  return result;
 }
 
-export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl, thumbnailUrl = null }, fetchImpl = fetch) {
-  const token = process.env.SLACK_BOT_TOKEN;
-  const channel = repo?.slack_channel_override || org?.slack_channel_id || process.env.SLACK_DEFAULT_CHANNEL_ID;
-  if (!token || !channel) {
-    return { skipped: true, reason: !token ? "SLACK_BOT_TOKEN not set" : "No Slack channel configured" };
+async function uploadVideo(fetchImpl, job, filename) {
+  const video = await videoResponse(job.output_storage_key);
+  const length = video.headers.get("content-length");
+  try {
+    const { upload_url, file_id } = await slackApi(fetchImpl, "files.getUploadURLExternal", new URLSearchParams({
+      filename, length,
+    }));
+    const response = await fetchImpl(upload_url, {
+      method: "POST", headers: { "Content-Type": "application/octet-stream", "Content-Length": length, "User-Agent": userAgent },
+      body: video.body, duplex: "half",
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error(`Slack file upload failed: ${response.status}`);
+    await slackApi(fetchImpl, "files.completeUploadExternal", { files: [{ id: file_id, title: job.pr_title || filename }] });
+    return file_id;
+  } finally {
+    if (!video.body.locked) await video.body.cancel();
   }
-  if (repo && !repo.slack_notifications_enabled) {
-    return { skipped: true, reason: "slack_notifications_enabled is off for this repository" };
+}
+
+export async function notifyRender(sql, job, origin, fetchImpl = fetch) {
+  if (!job.pr_number) return { skipped: true };
+  const [repo] = await sql`SELECT r.full_name, o.slug, COALESCE(NULLIF(r.slack_channel_override, ''), o.slack_channel_id) AS channel
+    FROM repositories r JOIN orgs o ON o.id = r.org_id
+    WHERE r.id = ${job.repository_id} AND r.org_id = ${job.org_id} AND r.slack_notifications_enabled`;
+  if (!repo) return { skipped: true };
+  if (!process.env.SLACK_BOT_TOKEN) return { skipped: true, reason: "SLACK_BOT_TOKEN not set" };
+  const channel = repo.channel || process.env.SLACK_DEFAULT_CHANNEL_ID;
+  if (!channel) return { skipped: true, reason: "No Slack channel configured" };
+
+  const reviewUrl = `${origin}/${repo.slug}/reviews/${job.id}`;
+  const label = `${repo.full_name} #${job.pr_number}`;
+  const meta = [job.pr_author, job.duration_seconds && `${Math.round(job.duration_seconds)}s`].filter(Boolean);
+  const text = [job.pr_url ? `<${job.pr_url}|${label}>` : label, `<${reviewUrl}|Watch & review>`, ...meta].join(" · ");
+  const message = { text, unfurl_links: false, unfurl_media: false };
+
+  function withCurrentJob(action) {
+    return sql.begin(async tx => {
+      const [current] = await tx`SELECT * FROM render_jobs WHERE id = ${job.id}
+        AND status = 'completed' AND output_sha256 = ${job.output_sha256} FOR UPDATE`;
+      return current && action(tx, current);
+    });
   }
 
-  const blocks = buildPrVideoBlocks({
-    repoFullName: repo?.full_name || org.slug,
-    prNumber: job.pr_number,
-    prTitle: job.pr_title,
-    prUrl: job.pr_url,
-    prAuthor: job.pr_author,
-    durationSeconds: job.duration_seconds,
-    reviewUrl,
-    thumbnailUrl,
+  const post = await withCurrentJob(async (tx, current) => {
+    if (current.slack_message_ts) return { ts: current.slack_message_ts, channel: current.slack_channel_id, updated: true };
+    const { ts, channel: postedChannel } = await slackApi(fetchImpl, "chat.postMessage", { channel, ...message });
+    await tx`UPDATE render_jobs SET slack_message_ts = ${ts}, slack_channel_id = ${postedChannel}, updated_at = NOW()
+      WHERE id = ${job.id}`;
+    return { ts, channel: postedChannel, updated: false };
   });
+  if (!post) return { skipped: true };
 
-  const isUpdate = Boolean(job.slack_message_ts && job.slack_channel_id);
-  const endpoint = isUpdate ? "https://slack.com/api/chat.update" : "https://slack.com/api/chat.postMessage";
-  const payload = {
-    channel: isUpdate ? job.slack_channel_id : channel,
-    ...(isUpdate ? { ts: job.slack_message_ts } : {}),
-    text: `PR video ready: ${repo?.full_name || org.slug}${job.pr_number ? ` #${job.pr_number}` : ""} — ${reviewUrl}`,
-    blocks,
-    unfurl_links: false,
-    unfurl_media: false,
-  };
-
-  const resp = await fetchImpl(endpoint, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" },
-    body: JSON.stringify(payload),
+  const fileId = await withCurrentJob(async (tx, current) => {
+    if (current.slack_video_sha256 === job.output_sha256) return current.slack_pending_file_id;
+    const filename = `${repo.full_name.split("/").pop()}-pr-${job.pr_number}.mp4`;
+    const id = await uploadVideo(fetchImpl, current, filename);
+    await tx`UPDATE render_jobs SET slack_pending_file_id = ${id}, slack_video_sha256 = ${job.output_sha256}
+      WHERE id = ${job.id}`;
+    return id;
   });
-  const data = await resp.json();
-  if (!resp.ok || !data.ok) {
-    throw new Error(`Slack ${isUpdate ? "chat.update" : "chat.postMessage"} failed: ${data.error || resp.status}`);
-  }
-  await sql`
-    UPDATE render_jobs
-    SET slack_message_ts = ${data.ts}, slack_channel_id = ${data.channel}, updated_at = NOW()
-    WHERE id = ${job.id}
-  `;
-  return { skipped: false, ts: data.ts, channel: data.channel, updated: isUpdate };
+  if (fileId) await withCurrentJob(async (tx, current) => {
+    if (current.slack_pending_file_id !== fileId) return;
+    const result = await slackApi(fetchImpl, "chat.update", {
+      channel: current.slack_channel_id, ts: current.slack_message_ts, ...message, blocks: [], file_ids: [fileId],
+    });
+    if (!result.message?.files?.some(file => file.id === fileId)) throw new Error("Slack did not attach the PR video");
+    await tx`UPDATE render_jobs SET slack_pending_file_id = NULL, updated_at = NOW() WHERE id = ${job.id}`;
+  });
+  return { skipped: false, ...post };
 }

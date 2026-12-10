@@ -1,6 +1,6 @@
 import { newId } from "./auth.mjs";
 import { checkSpendCap, recordUsage } from "./billing.mjs";
-import { postPrVideoToSlack } from "./slack.mjs";
+import { notifyRender } from "./slack.mjs";
 import { getObject, putObject, sha256Hex } from "./storage.mjs";
 
 export async function createRenderJob(sql, ctx, payload, { origin }) {
@@ -124,23 +124,6 @@ export async function recordRenderUsage(sql, updated) {
     estimatedCostCents: costCents,
     metadata: { scale: updated.scale, resolution: updated.resolution, width, height },
   });
-}
-
-export async function notifyRender(sql, updated, origin, fetchImpl) {
-  const [org] = await sql`SELECT * FROM orgs WHERE id = ${updated.org_id} LIMIT 1`;
-  const [repo] = updated.repository_id
-    ? await sql`SELECT * FROM repositories WHERE id = ${updated.repository_id} LIMIT 1`
-    : [];
-
-  let slackResult = { skipped: true };
-  if (updated.pr_number && org && repo?.slack_notifications_enabled) {
-    const reviewUrl = `${origin}/${org.slug}/reviews/${updated.id}`;
-    const thumbnailUrl = updated.thumbnail_storage_key ? `${origin}/v1/renders/${updated.id}/thumbnail` : null;
-    slackResult = await postPrVideoToSlack(sql, {
-      org, repo, job: updated, reviewUrl, thumbnailUrl,
-    }, fetchImpl);
-  }
-  return slackResult;
 }
 
 export async function getRenderJobStatus(sql, orgId, jobId, { origin = "http://127.0.0.1:5300", includeBase64 = false } = {}) {
