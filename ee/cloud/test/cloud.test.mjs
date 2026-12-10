@@ -269,8 +269,12 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   assert.doesNotMatch(player.headers.get("content-security-policy"), /frame-ancestors/);
   assert.equal(player.headers.get("x-frame-options"), null);
   assert.equal(player.headers.get("x-robots-tag"), "noindex, nofollow");
-  assert.match(await player.text(), /<video .*controls/);
-  const media = new Request(block.video_url + "?media=1", { headers: { Range: "bytes=0-2" } });
+  const playerHtml = await player.text();
+  assert.match(playerHtml, /<video .*controls/);
+  assert(playerHtml.includes(`poster="/v1/renders/${job.id}/thumbnail"`));
+  assert(playerHtml.includes('aria-label="Play video"'));
+  assert.equal(new URL(block.video_url).searchParams.get("autoplay"), "1");
+  const media = new Request(new URL("?media=1", block.video_url), { headers: { Range: "bytes=0-2" } });
   const partial = await slackPlayer(media, completed1.job, key);
   assert.equal(partial.status, 206);
   assert.equal(partial.headers.get("x-robots-tag"), "noindex, nofollow");

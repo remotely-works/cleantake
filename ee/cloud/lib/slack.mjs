@@ -16,7 +16,7 @@ export async function postPrVideoToSlack(sql, { org, repo, job, reviewUrl, thumb
   const blocks = [
     { type: "section", text: { type: "mrkdwn", text: `${job.pr_url ? `<${job.pr_url}|${label}>` : label} · <${reviewUrl}|Watch & review>${meta ? `\n${meta}` : ""}` } },
     { type: "video", title: { type: "plain_text", text: (job.pr_title || label).slice(0, 199) },
-      title_url: reviewUrl, video_url: `${origin}/v1/renders/${job.id}/slack/${playerKey(job)}`,
+      title_url: reviewUrl, video_url: `${origin}/v1/renders/${job.id}/slack/${playerKey(job)}?autoplay=1`,
       thumbnail_url: thumbnailUrl || `${origin}/icon.png`, alt_text: `Video update for ${label}`, provider_name: "cleantake" },
   ];
 
