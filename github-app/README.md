@@ -6,7 +6,7 @@ Installing the app subscribes it to repository events; target repositories need 
 A new private, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
 Cloudflare Container for that job, which plans with OpenRouter, narrates with ElevenLabs, renders, and
 uploads the video. The bot comment then becomes a private, seven-day viewing link.
-The renderer reads patch evidence but never checks out or runs the PR's code. Draft PRs are eligible;
+The renderer reads patch evidence and can show before/after screenshots supplied in a manual request. It never checks out or runs the PR's code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.

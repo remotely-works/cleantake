@@ -52,6 +52,7 @@ const statementCss = `
 `;
 
 export function sceneShot(item) {
+  if (item.capture) return "capture";
   if (item.before && item.after) return "comparison";
   if (item.removedLine || item.addedLine) return "diff";
   if (item.codeQuote) return "quote";
@@ -73,6 +74,19 @@ function panel(id, item, shot) {
 function sceneHtml(context, item, index, clip) {
   const id = `s${index + 1}`;
   const shot = sceneShot(item);
+  if (shot === "capture") {
+    const label = item.capture === "before" ? "Before" : "After";
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><style>${sharedCss}
+.capture { display: grid; grid-template-rows: auto minmax(0,1fr) 100px; gap: 20px; padding: 48px 80px 24px; }
+.capture header { display: flex; align-items: baseline; gap: 28px; }
+.capture header span { font-size: 32px; color: #59636e; }
+.capture h1 { position: static; font-size: 56px; }
+.capture img { width: 100%; height: 100%; object-fit: contain; }
+.capture .caption { position: static; align-self: center; text-align: center; }
+</style></head><body><div class="scene-root capture"><header><span>${label}</span><h1>${html(item.headline)}</h1></header>
+<img src="../assets/capture-${item.capture}.png" alt="${label} screenshot">
+<p id="${id}-caption" class="caption">${html(clip.captions?.[0]?.text ?? item.narration)}</p></div></body></html>`;
+  }
   const message = shot === "statement"
     ? item.message.split(/\s+/).map(word => `<span class="w">${html(word)}</span>`).join(" ")
     : html(item.message);
@@ -105,7 +119,7 @@ export function mount(body) {
   const added = body.querySelector('#${id}-added');
   const words = [...body.querySelectorAll('#${id}-message .w')];
   return ({ time }) => {
-    message.style.opacity = String(clamp01((time - 0.25) / 0.35).toFixed(3));
+    if (message) message.style.opacity = String(clamp01((time - 0.25) / 0.35).toFixed(3));
     if (panelEl) {
       const pU = easeOut((time - 0.35) / 0.55);
       panelEl.style.opacity = String(pU.toFixed(3));

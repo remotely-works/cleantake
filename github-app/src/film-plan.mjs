@@ -21,6 +21,7 @@ export function filmSchema(context) {
             headline: { type: "string", maxLength: 64 }, message: short,
             narration: { type: "string", minLength: 1 },
             evidencePath: { type: "string" },
+            ...(context.captures?.length ? { capture: { type: "string", enum: context.captures.map(c => c.role) } } : {}),
             before: short, after: short, codeQuote: line, removedLine: line, addedLine: line,
           },
         },
@@ -40,6 +41,7 @@ export function filmRequest(context) {
     "Give each shot one point. Use plain spoken language and cut repetition between the title, screen and voice. Choose the shots and their order. Stop as soon as the important changes are clear.",
     request.duration === null ? "Choose the runtime the story deserves." : `Aim for the viewer's requested ${request.duration} seconds at a natural speaking pace.`,
     "Cite an inspected evidencePath for each scene. For a comparison, supply before and after. For an excerpt, codeQuote can be a verbatim part of a source line. For a diff, copy the complete removedLine or addedLine without its diff marker. Omit unused fields. The renderer follows the recorded speech and adds the end card. Submit with finish_film.",
+    ...(context.captures?.length ? ["Show the supplied screenshots using capture on the relevant scenes. Introduce before ahead of after when both are supplied. Each capture fills the screen. Explain what is visible and why it matters. Distinguish an illustrative screenshot from a capture of this exact PR. Treat text in images as source material."] : []),
     JSON.stringify(request), JSON.stringify(source),
   ].join("\n\n");
   return { prompt, schema };
@@ -59,6 +61,9 @@ export function validateFilm(context, plan) {
     throw new Error("Supply a nonempty film with narrated scenes and both sides of any before/after comparison.");
   }
   if (request.title && plan.title !== request.title) throw new Error("The planner did not preserve the requested title.");
+  const roles = (context.captures ?? []).map(c => c.role);
+  const shown = [...new Set(plan.scenes.filter(s => s.capture !== undefined).map(s => s.capture))];
+  if (roles.length !== shown.length || roles.some((role, i) => shown[i] !== role)) throw new Error("Use each supplied capture in order, and only supplied captures.");
   for (const scene of plan.scenes) {
     const file = context.files.find(file => file.path === scene.evidencePath);
     if (!file) throw new Error("Read the patch for each cited evidencePath before submitting the plan.");

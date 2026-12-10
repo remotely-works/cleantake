@@ -5,6 +5,7 @@ import { projects, root, run, saveJSON } from "./runtime.mjs";
 import { patchIndex } from "../src/pr-evidence.mjs";
 import { collectPR } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
+import { downloadCapture } from "./captures.mjs";
 import { narration } from "./narration.mjs";
 import { compose } from "./composition.mjs";
 import { filmVersion } from "../profile.mjs";
@@ -33,11 +34,17 @@ async function prepareAssets(project) {
 }
 
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}) {
-  const request = normalizeRequest(options);
+  const { captures = {}, ...request } = normalizeRequest(options);
   const profile = requestProfile(request);
   await progress("Reading the pinned PR changes");
   const context = await collectPR(repository, number, expectedSha, request);
-  const profileHash = createHash("sha256").update(JSON.stringify({ profile, request, baseSha: context.baseSha, filmVersion })).digest("hex").slice(0, 12);
+  const images = [];
+  for (const [role, url] of Object.entries(captures)) {
+    await progress(`Reading the ${role} screenshot`);
+    images.push({ role, ...await downloadCapture(url) });
+  }
+  context.captures = images.map(({ role, hash }) => ({ role, hash }));
+  const profileHash = createHash("sha256").update(JSON.stringify({ profile, request, baseSha: context.baseSha, captures: context.captures, filmVersion })).digest("hex").slice(0, 12);
   const project = join(projects, repository.split("/")[1], `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
   const receiptPath = join(project, "out/pr-video.json");
   if (await exists(receiptPath)) {
@@ -48,6 +55,13 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   for (const name of ["out", "metadata", "assets", "styles"]) {
     await mkdir(join(project, name), { recursive: true });
   }
+  const visualEvidence = [];
+  for (const { role, bytes, codec } of images) {
+    const path = join(project, "assets", `capture-${role}.png`);
+    await run("ffmpeg", ["-v", "error", "-xerror", "-y", "-f", "image2pipe", "-c:v", codec, "-max_pixels", "33554432", "-i", "pipe:0",
+      "-frames:v", "1", "-vf", "scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease", path], { input: bytes });
+    visualEvidence.push({ role, url: `data:image/png;base64,${(await readFile(path)).toString("base64")}` });
+  }
   await prepareAssets(project);
   await saveJSON(join(project, "metadata/pr-context.json"), patchIndex(context));
   const planPath = join(project, "metadata/film-plan.json");
@@ -55,7 +69,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   if (await exists(planPath)) plan = JSON.parse(await readFile(planPath, "utf8"));
   else {
     await progress("Writing the evidence-based film plan");
-    plan = await planFilm(context);
+    plan = await planFilm(context, { visualEvidence });
     await saveJSON(planPath, plan);
   }
   await progress(`Generating ${profile.narrator}'s narration`);
