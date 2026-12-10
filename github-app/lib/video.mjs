@@ -35,8 +35,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const request = normalizeRequest(options);
   const profile = requestProfile(request);
   await progress("Reading the pinned PR changes");
-  const context = await collectPR(repository, number, expectedSha);
-  context.videoRequest = request;
+  const context = await collectPR(repository, number, expectedSha, request);
   const profileHash = createHash("sha256").update(JSON.stringify({ profile, request, baseSha: context.baseSha, filmVersion })).digest("hex").slice(0, 12);
   const project = join(projects, repository.split("/")[1], `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
   const receiptPath = join(project, "out/pr-video.json");

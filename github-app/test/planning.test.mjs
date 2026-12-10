@@ -18,6 +18,15 @@ test('large PRs retain whole source patches within budget and disclose every omi
   assert.throws(() => boundContext({ files: [large], skipped: [] }, 600), /No complete PR patch/);
 });
 
+test('a PR with more than 60 small changes retains a file named in the brief', () => {
+  const files = Array.from({ length: 101 }, (_, index) => ({ path: `src/file-${index}.js`, patch: '+run();' }));
+  const focus = 'Show the change in src/file-100.js.';
+  const context = boundContext({ files, skipped: [], videoRequest: { focus } });
+  assert.equal(context.files.length, 60);
+  assert.equal(context.skipped.length, 41);
+  assert.equal(context.files[0].path, 'src/file-100.js');
+});
+
 test('plans retain removed and added evidence for PR shots and the update end card', () => {
   const context = { videoRequest: { duration: 60 }, repository: 'remotely-works/cleantake', files: [{ path: 'src/test.js', patch: '--- a/src/test.js\n+++ b/src/test.js\n-const ready = false;\n+const ready = true;' }] };
   const scene = { headline: 'Change', message: 'Ready', narration: Array(22).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: '', removedLine: 'const ready = false;', addedLine: 'const ready = true;' };
