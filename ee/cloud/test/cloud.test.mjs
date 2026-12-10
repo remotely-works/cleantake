@@ -266,10 +266,14 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   assert.equal(block.thumbnail_url, `http://127.0.0.1:5300/v1/renders/${job.id}/thumbnail`);
   const key = new URL(block.video_url).pathname.split("/").pop();
   const player = await slackPlayer(new Request(block.video_url), completed1.job, key);
+  assert.doesNotMatch(player.headers.get("content-security-policy"), /frame-ancestors/);
+  assert.equal(player.headers.get("x-frame-options"), null);
+  assert.equal(player.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.match(await player.text(), /<video .*controls/);
   const media = new Request(block.video_url + "?media=1", { headers: { Range: "bytes=0-2" } });
   const partial = await slackPlayer(media, completed1.job, key);
   assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.equal(partial.headers.get("content-range"), "bytes 0-2/6");
   assert.equal(await partial.text(), "mp4");
   assert.equal((await slackPlayer(media, completed1.job, "0".repeat(64))).status, 404);

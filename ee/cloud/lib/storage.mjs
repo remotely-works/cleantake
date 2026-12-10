@@ -68,7 +68,7 @@ export async function getObject(key) {
 }
 
 export async function videoResponse(key, request) {
-  const headers = new Headers({ "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "private, no-store" });
+  const headers = new Headers({ "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" });
   const range = request.headers.get("range");
   const parts = range?.match(/^bytes=(\d*)-(\d*)$/);
   if (range && (!parts || !(parts[1] || parts[2]))) return new Response(null, { status: 416 });
