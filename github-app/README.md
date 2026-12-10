@@ -71,7 +71,7 @@ configured model. Private PR patches go to the mini and to Anthropic under that 
 
 The bridge has no public address. The container sends each request to the Worker at
 `/api/jobs/<id>/bridge/ask` with its job's render secret; the Worker forwards it over the `BRIDGE` Workers VPC
-binding (service `ai-bridge-mini` in `wrangler.json`) through the mini's private Cloudflare Tunnel and adds
+binding (service `pr-updates` in `wrangler.json`) through the mini's private Cloudflare Tunnel `ai-bridge-mini` and adds
 `BRIDGE_TOKEN`, which never enters the container. A local `render-pr` run instead reads `BRIDGE_URL` and
 `BRIDGE_TOKEN` for a bridge it can reach itself, for example over `ssh -N -L 18788:127.0.0.1:8788 mini`.
 

@@ -33,8 +33,9 @@ after 45 minutes fails with an explicit message, and its container is stopped.
 Worker secrets: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`,
 `BRIDGE_TOKEN`, `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY`. `BRIDGE_TOKEN` is the bearer token of
 ai-api-sub-bridge on the Mac mini (`ssh mini`, user `jans-agent`, LaunchAgent `works.remotely.ai-bridge`).
-The Worker reaches it through the `BRIDGE` Workers VPC binding: service `ai-bridge-mini`, HTTP `127.0.0.1:8788`,
-on the mini's existing private tunnel `ad-studio-mini` (LaunchAgent `works.remotely.ad-studio-tunnel`). The host
+The Worker reaches it through the `BRIDGE` Workers VPC binding: service `pr-updates`, HTTP `127.0.0.1:8788`,
+on the mini's shared private tunnel `ai-bridge-mini` (LaunchAgent `works.remotely.ad-studio-tunnel`), which also
+carries the Ad Studio's `ad-studio` service. The host
 config sets `claudeModel` to `claude-opus-5-5`, and the host needs `claude auth login` with the subscription.
 Check the host with `ai-bridge doctor claude`; `connected: false` sends every plan to OpenRouter. Planning draws on that Claude
 subscription; an OpenRouter fallback plan costs about $0.10. We pay for
