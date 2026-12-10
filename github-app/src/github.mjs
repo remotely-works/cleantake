@@ -97,7 +97,13 @@ export async function publishJob(job, env) {
   const comment = previous
     ? await github(`/repos/${job.repository}/issues/comments/${previous.id}`, token, signal, { body }, "PATCH")
     : await github(path, token, signal, { body });
-  if (pr.state === "open" && pr.head.sha === job.headSha) await setVideoReaction(job, pr, token, signal);
+  if (pr.state === "open" && pr.head.sha === job.headSha) {
+    try {
+      await setVideoReaction(job, pr, token, signal);
+    } catch (error) {
+      console.warn("Cleantake could not update the PR reaction:", error.message);
+    }
+  }
   for (const older of history) {
     if (older.id === comment.id) continue;
     const replacement = supersededFailure(older, job, env.GITHUB_APP_ID, comment.html_url);
