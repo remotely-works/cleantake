@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Ask the file</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f0e9;color:#152a28;font:21px system-ui}main{width:960px;height:540px;padding:34px 46px;position:relative}header,footer{display:flex;align-items:center;justify-content:space-between;font:600 13px ui-monospace,monospace;letter-spacing:1px}h1{font-size:58px;line-height:1;margin:24px 0;letter-spacing:-3px}article{background:#102927;border-radius:12px;padding:21px 24px;color:#e5eee7;font:17px/1.5 ui-monospace,monospace;height:228px}.command{color:#abdacf;white-space:pre-wrap}pre{margin:0}b{color:#92efbd}mark{background:#d9ff87;color:#162721}.note{position:absolute;right:82px;top:302px;color:#d9ff87;font:600 24px ui-monospace,monospace}footer{position:absolute;bottom:27px;left:46px;right:46px}#caption{margin:16px 0;font-size:22px;font-weight:500;max-width:855px}progress{height:4px;width:144px;accent-color:#1d6b61}
+</style>
+<main><header><span>NANOFRAMES / EXPORT CHECK</span><span>FIELD NOTE 01</span></header><h1>Ask the file.</h1><article><div class="command">$ <span id="input"></span></div><div id="rows"></div><span class="note" id="note"></span></article><p id="caption"></p><footer><span>examples/beats.mp4</span><progress id="progress" max="254"></progress></footer></main>
+<script type="module">
+import {terminalAt, cueAt, codeLines} from '../kits/terminal.js';
+const command = 'ffprobe -v error -select_streams v:0 -show_entries \\\n  stream=width,height,nb_frames,r_frame_rate -of default=nw=1 examples/beats.mp4';
+const recorded = fetch('./terminal/probe.txt').then(response => response.text()).then(code => codeLines(code));
+const cues = [
+  {start:.16,end:3.05,text:'The render finished. But what actually came out?'},
+  {start:3.28,end:5.45,text:'Ask the file, not the progress bar.'},
+  {start:5.76,end:7.1,text:'Ninety-six frames.',line:'nb_frames=',label:'96 frames'},
+  {start:7.1,end:10.4,text:'At twenty-four a second, that is four seconds of picture.',line:'r_frame_rate=',label:'96 ÷ 24 = 4s'},
+];
+window.draw = async frame => {
+  const time=frame/24, cue=cueAt(time,cues), lines=await recorded;
+  const shot=terminalAt(time,{command,start:.6,submit:4.6,output:lines.map(({text},i)=>({at:4.6+i*.16,text}))});
+  document.querySelector('#input').textContent=shot.input;
+  document.querySelector('#rows').replaceChildren(...shot.lines.map(text=>{const row=document.createElement('pre'), value=document.createElement(cue?.line && text.startsWith(cue.line)?'mark':'span');value.textContent=text;row.append(value);return row}));
+  document.querySelector('#caption').textContent=cue?.text??'';
+  document.querySelector('#note').textContent=cue?.label??'';
+  document.querySelector('#progress').value=frame;
+};
+</script></html>

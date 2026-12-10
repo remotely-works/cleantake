@@ -1,10 +1,11 @@
+import { eligibleRepository } from '../src/repository.mjs';
 import { github } from "./runtime.mjs";
 
 const excluded = /(^|\/)(\.env(?:\..*)?|\.dev\.vars(?:\..*)?|auth\.json|credentials(?:\.json)?|secrets?\.json|[^/]*\.(?:pem|key|p12|pfx))$/i;
 
 export async function collectPR(repository, number, expectedSha, videoRequest) {
   if (!Number.isSafeInteger(Number(number)) || Number(number) < 1) throw new Error("Supply a positive PR number.");
-  if (!(await github(`repos/${repository}`)).private) throw new Error("This runner is restricted to private repositories.");
+  if (!eligibleRepository(await github(`repos/${repository}`))) throw new Error("This repository is not eligible for PR videos.");
   const pr = await github(`repos/${repository}/pulls/${number}`);
   if (pr.head.repo?.full_name !== repository) throw new Error("Fork PRs are not enabled.");
   if (expectedSha && pr.head.sha !== expectedSha) throw new Error("The PR head changed. Rejecting this stale job.");

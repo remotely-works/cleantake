@@ -2,5 +2,5 @@
 
 !ee/cloud/worker/server.mjs
 
-!package.json
-!package-lock.json
+!ee/cloud/worker/package.json
+!ee/cloud/worker/package-lock.json

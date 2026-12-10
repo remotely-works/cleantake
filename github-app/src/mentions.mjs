@@ -1,5 +1,6 @@
 import { github, installationToken } from "./github.mjs";
 import { enqueueVideo, notifyJob, videoEnabled } from "./video-api.mjs";
+import { eligibleRepository } from './repository.mjs';
 import { parseVideoRequest } from "./video-request.mjs";
 
 export function mentionsCleantake(body) {
@@ -30,7 +31,7 @@ export async function triggerMention(payload, env, ctx) {
   const permission = await github(`/repos/${context.repository}/collaborators/${user.login}/permission`, token, signal);
   if (!["admin", "maintain", "write"].includes(permission.permission)) return new Response("writer access required");
   const pr = await github(`/repos/${context.repository}/pulls/${issue.number}`, token, signal);
-  if (!pr.base.repo.private || pr.base.repo.id !== repository.id) return new Response("private PR required");
+  if (!eligibleRepository(pr.base.repo) || pr.base.repo.id !== repository.id) return new Response("Eligible base repository required");
   let error = pr.state !== "open" ? "PR_CLOSED: Manual generation requires an open pull request."
     : pr.head.repo?.full_name !== repository.full_name ? "FORK_NOT_ENABLED: This pilot supports same-repository pull requests only." : null;
   let request;

@@ -32,11 +32,14 @@ ENV CHROME_PATH=/usr/bin/chromium \
     DO_NOT_TRACK=1
 
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --workspaces=false --omit=dev --ignore-scripts --no-audit --no-fund
+COPY plugin/skills/cleantake/browser/package*.json plugin/skills/cleantake/browser/
+RUN npm ci --prefix plugin/skills/cleantake/browser --omit=dev --ignore-scripts --no-audit --no-fund
+COPY plugin/skills/cleantake/browser/frames.mjs plugin/skills/cleantake/browser/
+COPY plugin/skills/cleantake/render plugin/skills/cleantake/render
+COPY plugin/skills/cleantake/kits plugin/skills/cleantake/kits
 COPY plugin/skills/cleantake/assets/fonts plugin/skills/cleantake/assets/fonts
 COPY website/static/fonts/roobert-semibold.woff2 website/static/fonts/roobert-semibold.woff2
-COPY assets/app-icons assets/app-icons
+COPY plugin/skills/cleantake/assets/brands/cleantake/assets plugin/skills/cleantake/assets/brands/cleantake/assets
 COPY github-app/src github-app/src
 COPY github-app/lib github-app/lib
 COPY github-app/scripts/render-job.mjs github-app/scripts/render-job.mjs

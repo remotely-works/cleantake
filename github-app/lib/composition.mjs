@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { profile } from "../profile.mjs";
@@ -58,6 +58,8 @@ const statementCss = `
 
 export function sceneShot(item) {
   if (item.capture) return "capture";
+  if (item.illustration) return 'illustration';
+  if (item.terminal) return 'terminal';
   if (item.before && item.after) return "comparison";
   if (item.removedLine || item.addedLine) return "diff";
   if (item.codeQuote) return "quote";
@@ -66,6 +68,8 @@ export function sceneShot(item) {
 
 function panel(id, item, shot) {
   if (shot === "statement") return "";
+  if (shot === 'illustration') return `<img style="position:absolute;left:160px;top:270px;width:1600px;height:560px;object-fit:contain" alt="${html(item.message)}" src="data:image/svg+xml;base64,${Buffer.from(item.illustration).toString('base64')}">`;
+  if (shot === 'terminal') return `<section id="${id}-panel" class="panel" style="top:365px;background:#102927;color:#e5eee7"><small>Documented example · ${html(item.evidencePath)}</small><pre style="font:30px/1.35 var(--mono,monospace);white-space:pre-wrap"><b>$ <span id="${id}-input"></span></b>\n<span id="${id}-stdout"></span></pre></section>`;
   if (shot === "comparison") return `<div id="${id}-panel" class="comparison"><div><small>Before</small><strong>${html(item.before)}</strong></div><div><small>Now</small><strong>${html(item.after)}</strong></div></div>`;
   const rows = shot === "quote"
     ? `<div id="${id}-row" class="row quote"><div id="${id}-band" class="band"></div><code id="${id}-code">${html(item.codeQuote)}</code></div>`
@@ -99,7 +103,7 @@ function sceneHtml(context, item, index, clip) {
 <div id="${id}" class="scene-root">
 <div class="header"><span>${html(context.repository)} · PR #${context.number}</span><img src="../assets/cleantake.svg" alt=""></div>
 <h1 id="${id}-title" class="title">${html(item.headline)}</h1>
-<p id="${id}-message" class="message">${message}</p>
+${['terminal', 'illustration'].includes(shot) ? '' : `<p id="${id}-message" class="message">${message}</p>`}
 ${panel(id, item, shot)}
 <p id="${id}-caption" class="caption">${html(clip.captions?.[0]?.text ?? item.narration)}</p>
 </div></body></html>`;
@@ -111,13 +115,17 @@ function sceneMotion(item, index, clip) {
   const beat = Number((voiceOffset + 0.4 * clip.duration).toFixed(2));
   const wordSpan = Number((0.6 * clip.duration).toFixed(2));
   const addStart = Number((beat + (item.removedLine ? 0.35 : 0)).toFixed(2));
-  return `const clamp01 = v => Math.max(0, Math.min(1, v));
-const easeOut = t => 1 - Math.pow(1 - clamp01(t), 3);
+  return `import { clamp01, easeOut } from '../kits/motion.js';
+import { terminalAt, cueAt } from '../kits/terminal.js';
 export function mount(body) {
   const message = body.querySelector('#${id}-message');
   const panelEl = body.querySelector('#${id}-panel');
   const caption = body.querySelector('#${id}-caption');
-  const cues = ${JSON.stringify(clip.captions ?? [])};
+  const rawCues = ${JSON.stringify(clip.captions ?? [])};
+  const cues = rawCues.map((cue, i) => ({...cue, end: rawCues[i + 1]?.start ?? Infinity}));
+  const take = ${JSON.stringify(item.terminal ?? null)};
+  const submit = ${Math.min(1.6, clip.duration * 0.3)};
+  const recording = take && {command: take.command, start: 0.1, submit, output: take.output.map((text, i) => ({at: submit + i * 0.1, text}))};
   const band = body.querySelector('#${id}-band');
   const strike = body.querySelector('#${id}-strike');
   const removedCode = body.querySelector('#${id}-removed code');
@@ -130,7 +138,12 @@ export function mount(body) {
       panelEl.style.opacity = String(pU.toFixed(3));
       panelEl.style.transform = 'translateY(' + ((1 - pU) * 24).toFixed(2) + 'px)';
     }
-    const cue = cues.findLast(c => c.start <= time - ${voiceOffset});
+    if (recording && body.querySelector('#${id}-input')) {
+      const sample = terminalAt(time, recording);
+      body.querySelector('#${id}-input').textContent = sample.input;
+      body.querySelector('#${id}-stdout').textContent = sample.lines.join('\\n');
+    }
+    const cue = cueAt(time - ${voiceOffset}, cues);
     if (cue && caption.textContent !== cue.text) caption.textContent = cue.text;
     if (${JSON.stringify(shot)} === 'quote' && band) {
       band.style.transform = 'scaleX(' + easeOut((time - ${beat}) / 0.7).toFixed(4) + ')';
@@ -181,6 +194,7 @@ ${brand?.footerLine ? `<p id="end-signoff" class="signoff">${html(brand.footerLi
 export async function compose(project, context, plan, clips, selectedProfile = profile, brand = null) {
   await mkdir(join(project, "scenes"), { recursive: true });
   await mkdir(join(project, "edit"), { recursive: true });
+  await cp(new URL('../../plugin/skills/cleantake/kits/', import.meta.url), join(project, 'kits'), { recursive: true });
 
   await writeFile(join(project, "scenes/cover.html"), coverHTML(context, plan, selectedProfile, brand));
   await writeFile(join(project, "scenes/end.html"), themed(endingHtml(context, brand), selectedProfile.theme));
@@ -189,34 +203,28 @@ export async function compose(project, context, plan, clips, selectedProfile = p
 
   for (const [index, item] of plan.scenes.entries()) {
     const id = `s${index + 1}`;
-    const prev = scenes.at(-1).id;
     const voiceFrames = Math.ceil(clips[index].duration * fps);
     const voiceStart = Math.round(voiceOffset * fps);
     const sceneFrames = voiceStart + voiceFrames + 3;
     await writeFile(join(project, `scenes/${id}.html`), themed(sceneHtml(context, item, index, clips[index]), selectedProfile.theme));
     await writeFile(join(project, `scenes/${id}-motion.js`), sceneMotion(item, index, clips[index]));
-    scenes.push({ id, after: prev, src: `scenes/${id}.html`, motion: `scenes/${id}-motion.js`, duration: sceneFrames, poses: { beat: 0 } });
+    scenes.push({ id, src: `scenes/${id}.html`, motion: `scenes/${id}-motion.js`, duration: sceneFrames });
     audio.push({
       src: clips[index].src,
       scene: id,
       at: voiceStart,
       duration: voiceFrames,
-      gain: 1,
     });
   }
 
   scenes.push({
     id: "end",
-    after: `s${plan.scenes.length}`,
     src: "scenes/end.html",
     duration: endFrames,
-    poses: { cta: 0 },
   });
 
-  await writeFile(
-    join(project, "film.mjs"),
-    `import { readFileSync } from 'node:fs';\nexport default JSON.parse(readFileSync(new URL('./edit/shot-plan.json', import.meta.url), 'utf8'));\n`,
-  );
+  await copyFile(new URL('./film-player.js', import.meta.url), join(project, 'film-player.js'));
+  await writeFile(join(project, 'film.html'), `<!doctype html><meta charset="utf-8"><title>${html(plan.title)}</title><style>*{margin:0;border:0}iframe{display:block;width:100vw;height:100vh}</style><iframe title="Film scene"></iframe><script type="module" src="./film-player.js"></script>`);
   await writeFile(
     join(project, "edit/shot-plan.json"),
     JSON.stringify({ size: [1920, 1080], fps, scenes, audio }, null, 2) + "\n",

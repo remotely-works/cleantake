@@ -7,7 +7,8 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@cloudflare/containers": "^0.0.29"
+    "@cloudflare/containers": "^0.0.29",
+    "nanoframes": "github:jcllobet/nanoframes#6b9f220395e8eb9a2efb72907b449ecfdd7cc025"
   },
   "devDependencies": {
     "wrangler": "^4.160.1"

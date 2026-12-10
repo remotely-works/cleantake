@@ -15,4 +15,4 @@ For managed narration, run `python3 scripts/cloud.py login` once, then `python3 
 
 Bundled from Nanoframes: `render [-a soundtrack] FPS output.mp4 COMMAND...` accepts a stream of image frames. `node browser/frames.mjs PAGE WIDTHxHEIGHT[@SCALE] FRAME|START:END` films an HTML page frame by frame, setting `--frame` and awaiting `window.draw(frame)`; it needs Chrome and one `npm ci --prefix browser`. `sheet [-w WORDS.txt] FILM` lays a finished film out as one picture and reports its length, loudness and speaking rate. `kits/` has motion written as functions of time, transition classes, and macOS and iOS frames as HTML.
 
-`examples/` holds three films the team liked: two PR updates and a product launch.
+`examples/` holds two PR updates and a product launch the team liked. For a backend change, consider showing a real input and its result instead of inventing a screen. `examples/terminal.html` is an editable example: `kits/terminal.js` reveals recorded output and uses a timed caption to highlight the evidence as it is spoken. Choose it only if it helps explain this change.

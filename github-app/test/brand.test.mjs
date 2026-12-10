@@ -119,8 +119,8 @@ test('a PR video takes its look, voice, guidance and call to action from the rep
   const { prompt, schema } = filmRequest(planned);
   assert.match(prompt, /Sarah narrates in English/);
   assert.match(prompt, /brand guidance follows[^\n]*Do not recite it[^\n]*only from the repository evidence/);
-  assert.ok(prompt.includes(JSON.stringify({ positioning: brand.positioning, audience: brand.audience, writingVoice: 'Plain words, short sentences.', copyRules: 'Name no competitors\nNo superlatives or fake urgency' })));
-  assert.doesNotMatch(prompt, /#E4F222|polished launch video/);
+  assert.ok(prompt.includes(JSON.stringify({ colors: brand.colors, positioning: brand.positioning, audience: brand.audience, writingVoice: 'Plain words, short sentences.', copyRules: 'Name no competitors\nNo superlatives or fake urgency' })));
+  assert.doesNotMatch(prompt, /polished launch video/);
   assert.ok(schema.required.includes('titleMark'));
   assert.equal(validateFilm(planned, plan), plan);
   assert.throws(() => validateFilm(planned, { ...plan, titleMark: 'four attempts' }), /titleMark/);
@@ -172,7 +172,7 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   assert.doesNotMatch(prompt, /brand guidance|titleMark/);
   assert.ok(!schema.required.includes('titleMark'));
   assert.equal(validateFilm(context, { ...plan, titleMark: undefined }).title, plan.title);
-  assert.equal(filmVersion, 'video-requests-v10');
+  assert.equal(filmVersion, 'video-requests-v11');
 });
 
 test('an unreachable or failing Cloud never stops a PR video: the job renders with the fixed profile', async t => {

@@ -10,8 +10,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    "ALLOWED_REPOSITORIES": "remotely-works/cleantake",
-    "VIDEO_REPOSITORIES": "remotely-works/cleantake",
+    "ALLOWED_REPOSITORIES": "remotely-works/cleantake,jcllobet/nanoframes",
+    "VIDEO_REPOSITORIES": "remotely-works/cleantake,jcllobet/nanoframes",
     "PUBLIC_ORIGIN": "https://cleantake-github-app.jan-carbonell.workers.dev",
     "CLOUD_JOB_URL": "https://app.cleantake.dev/v1/renders/github"
   },

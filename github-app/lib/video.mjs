@@ -8,13 +8,13 @@ import { planFilm } from "./film-plan.mjs";
 import { downloadCapture } from "./captures.mjs";
 import { narration } from "./narration.mjs";
 import { compose } from "./composition.mjs";
+import { exportFilm } from "./export-film.mjs";
 import { filmVersion } from "../profile.mjs";
 import { normalizeRequest, requestProfile } from "../src/video-request.mjs";
 import { brandForTheme, brandProfile } from "../src/brand.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
-const engine = process.env.NANOFRAMES_CLI || join(root, "node_modules/nanoframes/cli.mjs");
 const fontsDir = join(root, "plugin/skills/cleantake/assets/fonts");
 
 /**
@@ -30,7 +30,7 @@ export function brandRule(brand = null) {
     `--mono: ${stack(brand?.fonts.mono, "Geist Mono", "monospace")};`, ...colors, "}"].join(" ");
 }
 
-async function prepareAssets(project, brand) {
+async function prepareAssets(project, brand, theme) {
   const fonts = [
     ["Roobert", join(root, "website/static/fonts/roobert-semibold.woff2"), "600"],
     ["Inter", join(fontsDir, "Inter.ttf"), "100 900"],
@@ -44,11 +44,11 @@ async function prepareAssets(project, brand) {
   }
   css.push(brandRule(brand));
   await writeFile(join(project, "styles/brand.css"), css.join("\n"));
-  await copyFile(join(root, "assets/app-icons/play.svg"), join(project, "assets/cleantake.svg"));
+  await copyFile(join(root, 'plugin/skills/cleantake/assets/brands/cleantake/assets', theme === 'dark' ? 'cleantake-mark-on-dark.svg' : 'cleantake-mark.svg'), join(project, "assets/cleantake.svg"));
 }
 
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}, repositoryBrand = null) {
-  const { captures = {}, ...request } = normalizeRequest(options);
+  const { captures = {}, ...request } = normalizeRequest({ ...options, theme: options.theme ?? repositoryBrand?.theme ?? requestProfile({}).theme });
   const brand = brandForTheme(repositoryBrand, request.theme);
   const profile = brandProfile(requestProfile(request), brand);
   await progress("Reading the pinned PR changes");
@@ -78,7 +78,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
       "-frames:v", "1", "-vf", "scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease", path], { input: bytes });
     visualEvidence.push({ role, data: (await readFile(path)).toString("base64") });
   }
-  await prepareAssets(project, brand);
+  await prepareAssets(project, brand, profile.theme);
   await saveJSON(join(project, "metadata/pr-context.json"), patchIndex(context));
   const planPath = join(project, "metadata/film-plan.json");
   let plan;
@@ -94,7 +94,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const video = join(project, "out/video.mp4");
   const thumbnail = join(project, "out/thumbnail.jpg");
   await progress("Rendering the narrated film");
-  await run(process.execPath, [engine, "render", join(project, "film.mjs"), "--out", video], { timeout: 1200000 });
+  await exportFilm(project, video);
   await run("ffmpeg", ["-v", "error", "-y", "-i", video, "-frames:v", "1", "-q:v", "2", thumbnail]);
   const media = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", video])).stdout);
   const picture = media.streams.find(stream => stream.codec_type === "video");

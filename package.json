@@ -8,15 +8,13 @@
   "scripts": {
     "build:plugins": "node scripts/build-plugins.mjs",
     "check:plugins": "node scripts/build-plugins.mjs --check",
+    "check:nanoframes": "bash scripts/check-nanoframes.sh",
     "test:standalone": "node tests/standalone.mjs",
     "test:cloud": "node tests/cloud-provider.mjs",
     "dev:website": "npm --workspace @cleantake/website run dev",
     "check:website": "npm --workspace @cleantake/website run check",
     "build:website": "npm --workspace @cleantake/website run build",
     "deploy:website": "npm --workspace @cleantake/website run deploy"
-  },
-  "dependencies": {
-    "nanoframes": "github:jcllobet/nanoframes#6b9f220395e8eb9a2efb72907b449ecfdd7cc025"
   },
   "devDependencies": {
     "playwright-core": "1.65.1"

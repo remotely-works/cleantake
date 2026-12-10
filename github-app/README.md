@@ -3,7 +3,7 @@
 This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
-A new private, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
+A new eligible, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
 Cloudflare Container for that job, which plans with Claude Opus, narrates with ElevenLabs, renders, and
 uploads the video. The bot comment then becomes a private, seven-day viewing link.
 The renderer reads patch evidence and can show before/after screenshots supplied in a manual request. It never checks out or runs the PR's code. Draft PRs are eligible;
@@ -22,14 +22,14 @@ Repositories outside `VIDEO_REPOSITORIES` do not start production or post commen
 - Worker: `cleantake-github-app`
 - Health: <https://cleantake-github-app.jan-carbonell.workers.dev/health>
 - Webhook: `https://cleantake-github-app.jan-carbonell.workers.dev/webhooks/github`
-- Allowed repository: `remotely-works/cleantake`
+- Configured repositories: `remotely-works/cleantake` and `jcllobet/nanoframes`
 
 ## Installation and permissions
 
 The app is registered under the personal account with public installation availability, which is
 required to install a personally owned app on an organization. Installation access alone does not
 activate production: the Worker's repository allowlists keep the pilot limited to
-**`remotely-works/cleantake`**, even when more repositories are selected in GitHub.
+the two repositories above, even when more repositories are selected in GitHub. Public PRs must match the Nanoframes repository ID. Fork PRs remain excluded. See [operations](operations.md) for the separate GitHub App and Cloud workspace requirements.
 
 The app needs **Pull requests: Read and write**, **Issues: Read** for comment webhooks, and automatic
 metadata read access. It subscribes to **Pull request** and **Issue comment** events; it processes only
@@ -57,7 +57,14 @@ From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-numbe
 draft locally with the same producer the container uses. It needs `gh` with access to the repository,
 `BRIDGE_URL` with `BRIDGE_TOKEN` or `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` (or that one value in the repository `.env`). It produces
 one light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
-The producer checks source quotes against the pinned patch, synthesizes the voice, and renders the authored cover and scenes directly through the project-format Nanoframes CLI. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
+The producer checks source quotes against the pinned patch, synthesizes the voice, and exports `film.html` with the same pinned `browser/frames.mjs` and `render` that the local skill ships. Each scene uses its own clock, and the narration track uses the same frame offsets. Opus can draw an original SVG illustration (displayed as an image, never executed), quote a documented terminal input and output from an inspected patch, or use supplied screenshots. Terminal playback and caption timing use the same seekable `kits/terminal.js` functions as local films. Editable projects include the upstream `kits/` directory: `motion.js` for camera moves, anchored highlights and pointer motion; `effects.css` for wipes, pushes, focus and iris reveals. These are optional tools, not a required shot list. The [archived Hyperframes shortlist by category](https://github.com/remotely-works/cleantake/blob/97b11222998eb34b24d2b706088024efcea62f78/plugin/skills/cleantake/references/catalog.json) records the earlier design review. See [`nanoframes.lock`](../nanoframes.lock) for the upstream commit. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
+
+To compare the hosted film tools with a Nanoframes checkout containing the pinned commit, run this from the CleanTake root:
+
+```console
+$ npm run check:nanoframes -- ../nanoframes
+Verified 16 bundled files at Nanoframes 7984e3d6e2fd51ea983fdf949da529af1d22dbb6
+```
 
 ## Brand
 
@@ -71,7 +78,7 @@ The film takes these from it:
 - `footerLine` as the sign-off and `cta.line` with `cta.target` on the end card. A target without a line is not shown;
 - `positioning`, `audience`, the writing voice and the copy rules, given to the planner as guidance for wording. Repository text stays the only evidence.
 
-Size, language, music, the planning model and the theme still come from `profile.mjs` and the request. Surface colors and the
+Size, language, music and the planning model come from `profile.mjs`. An explicit request theme overrides the repository brand theme; an unbranded film defaults to light. Surface colors and the
 underline apply only when the film's theme is the brand's theme. A brand font the image does not ship (it ships Roobert, Inter and
 Geist Mono) falls back to the bundled face. Logos and uploaded brand files are not used. When Cloud has no brand for the repository,
 answers with an error or cannot be reached within eight seconds, the job runs on the fixed profile.

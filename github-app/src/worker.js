@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { enqueueVideo, notifyJob, videoAPI, videoEnabled } from "./video-api.mjs";
+import { eligibleRepository } from './repository.mjs';
 import { triggerMention } from "./mentions.mjs";
 export { VideoJobs } from "./jobs.mjs";
 export { Renderer } from "./renderer.mjs";
@@ -81,7 +82,7 @@ export default {
     try {
       if (videoEnabled(payload.repository.full_name, env)) {
         const pr = payload.pull_request;
-        if (!payload.repository.private || pr.head?.repo?.full_name !== payload.repository.full_name) return new Response("private same-repository videos only");
+        if (!eligibleRepository(payload.repository) || pr.head?.repo?.full_name !== payload.repository.full_name) return new Response("Eligible same-repository PR required");
         const queued = await enqueueVideo({
           repository: payload.repository.full_name, repositoryId: payload.repository.id,
           installationId: payload.installation.id, number: payload.number,

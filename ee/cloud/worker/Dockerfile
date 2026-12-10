@@ -28,10 +28,10 @@ ENV CHROME_PATH=/usr/bin/chromium \
     DO_NOT_TRACK=1 \
     PORT=5310
 
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --workspaces=false --omit=dev --ignore-scripts --no-audit --no-fund
-COPY ee/cloud/worker/server.mjs ee/cloud/worker/
+WORKDIR /app/ee/cloud/worker
+COPY ee/cloud/worker/package*.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY ee/cloud/worker/server.mjs ./
 
 EXPOSE 5310
-CMD ["node", "ee/cloud/worker/server.mjs"]
+CMD ["node", "server.mjs"]

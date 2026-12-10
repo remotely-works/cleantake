@@ -4,7 +4,7 @@ The plugin ships one video skill, brand assets, example films, the Nanoframes ex
 
 `plugin/manifest.json` is the canonical package version. Bump the 0.x minor for a major change or the patch for a minor one. Run `npm run build:plugins`, `npm run check:plugins`, `claude plugin validate . --strict` and `claude plugin validate plugin --strict`. Keep the Claude, Codex and Pi exports self-contained and free of node_modules. Verify with `npm run test:standalone` and `npm run test:cloud`.
 
-The bundled `render`, `sheet`, `browser/` and `kits/` are copied from upstream Nanoframes at the revision linked in the README. Preserve its licence. Brand packs contain licensed marks and fonts. Remotely uses Roobert SemiBold 600 for display and Inter Regular 400 for body. Creative direction belongs to the brief.
+The bundled `render`, `sheet`, `browser/` and `kits/` are copied from upstream Nanoframes at the revision in `nanoframes.lock`. Preserve its licence. Brand packs contain licensed marks and fonts. Remotely uses Roobert SemiBold 600 for display and Inter Regular 400 for body. Creative direction belongs to the brief.
 
 Never commit credentials. Keep film assets outside the subject repository. The retired editor and project CLI are available at the revision linked from the README.
 
@@ -32,7 +32,7 @@ registration, and recovery are in [`github-app/README.md`](github-app/README.md)
 From `github-app/`, use `npm ci`, `npm run dev`, `npm run check`, and `npm run deploy`.
 `npm run check` checks syntax and builds without deployment. The Worker uses GitHub App credentials,
 not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
-The repository allowlist defaults to `remotely-works/cleantake`; never widen it or installation access
+The repository allowlist contains `remotely-works/cleantake` and `jcllobet/nanoframes`; never widen it or installation access
 without approval. The Worker records and publishes jobs; each job runs in its own Cloudflare Container
 (`Renderer`, `github-app/renderer.Dockerfile`), and the Worker stores videos in private R2.
 No GitHub Action is involved. We pay for narration and fallback planning through Worker secrets.
@@ -44,7 +44,7 @@ Rendering and narration never run on a Mac. Planning uses `claude-opus-5-5` on J
 `provider: "claude"`). The Worker forwards each job's planning requests over the `BRIDGE` Workers VPC binding and the mini's
 private Cloudflare Tunnel; the bridge has no public address and its token stays in the Worker. OpenRouter (`github-app/src/openrouter.mjs`, zero data retention) plans only when the bridge is not
 configured or fails. This app must never launch Codex or expose ChatGPT sign-in.
-Hosted project-format films use the older Nanoframes CLI pinned in the root lockfile. Local video creation uses the upstream shell exporter shipped in the skill.
+Hosted PR films and local video creation use the same shell exporter and browser frame producer in the skill. `nanoframes.lock` pins the upstream commit; verify the bundled files with `npm run check:nanoframes -- /path/to/nanoframes`. Only the separate `ee/cloud/worker` service for saved `film.mjs` bundles needs the old project CLI; its own package lock pins it.
 
 ## Videos made in this repository
 

@@ -2,7 +2,7 @@
 
 ## Active pilot
 
-Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates the app.
+The Worker configuration allows `remotely-works/cleantake` and `jcllobet/nanoframes`. Only the latter is eligible as a public repository, by name and GitHub repository ID. A deployment and the **Cleantake PR** GitHub App installation on each target are required for delivery. For Cloud review and brand resolution, the repository must also be connected with PR videos enabled in a workspace mapped to its GitHub owner. A **CleanTake Cloud** App installation alone does not deliver PR videos. Jan Carbonell (`jcllobet`) operates the app.
 Automatic jobs default to one 1920×1080 light-theme draft, English, the default ElevenLabs River
 voice, no music, and one thumbnail. A repository with a brand in CleanTake Cloud gets that brand's colors, fonts,
 narrator, sign-off and call to action instead; see `README.md`. The planner chooses the runtime. Tagged requests can supply a duration target, light or dark theme,
@@ -58,7 +58,7 @@ is in the Cloudflare dashboard's container logs.
 ## Event to delivery
 
 1. GitHub signs `pull_request.opened`. The Worker checks the raw-body HMAC and repository allowlist.
-   Eligible private, same-repository PRs enter SQLite before GitHub receives a successful response.
+   Eligible same-repository PRs enter SQLite before GitHub receives a successful response.
 2. A repository/PR/head/profile identity deduplicates delivery. The app adds a real 👀 reaction to
    the author's original PR description. Its own comment describes the work and shows the video
    and planning settings as fenced YAML, sourced from `profile.mjs`.
