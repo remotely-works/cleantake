@@ -1,10 +1,22 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { brandRowFromFile, parseBrandFile } from "../lib/brand-file.mjs";
 import { getSql, closeSql } from "./client.mjs";
 import { runMigrations } from "./migrate.mjs";
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+/**
+ * Load a seed brand file from db/brands and return the columns of its row.
+ */
+function seedBrand(name, { repo = false } = {}) {
+  const file = fileURLToPath(new URL(`./brands/${name}.json`, import.meta.url));
+  const { doc, errors } = parseBrandFile(readFileSync(file, "utf8"));
+  if (errors.length) throw new Error(`${file}: ${errors.join(" ")}`);
+  return brandRowFromFile(doc, { repo });
+}
 
 export const REMOTELY_REPOS = [
   { full_name: "remotely-works/hindsight", name: "hindsight", pr_videos_enabled: true, slack_notifications_enabled: true },
@@ -17,47 +29,53 @@ export const REMOTELY_REPOS = [
 
 const remotelyLightLook = JSON.stringify({
   name: "remotely-light",
-  from: "Remotely Products Design System",
+  from: "cleantake neutral starter with Remotely reference assets; not an official full-frame specification",
   color: {
     ground: "#FFFFFF",
-    deep: "#F6F6F4",
-    card: "#FFFFFF",
-    line: "#E5E5E1",
-    mute: "#656461",
-    ink: "#191918",
+    deep: "#F5F5F5",
+    card: "#FAFAFA",
+    line: "#D9D9D9",
+    mute: "#666666",
+    ink: "#14151F",
     accent: "#5047E2",
-    accent2: "#E4F222",
+    accent2: "#737373",
   },
   type: {
-    display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: -0.025 },
-    text: { face: "Inter", weight: 400, tracking: -0.01 },
+    display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: 0 },
+    text: { face: "Inter", weight: 400, tracking: 0 },
     mono: { face: "Geist Mono", weight: 400, tracking: 0 },
   },
 }, null, 2) + "\n";
 
 const remotelyDarkLook = JSON.stringify({
   name: "remotely-dark",
-  from: "Remotely Products Design System",
+  from: "cleantake neutral dark starter with Remotely reference assets; not an official full-frame specification",
   color: {
-    ground: "#191918",
-    deep: "#232322",
-    card: "#2A2A28",
-    line: "#3A3A36",
-    mute: "#B5B4AE",
-    ink: "#F6F6F4",
-    accent: "#9E8CFC",
-    accent2: "#E4F222",
+    ground: "#000000",
+    deep: "#141414",
+    card: "#202020",
+    line: "#444444",
+    mute: "#B5B5B5",
+    ink: "#FFFFFF",
+    accent: "#5047E2",
+    accent2: "#B5B5B5",
   },
   type: {
-    display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: -0.025 },
-    text: { face: "Inter", weight: 400, tracking: -0.01 },
+    display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: 0 },
+    text: { face: "Inter", weight: 400, tracking: 0 },
     mono: { face: "Geist Mono", weight: 400, tracking: 0 },
   },
 }, null, 2) + "\n";
 
 const remotelyBrandCss = `:root {
+  --accent-stripe: var(--accent, #5047E2);
   --progress-color: var(--accent, #5047E2);
+}
+`;
+
+const cleantakeBrandCss = `:root {
   --title-underline: #E4F222;
+  --progress-color: #E4F222;
 }
 `;
 
@@ -83,7 +101,6 @@ const hindsightLightLook = JSON.stringify({
 
 const hindsightBrandCss = `:root {
   --progress-color: #6E56CF;
-  --title-underline: #E4F222;
   --radius-card: 20px;
 }
 `;
@@ -113,26 +130,18 @@ export async function seedDatabase(sql = getSql()) {
     { path: "brand.css", content_base64: Buffer.from(remotelyBrandCss).toString("base64"), sha256: sha256(remotelyBrandCss) },
   ];
 
+  const orgBrand = seedBrand("remotely");
   await sql`
     INSERT INTO org_brands (id, org_id, name, theme_default, tokens_json, voice_json, cta_json, policy_json, files_json)
     VALUES (
       'brand_remotely_works',
       ${orgId},
-      'remotely',
-      'light',
-      ${sql.json({
-        displayFont: "Roobert",
-        bodyFont: "Inter",
-        monoFont: "IBM Plex Mono",
-        titleUnderline: "#E4F222",
-        ground: "#FFFFFF",
-        ink: "#191918",
-        accent: "#5047E2",
-        footerLine: "A Remotely product",
-      })},
-      ${sql.json({ default: "sarah", stability: "natural", model: "eleven_v3" })},
-      ${sql.json({ kind: "try", target: "https://remotely.works" })},
-      ${sql.json({ musicOptIn: true, authoredResolution: "1920x1080", deliveryScale: 2 })},
+      ${orgBrand.name},
+      ${orgBrand.theme_default},
+      ${sql.json(orgBrand.tokens_json)},
+      ${sql.json(orgBrand.voice_json)},
+      ${sql.json(orgBrand.cta_json)},
+      ${sql.json(orgBrand.policy_json)},
       ${sql.json(orgFiles)}
     )
     ON CONFLICT (org_id) DO UPDATE SET
@@ -167,24 +176,18 @@ export async function seedDatabase(sql = getSql()) {
     { path: "look-light.json", content_base64: Buffer.from(hindsightLightLook).toString("base64"), sha256: sha256(hindsightLightLook) },
     { path: "brand.css", content_base64: Buffer.from(hindsightBrandCss).toString("base64"), sha256: sha256(hindsightBrandCss) },
   ];
+  const hindsightBrand = seedBrand("hindsight", { repo: true });
   await sql`
     INSERT INTO repo_brands (id, repository_id, name, theme_default, tokens_json, voice_json, cta_json, policy_json, files_json)
     VALUES (
       'rbrand_hindsight',
       ${repoIds.get("hindsight")},
-      'hindsight',
-      'light',
-      ${sql.json({
-        ground: "#F6F6F4",
-        accent: "#6E56CF",
-        success: "#0F7B6C",
-        cardRadius: "20px",
-        mark: "magnifying-glass-with-eyes",
-        lockup: "hindsight by Remotely",
-      })},
-      ${sql.json({})},
-      ${sql.json({ kind: "update", line: "Run hindsight update to get the latest.", target: "hindsight update" })},
-      ${sql.json({})},
+      ${hindsightBrand.name},
+      ${hindsightBrand.theme_default},
+      ${sql.json(hindsightBrand.tokens_json)},
+      ${sql.json(hindsightBrand.voice_json)},
+      ${sql.json(hindsightBrand.cta_json)},
+      ${sql.json(hindsightBrand.policy_json)},
       ${sql.json(hindsightFiles)}
     )
     ON CONFLICT (repository_id) DO UPDATE SET
@@ -195,26 +198,27 @@ export async function seedDatabase(sql = getSql()) {
   `;
 
   // Repo-specific brand override: CleanTake (inherits Remotely design system, overrides Update CTA)
+  const cleantakeBrand = seedBrand("cleantake", { repo: true });
+  const cleantakeFiles = [
+    { path: "brand.css", content_base64: Buffer.from(cleantakeBrandCss).toString("base64"), sha256: sha256(cleantakeBrandCss) },
+  ];
   await sql`
     INSERT INTO repo_brands (id, repository_id, name, theme_default, tokens_json, voice_json, cta_json, policy_json, files_json)
     VALUES (
       'rbrand_cleantake',
       ${repoIds.get("cleantake")},
-      'cleantake',
-      'light',
-      ${sql.json({ lockup: "CleanTake by Remotely" })},
-      ${sql.json({})},
-      ${sql.json({
-        kind: "update",
-        line: "Update CleanTake in Claude Code, then restart it.",
-        target: "claude plugin marketplace update cleantake\nclaude plugin update cleantake@cleantake",
-      })},
-      ${sql.json({})},
-      ${sql.json([])}
+      ${cleantakeBrand.name},
+      ${cleantakeBrand.theme_default},
+      ${sql.json(cleantakeBrand.tokens_json)},
+      ${sql.json(cleantakeBrand.voice_json)},
+      ${sql.json(cleantakeBrand.cta_json)},
+      ${sql.json(cleantakeBrand.policy_json)},
+      ${sql.json(cleantakeFiles)}
     )
     ON CONFLICT (repository_id) DO UPDATE SET
       tokens_json = EXCLUDED.tokens_json,
       cta_json = EXCLUDED.cta_json,
+      files_json = EXCLUDED.files_json,
       updated_at = NOW()
   `;
 

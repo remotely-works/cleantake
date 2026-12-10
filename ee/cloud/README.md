@@ -14,6 +14,14 @@ npm run db:seed       # seeds remotely-works + 6 active repos + Remotely/Hindsig
 npm run dev           # listens on http://127.0.0.1:5300
 ```
 
+## Branding (`brand.json`)
+
+Each organization has one brand file. Its sections are `name`, `theme`, `tokens`, `voice`, `cta` and `policy`. A repository with its own style has a second file that holds only the keys it overrides; every other key is inherited, so `GET /v1/org/config?repo=owner/name` returns the two layered. Positioning (one-liner, promise, audience, problem, differentiators, use cases) is the exception: each brand sets its own and a repository never inherits the company's.
+
+**Branding** in the workspace renders the file as fields with a live title card, and each repository field shows whether it is inherited or overridden. The `brand.json` tab shows the same file as text to edit, copy or download. Both views write the same document, and `lib/brand-file.mjs` validates it on every save: `BRAND_SECTIONS` there lists the fields the editor draws. Keys it does not list are kept as custom tokens.
+
+The seed brands in `db/brands/*.json` use the same format.
+
 ## Stripe Billing ($20/month per seat + 100% Forever Promo Code)
 
 ```bash

@@ -1,0 +1,15 @@
+{
+  "name": "hindsight",
+  "theme": "light",
+  "tokens": {
+    "footerLine": "A Remotely product",
+    "accent": "#6E56CF",
+    "ground": "#F6F6F4",
+    "success": "#0F7B6C",
+    "cardRadius": "20px"
+  },
+  "cta": {
+    "line": "Run hindsight update to get the latest.",
+    "target": "hindsight update"
+  }
+}

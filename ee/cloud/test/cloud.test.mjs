@@ -16,7 +16,8 @@ process.env.SLACK_DEFAULT_CHANNEL_ID = "C_VIDEO_PR_UPDATES";
 const { getSql, closeSql } = await import("../db/client.mjs");
 const { seedDatabase } = await import("../db/seed.mjs");
 const { startDeviceFlow, approveDeviceCode, pollDeviceToken, requireAuth, createSession, upsertOAuthUser } = await import("../lib/auth.mjs");
-const { resolveOrgConfig } = await import("../lib/brand.mjs");
+const { resolveOrgConfig, upsertRepoBrand } = await import("../lib/brand.mjs");
+const { brandFileFromRow, brandRowFromFile, countBrandValues, mergeBrandFiles, parseBrandFile, stringifyBrandFile, writeBrandValue } = await import("../lib/brand-file.mjs");
 const { listOrgRepos, syncOrgRepos, updateRepoSettings, connectRepoWebhook } = await import("../lib/repos.mjs");
 const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection, getStoryboardWithVersions } = await import("../lib/storyboards.mjs");
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
@@ -90,7 +91,32 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
   const orgCfg = await resolveOrgConfig(sql, "org_remotely_works");
   assert.equal(orgCfg.brand.name, "remotely");
   assert.equal(orgCfg.brand.tokens.displayFont, "Roobert");
-  assert.equal(orgCfg.brand.tokens.titleUnderline, "#E4F222");
+  assert.equal(orgCfg.brand.tokens.ink, "#14151F");
+  assert.equal(orgCfg.brand.tokens.accent, "#5047E2");
+  assert.equal(orgCfg.brand.tokens.muted, "#666666");
+  assert.equal(orgCfg.brand.tokens.titleUnderline, undefined, "the lime underline belongs to CleanTake, not to Remotely");
+  assert.equal(orgCfg.brand.tokens.footerLine, undefined, "Remotely is the company, not one of its products");
+  assert(!orgCfg.brand.files.some((f) => Buffer.from(f.content_base64, "base64").toString().includes("#E4F222")));
+
+  const ctCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/cleantake");
+  assert.equal(ctCfg.brand.tokens.titleUnderline, "#E4F222");
+  assert.equal(ctCfg.brand.tokens.displayFont, "Roobert");
+  assert.equal(ctCfg.brand.tokens.footerLine, "A Remotely product");
+  assert.equal(ctCfg.brand.tokens.positioning, "Don’t just announce your new feature. Show it in a video.");
+  assert.match(ctCfg.voice.rules, /Name no competitors/);
+  assert.equal(ctCfg.voice.default, "sarah");
+  for (const key of ["wordmark", "lockup", "mark", "accentStrong", "frame"]) {
+    assert.equal(ctCfg.brand.tokens[key], undefined, `${key} was cut from the brand`);
+  }
+  assert.equal(orgCfg.brand.tokens.positioning, "We hire AI engineers onto your team. We put AI to work inside your business.");
+  assert.match(orgCfg.voice.rules, /Hire AI engineers, Deploy AI/);
+  const platformCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/platform");
+  for (const key of ["positioning", "promise", "audience", "problem", "differentiators", "useCases"]) {
+    assert.notEqual(ctCfg.brand.tokens[key], orgCfg.brand.tokens[key], `CleanTake sets its own ${key}`);
+    assert.equal(platformCfg.brand.tokens[key], undefined, `a repository never inherits the company's ${key}`);
+  }
+  assert.equal(platformCfg.brand.tokens.accent, "#5047E2");
+  assert.match(platformCfg.voice.rules, /never “Remotely.Works”/);
 
   // Repo override (Hindsight) inherits Roobert/footer from Remotely while overriding accent/ground/CTA
   const hsCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/hindsight");
@@ -101,6 +127,7 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
   assert.equal(hsCfg.brand.tokens.accent, "#6E56CF");
   assert.equal(hsCfg.brand.tokens.ground, "#F6F6F4");
   assert.equal(hsCfg.cta.target, "hindsight update");
+  assert.equal(hsCfg.brand.tokens.positioning, undefined, "Hindsight does not inherit Remotely's positioning");
   // Inherited look-dark.json from org + overridden look-light.json & brand.css from repo
   assert(hsCfg.brand.files.some((f) => f.path === "look-dark.json" && f.source === "org"));
   assert(hsCfg.brand.files.some((f) => f.path === "look-light.json" && f.source === "repo"));
@@ -375,4 +402,42 @@ test("6. GitHub installation webhooks resync approved repos and uninstall keeps 
   assert(afterUninstall.some((r) => r.full_name === "remotely-works/cleantake"));
   const [org] = await sql`SELECT github_installation_id FROM orgs WHERE id = 'org_remotely_works'`;
   assert.equal(org.github_installation_id, null);
+});
+
+test("7. brand.json is the source of a brand: it validates, round-trips through storage and layers repository overrides", async () => {
+  const [orgRow] = await sql`SELECT * FROM org_brands WHERE org_id = 'org_remotely_works'`;
+  const orgFile = brandFileFromRow(orgRow);
+  assert.equal(orgFile.name, "remotely");
+  assert.equal(orgFile.tokens.accent, "#5047E2");
+  assert.equal(orgFile.voice.default, "sarah");
+  assert.deepEqual(parseBrandFile(stringifyBrandFile(orgFile)), { doc: orgFile, errors: [] });
+
+  const rejected = parseBrandFile({ theme: "sepia", colors: {}, tokens: { accent: "purple", "bad key": "x" }, voice: { tone: 4 }, cta: [] });
+  assert.equal(rejected.errors.length, 6);
+  assert.match(rejected.errors.join(" "), /Unknown section “colors”/);
+  assert.match(rejected.errors.join(" "), /Accent must be a hex color/);
+  assert.equal(parseBrandFile("{ not json").errors.length, 1);
+  assert.equal(parseBrandFile("[]").errors[0], "brand.json must be a JSON object.");
+
+  const override = parseBrandFile('{ "tokens": { "accent": " #0f7b6c ", "ink": "", "radius": "12px" }, "cta": { "line": "Try the platform." } }');
+  assert.deepEqual(override.errors, []);
+  assert.deepEqual(override.doc, { tokens: { accent: "#0F7B6C", radius: "12px" }, cta: { line: "Try the platform." } });
+  assert.equal(countBrandValues(override.doc), 3);
+  assert.deepEqual(writeBrandValue(override.doc, "cta.line", undefined), { tokens: override.doc.tokens });
+
+  await upsertRepoBrand(sql, "org_remotely_works", "remotely-works/platform", brandRowFromFile(override.doc, { repo: true }));
+  const [repoRow] = await sql`SELECT b.* FROM repo_brands b JOIN repositories r ON r.id = b.repository_id WHERE r.full_name = 'remotely-works/platform'`;
+  assert.equal(repoRow.name, null);
+  assert.equal(repoRow.theme_default, null);
+  assert.deepEqual(brandFileFromRow(repoRow), override.doc);
+
+  const resolved = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/platform");
+  const merged = mergeBrandFiles(orgFile, override.doc);
+  assert.equal(resolved.brand.name, "remotely");
+  assert.deepEqual(resolved.brand.tokens, merged.tokens);
+  assert.equal(merged.tokens.positioning, undefined);
+  assert.equal(resolved.brand.tokens.accent, "#0F7B6C");
+  assert.equal(resolved.brand.tokens.ink, "#14151F");
+  assert.equal(resolved.cta.line, "Try the platform.");
+  assert.equal(resolved.cta.target, "https://remotely.works");
 });

@@ -1,14 +1,16 @@
 import { getSql } from "../db/client.mjs";
 import { newId } from "./auth.mjs";
+import { inheritedBrandFile } from "./brand-file.mjs";
 
 /**
  * Resolve effective brand configuration for an org and optional repository.
  * Repo-level tokens, voice, CTA, policy, and files cleanly override org-level defaults
  * while inheriting every unspecified org field (such as shared Remotely fonts and footer).
  */
-export function mergeBrand(orgBrand, repoBrand = null) {
+export function mergeBrand(orgBrand, repoBrand = null, { repository = Boolean(repoBrand) } = {}) {
   const base = orgBrand || {};
   const over = repoBrand || {};
+  const baseTokens = repository ? inheritedBrandFile({ tokens: base.tokens_json || {} }).tokens || {} : base.tokens_json || {};
   const fileMap = new Map();
   for (const f of Array.isArray(base.files_json) ? base.files_json : []) {
     if (f?.path) fileMap.set(f.path, { ...f, source: "org" });
@@ -20,7 +22,7 @@ export function mergeBrand(orgBrand, repoBrand = null) {
     name: over.name || base.name || "default",
     inheritedFrom: over.name && base.name ? base.name : null,
     theme: over.theme_default || base.theme_default || "light",
-    tokens: { ...(base.tokens_json || {}), ...(over.tokens_json || {}) },
+    tokens: { ...baseTokens, ...(over.tokens_json || {}) },
     voice: { ...(base.voice_json || {}), ...(over.voice_json || {}) },
     cta: { ...(base.cta_json || {}), ...(over.cta_json || {}) },
     policy: { ...(base.policy_json || {}), ...(over.policy_json || {}) },
@@ -48,7 +50,7 @@ export async function resolveOrgConfig(sql, orgId, repoFullName = null) {
     }
   }
 
-  const merged = mergeBrand(orgBrand, repoBrand);
+  const merged = mergeBrand(orgBrand, repoBrand, { repository: Boolean(repoRecord) });
   return {
     org: org.slug,
     orgName: org.name,
