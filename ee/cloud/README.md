@@ -24,6 +24,12 @@ The seed brands in `db/brands/*.json` use the same format.
 
 The hosted PR-video renderer reads the same layered brand from `GET /v1/renders/github/brand?repo=owner/name` with `CLOUD_SYNC_SECRET`. The reply holds `brand` (name, theme, tokens), `voice` with the narrator's ElevenLabs `id`, and `cta`. `brand` is null unless the repository is connected with PR videos on.
 
+## Database access
+
+CleanTake Cloud connects directly to Postgres through its server-side `DATABASE_URL`. Keep this credential out of browsers and plugins. The `public` schema is private to the application: Supabase API roles, including `service_role`, must not have schema access. Row-Level Security is enabled without client policies as a second safeguard. The server uses the table owner and checks user and organization permissions in application code.
+
+Create new tables with the migration role, enable Row-Level Security, and do not grant the API roles access. To check a hosted instance without reading customer data, run `SELECT has_schema_privilege('anon', 'public', 'USAGE'), has_schema_privilege('authenticated', 'public', 'USAGE');`. Both results should be false.
+
 ## Stripe Billing ($20/month per seat + 100% Forever Promo Code)
 
 ```bash
