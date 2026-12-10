@@ -1,0 +1,34 @@
+{
+  "name": "remotely",
+  "theme": "light",
+  "tokens": {
+    "wordmark": "remotely",
+    "footerLine": "A Remotely product",
+    "accent": "#5047E2",
+    "accentStrong": "#4039B5",
+    "titleUnderline": "#E4F222",
+    "ink": "#191918",
+    "muted": "#656461",
+    "ground": "#FFFFFF",
+    "surface2": "#F6F6F4",
+    "border": "#E5E5E1",
+    "displayFont": "Roobert",
+    "bodyFont": "Inter",
+    "monoFont": "IBM Plex Mono"
+  },
+  "voice": {
+    "default": "sarah",
+    "stability": "natural",
+    "model": "eleven_v3",
+    "tone": "Confident and plain-spoken. Second person, sentence case, no emoji. Lead with real numbers."
+  },
+  "cta": {
+    "kind": "try",
+    "target": "https://remotely.works"
+  },
+  "policy": {
+    "musicOptIn": true,
+    "authoredResolution": "1920x1080",
+    "deliveryScale": 2
+  }
+}

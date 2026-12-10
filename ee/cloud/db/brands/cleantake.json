@@ -1,0 +1,23 @@
+{
+  "name": "cleantake",
+  "theme": "light",
+  "tokens": {
+    "wordmark": "cleantake",
+    "lockup": "CleanTake by Remotely",
+    "mark": "two slanted bars",
+    "positioning": "Explain your change on video, without recording it.",
+    "accent": "#E4F222",
+    "accentStrong": "#8C9A00",
+    "ink": "#0C0A08",
+    "muted": "#6B6A64",
+    "ground": "#F5F4F1",
+    "surface2": "#FAFAF8",
+    "frame": "#E8E6DF",
+    "border": "#DDDCD5"
+  },
+  "cta": {
+    "kind": "update",
+    "line": "Update CleanTake in Claude Code, then restart it.",
+    "target": "claude plugin marketplace update cleantake\nclaude plugin update cleantake@cleantake"
+  }
+}

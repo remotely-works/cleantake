@@ -1,0 +1,16 @@
+export const VOICE_IDS = {
+  sarah: "EXAVITQu4vr4xnSDxMaL",
+  jessica: "cgSgspJ2msm6clMCkdW9",
+  bella: "hpp4J3VqNfWAUOO0d1Us",
+  matilda: "XrExE9yKIg1WjnnlVkGX",
+  alice: "Xb7hH8MSUJpSbSDYk0k2",
+  lily: "pFZP5JQG7iQjIQuC4Bku",
+  george: "JBFqnCBsd6RMkjVDRZzb",
+  daniel: "onwK4e9ZLuTAKqWW03F9",
+  roger: "CwhRBWXzGAHq8TQ4Fs17",
+  will: "bIHbv24MWmeRgasZH58o",
+  chris: "iP95p4xoKVk53GoZ742B",
+  eric: "cjVigY5qzO86Huf0OWal",
+  brian: "nPczCjzI2devNBz1zQrb",
+  river: "SAz9YHcvj6GT2YYXdXww",
+};

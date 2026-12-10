@@ -16,7 +16,8 @@ process.env.SLACK_DEFAULT_CHANNEL_ID = "C_VIDEO_PR_UPDATES";
 const { getSql, closeSql } = await import("../db/client.mjs");
 const { seedDatabase } = await import("../db/seed.mjs");
 const { startDeviceFlow, approveDeviceCode, pollDeviceToken, requireAuth, createSession, upsertOAuthUser } = await import("../lib/auth.mjs");
-const { resolveOrgConfig } = await import("../lib/brand.mjs");
+const { resolveOrgConfig, upsertRepoBrand } = await import("../lib/brand.mjs");
+const { brandFileFromRow, brandRowFromFile, countBrandValues, mergeBrandFiles, parseBrandFile, stringifyBrandFile, writeBrandValue } = await import("../lib/brand-file.mjs");
 const { listOrgRepos, syncOrgRepos, updateRepoSettings, connectRepoWebhook } = await import("../lib/repos.mjs");
 const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection, getStoryboardWithVersions } = await import("../lib/storyboards.mjs");
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
@@ -375,4 +376,41 @@ test("6. GitHub installation webhooks resync approved repos and uninstall keeps 
   assert(afterUninstall.some((r) => r.full_name === "remotely-works/cleantake"));
   const [org] = await sql`SELECT github_installation_id FROM orgs WHERE id = 'org_remotely_works'`;
   assert.equal(org.github_installation_id, null);
+});
+
+test("7. brand.json is the source of a brand: it validates, round-trips through storage and layers repository overrides", async () => {
+  const [orgRow] = await sql`SELECT * FROM org_brands WHERE org_id = 'org_remotely_works'`;
+  const orgFile = brandFileFromRow(orgRow);
+  assert.equal(orgFile.name, "remotely");
+  assert.equal(orgFile.tokens.accent, "#5047E2");
+  assert.equal(orgFile.voice.default, "sarah");
+  assert.deepEqual(parseBrandFile(stringifyBrandFile(orgFile)), { doc: orgFile, errors: [] });
+
+  const rejected = parseBrandFile({ theme: "sepia", colors: {}, tokens: { accent: "purple", "bad key": "x" }, policy: { musicOptIn: "yes", deliveryScale: 0 } });
+  assert.equal(rejected.errors.length, 6);
+  assert.match(rejected.errors.join(" "), /Unknown section “colors”/);
+  assert.match(rejected.errors.join(" "), /Accent must be a hex color/);
+  assert.equal(parseBrandFile("{ not json").errors.length, 1);
+  assert.equal(parseBrandFile("[]").errors[0], "brand.json must be a JSON object.");
+
+  const override = parseBrandFile('{ "tokens": { "accent": " #0F7B6C ", "ink": "", "radius": "12px" }, "policy": { "musicOptIn": false } }');
+  assert.deepEqual(override.errors, []);
+  assert.deepEqual(override.doc, { tokens: { accent: "#0F7B6C", radius: "12px" }, policy: { musicOptIn: false } });
+  assert.equal(countBrandValues(override.doc), 3);
+  assert.deepEqual(writeBrandValue(override.doc, "policy.musicOptIn", undefined), { tokens: override.doc.tokens });
+
+  await upsertRepoBrand(sql, "org_remotely_works", "remotely-works/platform", brandRowFromFile(override.doc, { repo: true }));
+  const [repoRow] = await sql`SELECT b.* FROM repo_brands b JOIN repositories r ON r.id = b.repository_id WHERE r.full_name = 'remotely-works/platform'`;
+  assert.equal(repoRow.name, null);
+  assert.equal(repoRow.theme_default, null);
+  assert.deepEqual(brandFileFromRow(repoRow), override.doc);
+
+  const resolved = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/platform");
+  const merged = mergeBrandFiles(orgFile, override.doc);
+  assert.equal(resolved.brand.name, "remotely");
+  assert.deepEqual(resolved.brand.tokens, merged.tokens);
+  assert.equal(resolved.brand.tokens.accent, "#0F7B6C");
+  assert.equal(resolved.brand.tokens.ink, "#191918");
+  assert.equal(resolved.policy.musicOptIn, false);
+  assert.equal(resolved.policy.deliveryScale, 2);
 });
