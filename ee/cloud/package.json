@@ -1,0 +1,36 @@
+{
+  "name": "@cleantake/cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 5300",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 5300",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node db/migrate.mjs",
+    "db:seed": "node db/seed.mjs",
+    "stripe:setup": "node scripts/setup-stripe.mjs",
+    "github:setup": "node scripts/create-github-app.mjs",
+    "slack:setup": "node scripts/configure-slack.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.750.0",
+    "lucide-react": "^1.31.0",
+    "next": "16.3.4",
+    "postgres": "^3.4.5",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "stripe": "^18.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3"
+  }
+}

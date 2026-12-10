@@ -119,7 +119,9 @@
         onended={() => { playing = false; hasStarted = false; currentTime = 0; }}
         ontimeupdate={() => { if (videoEl) currentTime = videoEl.currentTime; }}
         onloadedmetadata={() => { if (videoEl && Number.isFinite(videoEl.duration)) duration = videoEl.duration; }}
-      ></video>
+      >
+        <track kind="captions" src="/compare/bulk-invoice-export.vtt" srclang="en" label="English" />
+      </video>
 
       {#if !hasStarted}
         <div class="cover-overlay">

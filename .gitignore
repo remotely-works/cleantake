@@ -3,6 +3,11 @@ __pycache__/
 .DS_Store
 node_modules/
 .nanoframes/
+.cloud-storage/
+ee/cloud/.next/
+ee/cloud/.vercel/
+ee/cloud/worker/.wrangler/
+*.tsbuildinfo
 /dist/
 
 # Secrets. Never tracked, never printed, never executed.
@@ -14,23 +19,10 @@ node_modules/
 .wrangler/
 *.pem
 
-# Video projects made in this repo. The convention cleantake writes into a user's
-# repo is narrower: it tracks source and decisions and ignores only renders and
-# heavy media. See plugin/skills/cleantake/references/example-project/.
 .cleantake/
-
-# Legacy local film from the onetake-era workspace. Never tracked; kept on disk,
-# outside the distributed skill.
 video-archive/
-
-node_modules/
-clean_video_editor/.next/
-clean_video_editor/.data/
-clean_video_editor/.env*
+clean_video_editor/
 projects/
-!clean_video_editor/app/projects/
-!clean_video_editor/app/projects/**
-
 .clean-video-editor/
 
 evidence/clone/

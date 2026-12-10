@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cleantake-cloud-worker",
+  "account_id": "a850c332c7edd3359c4f5ba836f67f50",
+  "main": "cf-worker.js",
+  "compatibility_date": "2026-11-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RENDER_WORKER",
+        "class_name": "RenderWorker"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RenderWorker"]
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "RenderWorker",
+      "image": "./Dockerfile",
+      "image_build_context": "../../..",
+      "instance_type": "standard-4",
+      "max_instances": 5,
+      "observability": { "enabled": true }
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "CLOUD_STORAGE",
+      "bucket_name": "cleantake-cloud"
+    }
+  ]
+}

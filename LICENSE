@@ -1,6 +1,19 @@
+Copyright (c) 2026-present Remotely
+
+Portions of this software are licensed as follows:
+
+* All content that resides under the `/ee` directory of this repository is
+  licensed under the CleanTake Enterprise Edition (EE) License defined in
+  `ee/LICENSE` (SPDX: `LicenseRef-CleanTake-EE`).
+* All third-party components incorporated into CleanTake keep their own
+  licenses. The active Nanoframes engine is a separate MIT work
+  (https://github.com/jcllobet/nanoframes). Brand assets and commercial fonts
+  keep their separate licences.
+* All other content outside `/ee` is available under the MIT License below.
+
 MIT License
 
-Copyright (c) 2026 Jesús Manuel
+Copyright (c) 2026 Remotely
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -16,21 +29,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-This license covers cleantake's own files only. The active Nanoframes engine
-is a separate MIT work (https://github.com/jcllobet/nanoframes).
-The historical workflow used onetake: Copyright (c) 2026 Patrick,
-PolyForm Noncommercial 1.0.0 (https://github.com/feitangyuan/onetake).
-Engine adoption does not relicense existing third-party material.
-The bundled Geist Mono font uses SIL OFL 1.1; see assets/fonts/GeistMono-OFL.txt.
-Copied GSAP distributions retain their own bundled licence.
-
-The Remotely PDF and logo assets in remotely-branding-guidelines/ remain
-Remotely material and are not covered by this MIT license. The bundled
-Inter font uses SIL OFL 1.1; see
-remotely-branding-guidelines/assets/fonts/Inter-OFL.txt. Bundled Roobert fonts
-are for the team's separately licensed internal use and are not MIT or OFL;
-see remotely-branding-guidelines/assets/fonts/Roobert-NOTICE.md.
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.

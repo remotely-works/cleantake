@@ -1,0 +1,16 @@
+# Machine-readable licensing map (REUSE spec, https://reuse.software).
+# Everything outside ee/ is MIT. Everything under ee/ is licensed under
+# the CleanTake Enterprise Edition (EE) License (ee/LICENSE).
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026-present Remotely"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "ee/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026-present Remotely"
+SPDX-License-Identifier = "LicenseRef-CleanTake-EE"

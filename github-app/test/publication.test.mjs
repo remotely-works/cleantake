@@ -8,7 +8,7 @@ const job = {
   repository: 'remotely-works/cleantake', number: 25, repositoryId: 2, installationId: 3,
   headSha: 'a'.repeat(40), createdAt: Date.parse('2026-11-09T12:00:00Z'), status: 'ready',
   trigger: { id: 50, login: 'writer', url: 'https://github.com/remotely-works/cleantake/pull/25#issuecomment-50' },
-  watchUrl: 'https://cleantake.example/watch/abc?token=fixture', result: { expiresAt: Date.parse('2026-11-16T12:00:00Z') },
+  watchUrl: 'https://cleantake.example/watch/abc?token=fixture', result: { duration: 47.2, expiresAt: Date.parse('2026-11-16T12:00:00Z') },
 };
 const earlier = {
   id: 10, created_at: '2026-11-08T12:00:00Z', performed_via_github_app: { id: 1 },
@@ -39,7 +39,7 @@ test('PR comments identify the default voice and link to hosted video without at
   assert.equal(profile.voice, 'SAz9YHcvj6GT2YYXdXww');
   assert.match(videoComment({ ...job, status: 'queued' }), /generate River's narration/);
   assert.match(videoComment(job), /River narration/);
-  assert.ok(videoComment(job).includes(`[Watch the ${profile.duration}-second video](${job.watchUrl})`));
+  assert.ok(videoComment(job).includes(`[Watch the 47-second video](${job.watchUrl})`));
   assert.doesNotMatch(videoComment(job), /data:video|!\[/);
 });
 

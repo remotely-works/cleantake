@@ -6,7 +6,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 export { profile } from "../profile.mjs";
 
-/** Return the films folder: CLEANTAKE_PROJECTS, else the one saved by the plugin's `setup.sh --projects`, else ~/Cleantake-projects. */
+/** Return the films folder: CLEANTAKE_PROJECTS, else the saved CleanTake projects directory, else ~/Cleantake-projects. */
 function projectsFolder() {
   if (process.env.CLEANTAKE_PROJECTS) return process.env.CLEANTAKE_PROJECTS;
   try {
@@ -17,16 +17,14 @@ function projectsFolder() {
 }
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
-export const skill = join(root, "plugin/skills/cleantake");
 export const projects = projectsFolder();
 export const cache = join(homedir(), ".cache/cleantake/github-app");
-export const python = join(homedir(), ".cache/cleantake/venv/bin/python");
 export const activity = { production: false };
 const children = new Set();
 export function stopChildren() { for (const child of children) { try { process.kill(-child.pid, "SIGTERM"); } catch {} } }
 
 export async function environment() {
-  const names = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "CONTAINER", "PUPPETEER_EXECUTABLE_PATH", "PRODUCER_HEADLESS_SHELL_PATH"];
+  const names = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "CONTAINER", "CHROME_PATH", "PUPPETEER_EXECUTABLE_PATH", "PRODUCER_HEADLESS_SHELL_PATH"];
   const env = Object.fromEntries(names.filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]]));
   const temporary = join(cache, "tmp");
   await mkdir(temporary, { recursive: true, mode: 0o700 });
@@ -60,7 +58,7 @@ export async function run(binary, args, options = {}) {
 export async function github(path) {
   const env = await environment();
   for (const name of ["GH_TOKEN", "GITHUB_TOKEN"]) if (process.env[name]) env[name] = process.env[name];
-  return JSON.parse((await run("gh", ["api", path], { env })).stdout);
+  return JSON.parse((await run("gh", ["api", "-H", "User-Agent: OpenAI File Downloader, XaiImageApiFetch/1.0", path], { env })).stdout);
 }
 
 export async function saveJSON(path, value) {

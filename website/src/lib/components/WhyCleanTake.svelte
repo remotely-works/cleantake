@@ -9,12 +9,12 @@
       text: 'CleanTake reads the project instead of asking someone to recreate every screen and interaction by hand.'
     },
     {
-      title: 'Narration and music included',
-      text: 'Add a local or ElevenLabs voice, then bring the video together with music. The polish that usually takes another set of tools is part of the same workflow.'
+      title: 'A shared voice account',
+      text: 'Sign in to CleanTake Cloud once to use the company ElevenLabs account.'
     },
     {
       title: 'Control without starting over',
-      text: 'Review every stage or go straight to a draft. Ask for variants, revise individual scenes, and return to an earlier version.'
+      text: 'Ask the agent to revise a scene or reuse the narration with a different cut.'
     },
     {
       title: 'No accidental screen-capture clutter',

@@ -5,6 +5,7 @@
 <footer class="footer">
   <div class="wrap">
     <Brand footer />
+    <a href="/compare/index.html">Compare the cuts</a>
     <p>MIT License · A <a href="https://www.remotely.works" target="_blank" rel="noopener noreferrer">Remotely<span class="sr-only"> (opens in a new tab)</span></a> product</p>
   </div>
 </footer>

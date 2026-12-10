@@ -9,7 +9,7 @@
     {
       "name": "cleantake",
       "source": "./plugin",
-      "description": "Make a creative video about the current project. Maps real product screens from the repository into an interactive infinite-canvas storyboard (with optional FigCraft export), makes one focused video by default with variations on request, and renders with Nanoframes. Ships the project CLI, brand packs, SFX search, a no-hype copy gate, and guardrails that keep video work out of your git history.",
+      "description": "Make a branded video with Nanoframes and optional narration through your team’s CleanTake Cloud account.",
       "homepage": "https://github.com/remotely-works/cleantake",
       "license": "MIT"
     }

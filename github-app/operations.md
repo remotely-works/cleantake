@@ -3,18 +3,15 @@
 ## Active pilot
 
 Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates the app.
-Automatic jobs default to one 30-second, 1920×1080 light-theme draft, English, the default ElevenLabs River
-voice, no music, and one thumbnail. Tagged requests can select 30 or 60 seconds, light or dark theme,
+Automatic jobs default to one 1920×1080 light-theme draft, English, the default ElevenLabs River
+voice, no music, and one thumbnail. The planner chooses the runtime. Tagged requests can supply a duration target, light or dark theme,
 a title, and editorial focus; see `manual-triggers.md`. This is a separate app, not a plugin hook or GitHub Action.
 
 The app needs Pull requests write, metadata read, and Issues read for comment webhooks.
 Posting tokens still request only Pull requests write. The hosted renderer reads the private PR patches
 with a per-job installation token limited to Pull requests read; the GitHub App does not need Contents
 permission. The renderer never checks out the PR.
-Patch context is bounded to 60 changed files and 60 KB for videos; this is not a complete secret scanner.
-When all eligible patches do not fit, whole patch files are selected within that limit,
-with source files first. Every omitted file is listed in the planning context so the film
-can disclose its limits; patches are never truncated into misleading partial lines.
+The planner sees the changed-file index and reads the patches or line ranges it chooses, including dependency changes. GitHub’s PR files API exposes up to 3,000 paths and sometimes omits patches. The index reports unavailable evidence. Known credential files and their renamed counterparts are withheld.
 Only approved repositories send their eligible patch text to OpenRouter, with zero data retention.
 
 ## Hosted renderer
@@ -59,9 +56,9 @@ is in the Cloudflare dashboard's container logs.
    and planning settings as fenced YAML, sourced from `profile.mjs`.
    The Worker then starts that job's container.
 3. The container verifies the expected head again. If OpenRouter planning fails, the job fails explicitly.
-4. OpenRouter plans five evidence-backed scenes with strict JSON-schema output. Exact source quotes, trusted escaped HTML,
+4. OpenRouter chooses the scope and number of scenes from the PR description and inspected patches. Each shot is timed to its recorded narration. Exact source quotes, trusted escaped HTML,
    River narration, and the existing Cleantake project commands produce and verify actual media.
-   Quoted lines must match the pinned patch exactly before narration starts. Authored prose passes its tone check
+   Displayed excerpts must occur verbatim in an inspected patch. Diff rows must match complete changed lines. Authored prose passes its tone check
    before paid narration; rendered source code and file identifiers must match pinned patch literals,
    rather than being rewritten to satisfy prose punctuation rules.
 5. The container uploads the packaged MP4 and thumbnail to the Worker, which stores them in private R2.
@@ -105,7 +102,7 @@ making model or narration calls.
 Run `npm run check` in `github-app/`; run `claude plugin validate . --strict` and `git diff --check`
 from the repository root.
 A real smoke check posts `@cleantake` on an open PR and follows the job with `npx wrangler tail`. A full event check opens a fresh PR,
-then confirms the bot comment, source SHA, hosted poster, 30-second playback with audio, and download.
+then confirms the bot comment, source SHA, hosted poster, measured playback length with audio, and download.
 `/health` alone proves none of those outcomes. Do not use fabricated media to claim production passed.
 
 The `/api/jobs/<id>/…` routes accept only the container that holds that job's render secret.
@@ -128,3 +125,10 @@ A new account creates a separate Durable Object namespace. Job records and watch
 capabilities do not move with the code. Let running jobs finish before cutover;
 retain the old deployment for existing viewing links. R2 buckets belong to one account, so
 existing videos stay with the old deployment.
+
+The renderer owns PR job status. Its Durable Object delivers the latest revision to Cloud at
+`CLOUD_JOB_URL`, authenticated by the same `CLOUD_SYNC_SECRET` on both deployments. Undelivered
+updates survive restarts and retry on an alarm. New jobs put their immutable MP4 and poster in the
+private `cleantake-cloud` bucket. Earlier watch links continue using `cleantake-pr-videos`.
+Cloud displays jobs for connected, video-enabled repositories owned by the matching organization.
+A PR push alone creates no dashboard job.
