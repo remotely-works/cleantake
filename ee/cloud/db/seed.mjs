@@ -29,16 +29,16 @@ export const REMOTELY_REPOS = [
 
 const remotelyLightLook = JSON.stringify({
   name: "remotely-light",
-  from: "Remotely Products Design System",
+  from: "Remotely Marketing Design System",
   color: {
     ground: "#FFFFFF",
-    deep: "#F6F6F4",
+    deep: "#F7F7F7",
     card: "#FFFFFF",
-    line: "#E5E5E1",
-    mute: "#656461",
-    ink: "#191918",
+    line: "#EAEBEB",
+    mute: "#727379",
+    ink: "#14151F",
     accent: "#5047E2",
-    accent2: "#E4F222",
+    accent2: "#815AF0",
   },
   type: {
     display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: -0.025 },
@@ -49,16 +49,16 @@ const remotelyLightLook = JSON.stringify({
 
 const remotelyDarkLook = JSON.stringify({
   name: "remotely-dark",
-  from: "Remotely Products Design System",
+  from: "Remotely Marketing Design System",
   color: {
-    ground: "#191918",
-    deep: "#232322",
-    card: "#2A2A28",
-    line: "#3A3A36",
-    mute: "#B5B4AE",
-    ink: "#F6F6F4",
-    accent: "#9E8CFC",
-    accent2: "#E4F222",
+    ground: "#14151F",
+    deep: "#08080D",
+    card: "#24252E",
+    line: "#43444C",
+    mute: "#A1A1A5",
+    ink: "#FFFFFF",
+    accent: "#A58BEF",
+    accent2: "#D681B5",
   },
   type: {
     display: { face: "Inter", preferred_face: "Roobert", weight: 600, tracking: -0.025 },
@@ -68,8 +68,14 @@ const remotelyDarkLook = JSON.stringify({
 }, null, 2) + "\n";
 
 const remotelyBrandCss = `:root {
-  --progress-color: var(--accent, #5047E2);
+  --title-gradient: linear-gradient(90deg, #B145B9 0%, #815AF0 100%);
+  --progress-color: var(--title-gradient);
+}
+`;
+
+const cleantakeBrandCss = `:root {
   --title-underline: #E4F222;
+  --progress-color: #E4F222;
 }
 `;
 
@@ -95,7 +101,6 @@ const hindsightLightLook = JSON.stringify({
 
 const hindsightBrandCss = `:root {
   --progress-color: #6E56CF;
-  --title-underline: #E4F222;
   --radius-card: 20px;
 }
 `;
@@ -194,6 +199,9 @@ export async function seedDatabase(sql = getSql()) {
 
   // Repo-specific brand override: CleanTake (inherits Remotely design system, overrides Update CTA)
   const cleantakeBrand = seedBrand("cleantake", { repo: true });
+  const cleantakeFiles = [
+    { path: "brand.css", content_base64: Buffer.from(cleantakeBrandCss).toString("base64"), sha256: sha256(cleantakeBrandCss) },
+  ];
   await sql`
     INSERT INTO repo_brands (id, repository_id, name, theme_default, tokens_json, voice_json, cta_json, policy_json, files_json)
     VALUES (
@@ -205,11 +213,12 @@ export async function seedDatabase(sql = getSql()) {
       ${sql.json(cleantakeBrand.voice_json)},
       ${sql.json(cleantakeBrand.cta_json)},
       ${sql.json(cleantakeBrand.policy_json)},
-      ${sql.json([])}
+      ${sql.json(cleantakeFiles)}
     )
     ON CONFLICT (repository_id) DO UPDATE SET
       tokens_json = EXCLUDED.tokens_json,
       cta_json = EXCLUDED.cta_json,
+      files_json = EXCLUDED.files_json,
       updated_at = NOW()
   `;
 

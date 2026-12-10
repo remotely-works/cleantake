@@ -240,10 +240,12 @@ function BrandGlance({ brand }: { brand: BrandFile }) {
   const family = (key: string, fallback: string) => `"${String(tokens[key] || fallback).replace(/[^\w .-]/g, "")}", ${fallback}, sans-serif`;
   const style = {
     "--bp-ground": color("ground", "#FFFFFF"), "--bp-ink": color("ink", "#191918"), "--bp-muted": color("muted", "#656461"),
-    "--bp-accent": color("accent", color("ink", "#191918")), "--bp-underline": color("titleUnderline", color("accent", "transparent")),
+    "--bp-accent": color("accent", color("ink", "#191918")), "--bp-underline": color("titleUnderline", "transparent"),
+    "--bp-gradient": `linear-gradient(90deg, ${color("gradientFrom", "transparent")}, ${color("gradientTo", "transparent")})`,
     "--bp-border": color("border", "#E5E5E1"), "--bp-frame": color("frame", color("surface2", "#EFEFEB")),
     "--bp-display": family("displayFont", "Roobert"), "--bp-body": family("bodyFont", "Inter"), "--bp-mono": family("monoFont", "ui-monospace"),
   } as CSSProperties;
+  const signature = isHexColor(tokens.titleUnderline) ? "underline" : isHexColor(tokens.gradientFrom) && isHexColor(tokens.gradientTo) ? "gradient" : "plain";
   const words = String(tokens.positioning || "A title card in your brand.").split(/\s+/);
   const action = brand.cta?.line || String(brand.cta?.target || "").split("\n")[0];
   const swatches = colorFields.filter(field => isHexColor(readBrandValue(brand, field.path)));
@@ -251,9 +253,9 @@ function BrandGlance({ brand }: { brand: BrandFile }) {
   return <section className="panel inset brand-glance" style={style} aria-label="Brand preview">
     <div className="brand-card"><div className="bc-frame">
       <div className="bc-top"><span className="bc-wordmark">{tokens.wordmark || brand.name || "brand"}</span><span className="bc-over">{brand.theme || "light"} theme</span></div>
-      <p className="bc-title"><span className="bc-mark">{words.slice(0, 3).join(" ")}</span> {words.slice(3).join(" ")}</p>
+      <p className="bc-title"><span className="bc-mark" data-signature={signature}>{words.slice(0, 3).join(" ")}</span> {words.slice(3).join(" ")}</p>
       <div className="bc-foot"><span className="bc-cta">{brand.cta?.kind === "update" ? "Update" : "Try it"}</span>{action && <span className="bc-line">{action}</span>}<span className="bc-sign">{tokens.footerLine || tokens.lockup}</span></div>
-      <div className="bc-progress" />
+      <div className="bc-progress" data-signature={signature} />
     </div></div>
     <div className="brand-summary">
       <h3>Palette</h3>

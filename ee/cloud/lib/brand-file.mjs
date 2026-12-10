@@ -38,7 +38,9 @@ export const BRAND_SECTIONS = [
     fields: [
       field("tokens.accent", "Accent", "The color the brand is known by.", "color"),
       field("tokens.accentStrong", "Accent strong", "A darker accent for dots, markers and icons. Keep 3:1 on white.", "color"),
-      field("tokens.titleUnderline", "Title underline", "The band behind key words in a title.", "color"),
+      field("tokens.gradientFrom", "Title gradient start", "Left end of the gradient that colors key words in a title.", "color"),
+      field("tokens.gradientTo", "Title gradient end", "Right end of that gradient. Set both ends or neither.", "color"),
+      field("tokens.titleUnderline", "Title underline", "A band behind key words instead. It replaces the gradient where it is set.", "color"),
       field("tokens.ink", "Ink", "Text and dark sections.", "color"),
       field("tokens.muted", "Muted", "Secondary text. Keep 4.5:1 on both surfaces.", "color"),
       field("tokens.ground", "Surface", "The main background.", "color"),

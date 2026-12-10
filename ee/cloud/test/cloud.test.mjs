@@ -91,7 +91,15 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
   const orgCfg = await resolveOrgConfig(sql, "org_remotely_works");
   assert.equal(orgCfg.brand.name, "remotely");
   assert.equal(orgCfg.brand.tokens.displayFont, "Roobert");
-  assert.equal(orgCfg.brand.tokens.titleUnderline, "#E4F222");
+  assert.equal(orgCfg.brand.tokens.ink, "#14151F");
+  assert.equal(orgCfg.brand.tokens.gradientFrom, "#B145B9");
+  assert.equal(orgCfg.brand.tokens.gradientTo, "#815AF0");
+  assert.equal(orgCfg.brand.tokens.titleUnderline, undefined, "the lime underline belongs to CleanTake, not to Remotely");
+  assert(!orgCfg.brand.files.some((f) => Buffer.from(f.content_base64, "base64").toString().includes("#E4F222")));
+
+  const ctCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/cleantake");
+  assert.equal(ctCfg.brand.tokens.titleUnderline, "#E4F222");
+  assert.equal(ctCfg.brand.tokens.displayFont, "Roobert");
 
   // Repo override (Hindsight) inherits Roobert/footer from Remotely while overriding accent/ground/CTA
   const hsCfg = await resolveOrgConfig(sql, "org_remotely_works", "remotely-works/hindsight");
@@ -410,7 +418,7 @@ test("7. brand.json is the source of a brand: it validates, round-trips through 
   assert.equal(resolved.brand.name, "remotely");
   assert.deepEqual(resolved.brand.tokens, merged.tokens);
   assert.equal(resolved.brand.tokens.accent, "#0F7B6C");
-  assert.equal(resolved.brand.tokens.ink, "#191918");
+  assert.equal(resolved.brand.tokens.ink, "#14151F");
   assert.equal(resolved.policy.musicOptIn, false);
   assert.equal(resolved.policy.deliveryScale, 2);
 });
