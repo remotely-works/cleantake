@@ -7,7 +7,8 @@ import {
 } from "@/lib/brand-file.mjs";
 
 type BrandFile = Record<string, any>;
-type Field = (typeof BRAND_SECTIONS)[number]["fields"][number];
+type Section = (typeof BRAND_SECTIONS)[number];
+type Field = Section["fields"][number];
 type Mode = "fields" | "file";
 type Props = {
   admin: boolean; scope: string; orgName: string; version: string; file: BrandFile; inherited: BrandFile | null;
@@ -107,10 +108,7 @@ function BrandForm({ admin, scope, orgName, file, inherited, assets, inheritedAs
 
     <fieldset className="brand-fields" disabled={locked}>
       {mode === "fields" && <>
-        {BRAND_SECTIONS.map(section => <section key={section.id} className="panel brand-section">
-          <header><h2>{section.title}</h2><p>{section.note}</p></header>
-          {section.fields.map(field => <FieldRow key={field.path} field={field} doc={doc} inherited={inherited} orgName={orgName} set={set} />)}
-        </section>)}
+        {BRAND_SECTIONS.map(section => <BrandSection key={section.id} section={section} doc={doc} inherited={inherited} orgName={orgName} admin={admin} set={set} />)}
         <CustomTokens doc={doc} inherited={inherited} orgName={orgName} admin={admin} set={set} />
       </>}
       <section className="panel brand-section">
@@ -136,6 +134,59 @@ function BrandForm({ admin, scope, orgName, file, inherited, assets, inheritedAs
     </div>}
     {!admin && message && <p className="notice" role="status">{message}</p>}
   </form>;
+}
+
+function BrandSection({ section, doc, inherited, orgName, admin, set }: { section: Section; doc: BrandFile; inherited: BrandFile | null; orgName: string; admin: boolean; set: (path: string, value: unknown) => void }) {
+  const [editing, setEditing] = useState(false);
+  return <section className="panel brand-section">
+    <header><div><h2>{section.title}</h2><p>{section.note}</p></div>
+      {admin && <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit"}</button>}</header>
+    {editing
+      ? section.fields.map(field => <FieldRow key={field.path} field={field} doc={doc} inherited={inherited} orgName={orgName} set={set} />)
+      : <SectionSheet section={section} doc={doc} inherited={inherited} orgName={orgName} />}
+  </section>;
+}
+
+function SectionSheet({ section, doc, inherited, orgName }: { section: Section; doc: BrandFile; inherited: BrandFile | null; orgName: string }) {
+  const entries = section.fields.map(field => {
+    const own = readBrandValue(doc, field.path);
+    const base = inherited ? readBrandValue(inherited, field.path) : undefined;
+    const origin = !inherited || !field.inherits ? "" : own !== undefined ? "Override" : base !== undefined ? `From ${orgName}` : "";
+    return { field, value: own ?? base, origin };
+  });
+  if (section.id === "color") {
+    return <ul className="swatch-tiles">{entries.map(({ field, value, origin }) => <li key={field.path} data-unset={!isHexColor(value) || undefined}>
+      <span className="tile" style={isHexColor(value) ? { background: value } : undefined} />
+      <strong>{field.label}</strong><code>{isHexColor(value) ? value.toUpperCase() : "Not set"}</code>{origin && <small>{origin}</small>}
+    </li>)}</ul>;
+  }
+  if (section.id === "type") {
+    return <ul className="type-specimens">{entries.map(({ field, value, origin }) => {
+      const family = value ? fontStack(value, field.path.endsWith("monoFont") ? "ui-monospace, monospace" : "sans-serif") : undefined;
+      return <li key={field.path} data-unset={!value || undefined}>
+        <span className="aa" style={{ fontFamily: family }}>Aa</span>
+        <div><strong>{value || "Not set"}</strong><small>{[field.label, origin].filter(Boolean).join(" · ")}</small></div>
+        <p style={{ fontFamily: family }}>The quick brown fox jumps over the lazy dog</p>
+      </li>;
+    })}</ul>;
+  }
+  return <dl className="brand-sheet">{entries.map(({ field, value, origin }) => <div key={field.path} data-path={field.path}>
+    <dt>{field.label}{origin && <small>{origin}</small>}</dt>
+    <dd><SheetValue path={field.path} value={value} /></dd>
+  </div>)}</dl>;
+}
+
+function SheetValue({ path, value }: { path: string; value: unknown }) {
+  if (value === undefined || value === "") return <span className="muted">Not set</span>;
+  if (typeof value !== "string") return <code>{JSON.stringify(value)}</code>;
+  const lines = value.split("\n").filter(line => line.trim());
+  if (path === "cta.target") return <pre>{value}</pre>;
+  if (lines.length > 1) return <ul>{lines.map(line => <li key={line}>{line}</li>)}</ul>;
+  return <p>{value}</p>;
+}
+
+function fontStack(name: unknown, fallback: string) {
+  return `"${String(name).replace(/[^\w .-]/g, "")}", ${fallback}`;
 }
 
 function FieldRow({ field, doc, inherited, orgName, set }: { field: Field; doc: BrandFile; inherited: BrandFile | null; orgName: string; set: (path: string, value: unknown) => void }) {
@@ -183,6 +234,7 @@ function FieldControl({ field, own, base, inherits, set }: { field: Field; own: 
 }
 
 function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile; inherited: BrandFile | null; orgName: string; admin: boolean; set: (path: string, value: unknown) => void }) {
+  const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const keys = customTokenKeys(doc, inherited);
@@ -196,8 +248,17 @@ function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile;
     setValue("");
   }
   return <section className="panel brand-section">
-    <header><h2>Custom tokens</h2><p>Named values of your own that scenes can read, beyond the fields above.</p></header>
-    {keys.map(token => {
+    <header><div><h2>Custom tokens</h2><p>Named values of your own that scenes can read, beyond the fields above.</p></div>
+      {admin && <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit"}</button>}</header>
+    {!editing && keys.length > 0 && <dl className="brand-sheet">{keys.map(token => {
+      const own = readBrandValue(doc, `tokens.${token}`);
+      const base = inherited ? readBrandValue(inherited, `tokens.${token}`) : undefined;
+      return <div key={token}>
+        <dt><code>{token}</code>{inherited && <small>{own !== undefined ? "Override" : `From ${orgName}`}</small>}</dt>
+        <dd><SheetValue path={`tokens.${token}`} value={own ?? base} /></dd>
+      </div>;
+    })}</dl>}
+    {editing && keys.map(token => {
       const path = `tokens.${token}`;
       const own = readBrandValue(doc, path);
       const base = inherited ? readBrandValue(inherited, path) : undefined;
@@ -215,7 +276,7 @@ function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile;
       </div>;
     })}
     {!keys.length && <p className="brand-empty muted">No custom tokens.</p>}
-    {admin && <div className="brand-row">
+    {admin && editing && <div className="brand-row">
       <div className="brand-label"><label htmlFor="brand-new-token">Add a token</label><small>A name and its value.</small></div>
       <div className="brand-control">
         <div className="inline-control" onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(); } }}>
@@ -232,7 +293,7 @@ function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile;
 function BrandGlance({ brand }: { brand: BrandFile }) {
   const tokens = brand.tokens || {};
   const color = (key: string, fallback: string) => isHexColor(tokens[key]) ? tokens[key] : fallback;
-  const family = (key: string, fallback: string) => `"${String(tokens[key] || fallback).replace(/[^\w .-]/g, "")}", ${fallback}, sans-serif`;
+  const family = (key: string, fallback: string) => fontStack(tokens[key] || fallback, `${fallback}, sans-serif`);
   const style = {
     "--bp-ground": color("ground", "#FFFFFF"), "--bp-ink": color("ink", "#191918"), "--bp-muted": color("muted", "#656461"),
     "--bp-accent": color("accent", color("ink", "#191918")), "--bp-underline": color("titleUnderline", "transparent"),
