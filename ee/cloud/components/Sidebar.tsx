@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Wordmark } from "./Wordmark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Clapperboard, GitFork, Menu, Palette, Settings, Users } from "lucide-react";
+import { switchWorkspace } from "@/app/[org]/switch-workspace";
+import { Building2, ChevronDown, Clapperboard, GitFork, Menu, Palette, Settings, Users } from "lucide-react";
 
 const pages = [
   { path: "", label: "Video feed", Icon: Clapperboard },
@@ -13,14 +14,21 @@ const pages = [
   { path: "/settings", label: "Settings", Icon: Settings },
 ];
 
-export function Sidebar({ slug, name, viewer, role }: { slug: string; name: string; viewer: string; role: string }) {
+export function Sidebar({ slug, name, viewer, role, workspaces }: { slug: string; name: string; viewer: string; role: string; workspaces: { slug: string; name: string }[] }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   return <aside className="sidebar">
     <Link className="wordmark" href={`/${slug}`} aria-label="CleanTake home">
       <Wordmark />
     </Link>
-    <div className="workspace-name"><Building2 size={17} />{name}</div>
+    {workspaces.length > 1 ? <details key={slug} className="workspace-picker">
+      <summary className="workspace-name" aria-label={`Switch workspace, current workspace: ${name}`}><Building2 size={17} /><span>{name}</span><ChevronDown size={16} /></summary>
+      <form action={switchWorkspace} className="workspace-choices">
+        <input type="hidden" name="from" value={slug} />
+        <strong>Switch workspace</strong>
+        {workspaces.map(ws => <button key={ws.slug} type="submit" name="to" value={ws.slug} disabled={ws.slug === slug}>{ws.name}{ws.slug === slug && <small>Current</small>}</button>)}
+      </form>
+    </details> : <div className="workspace-name"><Building2 size={17} />{name}</div>}
     <button type="button" className="menu-button" aria-label="Workspace menu" aria-expanded={open} aria-controls="workspace-nav" onClick={() => setOpen(!open)}><Menu size={19} /></button>
     <nav id="workspace-nav" data-open={open} aria-label="Workspace">{pages.map(({path, label, Icon}) => {
       const href = `/${slug}${path}`;
