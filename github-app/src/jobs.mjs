@@ -22,7 +22,7 @@ export class VideoJobs {
 
   async transition(job) {
     if (!job.cloudStorage) return this.save(job);
-    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now());
+    await this.ctx.storage.setAlarm(Date.now());
     const revision = (this.get(job.id)?.cloudRevision ?? 0) + 1;
     this.sql.exec("INSERT OR REPLACE INTO cloud_pending (id,revision) VALUES (?,?)", job.id, revision);
     return this.save({ ...job, cloudRevision: revision });
@@ -45,7 +45,7 @@ export class VideoJobs {
       };
       try {
         const response = await fetch(this.env.CLOUD_JOB_URL, {
-          method: "POST", redirect: "error", signal: AbortSignal.timeout(20000),
+          method: "POST", redirect: "manual", signal: AbortSignal.timeout(20000),
           headers: { Authorization: `Bearer ${this.env.CLOUD_SYNC_SECRET}`, "Content-Type": "application/json", "User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0" },
           body: JSON.stringify(event),
         });

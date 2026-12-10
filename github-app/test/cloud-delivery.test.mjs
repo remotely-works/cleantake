@@ -7,13 +7,12 @@ import { artifactKey, serveArtifact, storeArtifact, verifyArtifacts } from "../s
 test("the latest renderer state survives an unavailable Cloud dashboard and a Durable Object restart", async t => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  let alarm = null;
   const storage = {
     sql: { exec(query, ...values) {
       const rows = db.prepare(query).all(...values);
       return { toArray: () => rows };
     } },
-    getAlarm: async () => alarm, setAlarm: async time => { alarm = time; },
+    setAlarm: async time => assert.ok(Number.isFinite(time)),
   };
   const ctx = { storage, blockConcurrencyWhile: fn => fn() };
   const env = { CLOUD_JOB_URL: "https://cloud.example/v1/renders/github", CLOUD_SYNC_SECRET: "test", CLOUD_VIDEOS: {} };
@@ -22,6 +21,7 @@ test("the latest renderer state survives an unavailable Cloud dashboard and a Du
   const update = (path, body) => jobs.fetch(new Request("https://jobs.internal" + path, { method: "POST", body: JSON.stringify(body) }));
   const events = [];
   t.mock.method(globalThis, "fetch", async (_url, init) => {
+    assert.equal(init.redirect, "manual");
     assert.equal(init.headers.Authorization, "Bearer test");
     events.push(JSON.parse(init.body));
     return new Response(null, { status: events.length === 1 ? 503 : 200 });
