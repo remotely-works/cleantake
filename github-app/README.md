@@ -47,7 +47,7 @@ an authorized organization account; this rollout does not transfer it.
 
 ## App icon
 
-The GitHub bot avatar uses **Play**, not the mark burned into films. Films use the theme-specific CleanTake two-bar mark in the skill brand pack on the cover, scenes and end card. The bot avatar files are: [1024px PNG](../assets/app-icons/play.png) and
+The GitHub bot avatar uses **Play**, not the mark burned into films. Films use the [Cloud app icon](../ee/cloud/app/icon.png) in both themes: black slashes on lime, at the top left beside a compact title. The cover (also the poster), all scenes and the end card share this header. The bot avatar files are: [1024px PNG](../assets/app-icons/play.png) and
 [SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 

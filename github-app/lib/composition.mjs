@@ -22,13 +22,22 @@ export function callToAction(context, brand = null) {
   return { kind: "review", title: `Review PR #${context.number}`, line: context.title, commands: [context.url], evidence: "The pinned pull request URL" };
 }
 
-const sharedCss = `
+function filmHeader(context, titleHtml, label, titleId) {
+  const reference = `${context.repository} · PR #${context.number}`;
+  return `<header class="film-header"><img src="../assets/cleantake-icon.png" alt="CleanTake"><div><h1${titleId ? ` id="${titleId}"` : ''}>${titleHtml}</h1><p>${html(label ? `${label} · ${reference}` : reference)}</p></div></header>`;
+}
+
+const frameCss = `
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground, #fff); color: var(--ink, #1f2328); font-family: var(--text, Inter, sans-serif); }
 .scene-root { position: relative; width: 1920px; height: 1080px; background: var(--ground, #fff); color: var(--ink, #1f2328); overflow: hidden; }
-.header { position: absolute; left: 192px; right: 192px; top: 90px; display: flex; justify-content: space-between; align-items: center; font-size: 28px; color: var(--muted, #59636e); }
-.header img { width: 48px; height: 48px; border-radius: 10px; }
-h1 { position: absolute; left: 192px; right: 192px; top: 162px; margin: 0; font-family: var(--display, Inter, sans-serif); font-weight: 600; font-size: 76px; line-height: 1.06; letter-spacing: -2px; }
+.film-header { display: flex; align-items: flex-start; gap: 24px; padding: 60px 96px 0; }
+.film-header img { flex: none; width: 72px; height: 72px; object-fit: contain; }
+.film-header h1 { font: 600 48px/1.1 var(--display, Inter, sans-serif); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.film-header p { margin-top: 6px; font: 400 24px/1.2 var(--text, Inter, sans-serif); color: var(--muted, #59636e); }
+`;
+
+const sharedCss = `${frameCss}
 .message { position: absolute; left: 192px; right: 192px; top: 330px; margin: 0; font-size: 34px; line-height: 1.4; color: var(--muted, #45505e); }
 .panel { position: absolute; left: 192px; right: 192px; top: 448px; border: 2px solid var(--border, #d8dee4); border-radius: 16px; background: var(--surface2, #f6f8fa); padding: 26px 34px 30px; overflow: hidden; }
 .path { font-family: var(--mono, monospace); font-size: 28px; line-height: 1.2; color: var(--muted, #59636e); overflow-wrap: anywhere; }
@@ -51,8 +60,7 @@ code { position: relative; display: block; font-family: var(--mono, monospace); 
 `;
 
 const statementCss = `
-.title { top: 250px; font-size: 96px; letter-spacing: -3px; }
-.message { top: 470px; font-size: 46px; line-height: 1.35; color: #303943; }
+.message { top: 360px; font-size: 46px; line-height: 1.35; color: #303943; }
 .message .w { color: #7d8590; }
 `;
 
@@ -89,13 +97,9 @@ function sceneHtml(context, item, index, clip) {
   if (shot === "capture") {
     const label = item.capture === 'before' ? 'Before' : 'After';
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><link rel="stylesheet" href="../kits/subtitles.css"><style>${sharedCss}
-.capture { display: grid; grid-template-rows: auto minmax(0,1fr); gap: 20px; padding: 48px 80px 136px; }
-.capture header { display: flex; align-items: baseline; gap: 28px; }
-.capture header span { font-size: 32px; color: var(--muted, #59636e); }
-.capture h1 { position: static; font-size: 56px; }
-.capture > img { width: 100%; height: 100%; object-fit: contain; }
-.capture header img { width: 48px; margin-left: auto; }
-</style></head><body><div class="scene-root capture"><header><span>${label}</span><h1>${html(item.headline)}</h1><img src="../assets/cleantake.svg" alt="CleanTake"></header>
+.capture { display: grid; grid-template-rows: auto minmax(0,1fr); gap: 28px; padding-bottom: 136px; }
+.capture > img { width: calc(100% - 192px); margin-inline: auto; height: 100%; object-fit: contain; }
+</style></head><body><div class="scene-root capture">${filmHeader(context, html(item.headline), label)}
 <img src="../assets/capture-${item.capture}.png" alt="${label} screenshot">
 ${subtitles}</div></body></html>`;
   }
@@ -104,8 +108,7 @@ ${subtitles}</div></body></html>`;
     : html(item.message);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><link rel="stylesheet" href="../kits/subtitles.css"><style>${sharedCss}${shot === "statement" ? statementCss : ""}</style></head><body>
 <div id="${id}" class="scene-root">
-<div class="header"><span>${html(context.repository)} · PR #${context.number}</span><img src="../assets/cleantake.svg" alt=""></div>
-<h1 id="${id}-title" class="title">${html(item.headline)}</h1>
+${filmHeader(context, html(item.headline))}
 ${['terminal', 'illustration', 'reconstruction'].includes(shot) ? '' : `<p id="${id}-message" class="message">${message}</p>`}
 ${panel(id, item, shot)}
 ${subtitles}
@@ -182,21 +185,15 @@ export function mount(body) {
 function endingHtml(context, brand) {
   const cta = callToAction(context, brand);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground, #fff); color: var(--ink, #1f2328); font-family: var(--text, Inter, sans-serif); }
-.scene-root { position: relative; width: 1920px; height: 1080px; background: var(--ground, #fff); color: var(--ink, #1f2328); }
-.identity { position: absolute; left: 192px; top: 136px; display: flex; align-items: center; gap: 20px; font-size: 28px; color: var(--muted, #59636e); }
-.identity img { width: 64px; height: 64px; border-radius: 12px; }
-.action { position: absolute; left: 192px; right: 192px; top: 250px; }
-h1 { margin: 0; font-family: var(--display, Inter, sans-serif); font-size: 96px; line-height: 1.03; letter-spacing: -3px; font-weight: 600; }
-.brand h1 { font-size: 72px; line-height: 1.08; letter-spacing: -2px; }
+${frameCss}
+.action { margin: 96px 96px 0; }
 .line { margin: 41px 0 0; font-size: 40px; line-height: 1.35; color: var(--muted, #45505e); }
 .commands { margin-top: 76px; border: 2px solid var(--border, #d8dee4); border-radius: 16px; background: var(--surface2, #f6f8fa); padding: 30px 36px; }
 code { display: block; font-family: var(--mono, monospace); font-size: 36px; line-height: 1.6; color: #14273e; overflow-wrap: anywhere; }
-.signoff { position: absolute; left: 192px; right: 192px; bottom: 96px; margin: 0; font-size: 28px; color: var(--muted, #59636e); }
+.signoff { position: absolute; left: 96px; right: 96px; bottom: 96px; margin: 0; font-size: 28px; color: var(--muted, #59636e); }
 </style></head><body><div id="end" class="scene-root">
-<div class="identity"><img src="../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div>
-<div class="action ${cta.kind}"><h1 id="end-title">${html(cta.title)}</h1>${cta.line ? `<p id="end-line" class="line">${html(cta.line)}</p>` : ""}
+${filmHeader(context, html(cta.title), null, 'end-title')}
+<div class="action">${cta.line ? `<p id="end-line" class="line">${html(cta.line)}</p>` : ""}
 ${cta.commands.length ? `<div id="end-commands" class="commands">${cta.commands.map(command => `<code>${html(command)}</code>`).join("")}</div>` : ""}</div>
 ${brand?.footerLine ? `<p id="end-signoff" class="signoff">${html(brand.footerLine)}</p>` : ""}
 </div></body></html>`;
@@ -252,15 +249,10 @@ function markedTitle(plan, brand) {
 
 export function coverHTML(context, plan, selectedProfile = profile, brand = null) {
   return themed(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${html(plan.title)}</title><link rel="stylesheet" href="../styles/brand.css"><style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground, #fff); color: var(--ink, #1f2328); font-family: var(--text, Inter, sans-serif); }
-#cover { width: 1920px; height: 1080px; background: var(--ground, #fff); color: var(--ink, #1f2328); position: relative; }
-.identity { position: absolute; left: 192px; top: 136px; display: flex; align-items: center; gap: 20px; font-size: 28px; color: var(--muted, #59636e); }
-.identity img { width: 64px; height: 64px; border-radius: 12px; }
-h1 { position: absolute; left: 192px; right: 192px; top: 286px; font-family: var(--display, Inter, sans-serif); font-size: 104px; line-height: 1.03; font-weight: 600; letter-spacing: -3px; margin: 0; }
-p { position: absolute; left: 192px; right: 192px; top: 698px; font-size: 32px; line-height: 1.4; margin: 0; color: var(--muted, #45505e); }
+${frameCss}
+.deck { margin: 144px 96px 0; max-width: 1440px; font: 400 56px/1.25 var(--text, Inter, sans-serif); }
 .mark { background: linear-gradient(transparent 62%, var(--title-underline) 62%, var(--title-underline) 92%, transparent 92%); }
-</style></head><body><div id="cover"><div class="identity"><img src="../assets/cleantake.svg" alt=""><span>${html(context.repository)} · PR #${context.number}</span></div><h1>${markedTitle(plan, brand)}</h1><p>${html(plan.subtitle)}</p></div></body></html>`, selectedProfile.theme);
+</style></head><body><div id="cover" class="scene-root">${filmHeader(context, markedTitle(plan, brand))}<p class="deck">${html(plan.subtitle)}</p></div></body></html>`, selectedProfile.theme);
 }
 
 function themed(source, theme) {
