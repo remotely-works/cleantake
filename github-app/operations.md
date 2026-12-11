@@ -2,7 +2,7 @@
 
 ## Active pilot
 
-Only `remotely-works/cleantake` is active. Jan Carbonell (`jcllobet`) operates the app.
+The Worker configuration allows `remotely-works/cleantake` and `jcllobet/nanoframes`. Only the latter is eligible as a public repository, by name and GitHub repository ID. A deployment and the **Cleantake PR** GitHub App installation on each target are required for delivery. For Cloud review and brand resolution, the repository must also be connected with PR videos enabled in a workspace mapped to its GitHub owner. A **CleanTake Cloud** App installation alone does not deliver PR videos. Jan Carbonell (`jcllobet`) operates the app.
 Automatic jobs default to one 1920×1080 light-theme draft, English, the default ElevenLabs River
 voice, no music, and one thumbnail. A repository with a brand in CleanTake Cloud gets that brand's colors, fonts,
 narrator, sign-off and call to action instead; see `README.md`. The planner chooses the runtime. Tagged requests can supply a duration target, light or dark theme,
@@ -12,7 +12,7 @@ The app needs Pull requests write, metadata read, and Issues read for comment we
 Posting tokens still request only Pull requests write. The hosted renderer reads the private PR patches
 with a per-job installation token limited to Pull requests read; the GitHub App does not need Contents
 permission. The renderer never checks out the PR.
-The planner sees the changed-file index and reads the patches or line ranges it chooses, including dependency changes. GitHub’s PR files API exposes up to 3,000 paths and sometimes omits patches. The index reports unavailable evidence. Known credential files and their renamed counterparts are withheld.
+The planner gets the numbered filming brief and all eligible patches in one request. If the combined patch text exceeds 96 KiB it gets the file index instead and requests the ranges it needs. Both paths go straight from a valid plan to narration; there is no separate visual reviewer. GitHub’s PR files API exposes up to 3,000 paths and sometimes omits patches. The index reports unavailable evidence. Known credential files and their renamed counterparts are withheld.
 Only approved repositories send their eligible patch text to the planner: the Claude subscription bridge on the Mac mini, or OpenRouter with zero data retention when the bridge is unavailable.
 
 ## Hosted renderer
@@ -58,7 +58,7 @@ is in the Cloudflare dashboard's container logs.
 ## Event to delivery
 
 1. GitHub signs `pull_request.opened`. The Worker checks the raw-body HMAC and repository allowlist.
-   Eligible private, same-repository PRs enter SQLite before GitHub receives a successful response.
+   Eligible same-repository PRs enter SQLite before GitHub receives a successful response.
 2. A repository/PR/head/profile identity deduplicates delivery. The app adds a real 👀 reaction to
    the author's original PR description. Its own comment describes the work and shows the video
    and planning settings as fenced YAML, sourced from `profile.mjs`.

@@ -119,8 +119,8 @@ test('a PR video takes its look, voice, guidance and call to action from the rep
   const { prompt, schema } = filmRequest(planned);
   assert.match(prompt, /Sarah narrates in English/);
   assert.match(prompt, /brand guidance follows[^\n]*Do not recite it[^\n]*only from the repository evidence/);
-  assert.ok(prompt.includes(JSON.stringify({ positioning: brand.positioning, audience: brand.audience, writingVoice: 'Plain words, short sentences.', copyRules: 'Name no competitors\nNo superlatives or fake urgency' })));
-  assert.doesNotMatch(prompt, /#E4F222|polished launch video/);
+  assert.ok(prompt.includes(JSON.stringify({ colors: brand.colors, positioning: brand.positioning, audience: brand.audience, writingVoice: 'Plain words, short sentences.', copyRules: 'Name no competitors\nNo superlatives or fake urgency' })));
+  assert.doesNotMatch(prompt, /polished launch video/);
   assert.ok(schema.required.includes('titleMark'));
   assert.equal(validateFilm(planned, plan), plan);
   assert.throws(() => validateFilm(planned, { ...plan, titleMark: 'four attempts' }), /titleMark/);
@@ -164,7 +164,8 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   const film = await composed(null);
   assert.ok(film.cover.includes('<h1>Retries stop after three attempts</h1>'));
   assert.equal(film.cover, coverHTML(context, plan, requestProfile({})));
-  assert.ok(film.end.includes('<h1 id="end-title">Update cleantake</h1><p id="end-line" class="line">Get this change in Claude Code, then restart it.</p>'));
+  assert.ok(film.end.includes('<h1 id="end-title">Update cleantake</h1>'));
+  assert.ok(film.end.includes('<p id="end-line" class="line">Get this change in Claude Code, then restart it.</p>'));
   assert.doesNotMatch(film.end, /end-signoff/);
   assert.equal(callToAction({ ...context, repository: 'example/app' }).kind, 'review');
   const { prompt, schema } = filmRequest(context);
@@ -172,7 +173,7 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   assert.doesNotMatch(prompt, /brand guidance|titleMark/);
   assert.ok(!schema.required.includes('titleMark'));
   assert.equal(validateFilm(context, { ...plan, titleMark: undefined }).title, plan.title);
-  assert.equal(filmVersion, 'video-requests-v10');
+  assert.equal(filmVersion, 'video-requests-v16');
 });
 
 test('an unreachable or failing Cloud never stops a PR video: the job renders with the fixed profile', async t => {

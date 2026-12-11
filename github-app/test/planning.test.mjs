@@ -8,7 +8,7 @@ import { planFilm } from '../lib/film-plan.mjs';
 
 test('the planner chooses patches across a large PR and controls how much of each to read', async () => {
   const files = Array.from({ length: 301 }, (_, i) => ({ path: `file-${i}`, patch: `+line ${i}` }));
-  files[300].patch = '+' + 'x'.repeat(65000) + '\n+user-visible result';
+  files[300].patch = '+' + 'x'.repeat(100000) + '\n+user-visible result';
   const context = { files, skipped: [], changedFiles: files.length, videoRequest: { duration: 30 } };
   const makeCall = (id, name, args) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
   let turn = 0;

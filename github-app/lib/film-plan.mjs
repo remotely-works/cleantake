@@ -13,31 +13,34 @@ function finish(context, inspected, film, usage, record) {
 }
 
 /**
- * Plans through the Claude subscription bridge. The bridge is single-shot and tool-free, so each turn
- * resends the prompt with the patches read so far and receives either more reads or the film.
+ * The bridge returns the film directly for inline patches. Oversized diffs use its tool-free reads envelope.
  */
 async function planWithBridge(context, { env, fetcher, visualEvidence }) {
-  const { prompt, schema } = filmRequest(context);
-  const turn = {
+  const { prompt, schema, inlinePatches } = filmRequest(context);
+  const turn = inlinePatches ? schema : {
     type: "object", additionalProperties: false, required: ["reads"],
     properties: { reads: { type: "array", items: { type: "object", additionalProperties: false, required: ["path"], properties: patchRange } }, film: schema },
   };
   const images = visualEvidence.map(({ data }) => ({ media_type: "image/png", data }));
   const notes = [
-    "Answer with JSON. To read patches, list them in reads: each entry names a path from the file index and optional inclusive, one-based start and end lines of that file's unified diff. The patches arrive in your next turn. When the plan is ready, supply it as film with empty reads.",
+    inlinePatches ? 'Return the film as JSON using the supplied patches.' : "To read patches, list them in reads: each entry names a path from the file index and optional inclusive, one-based start and end lines of that file's unified diff. When ready, supply film with empty reads.",
     ...(images.length ? [`The attached images are the requester-supplied screenshots, in this order: ${visualEvidence.map(({ role }) => role).join(", ")}.`] : []),
   ];
-  const inspected = new Set();
+  const inspected = new Set(inlinePatches ? context.files.map(file => file.path) : []);
   const usage = { prompt_tokens: 0, completion_tokens: 0 };
+  let corrections = 0;
   for (;;) {
     const reply = await requestJSON([prompt, ...notes].join("\n\n"), turn, env, { fetcher, images });
     usage.prompt_tokens += (reply.usage?.input_tokens ?? 0) + (reply.usage?.cache_read_input_tokens ?? 0) + (reply.usage?.cache_creation_input_tokens ?? 0);
     usage.completion_tokens += reply.usage?.output_tokens ?? 0;
-    const { reads = [], film } = reply.value;
+    const { reads = [], film } = inlinePatches ? { film: reply.value } : reply.value;
     if (film) {
       try {
         return finish(context, inspected, film, usage, { provider: planning.provider, model: reply.model, requestId: reply.requestId });
-      } catch (error) { notes.push(`Your film was not accepted: ${error.message}`); }
+      } catch (error) {
+        if (++corrections > 1) throw error;
+        notes.push(`Correct the film data: ${error.message}`);
+      }
     } else if (!reads.length) throw new Error("The planner returned without submitting a film.");
     for (const read of reads) {
       const label = `Patch ${JSON.stringify(read)}:`;
@@ -50,19 +53,20 @@ async function planWithBridge(context, { env, fetcher, visualEvidence }) {
 }
 
 async function planWithOpenRouter(context, { env, fetcher, visualEvidence }) {
-  const { prompt, schema } = filmRequest(context);
+  const { prompt, schema, inlinePatches } = filmRequest(context);
   const content = visualEvidence.length ? [{ type: "text", text: prompt }, ...visualEvidence.flatMap(({ role, data }) => [
     { type: "text", text: `Requester-supplied ${role} screenshot` }, { type: "image_url", image_url: { url: `data:image/png;base64,${data}` } },
   ])] : prompt;
   const messages = [{ role: "user", content }];
   const tools = [
-    { type: "function", function: { name: "read_patch", description: "Read a changed file's unified diff. Optional start and end are inclusive, one-based lines of the patch.", parameters: {
+    ...(inlinePatches ? [] : [{ type: "function", function: { name: "read_patch", description: "Read a changed file's unified diff. Optional start and end are inclusive, one-based lines of the patch.", parameters: {
       type: "object", properties: patchRange, required: ["path"], additionalProperties: false,
-    } } },
+    } } }]),
     { type: "function", function: { name: "finish_film", description: "Submit the film plan supported by the patches you inspected.", parameters: schema } },
   ];
-  const inspected = new Set();
+  const inspected = new Set(inlinePatches ? context.files.map(file => file.path) : []);
   const pendingReads = new Map();
+  let corrections = 0;
   const usage = { prompt_tokens: 0, completion_tokens: 0 };
   for (;;) {
     let reply;
@@ -90,10 +94,11 @@ async function planWithOpenRouter(context, { env, fetcher, visualEvidence }) {
         if (call.function.name === "finish_film") {
           return finish(context, inspected, args, usage, { provider: fallbackPlanning.provider, model: reply.model, requestId: reply.requestId });
         }
-        if (call.function.name !== "read_patch") throw new Error("Choose read_patch or finish_film.");
+        if (inlinePatches || call.function.name !== "read_patch") throw new Error("Choose read_patch or finish_film.");
         response.content = readPatch(context.files, args);
         pendingReads.set(response, args.path);
       } catch (error) {
+        if (call.function.name === 'finish_film' && ++corrections > 1) throw error;
         response.content = error instanceof SyntaxError ? "Supply valid JSON arguments." : error.message;
       }
       messages.push(response);

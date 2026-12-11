@@ -28,7 +28,8 @@ export async function enqueueVideo(input, env, retry = false) {
 export async function notifyJob(job, env) {
   if (job.status === "queued" && !job.error) {
     const brand = await cloudBrand(env, job.repository);
-    job = { ...job, brand, profile: brandProfile(job.profile, brand) };
+    const theme = job.request?.theme ?? brand?.theme ?? job.profile.theme;
+    job = { ...job, brand, profile: brandProfile({ ...job.profile, theme }, brand) };
   }
   let comment;
   try { comment = await publishJob(job, env); }

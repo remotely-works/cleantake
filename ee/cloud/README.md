@@ -14,6 +14,10 @@ npm run db:seed       # seeds remotely-works + 6 active repos + Remotely/Hindsig
 npm run dev           # listens on http://127.0.0.1:5300
 ```
 
+## Vercel previews
+
+The `remotely-works/cleantake-cloud` Vercel project builds from the Git repository with **Root Directory** set to `ee/cloud` and the Next.js preset. The repository root is not the Next.js package. Use Preview deployments to verify PRs without changing `app.cleantake.dev`.
+
 ## Branding (`brand.json`)
 
 Each organization has one brand file. Its sections are `name`, `theme`, `tokens`, `voice`, `cta` and `policy`. A repository with its own style has a second file that holds only the keys it overrides; every other key is inherited, so `GET /v1/org/config?repo=owner/name` returns the two layered. Positioning (one-liner, promise, audience, problem, differentiators, use cases) is the exception: each brand sets its own and a repository never inherits the company's.

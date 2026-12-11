@@ -3,10 +3,10 @@
 This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
-A new private, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
+A new eligible, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
 Cloudflare Container for that job, which plans with Claude Opus, narrates with ElevenLabs, renders, and
 uploads the video. The bot comment then becomes a private, seven-day viewing link.
-The renderer reads patch evidence and can show before/after screenshots supplied in a manual request. It never checks out or runs the PR's code. Draft PRs are eligible;
+On `pull_request.opened`, Opus gets the [same PR filming brief as the local skill](../plugin/skills/cleantake/pr-film.md) and the pinned change. No chat history, example video or editorial sign-off is needed. The bot publishes the finished render automatically. For a UI change it can recreate the relevant states in HTML without a recording or a running preview. These scenes are labelled as reconstructions and displayed as images; the renderer never checks out or runs PR code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
@@ -22,14 +22,14 @@ Repositories outside `VIDEO_REPOSITORIES` do not start production or post commen
 - Worker: `cleantake-github-app`
 - Health: <https://cleantake-github-app.jan-carbonell.workers.dev/health>
 - Webhook: `https://cleantake-github-app.jan-carbonell.workers.dev/webhooks/github`
-- Allowed repository: `remotely-works/cleantake`
+- Configured repositories: `remotely-works/cleantake` and `jcllobet/nanoframes`
 
 ## Installation and permissions
 
 The app is registered under the personal account with public installation availability, which is
 required to install a personally owned app on an organization. Installation access alone does not
 activate production: the Worker's repository allowlists keep the pilot limited to
-**`remotely-works/cleantake`**, even when more repositories are selected in GitHub.
+the two repositories above, even when more repositories are selected in GitHub. Public PRs must match the Nanoframes repository ID. Fork PRs remain excluded. See [operations](operations.md) for the separate GitHub App and Cloud workspace requirements.
 
 The app needs **Pull requests: Read and write**, **Issues: Read** for comment webhooks, and automatic
 metadata read access. It subscribes to **Pull request** and **Issue comment** events; it processes only
@@ -47,7 +47,7 @@ an authorized organization account; this rollout does not transfer it.
 
 ## App icon
 
-The app uses **Play**: [1024px PNG](../assets/app-icons/play.png) and
+The GitHub bot avatar uses **Play**, not the mark burned into films. Films use the [Cloud app icon](../ee/cloud/app/icon.png) in both themes: black slashes on lime, at the top left beside a compact title. The cover (also the poster), all scenes and the end card share this header. The bot avatar files are: [1024px PNG](../assets/app-icons/play.png) and
 [SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 
@@ -57,7 +57,14 @@ From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-numbe
 draft locally with the same producer the container uses. It needs `gh` with access to the repository,
 `BRIDGE_URL` with `BRIDGE_TOKEN` or `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` (or that one value in the repository `.env`). It produces
 one light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
-The producer checks source quotes against the pinned patch, synthesizes the voice, and renders the authored cover and scenes directly through the project-format Nanoframes CLI. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
+The producer checks source quotes against the pinned patch, synthesizes the voice, and exports `film.html` with the same pinned `browser/frames.mjs` and `render` that the local skill ships. Each scene uses its own clock, and the narration track uses the same frame offsets. Opus can draw an original SVG illustration (displayed as an image, never executed), quote a documented terminal input and output from an inspected patch, or use supplied screenshots. Terminal playback and caption timing use the same seekable `kits/terminal.js` functions as local films. Editable projects include the upstream `kits/` directory: `motion.js` for camera moves, anchored highlights and pointer motion; `effects.css` for wipes, pushes, focus and iris reveals. These are optional tools, not a required shot list. The [archived Hyperframes shortlist by category](https://github.com/remotely-works/cleantake/blob/97b11222998eb34b24d2b706088024efcea62f78/plugin/skills/cleantake/references/catalog.json) records the earlier design review. See [`nanoframes.lock`](../nanoframes.lock) for the upstream commit. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
+
+To compare the hosted film tools with a Nanoframes checkout containing the pinned commit, run this from the CleanTake root:
+
+```console
+$ npm run check:nanoframes -- ../nanoframes
+Verified 18 bundled files at Nanoframes 3d7230d99689668bdd19ba8713505b790f0bf94d
+```
 
 ## Brand
 
@@ -71,7 +78,7 @@ The film takes these from it:
 - `footerLine` as the sign-off and `cta.line` with `cta.target` on the end card. A target without a line is not shown;
 - `positioning`, `audience`, the writing voice and the copy rules, given to the planner as guidance for wording. Repository text stays the only evidence.
 
-Size, language, music, the planning model and the theme still come from `profile.mjs` and the request. Surface colors and the
+Size, language, music and the planning model come from `profile.mjs`. An explicit request theme overrides the repository brand theme; an unbranded film defaults to light. Surface colors and the
 underline apply only when the film's theme is the brand's theme. A brand font the image does not ship (it ships Roobert, Inter and
 Geist Mono) falls back to the bundled face. Logos and uploaded brand files are not used. When Cloud has no brand for the repository,
 answers with an error or cannot be reached within eight seconds, the job runs on the fixed profile.
@@ -81,8 +88,9 @@ answers with an error or cannot be reached within eight seconds, the job runs on
 Each PR video is planned with `claude-opus-5-5` at medium reasoning (`profile.mjs`) on Jan's Claude
 subscription, through [ai-api-sub-bridge](https://github.com/remotely-works/ai-api-sub-bridge) running on
 the always-on Mac mini (`src/bridge.mjs`). The bridge runs the official Claude Code CLI without tools, one
-request at a time, so the planner works in turns: each turn resends the prompt with the patches read so far
-and returns more reads or the film (`lib/film-plan.mjs`). The client sends `provider: "claude"`, waits up to
+request at a time. The planner submits the shared [numbered prompt](../plugin/skills/cleantake/pr-film.md)
+and pinned patches together. For more than 96 KiB of patch text it requests evidence in ranges instead.
+A valid plan goes straight to narration, without a separate frame review or approval. The client sends `provider: "claude"`, waits up to
 three minutes while the bridge is busy, and accepts only a `claude-code-subscription` receipt for the
 configured model. Private PR patches go to the mini and to Anthropic under that subscription's data settings.
 

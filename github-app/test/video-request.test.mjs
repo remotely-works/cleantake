@@ -23,7 +23,7 @@ test('the planner chooses duration unless a viewer requests a target', () => {
   assert.equal(request.title, 'Retry policy');
   assert.equal(request.focus, 'Explain retry limits.');
   assert.equal(parseVideoRequest('@cleantake make it 60 seconds with a dark theme').duration, 60);
-  assert.equal(parseVideoRequest('@cleantake\n> Theme: dark\n```\nTheme: dark\n```').theme, 'light');
+  assert.equal(parseVideoRequest('@cleantake\n> Theme: dark\n```\nTheme: dark\n```').theme, null);
   assert.equal(parseVideoRequest('@cleantake\nDuration: 45s').duration, 45);
   assert.equal(parseVideoRequest('@cleantake\nDuration: 1.5 minutes').duration, 90);
   assert.equal(parseVideoRequest('@cleantake\nFocus: explain the old 30 seconds timeout').duration, null);

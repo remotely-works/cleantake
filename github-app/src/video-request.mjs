@@ -5,10 +5,10 @@ export function normalizeRequest(value = {}) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid video request.");
   const allowed = ["duration", "theme", "title", "focus", "instructions", "captures"];
   if (Object.keys(value).some(key => !allowed.includes(key))) throw new Error("Unsupported video setting.");
-  const request = { duration: value.duration ?? null, theme: value.theme ?? profile.theme,
+  const request = { duration: value.duration ?? null, theme: value.theme ?? null,
     title: value.title ?? "", focus: value.focus ?? "", instructions: value.instructions ?? "" };
   if (request.duration !== null && !(Number.isFinite(request.duration) && request.duration > 0)) throw new Error("Duration must be a positive number of seconds.");
-  if (!["light", "dark"].includes(request.theme)) throw new Error("Choose a light or dark theme.");
+  if (request.theme !== null && !["light", "dark"].includes(request.theme)) throw new Error("Choose a light or dark theme.");
   for (const [key, limit] of [["title", 64], ["focus", 400], ["instructions", 1600]]) {
     if (typeof request[key] !== "string" || request[key].length > limit || /[\u0000-\u0008]/.test(request[key])) throw new Error(`Invalid ${key}; maximum ${limit} characters.`);
     request[key] = request[key].trim();
@@ -24,7 +24,7 @@ export function normalizeRequest(value = {}) {
 
 export function requestProfile(request) {
   const value = normalizeRequest(request);
-  return { ...profile, duration: value.duration, theme: value.theme };
+  return { ...profile, duration: value.duration, theme: value.theme ?? profile.theme };
 }
 
 export function parseVideoRequest(body) {

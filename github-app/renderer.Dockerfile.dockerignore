@@ -1,11 +1,14 @@
 **
 !plugin/skills/cleantake/assets/fonts/
 !website/static/fonts/roobert-semibold.woff2
-!assets/app-icons/
+!plugin/skills/cleantake/assets/brands/cleantake/assets/
 !github-app/src/
 !github-app/lib/
 !github-app/scripts/render-job.mjs
 !github-app/profile.mjs
 !github-app/failure.mjs
-!package.json
-!package-lock.json
+!plugin/skills/cleantake/render
+!plugin/skills/cleantake/pr-film.md
+!plugin/skills/cleantake/kits/
+!plugin/skills/cleantake/browser/frames.mjs
+!plugin/skills/cleantake/browser/package*.json

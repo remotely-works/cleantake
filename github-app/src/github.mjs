@@ -36,7 +36,7 @@ export function videoComment(job) {
   const planningSource = proof?.provider === "ai-api-sub-bridge" ? "Mac mini (`ai-api-sub-bridge`)"
     : proof?.provider === "openrouter" ? "OpenRouter fallback (`openrouter`)" : "not verified";
   const evidence = Number.isInteger(proof?.inspectedFiles) && Number.isInteger(proof?.changedFiles)
-    ? ` · Inspected ${proof.inspectedFiles} of ${proof.changedFiles} changed files` : "";
+    ? ` · Patches supplied to planner: ${proof.inspectedFiles} of ${proof.changedFiles} changed files` : "";
   const request = job.trigger ? `\n\nRequested by @${job.trigger.login}: [manual trigger](${job.trigger.url}).` : "";
   if (job.error) return `${marker(job)}\n### Video generation failed\nI couldn't finish this request while ${String(job.failureStage ?? "generating the video").toLowerCase()}.\n\n${failureBlock(job.error)}\n\nSource: \`${job.headSha.slice(0, 12)}\`. Fix the cause, then post a new \`@cleantake\` comment to retry the current PR head.${request}`;
   if (job.status === "ready") return `${marker(job)}\n### Your PR video is ready\n[Watch the ${job.result.duration ? Math.round(job.result.duration) + "-second " : ""}video](${job.watchUrl})\n\n${selected.narrator} narration · ${selected.theme} theme · ${selected.music ? "Music" : "No music"}${proof?.model ? ` · Planned with ${proof.model}` : ""} · Planning source: ${planningSource}${evidence}\n\nSource: \`${job.headSha.slice(0, 12)}\`. This viewing link expires ${new Date(job.result.expiresAt).toISOString().slice(0, 10)}. Anyone holding the link can view it until expiry.${request}`;

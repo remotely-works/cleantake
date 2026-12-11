@@ -8,13 +8,13 @@ import { planFilm } from "./film-plan.mjs";
 import { downloadCapture } from "./captures.mjs";
 import { narration } from "./narration.mjs";
 import { compose } from "./composition.mjs";
+import { exportFilm } from "./export-film.mjs";
 import { filmVersion } from "../profile.mjs";
 import { normalizeRequest, requestProfile } from "../src/video-request.mjs";
 import { brandForTheme, brandProfile } from "../src/brand.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
-const engine = process.env.NANOFRAMES_CLI || join(root, "node_modules/nanoframes/cli.mjs");
 const fontsDir = join(root, "plugin/skills/cleantake/assets/fonts");
 
 /**
@@ -44,11 +44,11 @@ async function prepareAssets(project, brand) {
   }
   css.push(brandRule(brand));
   await writeFile(join(project, "styles/brand.css"), css.join("\n"));
-  await copyFile(join(root, "assets/app-icons/play.svg"), join(project, "assets/cleantake.svg"));
+  await copyFile(join(root, 'plugin/skills/cleantake/assets/brands/cleantake/assets/cleantake-icon.png'), join(project, 'assets/cleantake-icon.png'));
 }
 
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}, repositoryBrand = null) {
-  const { captures = {}, ...request } = normalizeRequest(options);
+  const { captures = {}, ...request } = normalizeRequest({ ...options, theme: options.theme ?? repositoryBrand?.theme ?? requestProfile({}).theme });
   const brand = brandForTheme(repositoryBrand, request.theme);
   const profile = brandProfile(requestProfile(request), brand);
   await progress("Reading the pinned PR changes");
@@ -94,13 +94,13 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const video = join(project, "out/video.mp4");
   const thumbnail = join(project, "out/thumbnail.jpg");
   await progress("Rendering the narrated film");
-  await run(process.execPath, [engine, "render", join(project, "film.mjs"), "--out", video], { timeout: 1200000 });
+  await exportFilm(project, video);
   await run("ffmpeg", ["-v", "error", "-y", "-i", video, "-frames:v", "1", "-q:v", "2", thumbnail]);
   const media = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", video])).stdout);
   const picture = media.streams.find(stream => stream.codec_type === "video");
   if (Math.abs(Number(media.format.duration) - composed) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match its authored timeline and narrated 1080p profile.");
   const receipt = {
-    repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, title: context.title,
+    repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, filmVersion, title: context.title,
     planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model, inspectedFiles: plan.planning.inspectedFiles, changedFiles: plan.planning.changedFiles }, profile, request, project,
     video, thumbnail, videoSha256: await digest(video), thumbnailSha256: await digest(thumbnail),
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
