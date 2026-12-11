@@ -24,5 +24,5 @@ window.draw = async frame => {
     await Promise.all([doc.fonts.ready, ...Array.from(doc.images, image => image.decode())]);
     current = scene;
   }
-  await drawMotion?.({ time: local / timeline.fps });
+  drawMotion?.({ time: local / timeline.fps });
 };

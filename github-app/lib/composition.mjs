@@ -58,6 +58,7 @@ const statementCss = `
 
 export function sceneShot(item) {
   if (item.capture) return "capture";
+  if (item.uiHtml) return 'reconstruction';
   if (item.illustration) return 'illustration';
   if (item.terminal) return 'terminal';
   if (item.before && item.after) return "comparison";
@@ -68,6 +69,7 @@ export function sceneShot(item) {
 
 function panel(id, item, shot) {
   if (shot === "statement") return "";
+  if (shot === 'reconstruction') return `<figure style="position:absolute;left:160px;top:270px;width:1600px"><img width="1600" height="580" data-ui-html="${html(item.uiHtml)}" alt="${html(item.message)}"><figcaption style="margin-top:12px;font-size:26px">UI reconstruction · ${html(item.evidencePath)}</figcaption></figure>`;
   if (shot === 'illustration') return `<img style="position:absolute;left:160px;top:270px;width:1600px;height:560px;object-fit:contain" alt="${html(item.message)}" src="data:image/svg+xml;base64,${Buffer.from(item.illustration).toString('base64')}">`;
   if (shot === 'terminal') return `<section id="${id}-panel" class="panel" style="top:365px;background:#102927;color:#e5eee7"><small>Documented example · ${html(item.evidencePath)}</small><pre style="font:30px/1.35 var(--mono,monospace);white-space:pre-wrap"><b>$ <span id="${id}-input"></span></b>\n<span id="${id}-stdout"></span></pre></section>`;
   if (shot === "comparison") return `<div id="${id}-panel" class="comparison"><div><small>Before</small><strong>${html(item.before)}</strong></div><div><small>Now</small><strong>${html(item.after)}</strong></div></div>`;
@@ -85,8 +87,7 @@ function sceneHtml(context, item, index, clip) {
   const shot = sceneShot(item);
   const subtitles = `<p class="nf-subtitle"><span id="${id}-caption">${html(clip.captions?.[0]?.text ?? item.narration)}</span></p>`;
   if (shot === "capture") {
-    const label = { before: 'Before', after: 'After', demo: 'Demo' }[item.capture];
-    const recording = context.captures?.find(c => c.role === item.capture && c.kind === 'recording');
+    const label = item.capture === 'before' ? 'Before' : 'After';
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><link rel="stylesheet" href="../kits/subtitles.css"><style>${sharedCss}
 .capture { display: grid; grid-template-rows: auto minmax(0,1fr); gap: 20px; padding: 48px 80px 136px; }
 .capture header { display: flex; align-items: baseline; gap: 28px; }
@@ -95,7 +96,7 @@ function sceneHtml(context, item, index, clip) {
 .capture > img { width: 100%; height: 100%; object-fit: contain; }
 .capture header img { width: 48px; margin-left: auto; }
 </style></head><body><div class="scene-root capture"><header><span>${label}</span><h1>${html(item.headline)}</h1><img src="../assets/cleantake.svg" alt="CleanTake"></header>
-<img ${recording ? `data-frames="${recording.frames}" data-fps="${recording.fps}"` : ''} src="../assets/capture-${item.capture}${recording ? '/000.jpg' : '.png'}" alt="${label} product capture">
+<img src="../assets/capture-${item.capture}.png" alt="${label} screenshot">
 ${subtitles}</div></body></html>`;
   }
   const message = shot === "statement"
@@ -105,7 +106,7 @@ ${subtitles}</div></body></html>`;
 <div id="${id}" class="scene-root">
 <div class="header"><span>${html(context.repository)} · PR #${context.number}</span><img src="../assets/cleantake.svg" alt=""></div>
 <h1 id="${id}-title" class="title">${html(item.headline)}</h1>
-${['terminal', 'illustration'].includes(shot) ? '' : `<p id="${id}-message" class="message">${message}</p>`}
+${['terminal', 'illustration', 'reconstruction'].includes(shot) ? '' : `<p id="${id}-message" class="message">${message}</p>`}
 ${panel(id, item, shot)}
 ${subtitles}
 </div></body></html>`;
@@ -124,7 +125,14 @@ export function mount(body) {
   const panelEl = body.querySelector('#${id}-panel');
   const caption = body.querySelector('#${id}-caption');
   const rawCues = ${JSON.stringify(clip.captions ?? [])};
-  const footage = body.querySelector('img[data-frames]');
+  const replica = body.querySelector('img[data-ui-html]');
+  if (replica) {
+    const template = body.ownerDocument.createElement('template');
+    template.innerHTML = replica.dataset.uiHtml;
+    const fragment = new XMLSerializer().serializeToString(template.content);
+    const image = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 580"><foreignObject width="1600" height="580"><div xmlns="http://www.w3.org/1999/xhtml">' + fragment + '</div></foreignObject></svg>';
+    replica.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image);
+  }
   const cues = rawCues.map((cue, i) => ({...cue, end: rawCues[i + 1]?.start ?? Infinity}));
   const take = ${JSON.stringify(item.terminal ?? null)};
   const submit = ${Math.min(1.6, clip.duration * 0.3)};
@@ -134,13 +142,7 @@ export function mount(body) {
   const removedCode = body.querySelector('#${id}-removed code');
   const added = body.querySelector('#${id}-added');
   const words = [...body.querySelectorAll('#${id}-message .w')];
-  return async ({ time }) => {
-    if (footage) {
-      const frame = Math.min(Number(footage.dataset.frames) - 1, Math.floor(time * Number(footage.dataset.fps)));
-      const src = '../assets/capture-${item.capture}/' + String(frame).padStart(3, '0') + '.jpg';
-      if (footage.getAttribute('src') !== src) footage.src = src;
-      await footage.decode();
-    }
+  return ({ time }) => {
     if (message) message.style.opacity = String(clamp01((time - 0.25) / 0.35).toFixed(3));
     if (panelEl) {
       const pU = easeOut((time - 0.35) / 0.55);

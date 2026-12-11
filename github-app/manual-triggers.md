@@ -31,9 +31,9 @@ The app reacts to the original PR description, not the trigger comment: 👀 whi
 publication, or 😕 for a failed request on the current open head. It preserves other people's reactions
 and does not edit the PR description. No status check, workflow job, or merge gate is added.
 
-## Show a real UI interaction or screenshot
+## Show a screenshot in the video
 
-In the same PR conversation comment as `@cleantake`, type `Before:` or `After:` on its own line and paste the corresponding screenshot underneath it in GitHub’s editor. Use both labels for a comparison, or just one for a single screen. `Demo:` works for a single interaction. PNG, JPEG, WebM and MP4 files up to 10 MiB each are supported. Recordings play at 12 fps for up to 20 seconds, without their original audio, then hold the last frame. Before opening the PR, you can also put labelled attachments in its description: the planner chooses which help. An explicit attachment in a manual request takes precedence for that role. CleanTake can also record its public setup selector directly: use `Demo: https://cleantake.dev/#start`. When the installation component or prompt changes in the CleanTake repo, the renderer offers that take automatically. This shows the *shipped* app, not the unmerged head. Other sites and signed-in flows need an authorized recording; the renderer never executes PR code or browses arbitrary links. Add a sentence explaining what the viewer should notice.
+In the same PR conversation comment as `@cleantake`, type `Before:` or `After:` on its own line and paste the corresponding screenshot underneath it in GitHub’s editor. Use both labels for a comparison, or just one for a single screen. PNG and JPEG files up to 10 MiB each are supported. Add a sentence explaining what the viewer should notice.
 
 ```text
 @cleantake Show how the repository controls changed.

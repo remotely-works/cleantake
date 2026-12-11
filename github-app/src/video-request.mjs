@@ -1,5 +1,4 @@
 import { captureRoles, captureURL, readCaptureLines } from "./captures.mjs";
-import { setupDemo } from './product-demo.mjs';
 import { profile } from "../profile.mjs";
 
 export function normalizeRequest(value = {}) {
@@ -18,7 +17,7 @@ export function normalizeRequest(value = {}) {
     if (!value.captures || typeof value.captures !== "object" || Array.isArray(value.captures)
       || Object.keys(value.captures).some(role => !captureRoles.includes(role))) throw new Error("Invalid screenshot roles.");
     const entries = captureRoles.filter(role => Object.hasOwn(value.captures, role));
-    if (entries.length) request.captures = Object.fromEntries(entries.map(role => [role, role === 'demo' && value.captures[role] === setupDemo ? setupDemo : captureURL(value.captures[role]).href]));
+    if (entries.length) request.captures = Object.fromEntries(entries.map(role => [role, captureURL(value.captures[role]).href]));
   }
   return request;
 }

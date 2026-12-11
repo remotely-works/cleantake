@@ -25,7 +25,7 @@ async function planWithBridge(context, { env, fetcher, visualEvidence }) {
   const images = visualEvidence.map(({ data }) => ({ media_type: "image/png", data }));
   const notes = [
     "Answer with JSON. To read patches, list them in reads: each entry names a path from the file index and optional inclusive, one-based start and end lines of that file's unified diff. The patches arrive in your next turn. When the plan is ready, supply it as film with empty reads.",
-    ...(images.length ? [`The attached images are visual evidence (a screenshot or recording contact sheet per role), in this order: ${visualEvidence.map(({ role }) => role).join(", ")}.`] : []),
+    ...(images.length ? [`The attached images are the requester-supplied screenshots, in this order: ${visualEvidence.map(({ role }) => role).join(", ")}.`] : []),
   ];
   const inspected = new Set();
   const usage = { prompt_tokens: 0, completion_tokens: 0 };
@@ -52,7 +52,7 @@ async function planWithBridge(context, { env, fetcher, visualEvidence }) {
 async function planWithOpenRouter(context, { env, fetcher, visualEvidence }) {
   const { prompt, schema } = filmRequest(context);
   const content = visualEvidence.length ? [{ type: "text", text: prompt }, ...visualEvidence.flatMap(({ role, data }) => [
-    { type: "text", text: `${role} visual evidence (screenshot or recording contact sheet)` }, { type: "image_url", image_url: { url: `data:image/png;base64,${data}` } },
+    { type: "text", text: `Requester-supplied ${role} screenshot` }, { type: "image_url", image_url: { url: `data:image/png;base64,${data}` } },
   ])] : prompt;
   const messages = [{ role: "user", content }];
   const tools = [
