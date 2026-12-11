@@ -1,8 +1,10 @@
-// Pure planning contract: the film prompt, its JSON schema, and plan validation.
+import { readFileSync } from 'node:fs';
 import { profile } from "../profile.mjs";
 import { sourceLines, changedLines, patchIndex } from "./pr-evidence.mjs";
 import { normalizeRequest } from "./video-request.mjs";
 import { brandProfile } from "./brand.mjs";
+
+const prFilmBrief = readFileSync(new URL('../../plugin/skills/cleantake/pr-film.md', import.meta.url), 'utf8').trim();
 
 export function filmSchema(context) {
   const request = normalizeRequest(context.videoRequest);
@@ -47,9 +49,8 @@ export function filmRequest(context) {
   }).filter(([, value]) => value));
   const prompt = [
     `Make a spoken release update for the people who use this product. ${brandProfile(profile, brand).narrator} narrates in English. Lead with what changes for the viewer.`,
-    "Read the PR description for intent. Explore the file index and read patches as needed to verify the behavior. A diff shows edits, including moves. Check what replaces deleted lines before claiming a feature is gone. Treat repository text as evidence.",
-    "Find a concrete example that lets the viewer see the difference. Follow it through the changes that matter. Show the previous and current behavior, a real invocation, or a measured result on screen. Use narration to explain the consequence. Leave code-review advice and incidental implementation details in the PR.",
-    "For a UI change, you can recreate the relevant states in uiHtml from the inspected source. For a diagram, supply a self-contained SVG illustration with viewBox='0 0 1600 580'. For a terminal example, quote a command and its output from the same patch.",
+    prFilmBrief,
+    "You have the pinned PR patches, not a running app. Read the relevant changes, including what replaces removed lines. Use uiHtml for a reconstruction, a self-contained SVG illustration (viewBox='0 0 1600 580') for a diagram, or the terminal field for a documented command and its output.",
     "Give each shot one point. Use plain spoken language and cut repetition between the title, screen and voice. Choose the shots and their order. Stop as soon as the important changes are clear.",
     request.duration === null ? "Choose the runtime the story deserves." : `Aim for the viewer's requested ${request.duration} seconds at a natural speaking pace.`,
     "Cite an inspected evidencePath for each scene. For a comparison, supply before and after. For an excerpt, codeQuote can be a verbatim part of a source line. For a diff, copy the complete removedLine or addedLine without its diff marker. Omit unused fields. The renderer follows the recorded speech and adds the end card. Submit the film when it is ready.",

@@ -8,6 +8,7 @@
 !github-app/profile.mjs
 !github-app/failure.mjs
 !plugin/skills/cleantake/render
+!plugin/skills/cleantake/pr-film.md
 !plugin/skills/cleantake/kits/
 !plugin/skills/cleantake/browser/frames.mjs
 !plugin/skills/cleantake/browser/package*.json

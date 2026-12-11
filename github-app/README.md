@@ -6,7 +6,7 @@ Installing the app subscribes it to repository events; target repositories need 
 A new eligible, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
 Cloudflare Container for that job, which plans with Claude Opus, narrates with ElevenLabs, renders, and
 uploads the video. The bot comment then becomes a private, seven-day viewing link.
-The renderer reads pinned patches. For a UI change it can recreate the relevant states in HTML without a recording or a running preview. These scenes are labelled as reconstructions and displayed as images; the renderer never checks out or runs PR code. Draft PRs are eligible;
+On `pull_request.opened`, Opus gets the [same PR filming brief as the local skill](../plugin/skills/cleantake/pr-film.md) and the pinned change. No chat history, example video or editorial sign-off is needed. The bot publishes the finished render automatically. For a UI change it can recreate the relevant states in HTML without a recording or a running preview. These scenes are labelled as reconstructions and displayed as images; the renderer never checks out or runs PR code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.

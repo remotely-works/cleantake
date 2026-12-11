@@ -9,7 +9,7 @@ Follow explicit brand choices in the brief, including a supplied folder or named
 
 Take what neither gives from the product featured in the film. In the subject repo, find its shipped site or app and any design guidance it references. Reuse its actual marks and font files, and look at a representative screen to see how it uses type, color and layout. When the product has no visual identity either, a neutral treatment is fine. Keep the logo at the top left with a small title beside it, on the cover, scenes and end card. For CleanTake, use the Cloud app’s black-on-lime `assets/brands/cleantake/assets/cleantake-icon.png` in both themes.
 
-For a UI change, trace the affected flow in the repo. Use the running app or an authorized preview, or recreate the relevant state in HTML from the source and label it as a reconstruction. If before and after helps, show the same task and viewport on both revisions.
+For a PR film, follow [the PR filming brief](pr-film.md). The hosted renderer uses the same brief.
 
 For managed narration, run `python3 scripts/cloud.py login` once, then `python3 scripts/cloud.py narrate lines.txt voice.wav`. Use `--voice` for a requested or repository-specific voice. Resolve bundled tools and assets from this skill.
 

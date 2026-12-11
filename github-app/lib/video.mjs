@@ -100,7 +100,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const picture = media.streams.find(stream => stream.codec_type === "video");
   if (Math.abs(Number(media.format.duration) - composed) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match its authored timeline and narrated 1080p profile.");
   const receipt = {
-    repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, title: context.title,
+    repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, filmVersion, title: context.title,
     planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model, inspectedFiles: plan.planning.inspectedFiles, changedFiles: plan.planning.changedFiles }, profile, request, project,
     video, thumbnail, videoSha256: await digest(video), thumbnailSha256: await digest(thumbnail),
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
