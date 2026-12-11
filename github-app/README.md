@@ -88,8 +88,9 @@ answers with an error or cannot be reached within eight seconds, the job runs on
 Each PR video is planned with `claude-opus-5-5` at medium reasoning (`profile.mjs`) on Jan's Claude
 subscription, through [ai-api-sub-bridge](https://github.com/remotely-works/ai-api-sub-bridge) running on
 the always-on Mac mini (`src/bridge.mjs`). The bridge runs the official Claude Code CLI without tools, one
-request at a time, so the planner works in turns: each turn resends the prompt with the patches read so far
-and returns more reads or the film (`lib/film-plan.mjs`). The client sends `provider: "claude"`, waits up to
+request at a time. The planner submits the shared [numbered prompt](../plugin/skills/cleantake/pr-film.md)
+and pinned patches together. For more than 96 KiB of patch text it requests evidence in ranges instead.
+A valid plan goes straight to narration, without a separate frame review or approval. The client sends `provider: "claude"`, waits up to
 three minutes while the bridge is busy, and accepts only a `claude-code-subscription` receipt for the
 configured model. Private PR patches go to the mini and to Anthropic under that subscription's data settings.
 

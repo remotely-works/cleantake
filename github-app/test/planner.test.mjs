@@ -84,31 +84,34 @@ test('the bridge asks Claude on the subscription, waits while busy and rejects o
 
 test('the bridge planner reads patches across turns before it submits the film', async () => {
   const prompts = [];
-  const plan = await planFilm(prContext, { env: bridgeEnv, fetcher: async (_url, options) => {
+  const largePR = { ...prContext, files: [...prContext.files, { path: 'large.js', patch: '+' + 'x'.repeat(100000) }] };
+  const plan = await planFilm(largePR, { env: bridgeEnv, fetcher: async (_url, options) => {
     const body = JSON.parse(options.body);
     prompts.push(body.prompt);
     assert.deepEqual(body.schema.required, ['reads']);
     return receipt(prompts.length === 2 ? { reads: [{ path: 'a.js' }, { path: 'missing.js' }] } : { reads: [], film });
   } });
   assert.doesNotMatch(prompts[0], /const ready = true/);
-  assert.match(prompts[1], /not accepted: Read the patch for each cited evidencePath/);
+  assert.match(prompts[1], /Correct the film data: Read the patch for each cited evidencePath/);
   assert.match(prompts[2], /Patch \{"path":"a.js"\}:\n\+const ready = true;/);
   assert.match(prompts[2], /Patch \{"path":"missing.js"\}:\nChoose a path from the available patches\./);
-  assert.deepEqual(plan.planning, { provider: 'ai-api-sub-bridge', model: 'claude-opus-5-5', requestId: 'bridge-fixture', inspectedFiles: 1, changedFiles: 1 });
+  assert.deepEqual(plan.planning, { provider: 'ai-api-sub-bridge', model: 'claude-opus-5-5', requestId: 'bridge-fixture', inspectedFiles: 1, changedFiles: 2 });
   assert.deepEqual(plan.usage, { prompt_tokens: 6, completion_tokens: 9 });
 });
 
 test('OpenRouter plans only when the bridge fails, and only with its key', async t => {
   t.mock.method(console, 'error', () => {});
   const hosts = [];
-  const fetcher = async url => {
+  const fetcher = async (url, options) => {
+    const body = JSON.parse(options.body);
     hosts.push(new URL(url).hostname);
     if (hosts.at(-1) === 'mini.example') return Response.json({ error: { code: 'claude_login_required' } }, { status: 503 });
-    const call = name => ({ id: name, type: 'function', function: { name, arguments: JSON.stringify(name === 'read_patch' ? { path: 'a.js' } : film) } });
-    return Response.json({ id: 'gen-fixture', model: 'anthropic/claude-opus-5.5', choices: [{ message: { role: 'assistant', tool_calls: [call(hosts.length === 2 ? 'read_patch' : 'finish_film')] } }] });
+    assert.match(body.messages[0].content, /const ready = true/);
+    assert.deepEqual(body.tools.map(tool => tool.function.name), ['finish_film']);
+    return Response.json({ id: 'gen-fixture', model: 'anthropic/claude-opus-5.5', choices: [{ message: { role: 'assistant', tool_calls: [{ id: 'film', type: 'function', function: { name: 'finish_film', arguments: JSON.stringify(film) } }] } }] });
   };
   const plan = await planFilm(prContext, { env: { ...bridgeEnv, OPENROUTER_API_KEY: 'openrouter-key' }, fetcher });
-  assert.deepEqual(hosts, ['mini.example', 'openrouter.ai', 'openrouter.ai']);
+  assert.deepEqual(hosts, ['mini.example', 'openrouter.ai']);
   assert.deepEqual([plan.planning.provider, plan.planning.model], ['openrouter', 'anthropic/claude-opus-5.5']);
   await assert.rejects(planFilm(prContext, { env: bridgeEnv, fetcher }), /HTTP 503, claude_login_required/);
 });

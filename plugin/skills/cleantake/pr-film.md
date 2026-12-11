@@ -1,3 +1,4 @@
-Film what this PR changes. Use its description for intent, not as evidence: a linked PR, an older video or a test example is not the subject. Follow the change through the source and open with the difference the viewer will notice.
-
-For a visible change, show the affected screen, interaction or output itself rather than the code that draws it. Compare the same task and state on both revisions when that makes the difference clear. Use an authorized running preview when available; otherwise recreate only what the inspected source establishes and label it as a reconstruction. For an internal change, show a concrete input and outcome supported by the change. Don’t imply a documented example was run or invent a result the evidence doesn’t show.
+1. Identify the user-visible difference in this PR. Use its description for intent, not as evidence. A linked PR, older video or test example is not the subject.
+2. Inspect the base-to-head patches and choose a concrete example they support. For an internal change, show the input and outcome; don’t present a documented example as a command you ran.
+3. Choose pictures that show the change and its result. For a visible change, show the affected screen or output. Compare the same task and state when useful. Use an authorized running preview if available; otherwise label a source-based recreation as a reconstruction.
+4. Check what viewers will infer from the pictures against the patches and tighten the narration before submitting. Choose your own shots. No uploaded clip or editorial approval is required.
