@@ -5,6 +5,7 @@
 !github-app/src/
 !github-app/lib/
 !github-app/scripts/render-job.mjs
+!github-app/scripts/record-setup.mjs
 !github-app/profile.mjs
 !github-app/failure.mjs
 !plugin/skills/cleantake/render

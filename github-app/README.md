@@ -6,7 +6,7 @@ Installing the app subscribes it to repository events; target repositories need 
 A new eligible, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
 Cloudflare Container for that job, which plans with Claude Opus, narrates with ElevenLabs, renders, and
 uploads the video. The bot comment then becomes a private, seven-day viewing link.
-The renderer reads patch evidence and can show before/after screenshots supplied in a manual request. It never checks out or runs the PR's code. Draft PRs are eligible;
+The renderer reads patch evidence and can show real UI recordings or screenshots. Optional labelled PR attachments give the planner a choice; explicit requests select the supplied takes. One approved public flow, the CleanTake setup selector, can be recorded by the renderer itself. It never checks out or runs the PR's code. See [visual evidence](manual-triggers.md#show-a-real-ui-interaction-or-screenshot). Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
@@ -47,7 +47,7 @@ an authorized organization account; this rollout does not transfer it.
 
 ## App icon
 
-The app uses **Play**: [1024px PNG](../assets/app-icons/play.png) and
+The GitHub bot avatar uses **Play**, not the mark burned into films. Films use the theme-specific CleanTake two-bar mark in the skill brand pack on the cover, scenes and end card. The bot avatar files are: [1024px PNG](../assets/app-icons/play.png) and
 [SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 
@@ -63,7 +63,7 @@ To compare the hosted film tools with a Nanoframes checkout containing the pinne
 
 ```console
 $ npm run check:nanoframes -- ../nanoframes
-Verified 16 bundled files at Nanoframes 7984e3d6e2fd51ea983fdf949da529af1d22dbb6
+Verified 18 bundled files at Nanoframes 3d7230d99689668bdd19ba8713505b790f0bf94d
 ```
 
 ## Brand

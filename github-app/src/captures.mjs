@@ -1,4 +1,6 @@
-export const captureRoles = ["before", "after"];
+import { setupDemo } from './product-demo.mjs';
+
+export const captureRoles = ["before", "after", "demo"];
 
 export function captureURL(value) {
   let url;
@@ -12,19 +14,27 @@ export function captureURL(value) {
   return url;
 }
 
-function imageSource(text) {
-  return text.match(/^!\[[^\]]*\]\((https:\/\/[^\s)]+)\)$/i)?.[1]
+function mediaSource(text) {
+  return text.match(/^!?\[[^\]]*\]\((https:\/\/[^\s)]+)\)$/i)?.[1]
     ?? text.match(/^<img\b[^>]*?\bsrc=["'](https:\/\/[^"']+)["'][^>]*\/?>$/i)?.[1]?.replaceAll("&amp;", "&")
     ?? (/^https:\/\/\S+$/i.test(text) ? text : null);
 }
 
-export function readCaptureLines(lines) {
+export function readCaptureLines(lines, { optional = false } = {}) {
   const captures = {};
   const prose = [];
+  let fence = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
-    const label = line.match(/^(before|after):\s*(.*)$/i);
-    const alt = line.match(/^!\[(before|after)\]\(/i);
+    const delimiter = lines[i].match(/^\s{0,3}(`{3,}|~{3,})/);
+    if (delimiter || fence || /^(?: {4}|\t|\s*>)/.test(lines[i])) {
+      if (delimiter && !fence) fence = delimiter[1];
+      else if (delimiter && delimiter[1][0] === fence?.[0] && delimiter[1].length >= fence.length) fence = null;
+      prose.push(lines[i]);
+      continue;
+    }
+    const label = line.match(/^(before|after|demo):\s*(.*)$/i);
+    const alt = line.match(/^!?\[(before|after|demo)\]\(/i);
     const role = (label?.[1] ?? alt?.[1])?.toLowerCase();
     let source = label ? label[2] : line;
     let end = i;
@@ -33,14 +43,15 @@ export function readCaptureLines(lines) {
       source = lines[end + 1]?.trim() ?? "";
       end++;
     }
-    const url = role ? imageSource(source) : null;
+    const url = role ? mediaSource(source) : null;
     if (!url) {
-      if (role && /^(?:!\[|<img\b|https?:\/\/)/i.test(source)) throw new Error(`Supply a valid ${role} screenshot link.`);
+      if (!optional && role && /^(?:!\[|<img\b|https?:\/\/)/i.test(source)) throw new Error(`Supply a valid ${role} screenshot link.`);
       prose.push(lines[i]);
       continue;
     }
-    if (Object.hasOwn(captures, role)) throw new Error(`Supply one ${role} screenshot.`);
-    captures[role] = captureURL(url).href;
+    if (Object.hasOwn(captures, role) && !optional) throw new Error(`Supply one ${role} screenshot or recording.`);
+    try { captures[role] ??= role === 'demo' && url === setupDemo ? url : captureURL(url).href; }
+    catch (error) { if (!optional) throw error; }
     i = end;
   }
   return { captures, prose };

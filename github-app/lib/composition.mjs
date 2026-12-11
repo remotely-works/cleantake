@@ -47,7 +47,7 @@ code { position: relative; display: block; font-family: var(--mono, monospace); 
 .comparison div:last-child { border-color: var(--accent, #1a7f37); }
 .comparison small { display: block; font-size: 24px; color: var(--muted, #59636e); margin-bottom: 12px; }
 .comparison strong { display: block; font: 600 42px/1.16 var(--display, sans-serif); }
-.caption { position: absolute; left: 224px; right: 224px; top: 846px; margin: 0; font-size: 30px; line-height: 1.45; color: #303943; }
+
 `;
 
 const statementCss = `
@@ -83,29 +83,31 @@ function panel(id, item, shot) {
 function sceneHtml(context, item, index, clip) {
   const id = `s${index + 1}`;
   const shot = sceneShot(item);
+  const subtitles = `<p class="nf-subtitle"><span id="${id}-caption">${html(clip.captions?.[0]?.text ?? item.narration)}</span></p>`;
   if (shot === "capture") {
-    const label = item.capture === "before" ? "Before" : "After";
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><style>${sharedCss}
-.capture { display: grid; grid-template-rows: auto minmax(0,1fr) 100px; gap: 20px; padding: 48px 80px 24px; }
+    const label = { before: 'Before', after: 'After', demo: 'Demo' }[item.capture];
+    const recording = context.captures?.find(c => c.role === item.capture && c.kind === 'recording');
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><link rel="stylesheet" href="../kits/subtitles.css"><style>${sharedCss}
+.capture { display: grid; grid-template-rows: auto minmax(0,1fr); gap: 20px; padding: 48px 80px 136px; }
 .capture header { display: flex; align-items: baseline; gap: 28px; }
 .capture header span { font-size: 32px; color: var(--muted, #59636e); }
 .capture h1 { position: static; font-size: 56px; }
-.capture img { width: 100%; height: 100%; object-fit: contain; }
-.capture .caption { position: static; align-self: center; text-align: center; }
-</style></head><body><div class="scene-root capture"><header><span>${label}</span><h1>${html(item.headline)}</h1></header>
-<img src="../assets/capture-${item.capture}.png" alt="${label} screenshot">
-<p id="${id}-caption" class="caption">${html(clip.captions?.[0]?.text ?? item.narration)}</p></div></body></html>`;
+.capture > img { width: 100%; height: 100%; object-fit: contain; }
+.capture header img { width: 48px; margin-left: auto; }
+</style></head><body><div class="scene-root capture"><header><span>${label}</span><h1>${html(item.headline)}</h1><img src="../assets/cleantake.svg" alt="CleanTake"></header>
+<img ${recording ? `data-frames="${recording.frames}" data-fps="${recording.fps}"` : ''} src="../assets/capture-${item.capture}${recording ? '/000.jpg' : '.png'}" alt="${label} product capture">
+${subtitles}</div></body></html>`;
   }
   const message = shot === "statement"
     ? item.message.split(/\s+/).map(word => `<span class="w">${html(word)}</span>`).join(" ")
     : html(item.message);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><style>${sharedCss}${shot === "statement" ? statementCss : ""}</style></head><body>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/brand.css"><link rel="stylesheet" href="../kits/subtitles.css"><style>${sharedCss}${shot === "statement" ? statementCss : ""}</style></head><body>
 <div id="${id}" class="scene-root">
 <div class="header"><span>${html(context.repository)} · PR #${context.number}</span><img src="../assets/cleantake.svg" alt=""></div>
 <h1 id="${id}-title" class="title">${html(item.headline)}</h1>
 ${['terminal', 'illustration'].includes(shot) ? '' : `<p id="${id}-message" class="message">${message}</p>`}
 ${panel(id, item, shot)}
-<p id="${id}-caption" class="caption">${html(clip.captions?.[0]?.text ?? item.narration)}</p>
+${subtitles}
 </div></body></html>`;
 }
 
@@ -122,6 +124,7 @@ export function mount(body) {
   const panelEl = body.querySelector('#${id}-panel');
   const caption = body.querySelector('#${id}-caption');
   const rawCues = ${JSON.stringify(clip.captions ?? [])};
+  const footage = body.querySelector('img[data-frames]');
   const cues = rawCues.map((cue, i) => ({...cue, end: rawCues[i + 1]?.start ?? Infinity}));
   const take = ${JSON.stringify(item.terminal ?? null)};
   const submit = ${Math.min(1.6, clip.duration * 0.3)};
@@ -131,7 +134,13 @@ export function mount(body) {
   const removedCode = body.querySelector('#${id}-removed code');
   const added = body.querySelector('#${id}-added');
   const words = [...body.querySelectorAll('#${id}-message .w')];
-  return ({ time }) => {
+  return async ({ time }) => {
+    if (footage) {
+      const frame = Math.min(Number(footage.dataset.frames) - 1, Math.floor(time * Number(footage.dataset.fps)));
+      const src = '../assets/capture-${item.capture}/' + String(frame).padStart(3, '0') + '.jpg';
+      if (footage.getAttribute('src') !== src) footage.src = src;
+      await footage.decode();
+    }
     if (message) message.style.opacity = String(clamp01((time - 0.25) / 0.35).toFixed(3));
     if (panelEl) {
       const pU = easeOut((time - 0.35) / 0.55);

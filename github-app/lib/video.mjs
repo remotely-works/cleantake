@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from 'node:os';
+import { setupDemo, matchingDemo } from '../src/product-demo.mjs';
 import { basename, join } from "node:path";
 import { projects, root, run, saveJSON } from "./runtime.mjs";
 import { patchIndex } from "../src/pr-evidence.mjs";
 import { collectPR } from "./pr-context.mjs";
 import { planFilm } from "./film-plan.mjs";
+import { readCaptureLines, captureRoles } from '../src/captures.mjs';
+import { prepareRecording } from './ui-recording.mjs';
 import { downloadCapture } from "./captures.mjs";
 import { narration } from "./narration.mjs";
 import { compose } from "./composition.mjs";
@@ -54,11 +58,26 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   await progress("Reading the pinned PR changes");
   const context = await collectPR(repository, number, expectedSha, request);
   const images = [];
-  for (const [role, url] of Object.entries(captures)) {
-    await progress(`Reading the ${role} screenshot`);
-    images.push({ role, ...await downloadCapture(url) });
+  const attached = readCaptureLines(context.description.split('\n'), {optional:true});
+  context.description = attached.prose.join('\n');
+  for (const role of captureRoles) {
+    const url = captures[role] ?? attached.captures[role] ?? (role === 'demo' ? matchingDemo(context) : null);
+    if (!url) continue;
+    await progress(`Reading the ${role} visual evidence`);
+    try {
+      if (url === setupDemo) {
+        const dir = await mkdtemp(join(tmpdir(), 'ct-demo-'));
+        try {
+          const out = join(dir, 'setup.webm');
+          await run(process.execPath, [join(root,'github-app/scripts/record-setup.mjs'),out], {timeout:45000});
+          const bytes = await readFile(out);
+          images.push({role, optional: !captures[role], source: 'Shipped CleanTake setup selector, not a PR preview', bytes, format:'matroska', hash:createHash('sha256').update(bytes).digest('hex')});
+        } finally { await rm(dir,{recursive:true,force:true}); }
+      } else images.push({ role, optional: !captures[role], ...await downloadCapture(url) });
+    }
+    catch (error) { if (captures[role]) throw error; console.warn(`Optional ${role} media unavailable`); }
   }
-  context.captures = images.map(({ role, hash }) => ({ role, hash }));
+  context.captures = images.map(({ role, hash, source, format, optional }) => ({ role, hash, source, kind: format ? 'recording' : 'screenshot', optional }));
   context.brand = brand;
   const profileHash = createHash("sha256").update(JSON.stringify({ profile, brand, request, baseSha: context.baseSha, captures: context.captures, filmVersion })).digest("hex").slice(0, 12);
   const project = join(projects, repository.split("/")[1], `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
@@ -72,11 +91,18 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     await mkdir(join(project, name), { recursive: true });
   }
   const visualEvidence = [];
-  for (const { role, bytes, codec } of images) {
+  for (const { role, bytes, codec, format, optional } of images) {
     const path = join(project, "assets", `capture-${role}.png`);
-    await run("ffmpeg", ["-v", "error", "-xerror", "-y", "-f", "image2pipe", "-c:v", codec, "-max_pixels", "33554432", "-i", "pipe:0",
+    try {
+      if (format) Object.assign(context.captures.find(c => c.role === role), await prepareRecording(project, {role, format, bytes}));
+      else await run("ffmpeg", ["-v", "error", "-xerror", "-y", "-f", "image2pipe", "-c:v", codec, "-max_pixels", "33554432", "-i", "pipe:0",
       "-frames:v", "1", "-vf", "scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease", path], { input: bytes });
-    visualEvidence.push({ role, data: (await readFile(path)).toString("base64") });
+      visualEvidence.push({ role, data: (await readFile(path)).toString("base64") });
+    } catch (error) {
+      if (!optional) throw error;
+      context.captures = context.captures.filter(c => c.role !== role);
+      console.warn(`Optional ${role} media could not be decoded`);
+    }
   }
   await prepareAssets(project, brand, profile.theme);
   await saveJSON(join(project, "metadata/pr-context.json"), patchIndex(context));
