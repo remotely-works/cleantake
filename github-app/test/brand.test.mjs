@@ -164,7 +164,8 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   const film = await composed(null);
   assert.ok(film.cover.includes('<h1>Retries stop after three attempts</h1>'));
   assert.equal(film.cover, coverHTML(context, plan, requestProfile({})));
-  assert.ok(film.end.includes('<h1 id="end-title">Update cleantake</h1><p id="end-line" class="line">Get this change in Claude Code, then restart it.</p>'));
+  assert.ok(film.end.includes('<h1 id="end-title">Update cleantake</h1>'));
+  assert.ok(film.end.includes('<p id="end-line" class="line">Get this change in Claude Code, then restart it.</p>'));
   assert.doesNotMatch(film.end, /end-signoff/);
   assert.equal(callToAction({ ...context, repository: 'example/app' }).kind, 'review');
   const { prompt, schema } = filmRequest(context);
@@ -172,7 +173,7 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   assert.doesNotMatch(prompt, /brand guidance|titleMark/);
   assert.ok(!schema.required.includes('titleMark'));
   assert.equal(validateFilm(context, { ...plan, titleMark: undefined }).title, plan.title);
-  assert.equal(filmVersion, 'video-requests-v11');
+  assert.equal(filmVersion, 'video-requests-v14');
 });
 
 test('an unreachable or failing Cloud never stops a PR video: the job renders with the fixed profile', async t => {

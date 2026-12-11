@@ -1,0 +1,23 @@
+.nf-subtitle {
+  position: absolute;
+  inset: auto 6% var(--nf-subtitle-bottom, 4%) 6%;
+  z-index: 1;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: #fff;
+  font-size: clamp(16px, 3.2vmin, 48px);
+  font-weight: 500;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.nf-subtitle > span:not(:empty) {
+  padding: .12em .42em;
+  border-radius: .2em;
+  color: inherit;
+  background: rgb(12 14 17 / 90%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.nf-subtitle strong { font-weight: 750; color: var(--nf-subtitle-emphasis, #fff); }

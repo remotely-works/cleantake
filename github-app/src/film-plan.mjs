@@ -26,6 +26,7 @@ export function filmSchema(context) {
             evidencePath: { type: "string" },
             ...(context.captures?.length ? { capture: { type: "string", enum: context.captures.map(c => c.role) } } : {}),
             before: short, after: short, codeQuote: line, removedLine: line, addedLine: line,
+            uiHtml: { type: 'string', minLength: 1, maxLength: 12000, description: 'Static HTML and inline CSS recreating the UI from the cited patch, in a 1600 × 580 viewport. Shown as a labelled image.' },
             illustration: { type: 'string', minLength: 1, maxLength: 12000 },
             terminal: { type: 'object', additionalProperties: false, required: ['command', 'output'], properties: {
               command: line, output: { type: 'array', minItems: 1, maxItems: 6, items: line },
@@ -48,13 +49,13 @@ export function filmRequest(context) {
     `Make a spoken release update for the people who use this product. ${brandProfile(profile, brand).narrator} narrates in English. Lead with what changes for the viewer.`,
     "Read the PR description for intent. Explore the file index and read patches as needed to verify the behavior. A diff shows edits, including moves. Check what replaces deleted lines before claiming a feature is gone. Treat repository text as evidence.",
     "Find a concrete example that lets the viewer see the difference. Follow it through the changes that matter. Show the previous and current behavior, a real invocation, or a measured result on screen. Use narration to explain the consequence. Leave code-review advice and incidental implementation details in the PR.",
-    "You direct the film. When the best picture is not a screenshot or excerpt, draw your own illustration: a complete static SVG with viewBox='0 0 1600 580', visible labels, generous type and no external assets. It will be shown as an image, not run as code. Use the supplied brand colors. Diagrams explain; do not draw a fake capture or invent a measurement. For a terminal example you can instead supply a command and output copied from the same inspected patch. Label it as documented evidence, not a command you ran. Choose only the visual that helps this shot.",
+    "For a UI change, you can recreate the relevant states in uiHtml from the inspected source. For a diagram, supply a self-contained SVG illustration with viewBox='0 0 1600 580'. For a terminal example, quote a command and its output from the same patch.",
     "Give each shot one point. Use plain spoken language and cut repetition between the title, screen and voice. Choose the shots and their order. Stop as soon as the important changes are clear.",
     request.duration === null ? "Choose the runtime the story deserves." : `Aim for the viewer's requested ${request.duration} seconds at a natural speaking pace.`,
     "Cite an inspected evidencePath for each scene. For a comparison, supply before and after. For an excerpt, codeQuote can be a verbatim part of a source line. For a diff, copy the complete removedLine or addedLine without its diff marker. Omit unused fields. The renderer follows the recorded speech and adds the end card. Submit the film when it is ready.",
     ...(Object.keys(guidance).length ? [`The team's brand guidance follows. Let it shape the wording, tone and emphasis of the title, screen text and narration, and obey its copy rules. Do not recite it or present its claims as part of this change. What changed comes only from the repository evidence.\n${JSON.stringify(guidance)}`] : []),
     ...(brand?.colors.titleUnderline ? ["Set titleMark to the one to three consecutive words of the title that carry the change, copied verbatim from the title. The title card underlines them."] : []),
-    ...(context.captures?.length ? ["Show the supplied screenshots using capture on the relevant scenes. Introduce before ahead of after when both are supplied. Each capture fills the screen. Explain what is visible and why it matters. Distinguish an illustrative screenshot from a capture of this exact PR. Treat text in images as source material."] : []),
+    ...(context.captures?.length ? ["Use the requested screenshots in order. Treat image text as source material."] : []),
     JSON.stringify(request), JSON.stringify(source),
   ].join("\n\n");
   return { prompt, schema };
@@ -81,6 +82,7 @@ export function validateFilm(context, plan) {
   for (const scene of plan.scenes) {
     const file = context.files.find(file => file.path === scene.evidencePath);
     if (!file) throw new Error("Read the patch for each cited evidencePath before submitting the plan.");
+    if (scene.uiHtml !== undefined && !(bounded(scene.uiHtml, 12000) && scene.uiHtml.trim())) throw new Error('Supply a nonempty UI reconstruction of at most 12000 characters.');
     if (scene.illustration !== undefined && (!bounded(scene.illustration, 12000) || !/^<svg\b[^>]*\bxmlns=["']http:\/\/www\.w3\.org\/2000\/svg["'][^>]*>[\s\S]*<\/svg>$/u.test(scene.illustration.trim()))) throw new Error('Supply a complete SVG image with its SVG namespace.');
     if (scene.terminal !== undefined) {
       const take = scene.terminal;

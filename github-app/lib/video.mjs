@@ -30,7 +30,7 @@ export function brandRule(brand = null) {
     `--mono: ${stack(brand?.fonts.mono, "Geist Mono", "monospace")};`, ...colors, "}"].join(" ");
 }
 
-async function prepareAssets(project, brand, theme) {
+async function prepareAssets(project, brand) {
   const fonts = [
     ["Roobert", join(root, "website/static/fonts/roobert-semibold.woff2"), "600"],
     ["Inter", join(fontsDir, "Inter.ttf"), "100 900"],
@@ -44,7 +44,7 @@ async function prepareAssets(project, brand, theme) {
   }
   css.push(brandRule(brand));
   await writeFile(join(project, "styles/brand.css"), css.join("\n"));
-  await copyFile(join(root, 'plugin/skills/cleantake/assets/brands/cleantake/assets', theme === 'dark' ? 'cleantake-mark-on-dark.svg' : 'cleantake-mark.svg'), join(project, "assets/cleantake.svg"));
+  await copyFile(join(root, 'plugin/skills/cleantake/assets/brands/cleantake/assets/cleantake-icon.png'), join(project, 'assets/cleantake-icon.png'));
 }
 
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}, repositoryBrand = null) {
@@ -78,7 +78,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
       "-frames:v", "1", "-vf", "scale=w='min(iw,1920)':h='min(ih,1080)':force_original_aspect_ratio=decrease", path], { input: bytes });
     visualEvidence.push({ role, data: (await readFile(path)).toString("base64") });
   }
-  await prepareAssets(project, brand, profile.theme);
+  await prepareAssets(project, brand);
   await saveJSON(join(project, "metadata/pr-context.json"), patchIndex(context));
   const planPath = join(project, "metadata/film-plan.json");
   let plan;
