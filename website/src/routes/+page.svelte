@@ -1,6 +1,5 @@
 <script lang="ts">
   import ClosingCta from '#lib/components/ClosingCta.svelte';
-  import EditorDemo from '#lib/components/EditorDemo.svelte';
   import Features from '#lib/components/Features.svelte';
   import FrequentlyAskedQuestions from '#lib/components/FrequentlyAskedQuestions.svelte';
   import Hero from '#lib/components/Hero.svelte';
@@ -46,7 +45,6 @@
   <Workflow />
   <Features />
   <WhyCleanTake />
-  <EditorDemo />
   <InstallSection />
   <FrequentlyAskedQuestions />
   <ClosingCta />

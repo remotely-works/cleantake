@@ -47,7 +47,7 @@ Cloudflare adapter expects `_headers` in the workspace root, not `static/`.
 The site follows [`docs/design-system.md`](../docs/design-system.md), the Remotely
 Products Design System, and its CleanTake landing: hero with a code-to-video
 outcome visual, dark Problem, Use cases, dark How it works, Make it yours, dark
-Why CleanTake, The editor, set-up, FAQ, and a lime closing CTA over a dark footer.
+Why CleanTake, set-up, FAQ, and a lime closing CTA over a dark footer.
 Every section has an uppercase overline, a sentence-case title, and short body
 text; card and step titles have no final full stop.
 
