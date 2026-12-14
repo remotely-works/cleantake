@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import Brand from './Brand.svelte';
 
+  const cloudUrl = 'https://app.cleantake.dev';
+
   let hidden = $state(false);
   let menuOpen = $state(false);
 
@@ -25,9 +27,11 @@
       <Brand />
       <div class="links">
         <a href="#how">How it works</a>
-        <a href="#editor">Earlier editor</a>
       </div>
-      <a class="button button-primary cta" href="#start">Set up CleanTake</a>
+      <div class="actions">
+        <a class="button button-light on-white cta" href={cloudUrl}>Log in to Cloud</a>
+        <a class="button button-primary cta" href="#start">Set up CleanTake</a>
+      </div>
       <button class="menu" type="button" aria-expanded={menuOpen} aria-controls="nav-sheet" aria-label={menuOpen ? 'Close menu' : 'Open menu'} onclick={() => menuOpen = !menuOpen}>
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
           {#if menuOpen}<path d="m5 5 10 10M15 5 5 15" />{:else}<path d="M3.5 7h13M3.5 13h13" />{/if}
@@ -37,7 +41,7 @@
     {#if menuOpen}
       <div class="sheet" id="nav-sheet">
         <a href="#how" onclick={closeMenu}>How it works</a>
-        <a href="#editor" onclick={closeMenu}>Earlier editor</a>
+        <a class="button button-light on-white" href={cloudUrl} onclick={closeMenu}>Log in to CleanTake Cloud</a>
         <a class="button button-primary" href="#start" onclick={closeMenu}>Set up CleanTake</a>
       </div>
     {/if}
@@ -49,6 +53,7 @@
   .masthead.hidden { transform: translateY(-120%); }
   .pill { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 64px; padding: 0 12px 0 24px; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / 0.72); -webkit-backdrop-filter: saturate(140%) blur(18px); backdrop-filter: saturate(140%) blur(18px); }
   .links { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: 32px; transform: translate(-50%, -50%); }
+  .actions { display: flex; align-items: center; gap: 8px; }
   .links a { font-size: 16px; font-weight: 500; transition: opacity 200ms; }
   .links a:hover { opacity: 0.8; }
   .menu { display: none; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--white); }
