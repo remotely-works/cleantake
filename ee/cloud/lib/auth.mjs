@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { getSql } from "../db/client.mjs";
 
-const ROLE_ORDER = { reviewer: 1, creator: 2, admin: 3 };
+const ROLE_ORDER = { reviewer: 1, creator: 2, admin: 3, owner: 4 };
+
+export const isAdmin = (role) => ROLE_ORDER[role] >= ROLE_ORDER.admin;
 
 export const hashToken = (token) => createHash("sha256").update(String(token)).digest("hex");
 export const newId = (prefix) => `${prefix}_${randomBytes(10).toString("hex")}`;
@@ -195,7 +197,7 @@ export async function upsertOAuthUser(sql, { email, name, avatarUrl, githubId, g
       INSERT INTO orgs (id, slug, name, subscription_status, slack_channel_name)
       VALUES (${orgId}, ${orgId.replace("_", "-")}, ${`${displayName}’s workspace`}, 'inactive', NULL)
     `;
-    await tx`INSERT INTO memberships (org_id, user_id, role) VALUES (${orgId}, ${user.id}, 'admin')`;
+    await tx`INSERT INTO memberships (org_id, user_id, role) VALUES (${orgId}, ${user.id}, 'owner')`;
     return { userId: user.id, orgId };
   }).catch((error) => {
     if (error.constraint_name === "users_email_key") return null;

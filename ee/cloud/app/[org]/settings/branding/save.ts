@@ -1,6 +1,7 @@
 "use server";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { isAdmin } from "@/lib/auth.mjs";
 import { getSql } from "@/db/client.mjs";
 import { upsertRepoBrand, updateOrgBrand } from "@/lib/brand.mjs";
 import { brandRowFromFile, parseBrandFile } from "@/lib/brand-file.mjs";
@@ -8,7 +9,7 @@ import { requireWorkspace } from "@/lib/workspace";
 
 export async function saveBrand(slug: string, repo: string, version: string, form: FormData) {
   const session = await requireWorkspace(slug, "/settings/branding");
-  if (session.role !== "admin") return "Only organization admins can save branding.";
+  if (!isAdmin(session.role)) return "Only owners and admins can save branding.";
   const { doc, errors } = parseBrandFile(String(form.get("document") || ""));
   if (errors.length) return errors[0];
   const files = [];

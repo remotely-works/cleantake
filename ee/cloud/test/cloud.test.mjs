@@ -69,6 +69,8 @@ function mockSlack() {
 test.before(async () => {
   await sql.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
   await seedDatabase(sql);
+  await sql`INSERT INTO users (id, email, name) VALUES ('user_remotely_admin', 'admin@remotely.works', 'Remotely Admin')`;
+  await sql`INSERT INTO memberships (org_id, user_id, role) VALUES ('org_remotely_works', 'user_remotely_admin', 'admin')`;
 });
 
 test.after(async () => {

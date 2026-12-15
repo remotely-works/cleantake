@@ -108,6 +108,8 @@ export async function createCheckoutSession(sql, { orgId, seats = 1, successUrl,
   }
   const params = {
     mode: "subscription",
+    payment_method_collection: "always",
+    payment_method_types: ["card"],
     line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: seats }],
     allow_promotion_codes: true,
     client_reference_id: org.id,

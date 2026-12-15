@@ -232,17 +232,6 @@ export async function seedDatabase(sql = getSql()) {
     }),
   });
 
-  await sql`
-    INSERT INTO users (id, email, name)
-    VALUES ('user_remotely_admin', 'admin@remotely.works', 'Remotely Admin')
-    ON CONFLICT (email) DO NOTHING
-  `;
-  await sql`
-    INSERT INTO memberships (org_id, user_id, role)
-    VALUES (${orgId}, 'user_remotely_admin', 'admin')
-    ON CONFLICT (org_id, user_id) DO NOTHING
-  `;
-
   return { orgId, repoCount: REMOTELY_REPOS.length };
 }
 

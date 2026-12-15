@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/auth.mjs";
 import { getSql } from "@/db/client.mjs";
 import { listOrgRepos } from "@/lib/repos.mjs";
 import { requireWorkspace, type OrgParams } from "@/lib/workspace";
@@ -15,6 +16,6 @@ export default async function RepositoriesPage({ params }: OrgParams) {
   const installationUrl = installation.github_installation_id
     ? `https://github.com/organizations/${owner}/settings/installations/${installation.github_installation_id}`
     : "https://github.com/apps/cleantake-cloud/installations/new";
-  return <Repositories slug={org} owner={owner} installationUrl={installationUrl} admin={viewer.role === "admin"}
+  return <Repositories slug={org} owner={owner} installationUrl={installationUrl} admin={isAdmin(viewer.role)}
     repos={rows.map(r => ({ id: r.id, name: r.full_name, mode: r.connection_mode, videos: r.pr_videos_enabled, slack: r.slack_notifications_enabled }))} />;
 }

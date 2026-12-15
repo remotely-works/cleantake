@@ -27,7 +27,7 @@ export function Checkout({ org }: { org: string }) {
   }
 
   return <form onSubmit={checkout}>
-    <p>Enter your promotion code at Stripe Checkout before you subscribe.</p>
+    <p>Enter your promotion code at Stripe Checkout. A card is required even if you owe $0 today. Your subscription renews at the regular seat price when the discount ends.</p>
     <label>Seats <input name="seats" type="number" min="1" defaultValue="1" required /></label>{" "}
     <button className="primary" disabled={pending}>{pending ? "Opening Stripe…" : "Continue to Stripe Checkout"}</button>
     {error && <p role="alert">{error}</p>}

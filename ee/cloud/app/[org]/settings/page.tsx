@@ -1,3 +1,4 @@
+import { isAdmin } from "@/lib/auth.mjs";
 import { Checkout } from "./Checkout";
 import { getSql } from "@/db/client.mjs";
 import { orgUsageSummary } from "@/lib/billing.mjs";
@@ -23,6 +24,6 @@ export default async function SettingsPage({ params }: OrgParams) {
       <div><dt>Monthly spend cap</dt><dd>{usage.monthly_spend_cap_cents > 0 ? usd.format(usage.monthly_spend_cap_cents / 100) : "Uncapped"}</dd></div>
       {usage.by_kind.map(row => <div key={row.kind}><dt className="role">{row.kind}</dt><dd>{row.calls} calls · {usd.format(row.cost_cents / 100)}</dd></div>)}
     </dl>
-    {viewer.role === "admin" && usage.subscription_status === "inactive" && <Checkout org={org} />}
+    {isAdmin(viewer.role) && usage.subscription_status === "inactive" && <Checkout org={org} />}
     </section></main>;
 }
