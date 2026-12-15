@@ -6,5 +6,4 @@ export const profile = {
 export const planning = { provider: "ai-api-sub-bridge", model: "claude-opus-5-5", reasoningEffort: "medium" };
 export const fallbackPlanning = { provider: "openrouter", model: "anthropic/claude-opus-5.5", reasoningEffort: "medium" };
 
-// Invalidate pre-shot plans and videos when the rendering contract changes.
-export const filmVersion = "video-requests-v18";
+export const filmVersion = "video-requests-v19";

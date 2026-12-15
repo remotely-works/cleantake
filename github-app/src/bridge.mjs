@@ -17,7 +17,9 @@ export async function requestJSON(prompt, schema, env, { fetcher = fetch, images
     throw unavailable("Use an HTTPS bridge URL.");
   }
   endpoint.pathname = `${endpoint.pathname.replace(/\/$/, "")}/ask`;
-  const body = JSON.stringify({ provider: "claude", prompt, schema, reasoning_effort: planning.reasoningEffort, ...(images.length ? { images } : {}) });
+  const replay = !env.JOB && env.CLEANTAKE_REPLAY_MODEL === 'gpt-6.3-astra';
+  const route = replay ? { provider: 'codex', harness: 'pi' } : { provider: 'claude' };
+  const body = JSON.stringify({ ...route, prompt, schema, reasoning_effort: planning.reasoningEffort, ...(images.length ? { images } : {}) });
   for (let attempt = 1; ; attempt++) {
     let response;
     try {
@@ -33,7 +35,10 @@ export async function requestJSON(prompt, schema, env, { fetcher = fetch, images
     if (response.status === 429 && code === "busy" && attempt < busyAttempts) { await wait(5000); continue; }
     if (!response.ok) throw unavailable(`The planning bridge failed (HTTP ${response.status}, ${code}).`);
     const value = result?.value;
-    if (result?.authentication !== "claude-code-subscription" || result.model !== planning.model || !value || typeof value !== "object" || Array.isArray(value)) {
+    const authorized = replay
+      ? result?.provider === 'codex' && result.harness === 'pi' && result.authentication === 'codex-chatgpt' && result.model === 'gpt-6.3-astra'
+      : result?.authentication === 'claude-code-subscription' && result.model === planning.model && (result.harness ?? 'native') === 'native';
+    if (!authorized || !value || typeof value !== "object" || Array.isArray(value)) {
       throw unavailable("The planning bridge returned an invalid subscription receipt.");
     }
     return { value, usage: result.usage, model: result.model, requestId: result.request_id };
