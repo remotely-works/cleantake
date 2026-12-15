@@ -5,7 +5,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const installationId = url.searchParams.get("installation_id");
-  const next = url.searchParams.get("state") || "/remotely-works";
+  const next = url.searchParams.get("state") || "/";
   if (!code) return Response.json({ error: "Missing OAuth code" }, { status: 400 });
 
   const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
@@ -33,29 +33,21 @@ export async function GET(request: Request) {
     return Response.json({ error: "Could not read GitHub user profile" }, { status: 502 });
   }
 
-  let email: string | null = ghUser.email || null;
-  if (!email) {
-    const emailsRes = await fetch("https://api.github.com/user/emails", { headers: ghHeaders });
-    if (emailsRes.ok) {
-      const emails = await emailsRes.json().catch(() => null);
-      if (Array.isArray(emails)) {
-        email = emails.find((e: { primary?: boolean; verified?: boolean; email?: string }) => e.primary && e.verified)?.email || emails[0]?.email || null;
-      }
-    }
-  }
-  if (!email) {
-    email = `${ghUser.login}@users.noreply.github.com`;
-  }
+  const emailsRes = await fetch("https://api.github.com/user/emails", { headers: ghHeaders });
+  const emails = emailsRes.ok ? await emailsRes.json() : [];
+  const email = emails.find((entry: { primary: boolean; verified: boolean }) => entry.primary && entry.verified)?.email;
+  if (!email) return Response.json({ error: "GitHub account needs a verified primary email" }, { status: 400 });
 
   const sql = getSql();
-  const { userId, orgId } = await upsertOAuthUser(sql, {
+  const account = await upsertOAuthUser(sql, {
     email,
     name: ghUser.name || ghUser.login,
     avatarUrl: ghUser.avatar_url,
     githubId: String(ghUser.id),
-    githubLogin: ghUser.login,
     googleId: null,
   });
+  if (!account) return Response.json({ error: "Sign in with the original provider for this email." }, { status: 409 });
+  const { userId, orgId } = account;
 
   if (installationId && /^\d+$/.test(installationId) && orgId) {
     const [org] = await sql`SELECT github_org FROM orgs WHERE id = ${orgId} LIMIT 1`;
@@ -69,7 +61,7 @@ export async function GET(request: Request) {
   }
 
   const sess = await createSession(sql, { userId, orgId, client: "web" });
-  const target = next.startsWith("/") ? `${publicOrigin(request)}${next}` : `${publicOrigin(request)}/remotely-works`;
+  const target = next.startsWith("/") ? `${publicOrigin(request)}${next}` : `${publicOrigin(request)}/`;
   return new Response(null, {
     status: 302,
     headers: {

@@ -171,57 +171,34 @@ export async function pollDeviceToken(sql, deviceCode) {
   return { status: row.status };
 }
 
-export async function upsertOAuthUser(sql, { email, name, avatarUrl, githubId, githubLogin = null, googleId, defaultOrgSlug = "remotely-works" }) {
-  const normalizedEmail = String(email).trim().toLowerCase();
-  const existing = await sql`
-    SELECT id FROM users
-    WHERE email = ${normalizedEmail}
-       OR (${githubId || null}::text IS NOT NULL AND github_id = ${githubId || null})
-       OR (${googleId || null}::text IS NOT NULL AND google_id = ${googleId || null})
-    LIMIT 1
-  `;
-  let userId;
-  if (existing[0]) {
-    userId = existing[0].id;
-    await sql`
-      UPDATE users
-      SET name = COALESCE(${name || null}, name),
-          avatar_url = COALESCE(${avatarUrl || null}, avatar_url),
-          github_id = COALESCE(${githubId || null}, github_id),
-          google_id = COALESCE(${googleId || null}, google_id),
-          updated_at = NOW()
-      WHERE id = ${userId}
-    `;
-  } else {
-    userId = newId("usr");
-    await sql`
+export async function upsertOAuthUser(sql, { email, name, avatarUrl, githubId, googleId }) {
+  if (Boolean(githubId) === Boolean(googleId)) throw new Error("Expected one OAuth identity");
+  const normalizedEmail = email.trim().toLowerCase();
+  const displayName = name || normalizedEmail.split("@")[0];
+  return sql.begin(async (tx) => {
+    const [user] = await tx`
       INSERT INTO users (id, email, name, avatar_url, github_id, google_id)
-      VALUES (${userId}, ${normalizedEmail}, ${name || normalizedEmail.split("@")[0]}, ${avatarUrl || null}, ${githubId || null}, ${googleId || null})
+      VALUES (${newId("usr")}, ${normalizedEmail}, ${displayName}, ${avatarUrl || null}, ${githubId || null}, ${googleId || null})
+      ON CONFLICT (${tx(githubId ? "github_id" : "google_id")}) DO UPDATE
+      SET name = COALESCE(${name || null}, users.name),
+          avatar_url = COALESCE(EXCLUDED.avatar_url, users.avatar_url), updated_at = NOW()
+      RETURNING id
     `;
-  }
+    const [membership] = await tx`
+      SELECT org_id FROM memberships WHERE user_id = ${user.id}
+      ORDER BY created_at, org_id LIMIT 1
+    `;
+    if (membership) return { userId: user.id, orgId: membership.org_id };
 
-  const orgs = await sql`SELECT id FROM orgs WHERE slug = ${defaultOrgSlug} LIMIT 1`;
-  const orgId = orgs[0]?.id;
-  if (orgId) {
-    const adminEmails = new Set(
-      (process.env.ADMIN_EMAILS || "jan.carbonell@remotely.works,jcllobet@gmail.com,jcllobet@users.noreply.github.com,admin@remotely.works")
-        .split(",")
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean),
-    );
-    const adminLogins = new Set(
-      (process.env.ADMIN_GITHUB_LOGINS || "jcllobet")
-        .split(",")
-        .map((l) => l.trim().toLowerCase())
-        .filter(Boolean),
-    );
-    const isAdmin = adminEmails.has(normalizedEmail) || (githubLogin && adminLogins.has(String(githubLogin).toLowerCase()));
-    const role = isAdmin ? "admin" : "creator";
-    await sql`
-      INSERT INTO memberships (org_id, user_id, role)
-      VALUES (${orgId}, ${userId}, ${role})
-      ON CONFLICT (org_id, user_id) DO UPDATE SET role = CASE WHEN ${role} = 'admin' THEN 'admin' ELSE memberships.role END
+    const orgId = newId("org");
+    await tx`
+      INSERT INTO orgs (id, slug, name, subscription_status, slack_channel_name)
+      VALUES (${orgId}, ${orgId.replace("_", "-")}, ${`${displayName}’s workspace`}, 'inactive', NULL)
     `;
-  }
-  return { userId, orgId };
+    await tx`INSERT INTO memberships (org_id, user_id, role) VALUES (${orgId}, ${user.id}, 'admin')`;
+    return { userId: user.id, orgId };
+  }).catch((error) => {
+    if (error.constraint_name === "users_email_key") return null;
+    throw error;
+  });
 }

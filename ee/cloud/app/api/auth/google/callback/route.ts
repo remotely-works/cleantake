@@ -4,7 +4,7 @@ import { createSession, publicOrigin, upsertOAuthUser } from "@/lib/auth.mjs";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const next = url.searchParams.get("state") || "/remotely-works";
+  const next = url.searchParams.get("state") || "/";
   if (!code) return Response.json({ error: "Missing OAuth code" }, { status: 400 });
 
   const origin = publicOrigin(request);
@@ -26,18 +26,19 @@ export async function GET(request: Request) {
     headers: { Authorization: `Bearer ${tokenData.access_token}` },
   });
   const info = await infoRes.json();
-  if (!info.email) return Response.json({ error: "Google account has no verified email" }, { status: 400 });
+  if (!infoRes.ok || !info.sub || !info.email || info.email_verified !== true) return Response.json({ error: "Google account has no verified email" }, { status: 400 });
 
   const sql = getSql();
-  const { userId, orgId } = await upsertOAuthUser(sql, {
+  const account = await upsertOAuthUser(sql, {
     email: info.email,
     name: info.name,
     avatarUrl: info.picture,
     githubId: null,
     googleId: String(info.sub),
   });
-  const sess = await createSession(sql, { userId, orgId, client: "web" });
-  const target = next.startsWith("/") ? `${origin}${next}` : `${origin}/remotely-works`;
+  if (!account) return Response.json({ error: "Sign in with the original provider for this email." }, { status: 409 });
+  const sess = await createSession(sql, { ...account, client: "web" });
+  const target = next.startsWith("/") ? `${origin}${next}` : `${origin}/`;
   return new Response(null, {
     status: 302,
     headers: {

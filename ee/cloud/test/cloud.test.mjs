@@ -157,8 +157,11 @@ test("2. CLI device flow auth, OAuth user upsert, and RBAC enforcement", async (
   staleOrg.headers.set("X-CleanTake-Org", "another-workspace");
   await assert.rejects(requireAuth(staleOrg, { minRole: "admin", sql }), { status: 403 });
 
-  // OAuth creator user blocked from admin role
-  const { userId, orgId } = await upsertOAuthUser(sql, { email: "dev@remotely.works", name: "Dev", githubId: "gh_999" });
+  const identity = { email: "dev@remotely.works", name: "Dev", githubId: "gh_999" };
+  const owner = await upsertOAuthUser(sql, identity);
+  assert.notEqual(owner.orgId, "org_remotely_works");
+  await sql`UPDATE memberships SET role = 'creator' WHERE org_id = ${owner.orgId} AND user_id = ${owner.userId}`;
+  const { userId, orgId } = await upsertOAuthUser(sql, identity);
   const devSess = await createSession(sql, { userId, orgId, client: "web" });
   const devReq = new Request("http://127.0.0.1/v1/org/repos", { headers: { Authorization: `Bearer ${devSess.token}` } });
   await assert.rejects(requireAuth(devReq, { minRole: "admin", sql }), /Forbidden/);
