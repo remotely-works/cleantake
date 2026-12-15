@@ -11,7 +11,8 @@ import { compose } from "./composition.mjs";
 import { exportFilm } from "./export-film.mjs";
 import { filmVersion } from "../profile.mjs";
 import { normalizeRequest, requestProfile } from "../src/video-request.mjs";
-import { brandForTheme, brandProfile } from "../src/brand.mjs";
+import { brandProfile } from "../src/brand.mjs";
+import { filmBrand } from "../src/film-style.mjs";
 
 const exists = async path => { try { await stat(path); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 const digest = async path => createHash("sha256").update(await readFile(path)).digest("hex");
@@ -49,7 +50,7 @@ async function prepareAssets(project, brand) {
 
 export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}, repositoryBrand = null) {
   const { captures = {}, ...request } = normalizeRequest({ ...options, theme: options.theme ?? repositoryBrand?.theme ?? requestProfile({}).theme });
-  const brand = brandForTheme(repositoryBrand, request.theme);
+  const brand = filmBrand(repository, request.theme, repositoryBrand);
   const profile = brandProfile(requestProfile(request), brand);
   await progress("Reading the pinned PR changes");
   const context = await collectPR(repository, number, expectedSha, request);
@@ -84,12 +85,12 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   let plan;
   if (await exists(planPath)) plan = JSON.parse(await readFile(planPath, "utf8"));
   else {
-    await progress("Writing the evidence-based film plan");
+    await progress("Planning the product demo");
     plan = await planFilm(context, { visualEvidence });
     await saveJSON(planPath, plan);
   }
   await progress(`Generating ${profile.narrator}'s narration`);
-  const clips = await narration(project, plan.scenes, profile);
+  const clips = await narration(project, [{ narration: plan.subtitle }, ...plan.scenes], profile);
   const composed = await compose(project, context, plan, clips, profile, brand);
   const video = join(project, "out/video.mp4");
   const thumbnail = join(project, "out/thumbnail.jpg");

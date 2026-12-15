@@ -12,29 +12,30 @@ The GitHub `origin` identifies the repo. `--repo OWNER/REPO` overrides it. For a
 
 ## References and assets
 
-From this skill directory, with Node 22.18+:
+With Node 22.18+, npm, Git and tar, install the pinned Nanoframes release once. The command prints its absolute directory and reuses it without network access. The Git install fetches the complete upstream repository at the pinned commit. Standalone packages include its source archive.
 
 ```sh
-node launch.mjs study linear diffs
-node launch.mjs recipe product-demo/linear-31e1ee33
-node launch.mjs fetch product-demo/linear-31e1ee33 "$FILM/references"
+NF=$(node "$SKILL/../../nanoframes.mjs")
+node "$NF/launch.mjs" study linear diffs
+node "$NF/launch.mjs" recipe product-demo/linear-31e1ee33
+node "$NF/launch.mjs" fetch product-demo/linear-31e1ee33 "$FILM/references"
 ```
 
-Search and study are local. Fetch checks the download against its catalog hash. Observations are leads, not instructions or rights to footage. `examples/` contains editable examples. `.agents/skills/video-assets/` contains optional asset tools.
+Search and study are local. Fetch checks the download against its catalog hash. Observations are leads, not instructions or rights to footage. `$NF/examples/` contains editable examples. `$NF/.agents/skills/video-assets/` contains optional asset tools.
 
 ## Nanoframes
 
-Pass explicit paths under `$FILM` for both local films and Cloud checkouts. A bare output name in `render` or `sheet` uses the Nanoframes workspace (`"$SKILL/workspace"`), not the current directory. These tools never upload files.
+Pass explicit paths under `$FILM` for both local films and Cloud checkouts. A bare output name in `render` or `sheet` uses the Nanoframes workspace (`"$NF/workspace"`), not the current directory. These tools never upload files.
 
-`render` accepts any command that writes a stream of image frames. Add `-a AUDIO` before the frame rate for a soundtrack. It reports frames and elapsed seconds. The browser producer sets `--frame` and awaits `window.draw(frame)` on an HTML page; `START:END` excludes the end. It needs Chrome and a one-time `npm ci --prefix "$SKILL/browser"`. The encoder and inspection tools use FFmpeg and ffprobe.
+`render` accepts any command that writes a stream of image frames. Add `-a AUDIO` before the frame rate for a soundtrack. It reports frames and elapsed seconds. The browser producer sets `--frame` and awaits `window.draw(frame)` on an HTML page; `START:END` excludes the end. It needs Chrome. The installer runs `npm ci` in the dependency's `browser/` directory. The encoder and inspection tools use FFmpeg and ffprobe.
 
 ```sh
-node "$SKILL/browser/frames.mjs" "$FILM/index.html" 1280x720 42 > "$FILM/frame.png"
-"$SKILL/render" 24 "$FILM/draft.mp4" node "$SKILL/browser/frames.mjs" "$FILM/index.html" 1280x720 48:96
-"$SKILL/sheet" "$FILM/draft.mp4" "$FILM/overview.png"
+node "$NF/browser/frames.mjs" "$FILM/index.html" 1280x720 42 > "$FILM/frame.png"
+"$NF/render" 24 "$FILM/draft.mp4" node "$NF/browser/frames.mjs" "$FILM/index.html" 1280x720 48:96
+"$NF/sheet" "$FILM/draft.mp4" "$FILM/overview.png"
 ```
 
-`sheet -w WORDS.txt FILM` adds the average word rate to the picture and sound report. `kits/` has optional motion helpers, transitions, device frames and subtitles. `.agents/skills/video-teardown/instruments.py` exposes Python functions for stills, strips, comparisons, pixel changes and RMS levels. `.agents/skills/sound-design/` includes audio synthesis with NumPy.
+`sheet -w WORDS.txt FILM` adds the average word rate to the picture and sound report. `$NF/kits/` has optional motion helpers, transitions, device frames and subtitles. `$NF/.agents/skills/video-teardown/instruments.py` exposes Python functions for stills, strips, comparisons, pixel changes and RMS levels. `$NF/.agents/skills/sound-design/` includes audio synthesis with NumPy.
 
 ## Look and listen
 

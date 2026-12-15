@@ -12,6 +12,8 @@
     "website"
   ],
   "scripts": {
+    "postinstall": "node plugin/nanoframes.mjs",
+    "install:nanoframes": "node plugin/nanoframes.mjs",
     "build:plugins": "node scripts/build-plugins.mjs",
     "check:plugins": "node scripts/build-plugins.mjs --check",
     "check:nanoframes": "bash scripts/check-nanoframes.sh",
@@ -21,8 +23,5 @@
     "check:website": "npm --workspace @cleantake/website run check",
     "build:website": "npm --workspace @cleantake/website run build",
     "deploy:website": "npm --workspace @cleantake/website run deploy"
-  },
-  "devDependencies": {
-    "playwright-core": "1.65.1"
   }
 }

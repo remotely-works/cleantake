@@ -47,7 +47,7 @@ an authorized organization account; this rollout does not transfer it.
 
 ## App icon
 
-The GitHub bot avatar uses **Play**, not the mark burned into films. Films use the [Cloud app icon](../ee/cloud/app/icon.png) in both themes: black slashes on lime, at the top left beside a compact title. The cover (also the poster), all scenes and the end card share this header. The bot avatar files are: [1024px PNG](../assets/app-icons/play.png) and
+The GitHub bot avatar uses **Play**, not the mark burned into films. CleanTake films use the [Cloud app icon](../ee/cloud/app/icon.png) in both themes: black slashes on lime, at the top left beside a compact title. The cover (also the poster), all scenes and the end card share this header. The bot avatar files are: [1024px PNG](../assets/app-icons/play.png) and
 [SVG source](../assets/app-icons/play.svg).
 Change the app avatar in its GitHub settings to update its identity beside PR comments.
 
@@ -57,14 +57,12 @@ From `github-app/`, run `npm run render-pr -- remotely-works/cleantake <pr-numbe
 draft locally with the same producer the container uses. It needs `gh` with access to the repository,
 `BRIDGE_URL` with `BRIDGE_TOKEN` or `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY` (or that one value in the repository `.env`). It produces
 one light, 1080p draft with the default ElevenLabs River voice and no music, and publishes nothing.
-The producer checks source quotes against the pinned patch, synthesizes the voice, and exports `film.html` with the same pinned `browser/frames.mjs` and `render` that the local skill ships. Each scene uses its own clock, and the narration track uses the same frame offsets. Opus authors HTML, CSS and inline SVG directly in a sandboxed stage, or uses supplied captures. There is no slide picker. The frame producer seeks CSS animations against the narration. The player rejects unsupported elements and does not run planner scripts. The producer verifies declared code quotes, not arbitrary text drawn in the artwork. Editable projects include the upstream `kits/` directory: `motion.js` for camera moves, anchored highlights and pointer motion; `effects.css` for wipes, pushes, focus and iris reveals. These are optional tools, not a required shot list. The [archived Hyperframes shortlist by category](https://github.com/remotely-works/cleantake/blob/97b11222998eb34b24d2b706088024efcea62f78/plugin/skills/cleantake/references/catalog.json) records the earlier design review. See [`nanoframes.lock`](../nanoframes.lock) for the upstream commit. The cover occupies the existing first frame and supplies the R2 poster. Paid takes, the plan, film sources and output receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
 
-To compare the hosted film tools with a Nanoframes checkout containing the pinned commit, run this from the CleanTake root:
+The shared [PR brief](../plugin/skills/cleantake/pr-film.md) asks for one product task, not a tour of the diff. The title appears on the poster and stays up for the opening line of narration. Each shot cites a pinned patch off screen. The player labels reconstructions and examples outside the artwork. It accepts sandboxed HTML, CSS and inline SVG or supplied screenshots, never planner scripts. The producer checks declared code quotes against the patch, not arbitrary text drawn in the artwork.
 
-```console
-$ npm run check:nanoframes -- ../nanoframes
-Verified 18 bundled files at Nanoframes 3d7230d99689668bdd19ba8713505b790f0bf94d
-```
+The skill and renderer share the Nanoframes component kit pinned by [`plugin/nanoframes.lock`](../plugin/nanoframes.lock): eight native moves and a searchable catalog of 104 selections. This is separate from the launch video catalog. The player supplies the local frame number to each shot. It needs no catalog or external animation runtime at render time. The planner uses the skill's Product pack by default. Reference-only items can inform the design but cannot run as `data-nf` components. The cover uses per-word rise and consecutive before/after captures use the wipe. The player seeks the components, CSS animations, Nanoframes camera moves and subtitles on the narration clock. The same pinned `browser/frames.mjs` and `render` export `film.html` locally and in the container. Paid takes, the plan, film sources and receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
+
+The renderer image installs the full dependency at build time. For local work, run `npm run install:nanoframes` at the CleanTake root. Run `npm run check:nanoframes -- ../nanoframes` to compare every installed upstream file with a checkout containing the pinned commit.
 
 ## Brand
 
@@ -80,8 +78,7 @@ The film takes these from it:
 
 Size, language, music and the planning model come from `profile.mjs`. An explicit request theme overrides the repository brand theme; an unbranded film defaults to light. Surface colors and the
 underline apply only when the film's theme is the brand's theme. A brand font the image does not ship (it ships Roobert, Inter and
-Geist Mono) falls back to the bundled face. Logos and uploaded brand files are not used. When Cloud has no brand for the repository,
-answers with an error or cannot be reached within eight seconds, the job runs on the fixed profile.
+Geist Mono) falls back to the bundled face. The renderer does not download uploaded brand files. CleanTake films use the [bundled film pack](../plugin/skills/cleantake/assets/brands/cleantake/) for icon placement and theme defaults, even when Cloud is unavailable. Other repositories do not get the CleanTake icon. The fixed profile supplies the fallback voice.
 
 ## Planning
 

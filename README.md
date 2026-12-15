@@ -35,6 +35,12 @@ Older installs need one manual update first. For Git marketplaces, run `claude p
 
 For development, use `claude --plugin-dir ./plugin` or run `npm run build:plugins` and install a standalone package from `dist/claude`, `dist/codex` or `dist/pi`. Local paths do not fetch new code. Update the original checkout and rebuild any exports first. Refresh Claude as above, reinstall with `codex plugin add cleantake@cleantake` for a directory marketplace, or use Pi’s `/reload`. A copied Pi snapshot must be replaced or switched to the Git package first.
 
+### Nanoframes setup
+
+CleanTake uses the complete Nanoframes Git tree at [one pinned commit](plugin/nanoframes.lock). Upstream has no root npm manifest. `npm ci` in this repository installs it, or run `node plugin/nanoframes.mjs` to install just Nanoframes and print its path. To upgrade, change only that commit and rebuild the packages and renderer image.
+
+For a marketplace install, run `node "$SKILL/../../nanoframes.mjs"` once with `SKILL` set to the installed skill directory. The skill also runs setup on first use. Use Node 22.18+, npm, tar and Git. Standalone builds include the full source archive instead of fetching it from GitHub. Both paths install browser tools from the upstream npm lockfile. Local renders and catalog searches then work offline from `${XDG_CACHE_HOME:-$HOME/.cache}/cleantake/nanoframes/<commit>`. Browser renders require Chrome. Encoding and inspection require FFmpeg and ffprobe.
+
 ## Start with a brief
 
 Describe the result you want the viewer to see. You do not need a project, a script or footage. For example: “Show a teammate how to pin feedback to the exact frame. Keep it under 15 seconds.” The agent checks the export and gives you a playable video before asking for feedback.
@@ -80,11 +86,11 @@ For a manual checkout on another machine, sign in and run `python3 scripts/cloud
 
 Nanoframes always renders local paths. For a shared film, use the checkout folder and save explicitly. CleanTake checks access and version metadata online each time. It reuses verified sources and brand assets in `${XDG_CACHE_HOME:-~/.cache}/cleantake/blobs-v1` (2 GiB, least recently used first). Set `CLEANTAKE_CACHE_DIR` to an absolute path to change the cache location. Deleting its `blobs-v1` directory does not affect checkouts or saved cuts. The cache contains private data; clear it before handing over a machine.
 
-For references, run `node launch.mjs study linear diffs` from the skill directory (Node 22.18+). Use `node launch.mjs recipe product-demo/linear-31e1ee33` for timing, source and verified download instructions. Use the technique, not the footage.
+For references, set `NF=$(node "$SKILL/../../nanoframes.mjs")` and run `node "$NF/launch.mjs" study linear diffs`. Use `node "$NF/launch.mjs" recipe product-demo/linear-31e1ee33` for timing, source and verified download instructions. Use the technique, not the footage.
 
 ## Project
 
-- [Skill and exporter](plugin/skills/cleantake/) · [Nanoframes upstream](https://github.com/jcllobet/nanoframes) · [shared local and hosted PR exporter pin](nanoframes.lock) (`npm run check:nanoframes -- /path/to/nanoframes` verifies the copy)
+- [Skill](plugin/skills/cleantake/) · [Nanoframes upstream](https://github.com/jcllobet/nanoframes) · [shared local and hosted PR exporter pin](plugin/nanoframes.lock) (`npm run check:nanoframes -- /path/to/nanoframes` verifies the installation)
 - [Hosted cleantake](ee/cloud/README.md) · [Hosted PR videos](github-app/README.md)
 - [Website](website/README.md) · [Film comparison](website/static/compare/index.html)
 - [Previous editor and project CLI](https://github.com/remotely-works/cleantake/tree/87d984b3204cd0b146824ac9a568a58ed5c0c1ae). To edit a sealed project, use a separate checkout at that revision and its setup instructions. Installing the new skill does not migrate any films.

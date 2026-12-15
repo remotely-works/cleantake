@@ -58,7 +58,7 @@ test("the planner sees both pictures and the composition uses the matching local
     assert.equal(calls, 1);
     assert.throws(() => validateFilm(ctx, { ...plan, scenes: [scenes[1]] }), /supplied capture/);
     assert.throws(() => validateFilm(ctx, { ...plan, scenes: [...scenes].reverse() }), /supplied capture/);
-    await compose(folder, ctx, result, roles.map(role => ({ duration: 2, src: `audio/${role}.wav` })));
+    await compose(folder, ctx, result, ['hook', ...roles].map(role => ({ duration: 2, src: `audio/${role}.wav` })));
     for (const [i, role] of roles.entries()) {
       const source = await readFile(join(folder, `scenes/s${i + 1}.html`), "utf8");
       assert.ok(source.includes(`src="../assets/capture-${role}.png"`));

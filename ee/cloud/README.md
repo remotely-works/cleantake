@@ -22,6 +22,18 @@ See the [handoff commands](../../README.md#hand-a-film-to-a-teammate). Each uplo
 
 The client uploads parts of up to 3 MiB. Finalization checks hashes, writes private source and video objects and removes staged parts. The cut records part lengths and SHA-256 hashes in its audit data. Clients can request missing ZIP ranges and omit unchanged parts on save. The server reuses only parts of the authorized parent cut, never a caller-supplied storage key. Older cuts without part metadata use whole ZIP downloads. Allow deletion only for the staging prefix. Set an expiry for abandoned uploads under `orgs/ORG_ID/project-uploads/`, never `orgs/ORG_ID/projects/`. Keep these separate from public launch references. Verify storage policy, memory and request time limits before enabling large uploads in a deployment.
 
+## Motion library
+
+Open `/{org}/explore/motion` from **Explore → Motion components**. The private index is a snapshot, not an editable catalog. Nanoframes owns the selected components, usage and preview notes. CleanTake owns pack membership and direction in `plugin/skills/cleantake/motion-packs.json`. Update `plugin/nanoframes.lock` first, then run `npm run check:nanoframes -- ../nanoframes` at the repository root. From `ee/cloud` in the same checkout, import the original Hyperframes 0.9.23 gallery for local review:
+
+```sh
+CLEANTAKE_STORAGE=local LOCAL_STORAGE_DIR="$PWD/.cloud-storage" node scripts/import-motion.mjs "$HOME/.cache/cleantake/gallery/0.9.23/media"
+```
+
+Use the same storage directory when starting Next. The original previews illustrate the references, not the native ports. An entry without an MP4 still has its description and any review note. Search by name, ID, category or technique. Only creators and admins get a copy command.
+
+For an approved hosted import, set the private bucket environment, unset `CLEANTAKE_STORAGE` and pass `--approved /absolute/path/to/clearance.json` after the media directory. The clearance file must map **only** redistribution-cleared component IDs to the reviewed MP4 SHA-256 digests. Use `{}` to publish metadata without clips. Do not assume the code license covers media in a demo. The importer checks all files before uploading, then replaces `references/motion/index.json` last. Only listed clips under `references/motion/` are available to signed-in workspace members. The public launch reference Worker does not serve them.
+
 ## Vercel previews
 
 The `remotely-works/cleantake-cloud` Vercel project builds from the Git repository with **Root Directory** set to `ee/cloud` and the Next.js preset. The repository root is not the Next.js package. Use Preview deployments to verify PRs without changing `app.cleantake.dev`.

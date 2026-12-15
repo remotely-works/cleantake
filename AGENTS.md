@@ -4,7 +4,7 @@ The plugin ships one video skill, brand assets, example films, the Nanoframes ex
 
 `plugin/manifest.json` is the canonical package version. Bump the 0.x minor for a major change or the patch for a minor one. Run `npm run build:plugins`, `npm run check:plugins`, `claude plugin validate . --strict` and `claude plugin validate plugin --strict`. Keep the Claude, Codex and Pi exports self-contained and free of node_modules. Verify with `npm run test:standalone` and `npm run test:cloud`.
 
-The bundled `render`, `sheet`, `workspace`, `browser/` and `kits/` are copied from upstream Nanoframes at the revision in `nanoframes.lock`. Preserve its licence. Brand packs contain licensed marks and fonts. Remotely uses Roobert SemiBold 600 for display and Inter Regular 400 for body. Creative direction belongs to the brief.
+`plugin/nanoframes.lock` pins the full Nanoframes Git dependency. Run `node plugin/nanoframes.mjs` to install it and print its directory. Standalone builds include its source archive, not `node_modules`. Preserve upstream licences. Brand packs contain licensed marks and fonts. Remotely uses Roobert SemiBold 600 for display and Inter Regular 400 for body. Creative direction belongs to the brief.
 
 Never commit credentials. Keep film assets outside the subject repository. Pass explicit paths to Nanoframes for local films and Cloud checkouts. For isolated Cloud client checks, point `CLEANTAKE_CACHE_DIR` at an absolute temporary directory. The retired editor and project CLI are available at the revision linked from the README.
 
@@ -24,6 +24,10 @@ and follow it over older notes. The site self-hosts Roobert (titles), Inter (bod
 Keep colours inside authentic editor screenshots unchanged. How the site applies the system is in `website/README.md`.
 The design system file is a read-only copy of the [source artifact](https://claude.ai/artifact/6FjXL1o5pMGBd7Rp63Zvwq?sk=Wki1H0pa9uQOEcLxhUMMpg#readme) (needs a claude.ai sign-in), taken 2026-11-26. Change the artifact, then copy it again; do not edit the copy.
 `website/src/lib/installation.ts` owns the Claude Code, Codex, and Pi setup prompts. Copying a prompt never installs software. Keep private repository access explicit. Use the existing Worker route and DNS. See `website/README.md` for operations.
+
+## Motion references
+
+Nanoframes owns the component catalog (`kits/components.json`) and the native frame-driven components (`kits/components.js`). These are separate from the launch video catalog (`examples/launches.json`). Update them upstream, then change `plugin/nanoframes.lock`. CleanTake owns the editorial packs in `plugin/skills/cleantake/motion-packs.json`. Run `node plugin/skills/cleantake/motion.mjs --pack product --native` to inspect the PR defaults. Cloud imports a read-only snapshot for Explore. See [local setup and preview clearance](ee/cloud/README.md#motion-library). Never publish the local gallery cache as a whole.
 
 ## Launch references
 
@@ -48,7 +52,7 @@ Rendering and narration never run on a Mac. Planning uses `claude-opus-5-5` on J
 `provider: "claude"`). The Worker forwards each job's planning requests over the `BRIDGE` Workers VPC binding and the mini's
 private Cloudflare Tunnel; the bridge has no public address and its token stays in the Worker. OpenRouter (`github-app/src/openrouter.mjs`, zero data retention) plans only when the bridge is not
 configured or fails. This app must never launch Codex or expose ChatGPT sign-in.
-Hosted PR films and local video creation use the same shell exporter and browser frame producer in the skill. `nanoframes.lock` pins the upstream commit; verify the bundled files with `npm run check:nanoframes -- /path/to/nanoframes`. Only the separate `ee/cloud/worker` service for saved `film.mjs` bundles needs the old project CLI; its own package lock pins it.
+Hosted PR films and local video creation use the same installed shell exporter and browser frame producer. Verify the complete dependency with `npm run check:nanoframes -- /path/to/nanoframes`. Only the separate `ee/cloud/worker` service for saved `film.mjs` bundles needs the old project CLI; its own package lock pins it.
 
 ## Videos made in this repository
 

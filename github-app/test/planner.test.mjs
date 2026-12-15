@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { mkdtemp, writeFile, chmod, access, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -26,7 +26,8 @@ test('missing planning settings cannot launch an installed local Codex', async (
     const module = new URL('../lib/film-plan.mjs', import.meta.url).href;
     const context = { repository: 'remotely-works/cleantake', number: 1, title: 'Fixture', skipped: [], files: [{ path: 'a.js', patch: '+const ready = true;' }] };
     const code = `const {planFilm}=await import(${JSON.stringify(module)});try{await planFilm(${JSON.stringify(context)});process.exit(2)}catch(e){if(!e.message.includes('OPENROUTER_API_KEY'))throw e;console.log(e.message)}`;
-    const result = await exec(process.execPath, ['--input-type=module', '-e', code], { env: { PATH: folder, HOME: folder, CODEX_HOME: folder } });
+    const cache = process.env.XDG_CACHE_HOME || join(homedir(), '.cache');
+    const result = await exec(process.execPath, ['--input-type=module', '-e', code], { env: { PATH: folder, HOME: folder, CODEX_HOME: folder, XDG_CACHE_HOME: cache } });
     assert.match(result.stdout, /Planning is not configured/);
     await assert.rejects(access(marker));
   } finally { await rm(folder, { recursive: true, force: true }); }
