@@ -20,7 +20,7 @@ def preview(args):
         return strip(args.film, *args.range, args.output, fps=args.fps)
     if args.output.exists() or args.output.is_symlink():
         raise FileExistsError(args.output)
-    return run(SKILL / 'sheet', args.film, args.output).strip()
+    return run(SKILL / 'sheet', args.film.absolute(), args.output.absolute()).strip()
 
 
 def low_motion(file, threshold):

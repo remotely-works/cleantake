@@ -7,7 +7,13 @@ export async function GET(request: Request) {
   try {
     const ctx = await requireAuth(request, { minRole: "reviewer" });
     const repo = new URL(request.url).searchParams.get("repo");
-    return jsonResponse(await resolveOrgConfig(getSql(), ctx.org_id, repo), 200);
+    const config = await resolveOrgConfig(getSql(), ctx.org_id, repo);
+    if (request.headers.get('x-cleantake-assets') === 'manifest') {
+      for (const file of config.brand.files) {
+        if (file.sha256 && !file.url) delete file.content_base64;
+      }
+    }
+    return Response.json(config, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     return errorResponse(error);
   }

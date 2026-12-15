@@ -20,7 +20,7 @@ Use a local `DATABASE_URL`. Next.js reads `.env` even in development. `CLEANTAKE
 
 See the [handoff commands](../../README.md#hand-a-film-to-a-teammate). Each uploaded cut uses a completed `render_jobs` row. The first cut ID stays in `batch_id` and the review URL. `?cut=ID` selects an earlier version. Only creators and admins can fetch sources, save or restore. The server stores rebuild instructions as text; it never runs project code.
 
-The client uploads 3 MiB parts. Finalization checks the hashes, writes private source and video objects and removes staged parts. Allow deletion only for the staging prefix. Set an expiry for abandoned uploads under `orgs/ORG_ID/project-uploads/`, never `orgs/ORG_ID/projects/`. Keep these separate from public launch references. Verify storage policy, memory and request time limits before enabling large uploads in a deployment.
+The client uploads parts of up to 3 MiB. Finalization checks hashes, writes private source and video objects and removes staged parts. The cut records part lengths and SHA-256 hashes in its audit data. Clients can request missing ZIP ranges and omit unchanged parts on save. The server reuses only parts of the authorized parent cut, never a caller-supplied storage key. Older cuts without part metadata use whole ZIP downloads. Allow deletion only for the staging prefix. Set an expiry for abandoned uploads under `orgs/ORG_ID/project-uploads/`, never `orgs/ORG_ID/projects/`. Keep these separate from public launch references. Verify storage policy, memory and request time limits before enabling large uploads in a deployment.
 
 ## Vercel previews
 

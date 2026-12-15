@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     if (query.has('download')) return await downloadSource(ctx, cut, request);
     const notes = await sql`SELECT timestamp_seconds, body FROM review_comments WHERE render_job_id = ${cut.id} AND NOT resolved ORDER BY timestamp_seconds`;
     return Response.json({ id: cut.id, project: cut.batch_id, title: cut.audit_json.title, version: cut.audit_json.version,
-      command: cut.audit_json.command, sha256: cut.source_sha256, notes }, { headers: privateHeaders });
+      command: cut.audit_json.command, sha256: cut.source_sha256, transfer: cut.audit_json.transfer, notes }, { headers: privateHeaders });
   } catch (error) { return errorResponse(error); }
 }
 

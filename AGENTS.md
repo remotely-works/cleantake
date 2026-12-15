@@ -4,9 +4,9 @@ The plugin ships one video skill, brand assets, example films, the Nanoframes ex
 
 `plugin/manifest.json` is the canonical package version. Bump the 0.x minor for a major change or the patch for a minor one. Run `npm run build:plugins`, `npm run check:plugins`, `claude plugin validate . --strict` and `claude plugin validate plugin --strict`. Keep the Claude, Codex and Pi exports self-contained and free of node_modules. Verify with `npm run test:standalone` and `npm run test:cloud`.
 
-The bundled `render`, `sheet`, `browser/` and `kits/` are copied from upstream Nanoframes at the revision in `nanoframes.lock`. Preserve its licence. Brand packs contain licensed marks and fonts. Remotely uses Roobert SemiBold 600 for display and Inter Regular 400 for body. Creative direction belongs to the brief.
+The bundled `render`, `sheet`, `workspace`, `browser/` and `kits/` are copied from upstream Nanoframes at the revision in `nanoframes.lock`. Preserve its licence. Brand packs contain licensed marks and fonts. Remotely uses Roobert SemiBold 600 for display and Inter Regular 400 for body. Creative direction belongs to the brief.
 
-Never commit credentials. Keep film assets outside the subject repository. The retired editor and project CLI are available at the revision linked from the README.
+Never commit credentials. Keep film assets outside the subject repository. Pass explicit paths to Nanoframes for local films and Cloud checkouts. For isolated Cloud client checks, point `CLEANTAKE_CACHE_DIR` at an absolute temporary directory. The retired editor and project CLI are available at the revision linked from the README.
 
 ## Website
 

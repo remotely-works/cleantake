@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
-import { mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 
@@ -75,7 +75,7 @@ export async function removeUploadPart(key) {
   if (!/^orgs\/[^/]+\/project-uploads\/[^/]+\/[a-f0-9]{32}\/[a-f0-9]{64}$/.test(key)) throw new Error('Invalid upload part');
   const client = getS3();
   if (client) await client.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
-  else await unlink(safeStoragePath(key));
+  else await rm(safeStoragePath(key), { force: true });
 }
 
 export function videoResponse(key, request) {

@@ -24,6 +24,8 @@ Search and study are local. Fetch checks the download against its catalog hash. 
 
 ## Nanoframes
 
+Pass explicit paths under `$FILM` for both local films and Cloud checkouts. A bare output name in `render` or `sheet` uses the Nanoframes workspace (`"$SKILL/workspace"`), not the current directory. These tools never upload files.
+
 `render` accepts any command that writes a stream of image frames. Add `-a AUDIO` before the frame rate for a soundtrack. It reports frames and elapsed seconds. The browser producer sets `--frame` and awaits `window.draw(frame)` on an HTML page; `START:END` excludes the end. It needs Chrome and a one-time `npm ci --prefix "$SKILL/browser"`. The encoder and inspection tools use FFmpeg and ffprobe.
 
 ```sh

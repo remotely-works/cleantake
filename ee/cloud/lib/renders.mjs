@@ -144,7 +144,7 @@ export async function getRenderJobStatus(sql, orgId, jobId, { origin = "http://1
     duration_seconds: job.duration_seconds,
     width: job.width,
     height: job.height,
-    audit: job.audit_json,
+    audit: job.audit_json?.source === 'project' ? { ...job.audit_json, transfer: undefined } : job.audit_json,
     review_url: `${origin}/${job.org_slug}/reviews/${job.id}`,
     download_url: job.output_storage_key ? `${origin}/v1/renders/${job.id}/video` : null,
     thumbnail_url: job.thumbnail_storage_key ? `${origin}/v1/renders/${job.id}/thumbnail` : null,

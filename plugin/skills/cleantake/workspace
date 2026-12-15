@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage='workspace [PROJECT | --root]'
+if [[ ${1:-} == --help ]]; then echo "$usage"; exit 0; fi
+if (( $# > 1 )); then echo "$usage" >&2; exit 2; fi
+
+root=${NANOFRAMES_HOME:-${HOME:?Set HOME or NANOFRAMES_HOME}/Movies/Nanoframes}
+if [[ $root != /* ]]; then echo 'NANOFRAMES_HOME must be an absolute path.' >&2; exit 2; fi
+mkdir -p -- "$root"
+root=$(cd -P -- "$root" && pwd -P)
+if [[ ${1:-} == --root ]]; then printf '%s\n' "$root"; exit 0; fi
+
+project=${1-${NANOFRAMES_PROJECT:-}}
+if [[ -z $project && $# == 0 ]]; then
+  here=$(pwd -P)
+  if [[ $here == "$root"/* ]]; then
+    project=${here#"$root"/}
+    project=${project%%/*}
+  else
+    repo=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+    checksum=$(printf '%s' "$repo" | cksum)
+    project=${repo##*/}-${checksum%% *}
+  fi
+fi
+case $project in
+  ''|.|..|*/*|*$'\n'*) echo 'Use a single directory name for the Nanoframes project.' >&2; exit 2 ;;
+esac
+path=$root/$project
+if [[ -L $path ]]; then echo "Refusing to use a symlink as a project: $path" >&2; exit 1; fi
+mkdir -p -- "$path"
+printf '%s\n' "$path"
