@@ -30,7 +30,7 @@ const reply = {
 const context = { repository: 'remotely-works/cleantake', number: 75, title: 'Use the Cloud brand', url: 'https://github.com/remotely-works/cleantake/pull/75', files: [{ path: 'plugin/retry.mjs', patch: '-const attempts = 2;\n+const attempts = 3;' }] };
 const scene = { html: '<div>Stop after three attempts.</div>', narration: 'The retry policy now allows three attempts.', evidencePath: 'plugin/retry.mjs', removedLine: 'const attempts = 2;', addedLine: 'const attempts = 3;' };
 const plan = { title: 'Retries stop after three attempts', titleMark: 'three attempts', subtitle: 'Bounded retries', limitations: [], scenes: [scene] };
-const clips = [{ src: 'audio/a/line-1.wav', duration: 2 }];
+const clips = [{ src: 'audio/a/hook.wav', duration: 1.5 }, { src: 'audio/a/line-1.wav', duration: 2 }];
 
 async function composed(brand, selected = requestProfile({})) {
   const folder = await mkdtemp(join(tmpdir(), 'cleantake-brand-'));
@@ -176,7 +176,7 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   const film = await composed(null);
   assert.ok(film.cover.includes('<h1>Retries stop after three attempts</h1>'));
   assert.equal(film.cover, coverHTML(context, plan, requestProfile({})));
-  assert.ok(film.end.includes('<h1 id="end-title">Update cleantake</h1>'));
+  assert.ok(film.end.includes('<h1 id="end-title">Update CleanTake</h1>'));
   assert.ok(film.end.includes('<p id="end-line" class="line">Get this change in Claude Code, then restart it.</p>'));
   assert.doesNotMatch(film.end, /end-signoff/);
   assert.equal(callToAction({ ...context, repository: 'example/app' }), null);
@@ -186,7 +186,7 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   assert.doesNotMatch(prompt, /brand guidance|titleMark/);
   assert.ok(!schema.required.includes('titleMark'));
   assert.equal(validateFilm(context, { ...plan, titleMark: undefined }).title, plan.title);
-  assert.equal(filmVersion, 'video-requests-v17');
+  assert.equal(filmVersion, 'video-requests-v18');
 });
 
 test('an unreachable or failing Cloud never stops a PR video: the job renders with the fixed profile', async t => {

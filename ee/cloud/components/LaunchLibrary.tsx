@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
 import { ClaudeCommand } from './ClaudeCommand';
+import { ExploreHeader } from './ExploreHeader';
 
 type Study = { sha256: string; frames: number[]; observation: string; principle: string };
 type Film = { slug: string; path: string; title: string; publisher: string; seconds: number; tags: string[]; sha256: string; study?: Study };
@@ -35,7 +36,7 @@ export function LaunchLibrary({ org, canCreate }: { org: string; canCreate: bool
   });
   const film = results.find(item => item.slug === slug) ?? results[0];
   return <main className="workpage">
-    <header className="page-head"><h1>Explore</h1><input type="search" aria-label="Search launch videos" placeholder="Try split screen or Linear" value={query} onChange={e => { setQuery(e.target.value); setSlug(''); setCount(20); }}/></header>
+    <ExploreHeader org={org}><input type="search" aria-label="Search launch videos" placeholder="Try split screen or Linear" value={query} onChange={e => { setQuery(e.target.value); setSlug(''); setCount(20); }}/></ExploreHeader>
     {!film ? <p role="status">{failed ? 'Could not load the catalog. Reload to try again.' : films.length ? 'No matching films. Try fewer words.' : 'Loading launch videos…'}</p> :
       <div className="editor-grid">
         <section>

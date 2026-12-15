@@ -73,14 +73,14 @@ test('unequal narration lengths produce independent shots, immediate speech and 
   try {
     const selected = requestProfile({ theme: 'dark' });
     const quoted = { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: 'const color = "#fff";' })) };
-    const duration = await compose(folder, { ...context, files: [{ path: 'plugin/retry.mjs' }] }, quoted, [1.2, 8, 3.75].map((duration, i) => ({ src: `audio/${i}.wav`, duration })), selected);
+    const duration = await compose(folder, { ...context, files: [{ path: 'plugin/retry.mjs' }] }, quoted, [2, 1.2, 8, 3.75].map((duration, i) => ({ src: `audio/${i}.wav`, duration })), selected);
     const shotPlan = JSON.parse(await readFile(join(folder, 'edit/shot-plan.json'), 'utf8'));
     const last = await readFile(join(folder, 'scenes/s3.html'), 'utf8');
     const totalFrames = shotPlan.scenes.reduce((sum, s) => sum + s.duration, 0);
     assert.equal(totalFrames / shotPlan.fps, duration);
     assert.deepEqual(shotPlan.scenes.slice(1, -1).map(s => s.duration), [42, 246, 119]);
     assert.ok(shotPlan.audio[0].at / shotPlan.fps < 0.2);
-    assert.equal(shotPlan.scenes[0].duration, 1);
+    assert.equal(shotPlan.scenes[0].duration, 66);
     assert.equal(await readFile(join(folder, shotPlan.scenes[0].src), 'utf8'), coverHTML(context, quoted, selected));
     assert.equal(shotPlan.scenes.at(-1).id, 'end');
     assert.equal(shotPlan.scenes.at(-1).duration, 90);
