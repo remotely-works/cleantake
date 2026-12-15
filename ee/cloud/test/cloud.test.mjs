@@ -363,14 +363,14 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
 
   // Usage summary reflects voice + plan + render events
   const summary = await orgUsageSummary(sql, "org_remotely_works");
-  assert.equal(summary.seat_price_usd, 20);
+  assert.equal(summary.seat_price_usd, 10);
   assert(summary.monthly_spent_cents > 0);
   assert(summary.by_kind.some((k) => k.kind === "voice"));
   assert(summary.by_kind.some((k) => k.kind === "plan"));
   assert(summary.by_kind.some((k) => k.kind === "render"));
 
   // Stripe subscription canceled webhook blocks further paid usage (402)
-  await applyStripeEvent(sql, { type: "checkout.session.completed", data: { object: { client_reference_id: "org_remotely_works", customer: "cus_1", subscription: "sub_1" } } });
+  await applyStripeEvent(sql, { type: "checkout.session.completed", data: { object: { mode: "subscription", payment_status: "no_payment_required", client_reference_id: "org_remotely_works", customer: "cus_1", subscription: "sub_1", metadata: { seats: "1" } } } });
   await applyStripeEvent(sql, { type: "customer.subscription.deleted", data: { object: { id: "sub_1" } } });
   await assert.rejects(checkSpendCap(sql, "org_remotely_works"), /canceled/);
 });

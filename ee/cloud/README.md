@@ -54,13 +54,13 @@ CleanTake Cloud connects directly to Postgres through its server-side `DATABASE_
 
 Create new tables with the migration role, enable Row-Level Security, and do not grant the API roles access. To check a hosted instance without reading customer data, run `SELECT has_schema_privilege('anon', 'public', 'USAGE'), has_schema_privilege('authenticated', 'public', 'USAGE');`. Both results should be false.
 
-## Stripe Billing ($20/month per seat + 100% Forever Promo Code)
+## Stripe billing ($10 per seat per month)
 
 ```bash
-STRIPE_SECRET_KEY=sk_... PROMO_CODE=REMOTELY100 npm run stripe:setup
+npm run stripe:setup
 ```
 
-Copy the printed `STRIPE_PRICE_ID` and `STRIPE_FREE_FOREVER_COUPON_ID` into `.env`. Every org's voice, planning, and render calls are recorded in `usage_events` and gated by `orgs.monthly_spend_cap_cents`.
+Export `STRIPE_SECRET_KEY` before setup. Set `STRIPE_PRICE_ID` to the printed price and configure `STRIPE_WEBHOOK_SECRET` for `/v1/billing/webhook`. Keep the printed promotion private. It covers 12 months of Cloud seats for up to 10 redemptions. Any permanent discount must be restricted to the workspace’s Stripe customer. New workspaces start inactive. Admins can choose seats and enter a promotion in Stripe Checkout from Settings. Every org's voice, planning, and render calls are recorded in `usage_events` and gated by `orgs.monthly_spend_cap_cents`.
 
 ## Slack PR Video Updates (`#video-pr-updates`)
 

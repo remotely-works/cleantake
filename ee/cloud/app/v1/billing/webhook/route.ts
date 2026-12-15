@@ -7,13 +7,9 @@ export async function POST(request: Request) {
     const raw = await request.text();
     const stripe = getStripe();
     const secret = process.env.STRIPE_WEBHOOK_SECRET;
-    let event;
-    if (stripe && secret) {
-      const sig = request.headers.get("stripe-signature") || "";
-      event = stripe.webhooks.constructEvent(raw, sig, secret);
-    } else {
-      event = JSON.parse(raw);
-    }
+    if (!stripe || !secret) return jsonResponse({ error: "Stripe webhook is not configured." }, 503);
+    const sig = request.headers.get("stripe-signature") || "";
+    const event = stripe.webhooks.constructEvent(raw, sig, secret);
     return jsonResponse(await applyStripeEvent(getSql(), event), 200);
   } catch (error) {
     return errorResponse(error);

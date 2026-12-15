@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { newId } from "./auth.mjs";
 
-export const SEAT_PRICE_CENTS = 2000; // $20/month
+export const SEAT_PRICE_CENTS = 1000;
 
 export function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY || process.env.STRIPE_API_KEY;
@@ -102,12 +102,16 @@ export async function createCheckoutSession(sql, { orgId, seats = 1, successUrl,
   const [org] = await sql`SELECT * FROM orgs WHERE id = ${orgId} LIMIT 1`;
   if (!org) throw Object.assign(new Error("Organization not found."), { status: 404 });
 
+  if (!Number.isSafeInteger(seats) || seats < 1) throw Object.assign(new Error("Enter a positive seat count."), { status: 400 });
+  if (org.stripe_subscription_id && org.subscription_status !== "canceled") {
+    throw Object.assign(new Error("This workspace already has a subscription."), { status: 409 });
+  }
   const params = {
     mode: "subscription",
-    line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: Math.max(1, Number(seats) || 1) }],
+    line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: seats }],
     allow_promotion_codes: true,
     client_reference_id: org.id,
-    metadata: { org_id: org.id, org_slug: org.slug },
+    metadata: { org_id: org.id, org_slug: org.slug, seats: String(seats) },
     success_url: successUrl,
     cancel_url: cancelUrl,
     ...(org.stripe_customer_id ? { customer: org.stripe_customer_id } : {}),
@@ -115,13 +119,12 @@ export async function createCheckoutSession(sql, { orgId, seats = 1, successUrl,
 
   if (promoCode) {
     const promos = await stripe.promotionCodes.list({ code: promoCode, active: true, limit: 1 });
-    if (promos.data[0]) {
-      delete params.allow_promotion_codes;
-      params.discounts = [{ promotion_code: promos.data[0].id }];
+    const promo = promos.data[0];
+    if (!promo || (promo.customer && promo.customer !== org.stripe_customer_id)) {
+      throw Object.assign(new Error("This promotion is not available for this workspace."), { status: 400 });
     }
-  } else if (process.env.STRIPE_FREE_FOREVER_COUPON_ID) {
-    // Allow users to enter the shared 100% discount code during Checkout
-    params.allow_promotion_codes = true;
+    delete params.allow_promotion_codes;
+    params.discounts = [{ promotion_code: promo.id }];
   }
 
   const checkout = await stripe.checkout.sessions.create(params);
@@ -131,11 +134,13 @@ export async function createCheckoutSession(sql, { orgId, seats = 1, successUrl,
 export async function applyStripeEvent(sql, event) {
   const obj = event.data?.object || {};
   const orgId = obj.metadata?.org_id || obj.client_reference_id;
-  if (event.type === "checkout.session.completed" && orgId) {
+  if (event.type === "checkout.session.completed" && orgId && obj.mode === "subscription" && obj.subscription &&
+      ["paid", "no_payment_required"].includes(obj.payment_status)) {
     await sql`
       UPDATE orgs
       SET stripe_customer_id = COALESCE(${obj.customer || null}, stripe_customer_id),
           stripe_subscription_id = COALESCE(${obj.subscription || null}, stripe_subscription_id),
+          seat_limit = COALESCE(${obj.metadata?.seats || null}::integer, seat_limit),
           subscription_status = 'active',
           updated_at = NOW()
       WHERE id = ${orgId}

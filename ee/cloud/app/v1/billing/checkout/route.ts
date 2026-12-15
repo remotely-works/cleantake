@@ -10,10 +10,10 @@ export async function POST(request: Request) {
     const origin = publicOrigin(request);
     const session = await createCheckoutSession(getSql(), {
       orgId: ctx.org_id,
-      seats: body.seats || 1,
+      seats: body.seats ?? 1,
       promoCode: body.promo_code || null,
-      successUrl: body.success_url || `${origin}/${ctx.org_slug}?billing=success`,
-      cancelUrl: body.cancel_url || `${origin}/${ctx.org_slug}?billing=canceled`,
+      successUrl: body.success_url || `${origin}/${ctx.org_slug}/settings?billing=success`,
+      cancelUrl: body.cancel_url || `${origin}/${ctx.org_slug}/settings?billing=canceled`,
     });
     return jsonResponse(session, 200);
   } catch (error) {
