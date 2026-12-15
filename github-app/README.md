@@ -180,9 +180,14 @@ and installation tokens are not logged by the app.
 - [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
 PR comments contain a link to the Cloudflare Worker’s `/watch/<job-id>` page.
-The MP4 and thumbnail stay in the private R2 bucket and play through the watch page's token-checked routes;
-they are never attached to the GitHub comment. GitHub attachment size limits therefore
-do not apply. Each uploaded artifact is limited to 95 MiB.
+The watch page serves the MP4 and thumbnail from private R2 for seven days. Each file is limited to 95 MiB.
+
+After posting the link, the Worker also streams a copy of the MP4 to GitHub and publishes it in the
+**CleanTake** PR artifact for the rendered commit. Reviewers can enable **Pull Request Artifacts** in
+**Feature preview**. GitHub hosts this copy separately; the watch link's expiry does not remove it.
+The Worker uses the [GitHub CLI extension's attachment grant flow](https://github.com/github/gh-pr-artifact)
+with the App's existing installation permissions. If GitHub rejects the grant, upload, or artifact, the
+Worker logs the failed step. It does not change the comment or fail the video job.
 
 After a successful run, the bot marks its earlier failed attempts on that PR as
 superseded and links to the successful video. Original errors stay in collapsed
