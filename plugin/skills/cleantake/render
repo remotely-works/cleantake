@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
-usage='render [-a soundtrack] FPS OUTPUT.mp4 COMMAND [ARG ...]'
+usage='render [-a soundtrack] FPS OUTPUT.mp4 COMMAND [ARG ...]
+Bare filenames go to the Nanoframes workspace. Use a path for an explicit destination.'
 if [[ ${1:-} == --help ]]; then echo "$usage"; exit 0; fi
 
 soundtrack=
@@ -12,6 +13,10 @@ if (( $# < 3 )); then echo "$usage" >&2; exit 2; fi
 fps=$1
 output=$2
 shift 2
+if [[ -n $output && $output != */* ]]; then
+  work=$("$(dirname -- "$0")/workspace")
+  output=$work/$output
+fi
 if [[ -d $output ]]; then echo "Expected a file: $output" >&2; exit 2; fi
 temp=$(mktemp -d "$(dirname -- "$output")/.nanoframes.XXXXXX")
 trap 'rm -rf -- "$temp"' EXIT

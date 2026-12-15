@@ -24,17 +24,46 @@ export async function finishUpload(sql, ctx, input) {
   }
 }
 
-async function collect(ctx, asset, type) {
-  if (!digest.test(asset?.sha256) || !Array.isArray(asset.parts) || !asset.parts.length || asset.parts.length > 40 ||
+async function collect(ctx, asset, type, parent) {
+  if (typeof asset?.sha256 !== 'string' || !digest.test(asset.sha256) || !Array.isArray(asset.parts) || !asset.parts.length || asset.parts.length > 40 ||
     !asset.parts.every(hash => typeof hash === 'string' && digest.test(hash))) fail(400, 'Invalid file manifest (120 MiB maximum).');
+  const zip = type === 'source';
+  const previous = parent?.audit_json.transfer?.[type] ?? [];
+  const parentKey = parent && (zip ? sourceKey(ctx, parent.source_sha256) : parent.output_storage_key);
+  const parentHash = zip ? parent?.source_sha256 : parent?.output_sha256;
+  if (asset.sha256 === parentHash && asset.parts.length === previous.length &&
+      previous.every((part, i) => part.sha256 === asset.parts[i])) {
+    return { key: parentKey, sha256: parentHash, parts: previous };
+  }
+
+  const available = new Map();
+  let offset = 0;
+  for (const { sha256, size } of previous) {
+    available.set(sha256, [offset, offset + size]);
+    offset += size;
+  }
+  let original;
   const chunks = [];
-  for (const hash of asset.parts) chunks.push(await getObject(partKey(ctx, hash)));
+  const parts = [];
+  for (const hash of asset.parts) {
+    const range = available.get(hash);
+    let chunk;
+    if (range) {
+      original ??= await getObject(parentKey);
+      chunk = original.subarray(...range);
+    } else {
+      chunk = await getObject(partKey(ctx, hash));
+    }
+    if (sha256Hex(chunk) !== hash) fail(400, 'Part checksum mismatch.');
+    chunks.push(chunk);
+    parts.push({ sha256: hash, size: chunk.length });
+  }
   const bytes = Buffer.concat(chunks);
   if (sha256Hex(bytes) !== asset.sha256) fail(400, 'File checksum mismatch.');
-  const zip = type === 'source';
   if (zip ? bytes.toString('latin1', 0, 4) !== 'PK\x03\x04' : bytes.toString('ascii', 4, 8) !== 'ftyp') fail(400, 'Expected a ZIP of sources and an MP4.');
   const key = zip ? sourceKey(ctx, asset.sha256) : `orgs/${ctx.org_id}/projects/${asset.sha256}.mp4`;
-  return putObject(key, bytes, zip ? 'application/zip' : 'video/mp4');
+  await putObject(key, bytes, zip ? 'application/zip' : 'video/mp4');
+  return { key, sha256: asset.sha256, parts };
 }
 
 export async function getCut(sql, ctx, id) {
@@ -55,7 +84,7 @@ export async function saveCut(sql, ctx, input) {
   const parent = input.parent ? await getCut(sql, ctx, input.parent) : null;
   const project = parent?.batch_id ?? id;
   const version = (parent?.audit_json.version ?? 0) + 1;
-  let title, command, source, video;
+  let title, command, source, video, transfer;
   if (input.restore) {
     const old = await getCut(sql, ctx, input.restore);
     if (old.batch_id !== project) fail(400, 'Cannot restore a different project.');
@@ -63,12 +92,15 @@ export async function saveCut(sql, ctx, input) {
     command = old.audit_json.command;
     source = old.source_sha256;
     video = { key: old.output_storage_key, sha256: old.output_sha256 };
+    transfer = old.audit_json.transfer;
   } else {
     title = input.title?.trim();
     command = input.command?.trim();
     if (!title || title.length > 150 || !command || command.length > 2000) fail(400, 'Supply a project title and export command.');
-    source = (await collect(ctx, input.source, 'source')).sha256;
-    video = await collect(ctx, input.video, 'video');
+    const archive = await collect(ctx, input.source, 'source', parent);
+    source = archive.sha256;
+    video = await collect(ctx, input.video, 'video', parent);
+    transfer = { source: archive.parts, video: video.parts };
   }
   await sql.begin(async tx => {
     if (parent) {
@@ -77,9 +109,9 @@ export async function saveCut(sql, ctx, input) {
         AND audit_json->>'source' = 'project' ORDER BY (audit_json->>'version')::int DESC LIMIT 1`;
       if (latest?.id !== parent.id) fail(409, 'A newer cut exists. Open the latest version before saving.');
     }
-    const audit = { source: 'project', version, title, command, restoredFrom: input.restore || null };
+    const audit = { source: 'project', version, title, command, restoredFrom: input.restore || null, transfer };
     await tx`INSERT INTO render_jobs (id, org_id, batch_id, source_sha256, status, output_storage_key, output_sha256, created_by, audit_json)
       VALUES (${id}, ${ctx.org_id}, ${project}, ${source}, 'completed', ${video.key}, ${video.sha256}, ${ctx.user_id}, ${tx.json(audit)})`;
   });
-  return { id, project, version };
+  return { id, project, version, transfer };
 }

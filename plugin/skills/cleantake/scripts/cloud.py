@@ -2,14 +2,12 @@
 """Use team branding, narration and private film projects."""
 import argparse
 import base64
-import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin, urlsplit
@@ -19,6 +17,7 @@ from zipfile import BadZipFile
 
 sys.dont_write_bytecode = True
 import projects
+from blob_cache import BlobCache, cache_root, sha256, write_file
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "cleantake"
 CREDENTIALS = CONFIG / "credentials.json"
@@ -35,22 +34,16 @@ def read_config(path):
     return json.loads(path.read_text()) if path.is_file() else {}
 
 
-def write_file(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as staged:
-        try:
-            staged.write(data)
-            staged.close()
-            os.replace(staged.name, path)
-        finally:
-            Path(staged.name).unlink(missing_ok=True)
-
-
-def request(url, token=None, payload=None, *, org=None, upload=None):
+def request(url, token=None, payload=None, *, org=None, upload=None, byte_range=None, manifest=False):
     target = urlsplit(url)
     if target.scheme != "https" and not (target.scheme == "http" and target.hostname in {"localhost", "127.0.0.1", "::1"}):
         raise ValueError("Cloud connections require HTTPS or a local test server")
     headers = {"User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0"}
+    if manifest:
+        headers['X-Cleantake-Assets'] = 'manifest'
+    if byte_range is not None:
+        start, end = byte_range
+        headers['Range'] = f'bytes={start}-{end - 1}'
     if org:
         headers["X-Cleantake-Org"] = org
     if upload:
@@ -65,6 +58,10 @@ def request(url, token=None, payload=None, *, org=None, upload=None):
         data = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
     with build_opener(DirectRequest()).open(Request(url, data=data, headers=headers), timeout=180) as response:
+        if byte_range is not None and response.status == 206:
+            if not response.headers.get('Content-Range', '').startswith(f'bytes {start}-{end - 1}/'):
+                raise ValueError('Unexpected Cloud download range')
+            return response.read(end - start + 1)
         return response.read()
 
 
@@ -116,22 +113,40 @@ def brand(base, token, repository, folder, org):
             pack = "cleantake" if repository == "remotely-works/cleantake" else "remotely"
             return {"name": pack, "directory": str(BRANDS / pack)}
         return {"name": None}
-    config = json.loads(request(base + "/v1/org/config?" + urlencode({"repo": repository}), token, org=org))
-    kit = config.get("brand") or {}
+    endpoint = base + '/v1/org/config?' + urlencode({'repo': repository})
+    config = json.loads(request(endpoint, token, org=org, manifest=cache_root().is_dir()))
+    cache = BlobCache(base, config.get('org') or org or repository, 'brand')
+    cached = {}
+    for item in (config.get('brand') or {}).get('files', []):
+        if 'content_base64' not in item and 'url' not in item:
+            digest = item['sha256']
+            cached[digest] = cache.get(digest)
+            if cached[digest] is None:
+                config = json.loads(request(endpoint, token, org=org or config.get('org')))
+                break
+    kit = config.get('brand') or {}
     assets = []
     for item in kit.pop("files", []):
         target = (folder / item["path"]).resolve()
         if folder not in target.parents:
             raise ValueError("Brand asset is outside the output directory")
-        if "content_base64" in item:
-            content = base64.b64decode(item["content_base64"], validate=True)
-        else:
-            url = urljoin(base + "/", item["url"])
-            same_origin = urlsplit(url)[:2] == urlsplit(base)[:2]
-            content = request(url, token if same_origin else None)
-        if item.get("sha256") and hashlib.sha256(content).hexdigest() != item["sha256"]:
-            raise ValueError("Brand asset failed verification: " + item["path"])
+        digest = item.get('sha256')
+        content = cached.get(digest)
+        if digest and 'url' in item and 'content_base64' not in item:
+            content = cache.get(digest)
+        if content is None:
+            if 'content_base64' in item:
+                content = base64.b64decode(item['content_base64'], validate=True)
+            else:
+                url = urljoin(base + '/', item['url'])
+                same_origin = urlsplit(url)[:2] == urlsplit(base)[:2]
+                content = request(url, token if same_origin else None)
+            if digest and sha256(content) != digest:
+                raise ValueError('Brand asset failed verification: ' + item['path'])
+            if digest:
+                cache.put(content)
         assets.append((target, content))
+    cache.prune()
     for target, content in assets:
         write_file(target, content)
     return {**kit, "org": config.get("org"), "repo": config.get("repo"), "policy": config.get("policy"),

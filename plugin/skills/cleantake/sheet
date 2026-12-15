@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
-usage='sheet [-w WORDS.txt] FILM [SHEET.png]'
+usage='sheet [-w WORDS.txt] FILM [SHEET.png]
+Sheets default to the library, beside the film if it is already there. Use a path for an explicit destination.'
 if [[ ${1:-} == --help ]]; then echo "$usage"; exit 0; fi
 
 words=
@@ -10,7 +11,26 @@ if [[ ${1:-} == -w && $# -ge 2 ]]; then
 fi
 if (( $# < 1 || $# > 2 )); then echo "$usage" >&2; exit 2; fi
 film=$1
-sheet=${2:-${film%.*}.sheet.png}
+workspace=$(dirname -- "$0")/workspace
+if [[ $film != */* ]]; then
+  work=$("$workspace")
+  if [[ -f $work/$film ]]; then film=$work/$film; fi
+fi
+sheet=${2:-}
+if [[ -z $sheet ]]; then
+  root=$("$workspace" --root)
+  parent=$(cd -P -- "$(dirname -- "$film")" && pwd -P)
+  if [[ $parent == "$root" || $parent == "$root"/* ]]; then
+    work=$parent
+  else
+    work=$("$workspace")
+  fi
+  name=${film##*/}
+  sheet=$work/${name%.*}.sheet.png
+elif [[ $sheet != */* ]]; then
+  work=$("$workspace")
+  sheet=$work/$sheet
+fi
 probe() { ffprobe -v error -select_streams "$1" -show_entries "$2" -of default=nw=1:nk=1 "$film"; }
 
 size=$(probe v:0 stream=width,height | paste -sd x -)

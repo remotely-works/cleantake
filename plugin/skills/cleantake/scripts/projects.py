@@ -1,4 +1,3 @@
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -7,7 +6,9 @@ import secrets
 import stat
 import subprocess
 import tempfile
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+from blob_cache import BlobCache, sha256
 
 PART = 3 * 1024 * 1024
 LIMIT = 40 * PART
@@ -38,18 +39,25 @@ def checked_name(name):
 
 def pack(args):
     root = args.folder.resolve(strict=True)
-    archive = io.BytesIO()
+    files = []
     size = 0
-    with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as out:
-        for name in dict.fromkeys(args.file):
-            path = root / checked_name(name)
-            if path.resolve(strict=True) != path or not path.is_file() or path == args.video.resolve():
-                raise ValueError('Select regular source files, not links, directories or the export: ' + name)
-            size += path.stat().st_size
-            if size > LIMIT:
-                raise ValueError('Selected sources exceed 120 MiB')
-            out.write(path, name)
-    return archive.getvalue()
+    for name in dict.fromkeys(args.file):
+        path = root / checked_name(name)
+        if path.resolve(strict=True) != path or not path.is_file() or path == args.video.resolve():
+            raise ValueError('Select regular source files, not links, directories or the export: ' + name)
+        length = path.stat().st_size
+        size += length
+        if size > LIMIT:
+            raise ValueError('Selected sources exceed 120 MiB')
+        files.append((length < 64 * 1024, name, path))
+    archive = io.BytesIO()
+    boundaries = []
+    with ZipFile(archive, 'w') as out:
+        for small, name, path in sorted(files):
+            out.writestr(ZipInfo(name), path.read_bytes(), compress_type=ZIP_DEFLATED)
+            if not small:
+                boundaries.append(archive.tell())
+    return archive.getvalue(), boundaries
 
 
 def unpack(folder, data):
@@ -70,36 +78,114 @@ def unpack(folder, data):
         Path(tmp).rename(folder)
 
 
+def split_parts(data, boundaries=()):
+    """Keep large ZIP members on independent part boundaries unless that exceeds the Cloud part limit."""
+    if not 0 < len(data) <= LIMIT:
+        raise ValueError('Files must be nonempty and at most 120 MiB')
+    offsets = [0, *boundaries, len(data)]
+    parts = [memoryview(data)[i:min(i + PART, end)] for start, end in zip(offsets, offsets[1:])
+             for i in range(start, end, PART)]
+    if len(parts) > LIMIT // PART:
+        return split_parts(data)
+    return parts
+
+
+def hydrate(cache, receipt, download):
+    digest = receipt['sha256']
+    transfer = receipt.pop('transfer', None)
+    if not transfer:
+        data = cache.get(digest)
+        if data is None:
+            data = download()
+            if len(data) > LIMIT or sha256(data) != digest:
+                raise ValueError('Project source checksum mismatch')
+            cache.put(data)
+        return data
+
+    manifest = transfer['source']
+    if not 1 <= len(manifest) <= LIMIT // PART:
+        raise ValueError('Invalid source manifest')
+    offsets = [0]
+    parts = []
+    for item in manifest:
+        length = item['size']
+        if not isinstance(length, int) or not 0 < length <= PART:
+            raise ValueError('Invalid source part size')
+        offsets.append(offsets[-1] + length)
+        parts.append(cache.get(item['sha256'], length))
+
+    missing = [i for i, part in enumerate(parts) if part is None]
+    i = 0
+    while i < len(parts):
+        if parts[i] is not None:
+            i += 1
+            continue
+        j = i + 1
+        while j < len(parts) and parts[j] is None:
+            j += 1
+        start, end = offsets[i], offsets[j]
+        block = download() if end - start == offsets[-1] else download((start, end))
+        if len(block) == offsets[-1]:
+            i, j, start = 0, len(parts), 0
+        elif len(block) != end - start:
+            raise ValueError('Incomplete Cloud source download')
+        while i < j:
+            piece = memoryview(block)[offsets[i] - start:offsets[i + 1] - start]
+            if sha256(piece) != manifest[i]['sha256']:
+                raise ValueError('Project source part checksum mismatch')
+            parts[i] = piece
+            i += 1
+    data = b''.join(parts)
+    if sha256(data) != digest:
+        raise ValueError('Project source checksum mismatch')
+    for i in missing:
+        cache.put(parts[i])
+    return data
+
+
 def project(args, base, token, request):
     if not args.org.strip():
         raise ValueError('Specify the destination workspace')
     endpoint = base + '/api/projects'
     upload_id = secrets.token_hex(16) if args.action == 'save' else None
 
-    def send(url, payload=None):
-        return request(url, token, payload, org=args.org, upload=upload_id)
+    cache = BlobCache(base, args.org, 'project')
 
-    if args.action == 'checkout':
-        if not re.fullmatch(r'cut_[0-9a-f]{20}', args.id):
+    def send(url, payload=None, **options):
+        return request(url, token, payload, org=args.org, upload=upload_id, **options)
+
+    cut_id = args.id if args.action == 'checkout' else args.parent
+    previous = {}
+    if cut_id is not None:
+        if not re.fullmatch(r'cut_[0-9a-f]{20}', cut_id):
             raise ValueError('Use a cut id from the project editor')
-        url = endpoint + '?id=' + args.id
+        url = endpoint + '?id=' + cut_id
         receipt = json.loads(send(url))
-        data = send(url + '&download=1')
-        if hashlib.sha256(data).hexdigest() != receipt['sha256']:
-            raise ValueError('Project source checksum mismatch')
-        unpack(args.folder, data)
-        return receipt
+        if args.action == 'checkout':
+            if args.folder.exists() or args.folder.is_symlink():
+                raise ValueError('Choose a new folder for the restored cut')
 
-    def upload(data):
-        if not 0 < len(data) <= LIMIT:
-            raise ValueError('Files must be nonempty and at most 120 MiB')
+            def download(span=None):
+                return send(url + '&download=1', byte_range=span)
+
+            data = hydrate(cache, receipt, download)
+            cache.prune()
+            unpack(args.folder, data)
+            return receipt
+        previous = receipt.get('transfer') or {}
+
+    uploaded = set()
+
+    def upload(kind, data, parts):
+        known = {part['sha256'] for part in previous.get(kind, [])}
         hashes = []
-        for i in range(0, len(data), PART):
-            chunk = data[i:i+PART]
-            digest = hashlib.sha256(chunk).hexdigest()
-            send(endpoint + '?part=' + digest, chunk)
+        for chunk in parts:
+            digest = sha256(chunk)
+            if digest not in known and digest not in uploaded:
+                send(endpoint + '?part=' + digest, bytes(chunk))
+                uploaded.add(digest)
             hashes.append(digest)
-        return {'sha256': hashlib.sha256(data).hexdigest(), 'parts': hashes}
+        return {'sha256': sha256(data), 'parts': hashes}
 
     if args.video.is_symlink() or not args.video.is_file() or args.video.stat().st_size > LIMIT:
         raise ValueError('Select a regular MP4 file of at most 120 MiB')
@@ -110,8 +196,16 @@ def project(args, base, token, request):
                             'stream=codec_type', '-of', 'csv=p=0', str(args.video.resolve())], stdout=subprocess.PIPE)
     if probe.returncode or probe.stdout.strip() != b'video':
         raise ValueError('No video stream in the export')
-    source = pack(args)
+    source, boundaries = pack(args)
+    pieces = split_parts(source, boundaries)
     result = json.loads(send(endpoint, {'title': args.title, 'command': args.command,
-                        'parent': args.parent, 'source': upload(source), 'video': upload(video)}))
+                        'parent': args.parent, 'source': upload('source', source, pieces),
+                        'video': upload('video', video, split_parts(video))}))
+    if result.pop('transfer', None):
+        for piece in pieces:
+            cache.put(piece)
+    else:
+        cache.put(source)
+    cache.prune()
     result['review'] = base + result['review']
     return result

@@ -106,8 +106,8 @@ for (const file of files) {
 
 const teardown = ".agents/skills/video-teardown";
 for (const required of [
-  "SKILL.md", "tools.md", "sharing.md", "update.md", "scripts/film.py", "scripts/cloud.py", "scripts/projects.py",
-  "render", "sheet", "launch.mjs", "examples/launches.json", "examples/observations.json",
+  "SKILL.md", "tools.md", "sharing.md", "update.md", "scripts/film.py", "scripts/cloud.py", "scripts/projects.py", "scripts/blob_cache.py",
+  "render", "sheet", "workspace", "launch.mjs", "examples/launches.json", "examples/observations.json",
   `${teardown}/instruments.py`, `${teardown}/measure.py`, `${teardown}/teardown.py`,
 ]) {
   if (!files.includes(`${sharedSkill}/${required}`)) {

@@ -78,6 +78,8 @@ List every approved source and dependency relative to the film directory. Never 
 
 For a manual checkout on another machine, sign in and run `python3 scripts/cloud.py checkout CUT_ID NEW_FOLDER --org my-team` with the ID from **Copy edit command for Claude**. The command checks the ZIP, restores the files and prints the rebuild instructions and open feedback. Inspect files and commands before running them. Verify the export, then save with `--parent CUT_ID` and the revised file list. The review URL follows the latest version. A PR film or a standalone MP4 without saved sources is reviewable, not an editable checkout.
 
+Nanoframes always renders local paths. For a shared film, use the checkout folder and save explicitly. CleanTake checks access and version metadata online each time. It reuses verified sources and brand assets in `${XDG_CACHE_HOME:-~/.cache}/cleantake/blobs-v1` (2 GiB, least recently used first). Set `CLEANTAKE_CACHE_DIR` to an absolute path to change the cache location. Deleting its `blobs-v1` directory does not affect checkouts or saved cuts. The cache contains private data; clear it before handing over a machine.
+
 For references, run `node launch.mjs study linear diffs` from the skill directory (Node 22.18+). Use `node launch.mjs recipe product-demo/linear-31e1ee33` for timing, source and verified download instructions. Use the technique, not the footage.
 
 ## Project
