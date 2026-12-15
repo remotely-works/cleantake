@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { filmSchema, validateFilm } from '../src/film-plan.mjs';
-import { sceneShot, callToAction } from '../lib/composition.mjs';
+
 import { planFilm } from '../lib/film-plan.mjs';
 
 test('the planner chooses patches across a large PR and controls how much of each to read', async () => {
@@ -26,7 +26,7 @@ test('the planner chooses patches across a large PR and controls how much of eac
       calls = [makeCall('full', 'read_patch', { path: 'file-300' })];
     } else {
       excerptBytes = messages.at(-1).content.length;
-      const scene = { headline: 'Result', message: 'What changed', narration: Array(14).fill('word').join(' '),
+      const scene = { html: '<b>What changed</b>', narration: Array(14).fill('word').join(' '),
         evidencePath: 'file-300', codeQuote: 'user-visible result', removedLine: '', addedLine: '' };
       calls = [makeCall('finish', 'finish_film', { title: 'Result', subtitle: 'A change', limitations: [], scenes: Array(3).fill(scene) })];
     }
@@ -40,25 +40,26 @@ test('the planner chooses patches across a large PR and controls how much of eac
   assert.equal(plan.planning.changedFiles, 301);
 });
 
-test('plans retain removed and added evidence for PR shots and the update end card', () => {
+test('direct visuals retain patch evidence and reject active or external content', () => {
   const context = { videoRequest: { duration: 60 }, repository: 'remotely-works/cleantake', files: [{ path: 'src/test.js', patch: '--- a/src/test.js\n+++ b/src/test.js\n-const ready = false;\n+const ready = true;' }] };
-  const scene = { headline: 'Change', message: 'Ready', narration: Array(22).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: '', removedLine: 'const ready = false;', addedLine: 'const ready = true;' };
+  const scene = { html: '<style>@keyframes move{to{left:100px}}</style><div>Ready</div>', narration: Array(22).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: '', removedLine: 'const ready = false;', addedLine: 'const ready = true;' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
   const item = filmSchema(context).properties.scenes.items;
   assert.equal(item.properties.evidencePath.type, 'string');
   assert.equal(JSON.stringify(item).includes(scene.addedLine), false);
   assert.equal(validateFilm(context, plan), plan);
-  assert.equal(sceneShot(scene), 'diff');
-  assert.equal(callToAction(context).kind, 'update');
+  assert.ok(item.required.includes('html'));
+  assert.equal(item.properties.illustration, undefined);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, removedLine: scene.addedLine })) }), /not removed/);
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: scene.removedLine })) }), /not added/);
-  assert.equal(sceneShot({ before: 'Click twice', after: 'Click once' }), 'comparison');
-  assert.throws(() => validateFilm(context, { ...plan, scenes: [{ ...scene, before: 'Only half a comparison' }] }), /both sides/);
+  for (const html of ['', '<script>doSomething()</script>', '<img src="https://example.org">', '<div onclick="test()">Ready</div>', '<style>@import "other.css";</style>']) {
+    assert.throws(() => validateFilm(context, { ...plan, scenes: [{ ...scene, html }] }), /HTML/);
+  }
 });
 
 test('remote film plans are validated before paid narration or rendering', () => {
   const context = { videoRequest: { duration: 60 }, files: [{ path: 'src/test.js', patch: '+const ready = true;' }] };
-  const scene = { headline: 'Change', message: 'Ready', narration: Array(24).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: 'const ready = true;', removedLine: '', addedLine: '' };
+  const scene = { html: '<div>Ready</div>', narration: Array(24).fill('word').join(' '), evidencePath: 'src/test.js', codeQuote: 'const ready = true;', removedLine: '', addedLine: '' };
   const plan = { title: 'Test', subtitle: 'Fixture', limitations: [], scenes: Array.from({ length: 5 }, () => ({ ...scene })) };
   assert.equal(validateFilm(context, plan), plan);
   assert.equal(validateFilm(context, { ...plan, scenes: [scene] }).scenes.length, 1);

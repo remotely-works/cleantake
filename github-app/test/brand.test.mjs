@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync } from 'node:crypto';
+import { createHmac, generateKeyPairSync } from 'node:crypto';
+import worker from '../src/worker.js';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,7 @@ import { join } from 'node:path';
 import { brandForTheme, brandProfile, cloudBrand, normalizeBrand } from '../src/brand.mjs';
 import { filmRequest, filmSchema, validateFilm } from '../src/film-plan.mjs';
 import { requestProfile } from '../src/video-request.mjs';
-import { enqueueVideo, notifyJob } from '../src/video-api.mjs';
+
 import { VideoJobs } from '../src/jobs.mjs';
 import { Renderer } from '../src/renderer.mjs';
 import { callToAction, compose, coverHTML } from '../lib/composition.mjs';
@@ -26,8 +27,8 @@ const reply = {
   voice: { default: 'sarah', id: 'EXAVITQu4vr4xnSDxMaL', tone: 'Plain words, short sentences.', rules: 'Name no competitors\nNo superlatives or fake urgency' },
   cta: { line: 'Update CleanTake in Claude Code, then restart it.', target: 'claude plugin marketplace update cleantake\nclaude plugin update cleantake@cleantake' },
 };
-const context = { repository: 'remotely-works/cleantake', number: 75, title: 'Use the Cloud brand', url: 'https://github.com/remotely-works/cleantake/pull/75', files: [{ path: 'retry.mjs', patch: '-const attempts = 2;\n+const attempts = 3;' }] };
-const scene = { headline: 'Bound retry attempts', message: 'Stop after three attempts.', narration: 'The retry policy now allows three attempts.', evidencePath: 'retry.mjs', removedLine: 'const attempts = 2;', addedLine: 'const attempts = 3;' };
+const context = { repository: 'remotely-works/cleantake', number: 75, title: 'Use the Cloud brand', url: 'https://github.com/remotely-works/cleantake/pull/75', files: [{ path: 'plugin/retry.mjs', patch: '-const attempts = 2;\n+const attempts = 3;' }] };
+const scene = { html: '<div>Stop after three attempts.</div>', narration: 'The retry policy now allows three attempts.', evidencePath: 'plugin/retry.mjs', removedLine: 'const attempts = 2;', addedLine: 'const attempts = 3;' };
 const plan = { title: 'Retries stop after three attempts', titleMark: 'three attempts', subtitle: 'Bounded retries', limitations: [], scenes: [scene] };
 const clips = [{ src: 'audio/a/line-1.wav', duration: 2 }];
 
@@ -77,9 +78,20 @@ function hosted(t, cloud) {
     throw new Error(`Unexpected call: ${url}`);
   });
   const start = async () => {
-    const queued = await (await enqueueVideo({ repository: context.repository, repositoryId: 2, installationId: 3, number: 75, headSha: 'b'.repeat(40), baseSha: 'c'.repeat(40), title: context.title }, env)).json();
-    await notifyJob(queued, env);
-    return { job: jobs.get(queued.id), container: containers[0], comment: comments[0], cloudCalls };
+    const repository = { full_name: context.repository, id: 2, private: true };
+    const body = JSON.stringify({ action: 'opened', repository, installation: { id: 3 }, number: 75,
+      pull_request: { number: 75, head: { sha: 'b'.repeat(40), repo: repository }, base: { sha: 'c'.repeat(40) }, title: context.title } });
+    const signature = createHmac('sha256', 'fixture').update(body).digest('hex');
+    const pending = [];
+    const send = () => worker.fetch(new Request('https://app.example/webhooks/github', { method: 'POST', body,
+      headers: { 'x-github-event': 'pull_request', 'x-hub-signature-256': `sha256=${signature}` } }),
+      { ...env, ALLOWED_REPOSITORIES: context.repository, GITHUB_WEBHOOK_SECRET: 'fixture' }, { waitUntil: task => pending.push(task) });
+    const { jobId } = await (await send()).json();
+    await Promise.all(pending);
+    assert.equal((await (await send()).json()).jobId, jobId);
+    await Promise.all(pending);
+    assert.equal(containers.length, 1);
+    return { job: jobs.get(jobId), container: containers[0], comment: comments[0], cloudCalls };
   };
   return { start };
 }
@@ -167,13 +179,14 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   assert.ok(film.end.includes('<h1 id="end-title">Update cleantake</h1>'));
   assert.ok(film.end.includes('<p id="end-line" class="line">Get this change in Claude Code, then restart it.</p>'));
   assert.doesNotMatch(film.end, /end-signoff/);
-  assert.equal(callToAction({ ...context, repository: 'example/app' }).kind, 'review');
+  assert.equal(callToAction({ ...context, repository: 'example/app' }), null);
+  assert.equal(callToAction({ ...context, files: [{ path: 'ee/cloud/page.tsx' }] }, normalizeBrand(reply)), null);
   const { prompt, schema } = filmRequest(context);
   assert.match(prompt, /River narrates in English/);
   assert.doesNotMatch(prompt, /brand guidance|titleMark/);
   assert.ok(!schema.required.includes('titleMark'));
   assert.equal(validateFilm(context, { ...plan, titleMark: undefined }).title, plan.title);
-  assert.equal(filmVersion, 'video-requests-v16');
+  assert.equal(filmVersion, 'video-requests-v17');
 });
 
 test('an unreachable or failing Cloud never stops a PR video: the job renders with the fixed profile', async t => {

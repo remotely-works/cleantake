@@ -43,7 +43,7 @@ test("the planner sees both pictures and the composition uses the matching local
   const roles = ["before", "after"];
   const file = { path: "dashboard.js", patch: "-old\n+new" };
   const ctx = { repository: "team/product", number: 9, title: "Dashboard", files: [file], captures: roles.map(role => ({ role })) };
-  const scenes = roles.map(capture => ({ headline: capture, message: "Dashboard", narration: "See the dashboard change.", evidencePath: file.path, capture }));
+  const scenes = roles.map(capture => ({ html: "", narration: "See the dashboard change.", evidencePath: file.path, capture }));
   const plan = { title: "Dashboard", subtitle: "Repository settings", scenes, limitations: [] };
   const visualEvidence = roles.map(role => ({ role, data: png.toString("base64") }));
   let calls = 0;
