@@ -8,7 +8,7 @@ SPDX-FileCopyrightText = "2026-present Remotely"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["plugin/skills/cleantake/kits/hyperframes.js", "plugin/skills/cleantake/kits/catalog.json"]
+path = ["plugin/skills/cleantake/kits/components.js", "plugin/skills/cleantake/kits/components.json"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 HeyGen, Inc.", "2026-present Remotely"]
 SPDX-License-Identifier = "Apache-2.0"

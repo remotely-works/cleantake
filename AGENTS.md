@@ -27,7 +27,7 @@ The design system file is a read-only copy of the [source artifact](https://clau
 
 ## Motion references
 
-Nanoframes owns `kits/catalog.json` and the native components. Update them upstream, then copy the pinned kit. CleanTake owns the editorial packs in `plugin/skills/cleantake/motion-packs.json`. Run `node plugin/skills/cleantake/motion.mjs --pack product --native` to inspect the PR defaults. Cloud imports a read-only snapshot for Explore. See [local setup and preview clearance](ee/cloud/README.md#motion-library). Never publish the local gallery cache as a whole.
+Nanoframes owns the component catalog (`kits/components.json`) and the native frame-driven components (`kits/components.js`). These are separate from the launch video catalog (`examples/launches.json`). Update them upstream, then copy the pinned kit. CleanTake owns the editorial packs in `plugin/skills/cleantake/motion-packs.json`. Run `node plugin/skills/cleantake/motion.mjs --pack product --native` to inspect the PR defaults. Cloud imports a read-only snapshot for Explore. See [local setup and preview clearance](ee/cloud/README.md#motion-library). Never publish the local gallery cache as a whole.
 
 ## Launch references
 

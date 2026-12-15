@@ -2,7 +2,7 @@
   "source": "https://github.com/heygen-com/hyperframes/tree/12906e0bfba41b72d9aad83d6a98c0c8943e5682/registry",
   "license": "Apache-2.0 · Copyright 2026 HeyGen, Inc. · HYPERFRAMES-LICENSE",
   "selection": "CleanTake 97b11222998eb34b24d2b706088024efcea62f78, references/catalog.json",
-  "engine": "hyperframes@0.9.23",
+  "reviewedSource": "hyperframes@0.9.23",
   "reviewed": "2026-11-08",
   "method": "Each item was judged from its catalog description and, where the hosted preview exists (155 of 448), four frames of that preview. Up to ten kept per category (five for captions), chosen for launch and product films: clear, confident, fun where it helps the subject.",
   "categories": {

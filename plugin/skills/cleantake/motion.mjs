@@ -1,4 +1,4 @@
-import { components, listMotion } from './kits/catalog.mjs';
+import { components, listMotion } from './kits/component-catalog.mjs';
 import packs from './motion-packs.json' with { type: 'json' };
 
 export { components, packs };

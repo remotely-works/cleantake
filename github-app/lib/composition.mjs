@@ -61,7 +61,7 @@ function shotHTML(context, selected, plan, item, previous) {
 /** Clips start with the spoken cover hook, followed by one clip per authored shot. All timing is in 30 fps frames. */
 export async function compose(project, context, plan, clips, selected = profile, brand = null) {
   for (const dir of ['scenes', 'edit', 'styles', 'kits']) await mkdir(join(project, dir), { recursive: true });
-  for (const file of ['hyperframes.js', 'HYPERFRAMES-LICENSE', 'motion.js', 'subtitles.css']) {
+  for (const file of ['components.js', 'HYPERFRAMES-LICENSE', 'motion.js', 'subtitles.css']) {
     await copyFile(new URL(`../../plugin/skills/cleantake/kits/${file}`, import.meta.url), join(project, 'kits', file));
   }
   const scenes = [], audio = [];

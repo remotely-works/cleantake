@@ -1,10 +1,10 @@
-import catalog from './catalog.json' with { type: 'json' };
-import { motionComponents } from './hyperframes.js';
+import catalog from './components.json' with { type: 'json' };
+import { motionComponents } from './components.js';
 
 export const components = catalog.components.map(item => ({
   ...item,
   categoryLabel: catalog.categories[item.category],
-  source: `${catalog.source}/${item.directory}/${item.id}`,
+  source: item.directory ? `${catalog.source}/${item.directory}/${item.id}` : null,
   usage: motionComponents[item.id]?.usage ?? null,
 }));
 
@@ -24,7 +24,7 @@ export function listMotion(items, args) {
     const action = item.usage ? `data-nf="${item.id}" · ${item.usage}` : `${item.id} · reference only · ${item.description}`;
     console.log(`[${item.categoryLabel}] ${action}`);
     if (item.note) console.log(`  Original preview: ${item.note}`);
-    if (matches.length === 1) console.log(`  ${item.source}`);
+    if (matches.length === 1 && item.source) console.log(`  Original reference: ${item.source}`);
   }
   if (!matches.length) console.log('No matches. Try fewer words.');
 }

@@ -1,9 +1,9 @@
-import { mountMotion } from './kits/hyperframes.js';
+import { mountComponents } from './kits/components.js';
 import { cameraTransform, maskReveal } from './kits/motion.js';
 
 const ready = fetch('./edit/shot-plan.json').then(response => response.json());
 const screen = document.querySelector('iframe');
-let current, caption, animations, seek, picture, commands;
+let current, caption, animations, drawComponents, picture, commands;
 
 function mountArt(stage) {
   const template = stage.ownerDocument.createElement('template');
@@ -35,7 +35,7 @@ window.draw = async frame => {
     if (stage) mountArt(stage);
     picture = doc.querySelector('main > img');
     commands = doc.querySelector('.commands');
-    seek = mountMotion(stage?.shadowRoot ?? doc, scene.duration / timeline.fps);
+    drawComponents = mountComponents(stage?.shadowRoot ?? doc, { fps: timeline.fps, frames: scene.duration });
     caption = doc.querySelector('.nf-subtitle span');
     doc.body.getBoundingClientRect();
     animations = stage ? stage.shadowRoot.getAnimations() : [];
@@ -55,7 +55,7 @@ window.draw = async frame => {
   const seconds = local / timeline.fps;
   const progress = local / Math.max(1, scene.duration - 1);
   for (const animation of animations) animation.currentTime = 1000 * progress;
-  seek(seconds);
+  drawComponents(local);
   if (picture) picture.style.transform = cameraTransform(progress, [{ at: 0, scale: 0.96 }, { at: 0.65, scale: 1 }]);
   if (commands) Object.assign(commands.style, maskReveal(seconds, 0, 0.35));
   if (caption) caption.textContent = (scene.captions.findLast(c => c.start <= (local - 3) / timeline.fps) ?? scene.captions[0]).text;
