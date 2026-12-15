@@ -4,6 +4,7 @@ import { jobStore } from "./jobs.mjs";
 import { serveArtifact, storeArtifact, verifyArtifacts } from "./artifacts.mjs";
 import { startRenderer } from "./renderer.mjs";
 import { publishJob } from "./github.mjs";
+import { publishVideoArtifact } from "./video-artifact.mjs";
 import { publicFailure } from "../failure.mjs";
 import { filmVersion, planning, fallbackPlanning } from "../profile.mjs";
 import { normalizeRequest, requestProfile } from "./video-request.mjs";
@@ -99,7 +100,7 @@ async function planningBridge(request, env) {
   } catch { return Response.json({ error: { code: "bridge_offline" } }, { status: 502 }); }
 }
 
-export async function videoAPI(request, env) {
+export async function videoAPI(request, env, ctx) {
   const url = new URL(request.url);
   if (!env.VIDEO_JOBS) return new Response("Video jobs are not configured", { status: 503 });
   const watch = url.pathname.match(/^\/watch\/([a-f0-9]{64})$/);
@@ -134,7 +135,12 @@ export async function videoAPI(request, env) {
     const stored = await jobStore(env, `/job/${id}/complete`, { result, watchToken, watchUrl });
     if (!stored.ok) return stored;
     try {
-      return await notifyJob(await stored.json(), env);
+      const ready = await stored.json();
+      const published = await notifyJob(ready, env);
+      if (published.ok && ready.status === "ready" && !ready.published && !ready.error) {
+        ctx.waitUntil(publishVideoArtifact(ready, env));
+      }
+      return published;
     } catch (error) {
       await jobStore(env, `/job/${id}/failed`, { error: publicFailure(error), failureStage: "Publishing the video" });
       return Response.json({ error: publicFailure(error), watchUrl }, { status: 502 });

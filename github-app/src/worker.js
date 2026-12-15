@@ -34,7 +34,7 @@ async function readBody(request) {
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env);
+    if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env, ctx);
     if (path === "/health" && request.method === "GET") {
       return Response.json({ app: "cleantake", status: "ok" });
     }
