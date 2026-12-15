@@ -43,7 +43,7 @@ not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
 The repository allowlist contains `remotely-works/cleantake` and `jcllobet/nanoframes`; never widen it or installation access
 without approval. The Worker records and publishes jobs; each job runs in its own Cloudflare Container
 (`Renderer`, `github-app/renderer.Dockerfile`), and the Worker stores videos in private R2.
-No GitHub Action is involved. We pay for narration and fallback planning through Worker secrets.
+`.github/workflows/github-app.yml` checks PRs and deploys the Worker and its renderer on passing pushes to `main`. See [deployment setup](github-app/operations.md#deployment). GitHub Actions never runs the video jobs. We pay for narration and fallback planning through Worker secrets.
 `npm run check` and `npm run deploy` build the renderer image with Docker; with no local disk room,
 prefix them with `DOCKER_HOST=ssh://agentic-mac`. Hosted setup is in [`github-app/operations.md`](github-app/operations.md).
 A PR video takes the repository's Cloud brand (`github-app/src/brand.mjs`) and falls back to `github-app/profile.mjs` when Cloud has none or cannot be reached.

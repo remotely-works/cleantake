@@ -1,0 +1,70 @@
+name: CleanTake GitHub App
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: github-app
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: node ../plugin/nanoframes.mjs
+      - run: npm test
+      - run: npm run check
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: github-app-production
+    concurrency:
+      group: github-app-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22.23.4
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Check that the tested commit is still main
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then echo 'current=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Publish the Worker and renderer image
+        if: steps.head.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Set the github-app-production environment secret}"
+          npm run deploy -- --message "CleanTake $GITHUB_SHA"
+      - name: Check the deployed Worker
+        if: steps.head.outputs.current == 'true'
+        run: |
+          origin=$(node -p 'require("./wrangler.json").vars.PUBLIC_ORIGIN')
+          curl --fail --silent --show-error --retry 4 "$origin/health" | jq -e '.app == "cleantake" and .status == "ok"'

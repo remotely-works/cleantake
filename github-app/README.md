@@ -132,8 +132,7 @@ Keep the original key in a secure secret store and out of Git history.
 
 The deployment uses the Cloudflare account pinned in `wrangler.json`. Run `wrangler login` if access
 expires. `npm run check` checks JavaScript syntax and builds the Worker without publishing it.
-`npm run deploy` deploys the Worker and the renderer image; this repo does not configure automatic
-deployments. Both commands need Docker; see [operations](operations.md) for building on another machine.
+[GitHub Actions](../.github/workflows/github-app.yml) tests PRs and builds the Worker and renderer image without deployment. A push to `main` repeats the checks and deploys the tested revision. Use the `github-app-production` environment for the Cloudflare deploy token. See [operations](operations.md#deployment) for setup and recovery. Local `npm run check` and `npm run deploy` need Docker.
 
 Do not expand access without approval. Video production requires installation access, both
 `ALLOWED_REPOSITORIES` and `VIDEO_REPOSITORIES` in `wrangler.json`. [Operations](operations.md) documents the renderer and private storage.
