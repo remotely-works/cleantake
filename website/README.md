@@ -8,6 +8,10 @@ SvelteKit 3, Svelte 5, TypeScript 6, and the Cloudflare adapter. It has no depen
 on the editor or skill runtimes. The product images are captures of the real local
 editor. The website does not host that editor or expose local film projects.
 
+## Release notes
+
+`src/lib/releases.json` supplies `/changelog` and `/changelog.json`, newest first. Add one entry when bumping `plugin/manifest.json`. Set `date` to `null` while a release is upcoming. Only set its ISO date after the matching version is available from the Git source for all three clients. `/version.json` uses the first dated entry. Build and verify all three routes before deploying the site. Publishing notes does not publish the plugin.
+
 ## Install and run
 
 Use Node 22.17 or later. From the repository root:

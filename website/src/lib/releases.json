@@ -1,0 +1,139 @@
+[
+  {
+    "version": "0.14.0",
+    "date": null,
+    "title": "Update notices and private film revisions",
+    "changes": [
+      "Claude Code, Codex and Pi can tell you when a newer CleanTake version is available. You choose when to update.",
+      "Preview a frame, compare two cuts, measure motion and sound, or estimate narration cost without sending the film to Cloud.",
+      "Save a film and its editable sources to your team’s private workspace. A teammate can pick up the exact cut with its frame notes, compare versions and restore a previous cut without losing newer work."
+    ]
+  },
+  {
+    "version": "0.11.4",
+    "date": "2026-12-11",
+    "title": "One exporter for local and pull request videos",
+    "changes": [
+      "Hosted pull request films use the same Nanoframes exporter and browser frame producer as local films. Opening an eligible pull request still starts the video automatically."
+    ]
+  },
+  {
+    "version": "0.9.0",
+    "date": "2026-12-10",
+    "title": "Examples you can run locally",
+    "changes": [
+      "The plugin includes Nanoframes helpers, the CleanTake mark and three example films. You can inspect the examples without installing the editor."
+    ]
+  },
+  {
+    "version": "0.8.9",
+    "date": "2026-12-10",
+    "title": "Your team’s brand in the plugin",
+    "changes": [
+      "The skill can use your repository’s Cloud brand, including the settings it inherits from your organization."
+    ]
+  },
+  {
+    "version": "0.8.8",
+    "date": "2026-12-10",
+    "title": "Watch pull request videos in Slack",
+    "changes": [
+      "Play a pull request film directly in Slack or share its watch link."
+    ]
+  },
+  {
+    "version": "0.8.3", "date": "2026-12-10",
+    "title": "Your screenshots in pull request films",
+    "changes": ["Include screenshots with a request so the narrated video can show the screens you chose."]
+  },
+  {
+    "version": "0.8.2", "date": "2026-12-10",
+    "title": "Fresh screen captures",
+    "changes": ["Capture changed screens for each film instead of refreshing a shared map of screens in Cloud."]
+  },
+  {
+    "version": "0.8.1", "date": "2026-12-10",
+    "title": "Brand discovery",
+    "changes": ["CleanTake looks in the product repository for brand assets and guidance."]
+  },
+  {
+    "version": "0.8.0", "date": "2026-12-10",
+    "title": "One video skill",
+    "changes": ["Describe the video you want in your agent instead of following a fixed sequence of setup steps."]
+  },
+  {
+    "version": "0.7.1", "date": "2026-12-10",
+    "title": "Brand-aware video pilot",
+    "changes": ["Try a Claude command that takes the product’s branding into account and compare two example films."]
+  },
+  {
+    "version": "0.7.0", "date": "2026-12-02",
+    "title": "CleanTake Cloud connections",
+    "changes": ["Sign in to a team account for shared settings, managed narration, storyboards and rendering."]
+  },
+  {
+    "version": "0.6.0", "date": "2026-12-02",
+    "title": "Rendering with Nanoframes",
+    "changes": ["The plugin, local editor and GitHub App now render films with Nanoframes."]
+  },
+  {
+    "version": "0.5.8", "date": "2026-12-01",
+    "title": "Real films on the website",
+    "changes": ["Watch CleanTake videos on the landing page before installing the plugin."]
+  },
+  {
+    "version": "0.5.7", "date": "2026-11-26",
+    "title": "Editor timestamps",
+    "changes": ["The editor waits for the page to load before it displays local times."]
+  },
+  {
+    "version": "0.5.6", "date": "2026-11-26",
+    "title": "More time for narration",
+    "changes": ["Pull request scenes can run longer to fit the spoken explanation."]
+  },
+  {
+    "version": "0.5.5", "date": "2026-11-26",
+    "title": "Simpler examples on the website",
+    "changes": ["The landing page uses fewer cards and simpler icons to show what you can make."]
+  },
+  {
+    "version": "0.5.4", "date": "2026-11-26",
+    "title": "A new look for the website",
+    "changes": ["The landing page now follows the Remotely Products Design System."]
+  },
+  {
+    "version": "0.5.3", "date": "2026-11-26",
+    "title": "Open the cut you selected",
+    "changes": ["The local editor opens the timeline for the selected candidate."]
+  },
+  {
+    "version": "0.5.2", "date": "2026-11-23",
+    "title": "A clearer introduction",
+    "changes": ["The website explains what a finished video looks like before describing how it is made."]
+  },
+  {
+    "version": "0.5.1", "date": "2026-11-18",
+    "title": "Distinct timeline elements",
+    "changes": ["Elements in different scenes have unique IDs so edits target the correct element."]
+  },
+  {
+    "version": "0.5.0", "date": "2026-11-18",
+    "title": "Backup planning for pull request films",
+    "changes": ["The GitHub App can use a fallback provider if the planning service is unavailable."]
+  },
+  {
+    "version": "0.4.5", "date": "2026-11-18",
+    "title": "Versioned merges",
+    "changes": ["Merges to the main branch trigger a plugin version bump."]
+  },
+  {
+    "version": "0.4.4", "date": "2026-11-13",
+    "title": "Local editor included",
+    "changes": ["The package includes the editor so you can revise a film locally."]
+  },
+  {
+    "version": "0.4.3", "date": "2026-11-11",
+    "title": "Native agent packages",
+    "changes": ["Claude Code, Codex and Pi receive native packages built from one shared plugin."]
+  }
+]

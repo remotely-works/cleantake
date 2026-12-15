@@ -2,6 +2,12 @@
   "name": "cleantake-workspace",
   "private": true,
   "type": "module",
+  "pi": {
+    "skills": ["./plugin/skills"],
+    "extensions": ["./plugin/pi.ts"],
+    "prompts": [],
+    "themes": []
+  },
   "workspaces": [
     "website"
   ],

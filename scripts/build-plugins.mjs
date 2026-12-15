@@ -33,7 +33,7 @@ function piManifest() {
   return {
     name, version, description, author, homepage, repository, license,
     keywords: [...keywords, "pi-package"],
-    pi: { skills: ["./skills"], extensions: [], prompts: [], themes: [] },
+    pi: { skills: ["./skills"], extensions: ["./pi.ts"], prompts: [], themes: [] },
   };
 }
 
@@ -84,18 +84,17 @@ for (const [file, content] of Object.entries(adapters)) {
     await write(file, content);
   }
 }
-if (check) {
-  console.log("PASS generated repository adapters match plugin/manifest.json");
-  process.exit(0);
-}
 
-// Git's file list excludes installed dependencies and ignored local data. Sort it so
-// every target copies the same reviewed source, including new non-ignored files.
 const sharedSkill = "plugin/skills/cleantake";
+const commonFiles = ["plugin/manifest.json", "plugin/updates.mjs"];
+const clientFiles = { claude: "plugin/hooks/hooks.json", codex: "plugin/hooks/hooks.json", pi: "plugin/pi.ts" };
 const files = execFileSync("git", [
   "ls-files", "--cached", "--others", "--exclude-standard", "-z",
-  sharedSkill,
+  sharedSkill, ...commonFiles, ...Object.values(clientFiles),
 ], { cwd: root, encoding: "utf8" }).split("\0").filter((file) => file && existsSync(path.join(root, file))).sort();
+for (const required of [...commonFiles, ...Object.values(clientFiles)]) {
+  if (!files.includes(required)) throw new Error(`Missing plugin file: ${required}`);
+}
 for (const file of files) {
   if (/(^|\/)(node_modules|__pycache__|\.env[^/]*|\.DS_Store)(\/|$)|\.(pyc|pem)$/.test(file)) {
     throw new Error(`Refusing to package local data: ${file}`);
@@ -103,6 +102,21 @@ for (const file of files) {
   if (!(await lstat(path.join(root, file))).isFile()) {
     throw new Error(`Package source must be a regular file, not a link or directory: ${file}`);
   }
+}
+
+const teardown = ".agents/skills/video-teardown";
+for (const required of [
+  "SKILL.md", "tools.md", "sharing.md", "update.md", "scripts/film.py", "scripts/cloud.py", "scripts/projects.py",
+  "render", "sheet", "launch.mjs", "examples/launches.json", "examples/observations.json",
+  `${teardown}/instruments.py`, `${teardown}/measure.py`, `${teardown}/teardown.py`,
+]) {
+  if (!files.includes(`${sharedSkill}/${required}`)) {
+    throw new Error(`Missing plugin file: ${sharedSkill}/${required}. Restore it or check the Git ignore rules.`);
+  }
+}
+if (check) {
+  console.log("PASS generated adapters match plugin/manifest.json and the shared skill includes its optional tools");
+  process.exit(0);
 }
 
 async function writeTargetAdapter(target, output, packageRoot) {
@@ -123,14 +137,15 @@ async function build(target) {
   const output = path.join("dist", target);
   await rm(path.join(root, output), { recursive: true, force: true });
   const packageRoot = target === "pi" ? output : path.join(output, "plugin");
-  for (const source of files) {
+  const sources = files.filter(file => file.startsWith(`${sharedSkill}/`) || commonFiles.includes(file) || file === clientFiles[target]);
+  for (const source of sources) {
     const destination = path.join(root, packageRoot, path.relative("plugin", source));
     await mkdir(path.dirname(destination), { recursive: true });
     await copyFile(path.join(root, source), destination);
   }
   await copyFile(path.join(root, "LICENSE"), path.join(root, packageRoot, "LICENSE"));
   await writeTargetAdapter(target, output, packageRoot);
-  console.log(`${target}: ${output} (${metadata.version}; ${files.length} shared skill files)`);
+  console.log(`${target}: ${output} (${metadata.version}; ${sources.length} package files)`);
 }
 
 for (const target of targets) await build(target);
