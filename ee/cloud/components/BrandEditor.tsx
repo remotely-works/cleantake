@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { BrandAssets, type Asset, type AssetChanges } from "./BrandAssets";
 import { Copy, Download, Plus, RotateCcw, X } from "lucide-react";
 import {
   BRAND_SECTIONS, countBrandValues, customTokenKeys, isHexColor, mergeBrandFiles,
@@ -12,7 +13,7 @@ type Field = Section["fields"][number];
 type Mode = "fields" | "file";
 type Props = {
   admin: boolean; scope: string; orgName: string; version: string; file: BrandFile; inherited: BrandFile | null;
-  assets: string[]; inheritedAssets: string[]; save: (form: FormData) => Promise<string>;
+  assets: Asset[]; inheritedAssets: Asset[]; save: (form: FormData) => Promise<string>;
 };
 
 const colorFields = BRAND_SECTIONS.find(section => section.id === "color").fields;
@@ -30,16 +31,15 @@ function BrandForm({ admin, scope, orgName, file, inherited, assets, inheritedAs
   const [doc, setDoc] = useState<BrandFile>(file);
   const [text, setText] = useState(saved);
   const [errors, setErrors] = useState<string[]>([]);
-  const [assetsChanged, setAssetsChanged] = useState(false);
+  const [changes, setChanges] = useState<AssetChanges>(new Map());
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState("");
   const isRepo = Boolean(inherited);
   const effective = isRepo ? mergeBrandFiles(inherited, doc) : doc;
   const source = stringifyBrandFile(doc);
-  const dirty = source !== saved || errors.length > 0 || assetsChanged;
+  const dirty = source !== saved || errors.length > 0 || changes.size > 0;
   const locked = !admin || saving;
   const fileName = isRepo ? `brand.${scope.split("/").pop()}.json` : "brand.json";
-  const paths = [...new Set([...inheritedAssets, ...assets])];
 
   function replace(next: BrandFile) {
     setDoc(next);
@@ -59,7 +59,7 @@ function BrandForm({ admin, scope, orgName, file, inherited, assets, inheritedAs
   }
   function discard() {
     form.current?.reset();
-    setAssetsChanged(false);
+    setChanges(new Map());
     replace(file);
   }
   async function copy(label: string, value: string) {
@@ -71,6 +71,10 @@ function BrandForm({ admin, scope, orgName, file, inherited, assets, inheritedAs
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     data.set("document", source);
+    for (const [path, file] of changes) {
+      if (file) data.append("assets", file, path);
+      else data.append("removeAsset", path);
+    }
     setSaving(true);
     report("");
     try { report(await save(data) || "Brand saved."); }
@@ -111,18 +115,8 @@ function BrandForm({ admin, scope, orgName, file, inherited, assets, inheritedAs
         {BRAND_SECTIONS.map(section => <BrandSection key={section.id} section={section} doc={doc} inherited={inherited} orgName={orgName} admin={admin} set={set} />)}
         <CustomTokens doc={doc} inherited={inherited} orgName={orgName} admin={admin} set={set} />
       </>}
-      <section className="panel brand-section">
-        <header><h2>Brand assets</h2><p>Logos, fonts and look files delivered with this brand.</p></header>
-        {paths.map(path => <div key={path} className="brand-row">
-          <div className="brand-label"><code>{path}</code></div>
-          <div className="brand-control">{assets.includes(path)
-            ? admin && <label className="check"><input type="checkbox" name="removeAsset" value={path} onChange={() => setAssetsChanged(true)} /> Remove on save</label>
-            : <small>Inherited from {orgName}</small>}</div>
-        </div>)}
-        {!paths.length && <p className="brand-empty muted">No brand files saved.</p>}
-        {admin && <div className="brand-row"><div className="brand-label"><label htmlFor="brand-assets">Add or replace files</label><small>A file with the same name replaces the saved one.</small></div>
-          <div className="brand-control"><input id="brand-assets" type="file" name="assets" multiple onChange={() => setAssetsChanged(true)} /></div></div>}
-      </section>
+      <BrandAssets assets={assets} inherited={inheritedAssets} orgName={orgName} admin={admin} changes={changes}
+        onChange={next => { setChanges(next); report(""); }} />
     </fieldset>
 
     {admin && <div className="brand-save" data-dirty={dirty}>
@@ -233,13 +227,32 @@ function FieldControl({ field, own, base, inherits, set }: { field: Field; own: 
   return <input id={id} value={own ?? ""} placeholder={base ?? ""} autoComplete="off" onChange={event => set(event.target.value)} />;
 }
 
-function TokenSwatch({ value }: { value: unknown }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  if (typeof value !== "string") return null;
-  const color = value.trim();
-  if (!isHexColor(color) && (!mounted || !CSS.supports("color", color) || /^(inherit|initial|unset|revert|revert-layer|currentcolor)$|\b(var|env)\(/i.test(color))) return null;
-  return <span aria-hidden="true" className="swatch" style={{ backgroundColor: color }} />;
+function TokenSwatch({ value, token, fonts }: { value: unknown; token?: string; fonts?: BrandFile }) {
+  const text = typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
+  const [converted, setConverted] = useState<{ text: string; hex: string }>();
+  useEffect(() => {
+    if (!text || isHexColor(text) || !CSS.supports("color", text) || /^(inherit|initial|unset|revert|revert-layer|currentcolor)$|\b(var|env)\(/i.test(text)) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = text;
+    ctx.fillRect(0, 0, 1, 1);
+    const rgba = ctx.getImageData(0, 0, 1, 1).data;
+    const bytes = rgba[3] === 255 ? rgba.slice(0, 3) : rgba;
+    setConverted({ text, hex: "#" + Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("") });
+  }, [text]);
+  const hex = isHexColor(text) ? text : converted?.text === text ? converted.hex : null;
+  if (hex) return <><span aria-hidden="true" className="swatch" style={{ backgroundColor: text }} />{token && <code title={text}>{hex.toUpperCase()}</code>}</>;
+  if (!token) return null;
+  const family = /display|heading|title/i.test(token) ? "displayFont" : /mono/i.test(token) ? "monoFont" : "bodyFont";
+  const weight = /weight/i.test(token) && (/^(normal|bold)$/i.test(text) || (Number(text) >= 1 && Number(text) <= 1000));
+  const radius = /radius/i.test(token) && /^\d+(?:\.\d+)?(?:px|rem|em|%)?$/i.test(text);
+  return <>
+    {radius && <span aria-hidden="true" className="token-corner" style={{ borderTopLeftRadius: /^\d+(?:\.\d+)?$/.test(text) ? `${text}px` : text }} />}
+    {weight && <span aria-hidden="true" style={{ fontFamily: fontStack(fonts?.[family] || (family === "displayFont" ? "Roobert" : "Inter"), "sans-serif"), fontWeight: text }}>Sample</span>}
+    <SheetValue path={`tokens.${token}`} value={value} />
+  </>;
 }
 
 function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile; inherited: BrandFile | null; orgName: string; admin: boolean; set: (path: string, value: unknown) => void }) {
@@ -247,6 +260,7 @@ function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile;
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const keys = customTokenKeys(doc, inherited);
+  const fonts = { ...inherited?.tokens, ...doc.tokens };
   const key = name.trim();
   const problem = !key ? "" : !tokenName.test(key) ? "Start with a letter and use letters, digits, hyphens or underscores."
     : readBrandValue(doc, `tokens.${key}`) !== undefined || readBrandValue(inherited, `tokens.${key}`) !== undefined ? "That token already exists. Edit it above." : "";
@@ -259,12 +273,12 @@ function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile;
   return <section className="panel brand-section">
     <header><div><h2>Custom tokens</h2><p>Named values of your own that scenes can read, beyond the fields above.</p></div>
       {admin && <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit"}</button>}</header>
-    {!editing && keys.length > 0 && <dl className="brand-sheet">{keys.map(token => {
+    {!editing && keys.length > 0 && <dl className="brand-sheet token-grid">{keys.map(token => {
       const own = readBrandValue(doc, `tokens.${token}`);
       const base = inherited ? readBrandValue(inherited, `tokens.${token}`) : undefined;
       return <div key={token}>
         <dt><code>{token}</code>{inherited && <small>{own !== undefined ? "Override" : `From ${orgName}`}</small>}</dt>
-        <dd className="token-value"><TokenSwatch value={own ?? base} /><SheetValue path={`tokens.${token}`} value={own ?? base} /></dd>
+        <dd className="token-value"><TokenSwatch value={own ?? base} token={token} fonts={fonts} /></dd>
       </div>;
     })}</dl>}
     {editing && keys.map(token => {

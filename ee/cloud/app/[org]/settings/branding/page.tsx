@@ -15,19 +15,19 @@ export default async function BrandingPage({ params, searchParams }: OrgParams &
   const sql = getSql();
   const [[base], rows] = await Promise.all([
     sql`SELECT name, theme_default, tokens_json, voice_json, cta_json, policy_json, updated_at,
-               ARRAY(SELECT f->>'path' FROM jsonb_array_elements(files_json) f) AS paths FROM org_brands WHERE org_id = ${viewer.org_id}`,
+               files_json FROM org_brands WHERE org_id = ${viewer.org_id}`,
     sql`SELECT r.id, r.full_name, b.name, b.theme_default, b.tokens_json, b.voice_json, b.cta_json, b.policy_json, b.updated_at,
-               ARRAY(SELECT f->>'path' FROM jsonb_array_elements(b.files_json) f) AS paths
+               jsonb_array_length(b.files_json) AS asset_count, CASE WHEN r.id = ${repo} THEN b.files_json END AS files_json
         FROM repositories r LEFT JOIN repo_brands b ON b.repository_id = r.id
         WHERE r.org_id = ${viewer.org_id} AND r.connection_mode <> 'none' ORDER BY r.full_name`,
   ]);
-  const repos = rows.map(row => ({ id: row.id, name: row.full_name, label: row.full_name.split("/").pop(), file: brandFileFromRow(row), paths: row.paths || [], updated: row.updated_at }));
+  const repos = rows.map(row => ({ id: row.id, name: row.full_name, label: row.full_name.split("/").pop(), file: brandFileFromRow(row), assets: row.files_json || [], assetCount: row.asset_count || 0, updated: row.updated_at }));
   const selected = repos.find(entry => entry.id === repo);
   if (repo && !selected) notFound();
   const orgFile = brandFileFromRow(base);
-  const current = selected ? { file: selected.file, paths: selected.paths, updated: selected.updated } : { file: orgFile, paths: base?.paths || [], updated: base?.updated_at };
+  const current = selected ?? { file: orgFile, assets: base?.files_json || [], updated: base?.updated_at };
   const version = current.updated?.toISOString() ?? "";
-  const overrides = (entry: typeof repos[number]) => countBrandValues(entry.file) + entry.paths.length;
+  const overrides = (entry: typeof repos[number]) => countBrandValues(entry.file) + entry.assetCount;
   const customized = repos.filter(entry => overrides(entry) > 0 || entry.id === repo);
   const untouched = repos.filter(entry => !customized.includes(entry));
   const path = `/${org}/settings/branding`;
@@ -41,7 +41,7 @@ export default async function BrandingPage({ params, searchParams }: OrgParams &
         options={[{ value: "", label: "Customize a repository…" }, ...untouched.map(entry => ({ value: entry.id, label: entry.name }))]} />}
     </nav>
     <BrandEditor key={repo} version={version} admin={isAdmin(viewer.role)} scope={selected ? selected.name : viewer.org_name} orgName={viewer.org_name}
-      file={current.file} inherited={selected ? inheritedBrandFile(orgFile) : null} assets={current.paths} inheritedAssets={selected ? base?.paths || [] : []}
+      file={current.file} inherited={selected ? inheritedBrandFile(orgFile) : null} assets={current.assets} inheritedAssets={selected ? base?.files_json || [] : []}
       save={saveBrand.bind(null, org, repo, version)} />
   </main>;
 }
