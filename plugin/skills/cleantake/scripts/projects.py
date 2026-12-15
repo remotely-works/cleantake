@@ -1,4 +1,5 @@
 import io
+from itertools import accumulate, groupby
 import json
 from pathlib import Path
 import re
@@ -18,8 +19,8 @@ def commands(parser):
     save = parser.add_parser('save', help='save a private film version from explicitly selected source files')
     save.add_argument('folder', type=Path)
     save.add_argument('video', type=Path)
-    save.add_argument('--title', required=True)
-    save.add_argument('--command', required=True, help='rebuild instruction, stored as text only')
+    save.add_argument('--title', help='film title; defaults to the parent title on revisions')
+    save.add_argument('--command', help='rebuild instruction, stored as text only; defaults to the parent instruction')
     save.add_argument('--file', action='append', required=True, help='one source file relative to the folder; repeat for each asset')
     save.add_argument('--parent', help='latest cut id when revising an existing project')
     checkout = parser.add_parser('checkout', help='restore private project sources to a new folder and print feedback')
@@ -82,12 +83,11 @@ def split_parts(data, boundaries=()):
     """Keep large ZIP members on independent part boundaries unless that exceeds the Cloud part limit."""
     if not 0 < len(data) <= LIMIT:
         raise ValueError('Files must be nonempty and at most 120 MiB')
+    view = memoryview(data)
     offsets = [0, *boundaries, len(data)]
-    parts = [memoryview(data)[i:min(i + PART, end)] for start, end in zip(offsets, offsets[1:])
+    parts = [view[i:min(i + PART, end)] for start, end in zip(offsets, offsets[1:])
              for i in range(start, end, PART)]
-    if len(parts) > LIMIT // PART:
-        return split_parts(data)
-    return parts
+    return parts if len(parts) <= LIMIT // PART else split_parts(data)
 
 
 def hydrate(cache, receipt, download):
@@ -97,83 +97,62 @@ def hydrate(cache, receipt, download):
         data = cache.get(digest)
         if data is None:
             data = download()
-            if len(data) > LIMIT or sha256(data) != digest:
-                raise ValueError('Project source checksum mismatch')
-            cache.put(data)
+            if len(data) > LIMIT:
+                raise ValueError('Project source exceeds 120 MiB')
+            cache.put(data, digest)
         return data
 
     manifest = transfer['source']
     if not 1 <= len(manifest) <= LIMIT // PART:
         raise ValueError('Invalid source manifest')
-    offsets = [0]
-    parts = []
-    for item in manifest:
-        length = item['size']
-        if not isinstance(length, int) or not 0 < length <= PART:
-            raise ValueError('Invalid source part size')
-        offsets.append(offsets[-1] + length)
-        parts.append(cache.get(item['sha256'], length))
-
-    missing = [i for i, part in enumerate(parts) if part is None]
-    i = 0
-    while i < len(parts):
-        if parts[i] is not None:
-            i += 1
+    sizes = [item['size'] for item in manifest]
+    if not all(type(size) is int and 0 < size <= PART for size in sizes):
+        raise ValueError('Invalid source part size')
+    offsets = list(accumulate(sizes, initial=0))
+    parts = [cache.get(item['sha256'], item['size']) for item in manifest]
+    blocks = []
+    for missing, run in groupby(range(len(parts)), key=lambda i: parts[i] is None):
+        if not missing:
+            blocks.extend(parts[i] for i in run)
             continue
-        j = i + 1
-        while j < len(parts) and parts[j] is None:
-            j += 1
-        start, end = offsets[i], offsets[j]
+        indices = list(run)
+        start, end = offsets[indices[0]], offsets[indices[-1] + 1]
         block = download() if end - start == offsets[-1] else download((start, end))
         if len(block) == offsets[-1]:
-            i, j, start = 0, len(parts), 0
-        elif len(block) != end - start:
+            blocks = [block]
+            break
+        if len(block) != end - start:
             raise ValueError('Incomplete Cloud source download')
-        while i < j:
-            piece = memoryview(block)[offsets[i] - start:offsets[i + 1] - start]
-            if sha256(piece) != manifest[i]['sha256']:
-                raise ValueError('Project source part checksum mismatch')
-            parts[i] = piece
-            i += 1
-    data = b''.join(parts)
+        blocks.append(block)
+    data = b''.join(blocks)
     if sha256(data) != digest:
         raise ValueError('Project source checksum mismatch')
-    for i in missing:
-        cache.put(parts[i])
+    for i, part in enumerate(parts):
+        if part is None:
+            cache.put(memoryview(data)[offsets[i]:offsets[i + 1]], manifest[i]['sha256'])
     return data
 
 
-def project(args, base, token, request):
-    if not args.org.strip():
-        raise ValueError('Specify the destination workspace')
-    endpoint = base + '/api/projects'
-    upload_id = secrets.token_hex(16) if args.action == 'save' else None
+def read_video(path):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > LIMIT:
+        raise ValueError('Select a regular MP4 file of at most 120 MiB')
+    video = path.read_bytes()
+    if video[4:8] != b'ftyp':
+        raise ValueError('Expected an MP4 export')
+    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                            'stream=codec_type', '-of', 'csv=p=0', str(path.resolve())], stdout=subprocess.PIPE)
+    if probe.returncode or probe.stdout.strip() != b'video':
+        raise ValueError('No video stream in the export')
+    return video
 
-    cache = BlobCache(base, args.org, 'project')
 
-    def send(url, payload=None, **options):
-        return request(url, token, payload, org=args.org, upload=upload_id, **options)
-
-    cut_id = args.id if args.action == 'checkout' else args.parent
-    previous = {}
-    if cut_id is not None:
-        if not re.fullmatch(r'cut_[0-9a-f]{20}', cut_id):
-            raise ValueError('Use a cut id from the project editor')
-        url = endpoint + '?id=' + cut_id
-        receipt = json.loads(send(url))
-        if args.action == 'checkout':
-            if args.folder.exists() or args.folder.is_symlink():
-                raise ValueError('Choose a new folder for the restored cut')
-
-            def download(span=None):
-                return send(url + '&download=1', byte_range=span)
-
-            data = hydrate(cache, receipt, download)
-            cache.prune()
-            unpack(args.folder, data)
-            return receipt
-        previous = receipt.get('transfer') or {}
-
+def save(args, parent, send, cache):
+    title = args.title or parent.get('title', '')
+    command = args.command or parent.get('command', '')
+    if not title.strip() or not command.strip():
+        raise ValueError('Supply --title and --command for a new film, or use --parent to revise a cut')
+    previous = parent.get('transfer') or {}
+    upload_id = secrets.token_hex(16)
     uploaded = set()
 
     def upload(kind, data, parts):
@@ -182,30 +161,49 @@ def project(args, base, token, request):
         for chunk in parts:
             digest = sha256(chunk)
             if digest not in known and digest not in uploaded:
-                send(endpoint + '?part=' + digest, bytes(chunk))
+                send('?part=' + digest, bytes(chunk), upload=upload_id)
                 uploaded.add(digest)
             hashes.append(digest)
         return {'sha256': sha256(data), 'parts': hashes}
 
-    if args.video.is_symlink() or not args.video.is_file() or args.video.stat().st_size > LIMIT:
-        raise ValueError('Select a regular MP4 file of at most 120 MiB')
-    video = args.video.read_bytes()
-    if video[4:8] != b'ftyp':
-        raise ValueError('Expected an MP4 export')
-    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
-                            'stream=codec_type', '-of', 'csv=p=0', str(args.video.resolve())], stdout=subprocess.PIPE)
-    if probe.returncode or probe.stdout.strip() != b'video':
-        raise ValueError('No video stream in the export')
+    video = read_video(args.video)
     source, boundaries = pack(args)
     pieces = split_parts(source, boundaries)
-    result = json.loads(send(endpoint, {'title': args.title, 'command': args.command,
-                        'parent': args.parent, 'source': upload('source', source, pieces),
-                        'video': upload('video', video, split_parts(video))}))
-    if result.pop('transfer', None):
-        for piece in pieces:
-            cache.put(piece)
-    else:
-        cache.put(source)
-    cache.prune()
-    result['review'] = base + result['review']
+    payload = {'title': title, 'command': command, 'parent': args.parent,
+               'source': upload('source', source, pieces), 'video': upload('video', video, split_parts(video))}
+    result = json.loads(send('', payload, upload=upload_id))
+    if not result.pop('transfer', None):
+        pieces = [source]
+    for piece in pieces:
+        cache.put(piece)
     return result
+
+
+def project(args, base, token, request):
+    if not args.org.strip():
+        raise ValueError('Specify the destination workspace')
+
+    def send(query, payload=None, **options):
+        return request(base + '/api/projects' + query, token, payload, org=args.org, **options)
+
+    def get_cut(cut_id):
+        if not re.fullmatch(r'cut_[0-9a-f]{20}', cut_id):
+            raise ValueError('Use a cut id from the project editor')
+        return json.loads(send('?id=' + cut_id))
+
+    cache = BlobCache(base, args.org, 'project')
+    if args.action == 'checkout':
+        if args.folder.exists() or args.folder.is_symlink():
+            raise ValueError('Choose a new folder for the restored cut')
+        receipt = get_cut(args.id)
+
+        def download(span=None):
+            return send('?id=' + args.id + '&download=1', byte_range=span)
+
+        unpack(args.folder, hydrate(cache, receipt, download))
+    else:
+        parent = get_cut(args.parent) if args.parent is not None else {}
+        receipt = save(args, parent, send, cache)
+        receipt['review'] = base + receipt['review']
+    cache.prune()
+    return receipt

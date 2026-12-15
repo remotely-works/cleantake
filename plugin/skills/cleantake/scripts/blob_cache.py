@@ -1,3 +1,4 @@
+from contextlib import suppress
 import hashlib
 import os
 from pathlib import Path
@@ -24,13 +25,13 @@ def cache_root():
 
 def write_file(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as staged:
-        try:
+    staged = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    try:
+        with staged:
             staged.write(data)
-            staged.close()
-            os.replace(staged.name, path)
-        finally:
-            Path(staged.name).unlink(missing_ok=True)
+        os.replace(staged.name, path)
+    finally:
+        Path(staged.name).unlink(missing_ok=True)
 
 
 class BlobCache:
@@ -43,7 +44,7 @@ class BlobCache:
         if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
             raise ValueError('Invalid Cloud SHA-256 digest')
         path = self.scope / digest
-        try:
+        with suppress(OSError):
             info = path.lstat()
             if not stat.S_ISREG(info.st_mode) or (size is not None and info.st_size != size):
                 return None
@@ -51,42 +52,39 @@ class BlobCache:
             if sha256(data) == digest:
                 os.utime(path, follow_symlinks=False)
                 return data
-        except OSError:
-            pass
         return None
 
-    def put(self, data):
-        if len(data) > MAX_BYTES:
-            return
-        path = self.scope / sha256(data)
-        try:
+    def put(self, data, expected=None):
+        """Verify incoming Cloud bytes. Local saves only need to seed missing entries."""
+        digest = sha256(data)
+        if expected is not None and digest != expected:
+            raise ValueError('Cloud asset checksum mismatch')
+        path = self.scope / digest
+        with suppress(OSError):
+            if len(data) > MAX_BYTES or (expected is None and path.is_file()):
+                return
             self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
             self.scope.mkdir(mode=0o700, exist_ok=True)
             write_file(path, data)
             self.changed = True
-        except OSError:
-            pass
 
     def prune(self):
         if not self.changed:
             return
         entries = []
         total = 0
-        try:
+        with suppress(OSError):
             for scope in self.root.iterdir():
                 if not DIGEST.fullmatch(scope.name) or scope.is_symlink() or not scope.is_dir():
                     continue
                 for path in scope.iterdir():
-                    if not DIGEST.fullmatch(path.name):
-                        continue
                     info = path.lstat()
-                    if stat.S_ISREG(info.st_mode):
+                    if DIGEST.fullmatch(path.name) and stat.S_ISREG(info.st_mode):
                         total += info.st_size
                         entries.append((info.st_mtime_ns, path, info.st_size))
-            for _, path, size in sorted(entries):
-                if total <= MAX_BYTES:
-                    break
-                path.unlink(missing_ok=True)
-                total -= size
-        except OSError:
-            pass
+            if total > MAX_BYTES:
+                for _, path, size in sorted(entries):
+                    path.unlink(missing_ok=True)
+                    total -= size
+                    if total <= MAX_BYTES:
+                        break

@@ -17,7 +17,7 @@ from zipfile import BadZipFile
 
 sys.dont_write_bytecode = True
 import projects
-from blob_cache import BlobCache, cache_root, sha256, write_file
+from blob_cache import BlobCache, cache_root, write_file
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "cleantake"
 CREDENTIALS = CONFIG / "credentials.json"
@@ -117,13 +117,15 @@ def brand(base, token, repository, folder, org):
     config = json.loads(request(endpoint, token, org=org, manifest=cache_root().is_dir()))
     cache = BlobCache(base, config.get('org') or org or repository, 'brand')
     cached = {}
+    needs_inline = False
     for item in (config.get('brand') or {}).get('files', []):
-        if 'content_base64' not in item and 'url' not in item:
-            digest = item['sha256']
+        digest = item.get('sha256')
+        if digest and 'content_base64' not in item:
             cached[digest] = cache.get(digest)
-            if cached[digest] is None:
-                config = json.loads(request(endpoint, token, org=org or config.get('org')))
-                break
+            if cached[digest] is None and 'url' not in item:
+                needs_inline = True
+    if needs_inline:
+        config = json.loads(request(endpoint, token, org=org or config.get('org')))
     kit = config.get('brand') or {}
     assets = []
     for item in kit.pop("files", []):
@@ -132,8 +134,6 @@ def brand(base, token, repository, folder, org):
             raise ValueError("Brand asset is outside the output directory")
         digest = item.get('sha256')
         content = cached.get(digest)
-        if digest and 'url' in item and 'content_base64' not in item:
-            content = cache.get(digest)
         if content is None:
             if 'content_base64' in item:
                 content = base64.b64decode(item['content_base64'], validate=True)
@@ -141,10 +141,8 @@ def brand(base, token, repository, folder, org):
                 url = urljoin(base + '/', item['url'])
                 same_origin = urlsplit(url)[:2] == urlsplit(base)[:2]
                 content = request(url, token if same_origin else None)
-            if digest and sha256(content) != digest:
-                raise ValueError('Brand asset failed verification: ' + item['path'])
             if digest:
-                cache.put(content)
+                cache.put(content, digest)
         assets.append((target, content))
     cache.prune()
     for target, content in assets:
