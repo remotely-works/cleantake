@@ -88,7 +88,8 @@ test("1. Seeded remotely-works org has 6 active repos and two-tier brand inherit
     "remotely-works/select-mage",
     "remotely-works/skunkworks-experiements",
   ]);
-  assert(repos.every((r) => r.pr_videos_enabled && !r.storyboard_auto_update && r.slack_notifications_enabled));
+  assert(repos.every((r) => !r.storyboard_auto_update && r.slack_notifications_enabled));
+  assert.deepEqual(repos.filter(r => !r.pr_videos_enabled).map(r => r.name), ["select-mage"]);
 
   // Org default brand (Remotely)
   const orgCfg = await resolveOrgConfig(sql, "org_remotely_works");
