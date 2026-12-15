@@ -1,7 +1,17 @@
 [
   {
+    "version": "0.15.1",
+    "date": "2026-12-15",
+    "title": "Faster checkouts and simpler revisions",
+    "changes": [
+      "CleanTake checks access and feedback online, then reuses verified source files and brand assets on your machine.",
+      "When you save a revision, CleanTake skips unchanged parts and keeps the previous title and rebuild instructions unless you change them.",
+      "Local films still need no Cloud account. By default, Nanoframes saves exports outside your source repository."
+    ]
+  },
+  {
     "version": "0.14.0",
-    "date": null,
+    "date": "2026-12-15",
     "title": "Update notices and private film revisions",
     "changes": [
       "Claude Code, Codex and Pi can tell you when a newer CleanTake version is available. You choose when to update.",
