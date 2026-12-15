@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Copy, Download, Plus, RotateCcw, X } from "lucide-react";
 import {
   BRAND_SECTIONS, countBrandValues, customTokenKeys, isHexColor, mergeBrandFiles,
@@ -233,6 +233,15 @@ function FieldControl({ field, own, base, inherits, set }: { field: Field; own: 
   return <input id={id} value={own ?? ""} placeholder={base ?? ""} autoComplete="off" onChange={event => set(event.target.value)} />;
 }
 
+function TokenSwatch({ value }: { value: unknown }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (typeof value !== "string") return null;
+  const color = value.trim();
+  if (!isHexColor(color) && (!mounted || !CSS.supports("color", color) || /^(inherit|initial|unset|revert|revert-layer|currentcolor)$|\b(var|env)\(/i.test(color))) return null;
+  return <span aria-hidden="true" className="swatch" style={{ backgroundColor: color }} />;
+}
+
 function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile; inherited: BrandFile | null; orgName: string; admin: boolean; set: (path: string, value: unknown) => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -255,7 +264,7 @@ function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile;
       const base = inherited ? readBrandValue(inherited, `tokens.${token}`) : undefined;
       return <div key={token}>
         <dt><code>{token}</code>{inherited && <small>{own !== undefined ? "Override" : `From ${orgName}`}</small>}</dt>
-        <dd><SheetValue path={`tokens.${token}`} value={own ?? base} /></dd>
+        <dd className="token-value"><TokenSwatch value={own ?? base} /><SheetValue path={`tokens.${token}`} value={own ?? base} /></dd>
       </div>;
     })}</dl>}
     {editing && keys.map(token => {
@@ -267,7 +276,7 @@ function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile;
         <div className="brand-label"><label htmlFor={`brand-${path}`}><code>{token}</code></label></div>
         <div className="brand-control">
           {editable
-            ? <div className="inline-control"><input id={`brand-${path}`} value={own ?? ""} placeholder={typeof base === "string" ? base : ""} autoComplete="off" onChange={event => set(path, event.target.value)} />
+            ? <div className="inline-control"><TokenSwatch value={own ?? base} /><input id={`brand-${path}`} value={own ?? ""} placeholder={typeof base === "string" ? base : ""} autoComplete="off" onChange={event => set(path, event.target.value)} />
               {!inherited && <button type="button" className="icon" aria-label={`Remove ${token}`} onClick={() => set(path, undefined)}><X size={14} /></button>}</div>
             : <code className="brand-json">{JSON.stringify(own)}</code>}
           {!editable && <small>Edit this value in brand.json.</small>}
@@ -281,6 +290,7 @@ function CustomTokens({ doc, inherited, orgName, admin, set }: { doc: BrandFile;
       <div className="brand-control">
         <div className="inline-control" onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(); } }}>
           <input id="brand-new-token" value={name} placeholder="cardRadius" autoComplete="off" aria-invalid={Boolean(problem)} onChange={event => setName(event.target.value)} />
+          <TokenSwatch value={value} />
           <input value={value} placeholder="20px" aria-label="Token value" autoComplete="off" onChange={event => setValue(event.target.value)} />
           <button type="button" disabled={!key || !value.trim() || Boolean(problem)} onClick={add}><Plus size={14} />Add</button>
         </div>
