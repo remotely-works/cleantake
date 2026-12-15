@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { brandRowFromFile, parseBrandFile } from "../lib/brand-file.mjs";
+import { upsertRepoBrand } from "../lib/brand.mjs";
 import { getSql, closeSql } from "./client.mjs";
 import { runMigrations } from "./migrate.mjs";
 
@@ -24,7 +25,7 @@ export const REMOTELY_REPOS = [
   { full_name: "remotely-works/cleantake", name: "cleantake", pr_videos_enabled: true, slack_notifications_enabled: true },
   { full_name: "remotely-works/skunkworks-experiements", name: "skunkworks-experiements", pr_videos_enabled: true, slack_notifications_enabled: true },
   { full_name: "remotely-works/remotely-automations", name: "remotely-automations", pr_videos_enabled: true, slack_notifications_enabled: true },
-  { full_name: "remotely-works/select-mage", name: "select-mage", pr_videos_enabled: true, slack_notifications_enabled: true },
+  { full_name: "remotely-works/select-mage", name: "select-mage", connection_mode: "repo_webhook", pr_videos_enabled: false, slack_notifications_enabled: true },
 ];
 
 const remotelyLightLook = JSON.stringify({
@@ -157,10 +158,10 @@ export async function seedDatabase(sql = getSql()) {
     const repoId = `repo_${repo.name.replace(/[^a-z0-9]+/gi, "_")}`;
     await sql`
       INSERT INTO repositories (
-        id, org_id, full_name, name, default_branch, is_private, connected,
+        id, org_id, full_name, name, default_branch, is_private, connected, connection_mode,
         pr_videos_enabled, slack_notifications_enabled
       ) VALUES (
-        ${repoId}, ${orgId}, ${repo.full_name}, ${repo.name}, 'main', TRUE, TRUE,
+        ${repoId}, ${orgId}, ${repo.full_name}, ${repo.name}, 'main', TRUE, TRUE, ${repo.connection_mode ?? "none"},
         ${repo.pr_videos_enabled}, ${repo.slack_notifications_enabled}
       )
       ON CONFLICT (org_id, full_name) DO UPDATE SET
@@ -222,7 +223,15 @@ export async function seedDatabase(sql = getSql()) {
       updated_at = NOW()
   `;
 
-  // Seed default dev admin user for remotely-works
+  const selectMageFiles = ["brand.css", "look-light.json", "look-dark.json", "select-mage.md", "select-mage.png"];
+  await upsertRepoBrand(sql, orgId, "remotely-works/select-mage", {
+    ...seedBrand("select-mage", { repo: true }),
+    files_json: selectMageFiles.map(path => {
+      const bytes = readFileSync(new URL(`./brands/select-mage/${path}`, import.meta.url));
+      return { path, content_base64: bytes.toString("base64"), sha256: sha256(bytes) };
+    }),
+  });
+
   await sql`
     INSERT INTO users (id, email, name)
     VALUES ('user_remotely_admin', 'admin@remotely.works', 'Remotely Admin')

@@ -10,7 +10,7 @@ cp .env.example .env
 npm install
 createdb cleantake_cloud
 npm run db:migrate
-npm run db:seed       # seeds remotely-works + 6 active repos + Remotely/Hindsight/CleanTake brand overrides
+npm run db:seed       # seeds remotely-works + 6 repos + Remotely, Hindsight, CleanTake and Select Mage brands (Select Mage PR videos off)
 CLEANTAKE_STORAGE=local LOCAL_STORAGE_DIR="$PWD/.cloud-storage" npm run dev  # http://127.0.0.1:5300
 ```
 

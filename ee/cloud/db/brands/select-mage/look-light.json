@@ -1,0 +1,32 @@
+{
+  "name": "select-mage-light",
+  "from": "Select Mage landing page",
+  "color": {
+    "ground": "#F5F4F1",
+    "deep": "#DCE9FF",
+    "card": "#FFFFFF",
+    "line": "#D7D8D1",
+    "mute": "#585952",
+    "ink": "#0C0A08",
+    "accent": "#1857CA",
+    "accent2": "#91BBFF"
+  },
+  "type": {
+    "display": {
+      "face": "Roobert",
+      "preferred_face": "Roobert",
+      "weight": 600,
+      "tracking": 0
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 400,
+      "tracking": 0
+    },
+    "mono": {
+      "face": "IBM Plex Mono",
+      "weight": 400,
+      "tracking": 0
+    }
+  }
+}

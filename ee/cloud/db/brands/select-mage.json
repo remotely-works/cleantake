@@ -1,0 +1,29 @@
+{
+  "name": "Select Mage",
+  "theme": "light",
+  "tokens": {
+    "ink": "#0C0A08",
+    "muted": "#585952",
+    "accent": "#1857CA",
+    "border": "#D7D8D1",
+    "ground": "#F5F4F1",
+    "problem": "A note like “change the button” leaves the next person guessing which button and where to find it.",
+    "promise": "Click the part of a website you want changed. Send your note and the exact element to a developer or coding agent.",
+    "audience": "Designers, product teams and developers who give or act on website feedback.",
+    "monoFont": "IBM Plex Mono",
+    "surface2": "#FFFFFF",
+    "useCases": "Point to a button and suggest clearer copy.\nCompare two elements in one note.\nCopy feedback into a ticket or coding conversation.\nRecord a multi-step issue and share a timestamped report.",
+    "footerLine": "A Remotely product",
+    "positioning": "Don’t describe the button. Point to it.",
+    "titleUnderline": "#91BBFF",
+    "differentiators": "Notes stay tied to the selected element.\nMarkdown includes the page, CSS selector and HTML snapshot.\nRecording reports connect spoken feedback to moments on screen."
+  },
+  "voice": {
+    "tone": "Direct, specific and helpful. Speak to the person giving feedback. Use short sentences and concrete verbs.",
+    "rules": "Write “Select Mage” as two words. Use sentence case.\nShow the click, then the note it creates. Name the element and the requested change.\nDistinguish local annotation from signed-in recording. Never imply that notes apply code changes automatically.\nUse real extension and report captures. Keep the original UI colors. Never invent screens, metrics or customer quotes."
+  },
+  "cta": {
+    "line": "Add to Chrome",
+    "target": "https://chromewebstore.google.com/detail/select-mage/medeiknmjamcnbialabelomajhalhmin"
+  }
+}
