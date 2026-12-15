@@ -58,7 +58,7 @@ test('OpenRouter failures never expose upstream text', async () => {
 
 const bridgeEnv = { BRIDGE_URL: 'https://mini.example/ai-bridge', BRIDGE_TOKEN: 'bridge-token' };
 const receipt = value => Response.json({ value, usage: { input_tokens: 2, output_tokens: 3 }, authentication: 'claude-code-subscription', model: 'claude-opus-5-5', request_id: 'bridge-fixture' });
-const film = { title: 'Ready', subtitle: 'A change', limitations: [], scenes: [{ headline: 'Ready', message: 'It works', narration: 'The flag is now on.', evidencePath: 'a.js', addedLine: 'const ready = true;' }] };
+const film = { title: 'Ready', subtitle: 'A change', limitations: [], scenes: [{ html: '<div>It works</div>', narration: 'The flag is now on.', evidencePath: 'a.js', addedLine: 'const ready = true;' }] };
 const prContext = { repository: 'remotely-works/cleantake', number: 1, title: 'Fixture', skipped: [], files: [{ path: 'a.js', patch: '+const ready = true;' }] };
 
 test('the bridge asks Claude on the subscription, waits while busy and rejects other receipts', async () => {

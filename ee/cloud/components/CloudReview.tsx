@@ -1,93 +1,147 @@
 "use client";
-import { useRef, useState } from "react";
-import Link from "next/link";
-import { FeedRefresh } from "./FeedRefresh";
+import { useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, MapPin, Columns2 } from 'lucide-react';
+import { ClaudeCommand } from './ClaudeCommand';
+import { FeedRefresh } from './FeedRefresh';
 
+type Note = { id: string; author_name: string; timestamp_seconds: number; body: string };
+type Cut = { id: string; title: string; version: number };
 type Props = {
   orgSlug: string;
-  job: { id: string; repo_full_name?: string; pr_number?: number; pr_title?: string; pr_url?: string; status: string; error?: string; duration_seconds?: number; width?: number; height?: number; thumbnail_storage_key?: string; slack_message_ts?: string };
-  initialComments: { id: string; author_name: string; timestamp_seconds: number; body: string }[];
+  job: { id: string; title: string; number?: number; status: string; error?: string; thumbnail: boolean; posted: boolean };
+  initialComments: Note[];
+  versions: Cut[];
+  canEdit: boolean;
 };
 
-export function CloudReview({ orgSlug, job, initialComments }: Props) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [comments, setComments] = useState(initialComments);
-  const [draft, setDraft] = useState("");
-  const [err, setErr] = useState<string | null>(null);
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, '0')}`;
+const media = (id: string) => `/v1/renders/${id}/video`;
 
-  async function addComment(e: React.FormEvent) {
-    e.preventDefault();
-    setErr(null);
-    const ts = Number((videoRef.current?.currentTime || 0).toFixed(2));
-    const res = await fetch(`/v1/renders/${job.id}/comments`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ timestamp_seconds: ts, body: draft }),
-    });
-    const out = await res.json();
-    if (!res.ok) { setErr(out.error || "Sign in to leave comments"); return; }
-    setComments((prev) => [...prev, out.comment]);
-    setDraft("");
+export function CloudReview({ orgSlug, job, initialComments, versions, canEdit }: Props) {
+  const router = useRouter();
+  const player = useRef<HTMLVideoElement>(null);
+  const comparison = useRef<HTMLVideoElement>(null);
+  const [comments, setComments] = useState(initialComments);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [marking, setMarking] = useState(false);
+  const [pin, setPin] = useState('');
+  const [at, setAt] = useState(0);
+  const [other, setOther] = useState('');
+  const [status, setStatus] = useState('');
+  const latest = versions[0];
+  const selected = versions.find(cut => cut.id === job.id);
+  const older = selected && selected.id !== latest.id;
+  const alternatives = versions.filter(cut => cut !== selected);
+  const point = /^\[Frame (\d{1,3})%, (\d{1,3})%\]/.exec(pin);
+  const endpoint = `/api/projects?id=${job.id}`;
+
+  function pause() {
+    player.current?.pause();
+    setAt(player.current?.currentTime || 0);
   }
 
-  if (job.status !== "completed") {
-    const active = job.status === "queued" || job.status === "running";
+  function sync() {
+    const video = player.current, second = comparison.current;
+    if (!video || !second || !Number.isFinite(second.duration)) return;
+    if (Math.abs(video.currentTime - second.currentTime) > 0.1) second.currentTime = Math.min(second.duration, video.currentTime);
+    if (video.paused || second.currentTime >= second.duration) second.pause();
+    else if (second.paused) void second.play().catch(() => setStatus('Press play to resume the comparison.'));
+  }
+
+  async function submit(restore: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setStatus('');
+    try {
+      const target = restore ? '/api/projects' : `/v1/renders/${job.id}/comments`;
+      const data = restore ? { restore: job.id, parent: latest.id } : { body: [pin, draft.trim()].filter(Boolean).join(' '), timestamp_seconds: Number(at.toFixed(2)) };
+      const response = await fetch(target, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cleantake-org': orgSlug }, body: JSON.stringify(data) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save your change.');
+      if (restore) {
+        router.replace(result.review);
+        router.refresh();
+      } else {
+        setComments(current => [...current, result.comment].sort((a, b) => a.timestamp_seconds - b.timestamp_seconds));
+        setDraft('');
+        setPin('');
+        setMarking(false);
+      }
+    } catch (error) { setStatus(error instanceof Error ? error.message : 'Try again.'); }
+    finally { setBusy(false); }
+  }
+
+  if (job.status !== 'completed') {
+    const active = job.status === 'queued' || job.status === 'running';
     return <main className="workpage">
       {active && <FeedRefresh />}
-      <Link href={`/${orgSlug}`}>← Video feed</Link>
-      <header className="page-head"><h1>{job.pr_title || "Cloud render"}</h1></header>
-      <section className="panel inset"><h2>{job.status === "queued" ? "Queued" : job.status === "running" ? "Generating video" : "Render failed"}</h2>
-        <p>{active ? "This page updates when the video is ready." : job.error || "The renderer did not produce a video."}</p>
+      <Link href={`/${orgSlug}`}>← Videos</Link>
+      <header className="page-head"><h1>{job.title}</h1></header>
+      <section className="panel inset"><h2>{job.status === 'queued' ? 'Queued' : active ? 'Generating video' : 'Render failed'}</h2>
+        <p>{active ? 'This page updates when the video is ready.' : job.error || 'The renderer did not produce a video.'}</p>
       </section>
     </main>;
   }
-  return (
-    <main className="review-grid">
-      <section style={{ background: "#fff", borderRadius: 20, border: "1px solid rgba(25,25,24,0.1)", padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <Link href={`/${orgSlug}`} style={{ color: "#656461", textDecoration: "none", fontSize: 13 }}>← {orgSlug}</Link>
-          <div style={{ display: "flex", gap: 8 }}>
-            <a href={`/v1/renders/${job.id}/video`} download={`${job.id}.mp4`} style={{ padding: "7px 14px", borderRadius: 999, background: "#191918", color: "#fff", textDecoration: "none", fontSize: 12.5, fontWeight: 500 }}>Download MP4</a>
-            {job.thumbnail_storage_key && (
-              <a href={`/v1/renders/${job.id}/thumbnail`} download={`${job.id}.jpg`} style={{ padding: "7px 14px", borderRadius: 999, background: "#eeeeea", color: "#191918", textDecoration: "none", fontSize: 12.5, fontWeight: 500 }}>Thumbnail JPG</a>
-            )}
+  return <main className="workpage film-editor">
+    <Link className="back" href={`/${orgSlug}`}><ArrowLeft size={16}/>Videos</Link>
+    <header className="page-head"><h1>{selected?.title || `${job.number ? `#${job.number} · ` : ''}${job.title}`}</h1>
+      {selected && <div className="actions">
+        <select aria-label="Version" value={job.id} onChange={event => router.push(`?cut=${event.target.value}`)}>
+          {versions.map(c => <option key={c.id} value={c.id}>Version {c.version}{c === latest ? ' · Latest' : ''}</option>)}
+        </select>
+        {alternatives.length > 0 && <button aria-pressed={!!other} onClick={() => { pause(); setOther(other ? '' : alternatives[0].id); }}><Columns2 size={16}/>{other ? 'Close comparison' : 'Compare'}</button>}
+      </div>}
+    </header>
+    <div className="editor-grid">
+      <section>
+        <div className={other ? 'cuts comparing' : 'cuts'}>
+          <div>
+            {other && <div className="cut-label">Version {selected?.version}</div>}
+            <div className="picture">
+              <video controls playsInline ref={player} src={media(job.id)} poster={job.thumbnail ? `/v1/renders/${job.id}/thumbnail` : undefined}
+                onTimeUpdate={sync} onSeeked={e => { if (!draft && !pin) setAt(e.currentTarget.currentTime); sync(); }} onPlay={() => { setPin(''); setMarking(false); sync(); }} onPause={e => { if (!draft && !pin) setAt(e.currentTarget.currentTime); sync(); }}/>
+              {marking && <button className="pin-layer" aria-label="Select a point on the frame" onClick={e => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = e.detail ? Math.round((e.clientX - rect.left) / rect.width * 100) : 50;
+                const y = e.detail ? Math.round((e.clientY - rect.top) / rect.height * 100) : 50;
+                setPin(`[Frame ${x}%, ${y}%]`); setMarking(false);
+              }}/>}
+              {point && <span className="frame-pin" style={{ left: `${point[1]}%`, top: `${point[2]}%` }}/>}
+            </div>
           </div>
+          {other && <div><div className="cut-label"><select aria-label="Compare with" value={other} onChange={e => setOther(e.target.value)}>
+            {alternatives.map(c => <option key={c.id} value={c.id}>Version {c.version}</option>)}</select></div>
+            <video ref={comparison} muted playsInline src={media(other)} onLoadedMetadata={sync}/></div>}
         </div>
-        <h1 style={{ margin: 0, fontSize: 22 }}>
-          {job.repo_full_name || orgSlug}{job.pr_number ? ` #${job.pr_number}` : ""}{job.pr_title ? ` — ${job.pr_title}` : ""}
-        </h1>
-        <video
-          ref={videoRef}
-          controls
-          poster={job.thumbnail_storage_key ? `/v1/renders/${job.id}/thumbnail` : undefined}
-          src={`/v1/renders/${job.id}/video`}
-          style={{ width: "100%", borderRadius: 14, background: "#111" }}
-        />
-        <div style={{ fontSize: 12.5, color: "#656461" }}>
-          Status: <strong>{job.status}</strong> · {job.width || 1920}×{job.height || 1080} · {job.duration_seconds ? `${job.duration_seconds.toFixed(1)}s` : "—"}
-          {job.slack_message_ts && " · Posted to #video-pr-updates"}
+        <div className="actions">
+          <a className="button" href={media(job.id)} download={`${job.id}.mp4`}>Download MP4</a>
+          {job.thumbnail && <a className="button" href={`/v1/renders/${job.id}/thumbnail`} download>Thumbnail</a>}
+          {selected && canEdit && <a className="button" href={`${endpoint}&download=1`} download>Source ZIP</a>}
+          {selected && canEdit && (older ? <button disabled={busy} onClick={() => submit(true)}>Restore as V{latest.version + 1}</button> :
+            <ClaudeCommand label="Copy edit command for Claude" request={() => `Open cut ${job.id} in workspace ${orgSlug}. Apply the review feedback and show me the revised video. Keep the same editor link when I approve the new version.`}/>)}
         </div>
+        {job.posted && <p className="muted">Shared in Slack</p>}
+        <p role="status">{status}</p>
       </section>
-
-      <aside style={{ background: "#fff", borderRadius: 20, border: "1px solid rgba(25,25,24,0.1)", padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Frame Comments</h2>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
-          {comments.length ? comments.map((c) => (
-            <button key={c.id} type="button" onClick={() => { if (videoRef.current) videoRef.current.currentTime = c.timestamp_seconds; }} style={{ textAlign: "left", padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(25,25,24,0.08)", background: "#fbfbfa", cursor: "pointer" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#656461", marginBottom: 4 }}>
-                <strong>{c.author_name}</strong>
-                <span style={{ color: "#6e56cf", fontFamily: "ui-monospace, Menlo, monospace" }}>{c.timestamp_seconds.toFixed(1)}s</span>
-              </div>
-              <div style={{ fontSize: 13.5, color: "#191918" }}>{c.body}</div>
-            </button>
-          )) : <p style={{ margin: 0, fontSize: 13, color: "#a3a29d" }}>No comments yet. Pause at any frame to leave feedback.</p>}
-        </div>
-        <form onSubmit={addComment} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder="Leave feedback at current timestamp…" style={{ padding: 10, borderRadius: 12, border: "1px solid rgba(25,25,24,0.16)", fontFamily: "inherit", fontSize: 13 }} />
-          <button type="submit" style={{ padding: "9px 14px", borderRadius: 999, border: 0, background: "#191918", color: "#fff", fontSize: 13, fontWeight: 500, cursor: "pointer" }}>Post comment</button>
-          {err && <div style={{ fontSize: 12, color: "#cc272d" }}>{err}</div>}
+      <aside className="panel inset"><h2>Feedback</h2>
+        <form onSubmit={e => { e.preventDefault(); void submit(false); }}>
+          <textarea aria-label="Feedback at playhead" placeholder="What should change?" rows={3} value={draft} disabled={busy} onFocus={() => { if (!draft && !pin) pause(); }} onChange={e => setDraft(e.target.value)}/>
+          <div className="actions"><button type="button" disabled={busy} aria-pressed={marking || !!pin} onClick={() => { pause(); setPin(''); setMarking(!marking && !pin); }}><MapPin size={14}/>{pin ? 'Clear pin' : marking ? 'Cancel' : 'Pin'}</button>
+            <button type="submit" className="primary" disabled={busy || !draft.trim() || marking}>Post at {clock(at)}</button></div>
+          {marking && <small>Click the spot you mean on the video.</small>}
         </form>
+        {comments.map(note => <button className="frame-note" key={note.id} onClick={() => {
+          pause(); if (player.current) player.current.currentTime = note.timestamp_seconds;
+          setAt(note.timestamp_seconds); setMarking(false); setPin(pointFor(note.body));
+        }}><small>{clock(note.timestamp_seconds)} · {note.author_name}</small>{note.body.slice(pointFor(note.body).length).trim()}</button>)}
       </aside>
-    </main>
-  );
+    </div>
+  </main>;
+}
+
+function pointFor(body: string) {
+  return /^\[Frame \d{1,3}%, \d{1,3}%\]/.exec(body)?.[0] ?? '';
 }

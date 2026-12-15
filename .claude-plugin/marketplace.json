@@ -9,7 +9,7 @@
     {
       "name": "cleantake",
       "source": "./plugin",
-      "description": "Make a branded video with Nanoframes and optional narration through your team’s CleanTake account.",
+      "description": "Make a video in your repository with your team’s brand and Nanoframes. Revise it in chat or open the CleanTake editor for team feedback.",
       "homepage": "https://github.com/remotely-works/cleantake",
       "license": "MIT"
     }

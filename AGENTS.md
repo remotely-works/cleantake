@@ -25,6 +25,10 @@ Keep colours inside authentic editor screenshots unchanged. How the site applies
 The design system file is a read-only copy of the [source artifact](https://claude.ai/artifact/6FjXL1o5pMGBd7Rp63Zvwq?sk=Wki1H0pa9uQOEcLxhUMMpg#readme) (needs a claude.ai sign-in), taken 2026-11-26. Change the artifact, then copy it again; do not edit the copy.
 `website/src/lib/installation.ts` owns the Claude Code, Codex, and Pi setup prompts. Copying a prompt never installs software. Keep private repository access explicit. Use the existing Worker route and DNS. See `website/README.md` for operations.
 
+## Launch references
+
+`ee/cloud/references/` serves [the catalog](https://videos.cleantake.dev/catalog.json), [the observation library](https://videos.cleantake.dev/observations.json) and only the listed `/{path}/video.mp4` files from `references/launches/` in private R2. The rest of `cleantake-cloud` stays private. The Worker pins both JSON files with `CATALOG_SHA256` and `OBSERVATIONS_SHA256` in its Wrangler config. Check each observation against the catalog slug and film hash. Review entries and redistribution rights before updating the digests. From the repository root, run `node_modules/.bin/wrangler deploy --dry-run -c ee/cloud/references/wrangler.json`. Omit `--dry-run` only for an approved deploy. Verify `curl -fsS -r 0-15 -D - -o /dev/null https://videos.cleantake.dev/product-demo/linear/31e1ee33/video.mp4` returns 206 and a non-catalog path returns 404.
+
 ## GitHub App
 
 `github-app/` contains a Cloudflare Worker for `pull_request.opened` events. Setup, deployment,

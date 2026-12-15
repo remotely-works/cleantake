@@ -7,7 +7,10 @@ import test from "node:test";
 
 const storageDir = mkdtempSync(path.join(tmpdir(), "cleantake-cloud-blobs-"));
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://localhost:5432/cleantake_cloud_test";
+process.env.CLEANTAKE_STORAGE = 'local';
 process.env.LOCAL_STORAGE_DIR = storageDir;
+process.env.S3_BUCKET = '';
+process.env.WORKER_URL = '';
 process.env.ELEVENLABS_API_KEY = "test_el_key";
 process.env.OPENROUTER_API_KEY = "test_or_key";
 process.env.SLACK_BOT_TOKEN = "xoxb-test-token";
@@ -475,4 +478,25 @@ test("8. The hosted renderer reads a repository's layered brand and narrator id 
   assert.deepEqual(await rendererBrand(sql, "another-owner/cleantake"), { repo: null, brand: null });
   await assert.rejects(rendererBrand(sql, "not a repository"), { status: 400 });
   await assert.rejects(rendererBrand(sql, null), { status: 400 });
+});
+
+test('private cuts keep their sources, reject stale writes and restore without losing history', async () => {
+  const { saveCut, getCut, uploadPart } = await import('../lib/projects.mjs');
+  const ctx = { org_id: 'org_remotely_works', user_id: 'user_remotely_admin', upload: 'a'.repeat(32) };
+  async function asset(bytes) {
+    const digest = sha256(bytes);
+    await uploadPart(ctx, digest, bytes);
+    return { sha256: digest, parts: [digest] };
+  }
+  const draft = { title: 'Launch', command: 'python render.py', video: await asset(Buffer.from('0000ftypisom')), source: await asset(Buffer.from('PK\x03\x04source')) };
+  await assert.rejects(saveCut(sql, ctx, { ...draft, source: { ...draft.source, sha256: '0'.repeat(64) } }), /checksum/);
+  const first = await saveCut(sql, ctx, draft);
+  await assert.rejects(getCut(sql, { org_id: 'different' }, first.id), { status: 404 });
+  const second = await saveCut(sql, ctx, { ...draft, parent: first.id, command: 'python revised.py' });
+  assert.equal(first.project, second.project);
+  await assert.rejects(saveCut(sql, ctx, { ...draft, parent: first.id }), { status: 409 });
+  const restored = await saveCut(sql, ctx, { parent: second.id, restore: first.id });
+  assert.equal((await getCut(sql, ctx, restored.id)).audit_json.command, draft.command);
+  assert.equal((await getCut(sql, ctx, second.id)).audit_json.command, 'python revised.py');
+  assert.equal(restored.version, 3);
 });

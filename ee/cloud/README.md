@@ -11,8 +11,16 @@ npm install
 createdb cleantake_cloud
 npm run db:migrate
 npm run db:seed       # seeds remotely-works + 6 active repos + Remotely/Hindsight/CleanTake brand overrides
-npm run dev           # listens on http://127.0.0.1:5300
+CLEANTAKE_STORAGE=local LOCAL_STORAGE_DIR="$PWD/.cloud-storage" npm run dev  # http://127.0.0.1:5300
 ```
+
+Use a local `DATABASE_URL`. Next.js reads `.env` even in development. `CLEANTAKE_STORAGE=local` requires an explicit directory and bypasses S3. Run `npm test` only with a disposable `TEST_DATABASE_URL`: the suite replaces the public schema.
+
+## Project versions
+
+See the [handoff commands](../../README.md#hand-a-film-to-a-teammate). Each uploaded cut uses a completed `render_jobs` row. The first cut ID stays in `batch_id` and the review URL. `?cut=ID` selects an earlier version. Only creators and admins can fetch sources, save or restore. The server stores rebuild instructions as text; it never runs project code.
+
+The client uploads 3 MiB parts. Finalization checks the hashes, writes private source and video objects and removes staged parts. Allow deletion only for the staging prefix. Set an expiry for abandoned uploads under `orgs/ORG_ID/project-uploads/`, never `orgs/ORG_ID/projects/`. Keep these separate from public launch references. Verify storage policy, memory and request time limits before enabling large uploads in a deployment.
 
 ## Vercel previews
 

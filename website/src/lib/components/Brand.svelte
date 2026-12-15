@@ -2,7 +2,7 @@
   let { footer = false }: { footer?: boolean } = $props();
 </script>
 
-<a class="brand" class:footer href="#top" aria-label="CleanTake by Remotely, home">
+<a class="brand" class:footer href="/#top" aria-label="CleanTake by Remotely, home">
   <svg class="logo-mark" viewBox="0 0 26 30" fill="none" stroke="currentColor" stroke-width="2.55" stroke-linecap="round" aria-hidden="true"><path d="M11 1.5 4.5 28.5M21.5 1.5 15 28.5" /></svg>
   <span class="lockup">
     <span class="wordmark">cleantake</span>

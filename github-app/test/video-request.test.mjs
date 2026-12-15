@@ -13,7 +13,7 @@ import { compose, coverHTML } from '../lib/composition.mjs';
 import { triggerMention } from '../src/mentions.mjs';
 
 const context = { repository: 'remotely-works/cleantake', number: 1, title: 'Retry policy', files: [{ path: 'retry.mjs', patch: '-const attempts = 2;\n+const attempts = 3;' }] };
-const scene = { headline: 'Bound retry attempts', message: 'Stop after three attempts.', narration: 'The retry policy now allows three attempts before it reports a failed request to callers.', evidencePath: 'retry.mjs', codeQuote: '', removedLine: 'const attempts = 2;', addedLine: 'const attempts = 3;' };
+const scene = { html: '<style>@keyframes slide{to{transform:translateX(42px)}}</style><div style="animation:slide 1s both">Third attempt</div>', narration: 'The retry policy now allows three attempts before it reports a failed request to callers.', evidencePath: 'retry.mjs', codeQuote: '', removedLine: 'const attempts = 2;', addedLine: 'const attempts = 3;' };
 const plan = { title: 'Retry policy', subtitle: 'Bounded retries', limitations: ['Patch evidence only.'], scenes: Array.from({ length: 3 }, () => ({ ...scene })) };
 
 test('the planner chooses duration unless a viewer requests a target', () => {
@@ -73,7 +73,7 @@ test('unequal narration lengths produce independent shots, immediate speech and 
   try {
     const selected = requestProfile({ theme: 'dark' });
     const quoted = { ...plan, scenes: plan.scenes.map(s => ({ ...s, addedLine: 'const color = "#fff";' })) };
-    const duration = await compose(folder, context, quoted, [1.2, 8, 3.75].map((duration, i) => ({ src: `audio/${i}.wav`, duration })), selected);
+    const duration = await compose(folder, { ...context, files: [{ path: 'plugin/retry.mjs' }] }, quoted, [1.2, 8, 3.75].map((duration, i) => ({ src: `audio/${i}.wav`, duration })), selected);
     const shotPlan = JSON.parse(await readFile(join(folder, 'edit/shot-plan.json'), 'utf8'));
     const last = await readFile(join(folder, 'scenes/s3.html'), 'utf8');
     const totalFrames = shotPlan.scenes.reduce((sum, s) => sum + s.duration, 0);
@@ -85,7 +85,10 @@ test('unequal narration lengths produce independent shots, immediate speech and 
     assert.equal(shotPlan.scenes.at(-1).id, 'end');
     assert.equal(shotPlan.scenes.at(-1).duration, 90);
     assert.match(last, /background: var\(--ground, #0d1117\)/);
-    assert.ok(last.includes('const color = &quot;#fff&quot;;'));
+    assert.ok(last.includes('@keyframes slide'));
+    assert.ok(last.includes('Third attempt'));
+    assert.ok(!last.includes('const color'));
+    assert.match(await readFile(join(folder, 'film.html'), 'utf8'), /sandbox="allow-same-origin"/);
     assert.match(coverHTML(context, plan, selected), /background: var\(--ground, #0d1117\)/);
   } finally { await rm(folder, { recursive: true, force: true }); }
 });

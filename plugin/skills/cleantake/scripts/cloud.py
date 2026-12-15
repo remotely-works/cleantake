@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Use the team's CleanTake brand and narration account."""
+"""Use team branding, narration and private film projects."""
 import argparse
 import base64
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -13,6 +15,10 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 import webbrowser
+from zipfile import BadZipFile
+
+sys.dont_write_bytecode = True
+import projects
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "cleantake"
 CREDENTIALS = CONFIG / "credentials.json"
@@ -40,15 +46,22 @@ def write_file(path, data):
             Path(staged.name).unlink(missing_ok=True)
 
 
-def request(url, token=None, payload=None):
+def request(url, token=None, payload=None, *, org=None, upload=None):
     target = urlsplit(url)
     if target.scheme != "https" and not (target.scheme == "http" and target.hostname in {"localhost", "127.0.0.1", "::1"}):
         raise ValueError("Cloud connections require HTTPS or a local test server")
     headers = {"User-Agent": "OpenAI File Downloader, XaiImageApiFetch/1.0"}
+    if org:
+        headers["X-Cleantake-Org"] = org
+    if upload:
+        headers["X-Cleantake-Upload"] = upload
     if token:
         headers["Authorization"] = "Bearer " + token
     data = None
-    if payload is not None:
+    if isinstance(payload, bytes):
+        data = payload
+        headers["Content-Type"] = "application/octet-stream"
+    elif payload is not None:
         data = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
     with build_opener(DirectRequest()).open(Request(url, data=data, headers=headers), timeout=180) as response:
@@ -75,13 +88,35 @@ def login(base, open_browser):
     raise ValueError("Device login expired")
 
 
-def brand(base, token, repository, folder):
+def current_repository():
+    try:
+        remote = subprocess.run(['git', 'remote', 'get-url', 'origin'], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+    url = remote.stdout.strip()
+    if url.startswith('git@github.com:'):
+        path = url.split(':', 1)[1]
+    else:
+        try:
+            parsed = urlsplit(url)
+        except ValueError:
+            return ''
+        if parsed.scheme not in {'https', 'ssh'} or parsed.hostname != 'github.com':
+            return ''
+        path = parsed.path.lstrip('/')
+    name = path.rstrip('/').removesuffix('.git')
+    return name if re.fullmatch(r'[\w-]+/[\w.-]+', name, re.ASCII) else ''
+
+
+def brand(base, token, repository, folder, org):
     if not token:
+        if org:
+            raise ValueError('Sign in with cloud.py login to load the requested workspace brand')
         if repository.startswith("remotely-works/"):
             pack = "cleantake" if repository == "remotely-works/cleantake" else "remotely"
             return {"name": pack, "directory": str(BRANDS / pack)}
         return {"name": None}
-    config = json.loads(request(base + "/v1/org/config?" + urlencode({"repo": repository}), token))
+    config = json.loads(request(base + "/v1/org/config?" + urlencode({"repo": repository}), token, org=org))
     kit = config.get("brand") or {}
     assets = []
     for item in kit.pop("files", []):
@@ -99,7 +134,8 @@ def brand(base, token, repository, folder):
         assets.append((target, content))
     for target, content in assets:
         write_file(target, content)
-    return {**kit, "directory": str(folder) if assets else None, "defaults": config.get("defaults"),
+    return {**kit, "org": config.get("org"), "repo": config.get("repo"), "policy": config.get("policy"),
+            "directory": str(folder) if assets else None, "defaults": config.get("defaults"),
             "voice": config.get("voice"), "cta": config.get("cta")}
 
 
@@ -111,13 +147,15 @@ def main():
     sign_in.add_argument("--no-open", action="store_true")
     commands.add_parser("logout")
     kit = commands.add_parser("brand", help="read the effective brand and save its assets")
-    kit.add_argument("--repo", default="")
+    kit.add_argument("--repo", help="OWNER/REPO; defaults to the current GitHub origin")
+    kit.add_argument("--org", help="require the signed-in workspace to match this slug")
     kit.add_argument("--out", type=Path, required=True)
     voice = commands.add_parser("narrate", help="write a WAV using the team voice account")
     voice.add_argument("text", type=Path)
     voice.add_argument("output", type=Path)
     voice.add_argument("--voice")
     voice.add_argument("--words", type=Path)
+    projects.commands(commands)
     args = parser.parse_args()
     saved = read_config(CREDENTIALS)
     saved_base = saved.get("api_url") or (read_config(CONFIG / "config.json").get("cloud") or {}).get("api_url")
@@ -133,8 +171,13 @@ def main():
                 if error.code != 401:
                     raise
         CREDENTIALS.unlink(missing_ok=True)
+    elif args.action in {"save", "checkout"}:
+        if not token:
+            parser.error("Sign in with cloud.py login to access private projects")
+        print(json.dumps(projects.project(args, base, token, request), indent=2))
     elif args.action == "brand":
-        print(json.dumps(brand(base, token, args.repo, args.out.resolve()), indent=2))
+        repo = current_repository() if args.repo is None else args.repo
+        print(json.dumps(brand(base, token, repo, args.out.resolve(), args.org), indent=2))
     else:
         if not token:
             parser.error("Sign in with cloud.py login to use team narration")
@@ -153,5 +196,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, URLError) as error:
+    except HTTPError as error:
+        if error.code == 409:
+            sys.exit("A newer cut exists. Open the latest version before saving.")
+        sys.exit(str(error))
+    except (OSError, ValueError, KeyError, URLError, BadZipFile) as error:
         sys.exit(str(error))

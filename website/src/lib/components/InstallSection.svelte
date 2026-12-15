@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createSetupPrompt, harnesses, installationUrl, manualInstallCommands, repositoryUrl, type Harness } from '#lib/installation.js';
+  import { createSetupPrompt, harnesses, installationUrl, repositoryUrl, type Harness } from '#lib/installation.js';
   import CopyButton from './CopyButton.svelte';
   import LineIcon from './LineIcon.svelte';
   let harness = $state<Harness>(harnesses[0]);
@@ -35,19 +35,19 @@
         </div>
       </fieldset>
       <label class="field-label" for="setup-prompt">Your setup prompt</label>
-      <textarea id="setup-prompt" readonly value={prompt} rows="2" spellcheck="false" aria-describedby="paste-help"></textarea>
+      <textarea id="setup-prompt" readonly value={prompt} rows="6" spellcheck="false" aria-describedby="paste-help"></textarea>
       <CopyButton text={prompt} label="Copy setup prompt" successMessage={`Setup prompt for ${harness.name} copied. Paste it into ${harness.name}.`} />
       <p class="note" id="paste-help" role="status">Copying installs nothing. Paste it into {harness.name} and approve the setup there.</p>
       <details class="manual-setup">
         <summary>Prefer manual setup?</summary>
         <div class="manual-content">
-          <p>Run this from a permanent folder. If you already have a checkout or installation, use the <a class="text-link" href={installationUrl} target="_blank" rel="noopener noreferrer">setup guide</a> to reuse it.</p>
-          <pre>{manualInstallCommands(harness)}</pre>
+          <p>You need access to the private GitHub repository. If CleanTake is already installed, use the <a class="text-link" href={installationUrl} target="_blank" rel="noopener noreferrer">setup guide</a> to reuse it.</p>
+          <pre>{harness.commands}</pre>
           <p>{harness.restart} Open the project you want to explain, then send:</p>
           <pre>{harness.firstVideo}</pre>
         </div>
       </details>
-      <p class="note">CleanTake is open source under the MIT License. <a class="text-link" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
+      <p class="note">CleanTake uses the MIT License. Repository access is private. <a class="text-link" href={repositoryUrl} target="_blank" rel="noopener noreferrer">View on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
     </div>
   </div>
 </section>

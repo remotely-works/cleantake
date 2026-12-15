@@ -1,12 +1,16 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 
 let s3Client = null;
 function getS3() {
+  if (process.env.CLEANTAKE_STORAGE === 'local') {
+    if (!process.env.LOCAL_STORAGE_DIR) throw new Error('Local storage requires LOCAL_STORAGE_DIR');
+    return null;
+  }
   if (!process.env.S3_BUCKET) return null;
   if (!s3Client) {
     s3Client = new S3Client({
@@ -67,8 +71,19 @@ export async function getObject(key) {
   return readFile(safeStoragePath(key));
 }
 
-export async function videoResponse(key, request) {
-  const headers = new Headers({ "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" });
+export async function removeUploadPart(key) {
+  if (!/^orgs\/[^/]+\/project-uploads\/[^/]+\/[a-f0-9]{32}\/[a-f0-9]{64}$/.test(key)) throw new Error('Invalid upload part');
+  const client = getS3();
+  if (client) await client.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+  else await unlink(safeStoragePath(key));
+}
+
+export function videoResponse(key, request) {
+  return fileResponse(key, request, { 'Content-Type': 'video/mp4' });
+}
+
+export async function fileResponse(key, request, metadata) {
+  const headers = new Headers({ ...metadata, "Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" });
   const range = request?.headers.get("range");
   const parts = range?.match(/^bytes=(\d*)-(\d*)$/);
   if (range && (!parts || !(parts[1] || parts[2]))) return new Response(null, { status: 416 });

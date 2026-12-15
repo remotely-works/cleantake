@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "cleantake-references",
+  "account_id": "a850c332c7edd3359c4f5ba836f67f50",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-03",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "routes": [{ "pattern": "videos.cleantake.dev", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "FILMS", "bucket_name": "cleantake-cloud" }],
+  "vars": {
+    "CATALOG_SHA256": "3717e89df2f05b0a5bd17f9a079ba7d7fb7a1160a7fe43a0f48de4f44da79c0c",
+    "OBSERVATIONS_SHA256": "0f4c2d93caf671b25ef3cbd729438fab198813aae4c72498a2c7f117027d1429"
+  }
+}
