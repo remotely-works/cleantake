@@ -4,11 +4,8 @@ import { basename, join } from "node:path";
 import { projects, root, run, saveJSON } from "./runtime.mjs";
 import { patchIndex } from "../src/pr-evidence.mjs";
 import { collectPR } from "./pr-context.mjs";
-import { planFilm } from "./film-plan.mjs";
 import { downloadCapture } from "./captures.mjs";
-import { narration } from "./narration.mjs";
-import { compose } from "./composition.mjs";
-import { exportFilm } from "./export-film.mjs";
+import { directFilm } from "./direct-film.mjs";
 import { filmVersion } from "../profile.mjs";
 import { normalizeRequest, requestProfile } from "../src/video-request.mjs";
 import { brandProfile } from "../src/brand.mjs";
@@ -61,7 +58,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   }
   context.captures = images.map(({ role, hash }) => ({ role, hash }));
   context.brand = brand;
-  const profileHash = createHash("sha256").update(JSON.stringify({ profile, brand, request, baseSha: context.baseSha, captures: context.captures, filmVersion })).digest("hex").slice(0, 12);
+  const profileHash = createHash("sha256").update(JSON.stringify({ profile, brand, request, baseSha: context.baseSha, captures: context.captures, filmVersion, replayModel: process.env.CLEANTAKE_REPLAY_MODEL })).digest("hex").slice(0, 12);
   const project = join(projects, repository.split("/")[1], `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
   const receiptPath = join(project, "out/pr-video.json");
   if (await exists(receiptPath)) {
@@ -81,21 +78,9 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   }
   await prepareAssets(project, brand);
   await saveJSON(join(project, "metadata/pr-context.json"), patchIndex(context));
-  const planPath = join(project, "metadata/film-plan.json");
-  let plan;
-  if (await exists(planPath)) plan = JSON.parse(await readFile(planPath, "utf8"));
-  else {
-    await progress("Planning the product demo");
-    plan = await planFilm(context, { visualEvidence });
-    await saveJSON(planPath, plan);
-  }
-  await progress(`Generating ${profile.narrator}'s narration`);
-  const clips = await narration(project, [{ narration: plan.subtitle }, ...plan.scenes], profile);
-  const composed = await compose(project, context, plan, clips, profile, brand);
   const video = join(project, "out/video.mp4");
   const thumbnail = join(project, "out/thumbnail.jpg");
-  await progress("Rendering the narrated film");
-  await exportFilm(project, video);
+  const { plan, duration: composed, reviews } = await directFilm({ project, context, profile, brand, visualEvidence, video, progress });
   await run("ffmpeg", ["-v", "error", "-y", "-i", video, "-frames:v", "1", "-q:v", "2", thumbnail]);
   const media = JSON.parse((await run("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", video])).stdout);
   const picture = media.streams.find(stream => stream.codec_type === "video");
@@ -105,7 +90,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
     planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model, inspectedFiles: plan.planning.inspectedFiles, changedFiles: plan.planning.changedFiles }, profile, request, project,
     video, thumbnail, videoSha256: await digest(video), thumbnailSha256: await digest(thumbnail),
     duration: Number(media.format.duration), width: picture.width, height: picture.height,
-    generatedAt: new Date().toISOString(), limitations: plan.limitations,
+    generatedAt: new Date().toISOString(), limitations: plan.limitations, reviews,
   };
   await saveJSON(receiptPath, receipt);
   await progress("Video and thumbnail are ready");

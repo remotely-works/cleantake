@@ -82,12 +82,14 @@ Geist Mono) falls back to the bundled face. The renderer does not download uploa
 
 ## Planning
 
+The renderer starts a separate Pi process in an empty directory with no inherited credentials or host settings. It invokes `/skill:cleantake` from the bundled `SKILL.md`. The only active tools are `render_cut` and `revise_cut`. The host reads patches as data and handles inference, narration and Nanoframes. Neither Pi nor the model can run shell commands, check out a PR or publish a video.
+
 Each PR video is planned with `claude-opus-5-5` at medium reasoning (`profile.mjs`) on Jan's Claude
 subscription, through [ai-api-sub-bridge](https://github.com/remotely-works/ai-api-sub-bridge) running on
 the always-on Mac mini (`src/bridge.mjs`). The bridge runs the official Claude Code CLI without tools, one
 request at a time. The planner submits the shared [numbered prompt](../plugin/skills/cleantake/pr-film.md)
 and pinned patches together. For more than 96 KiB of patch text it requests evidence in ranges instead.
-A valid plan goes straight to narration, without a separate frame review or approval. The client sends `provider: "claude"`, waits up to
+After narration and export, the same provider reviews two decoded frames per shot, including captions. It can replace scene artwork twice without recording new audio. A rejected or unreviewed film cannot be uploaded. Local projects retain the cuts in `edit/review-N/` and decisions in `metadata/reviews.json`. The client sends `provider: "claude"`, waits up to
 three minutes while the bridge is busy, and accepts only a `claude-code-subscription` receipt for the
 configured model. Private PR patches go to the mini and to Anthropic under that subscription's data settings.
 
@@ -98,13 +100,14 @@ binding (service `pr-updates` in `wrangler.json`) through the mini's private Clo
 `BRIDGE_TOKEN` for a bridge it can reach itself, for example over `ssh -N -L 18788:127.0.0.1:8788 mini`.
 
 OpenRouter (`src/openrouter.mjs`) is the fallback only. It plans with `anthropic/claude-opus-5.5` when
-the bridge is not configured or a bridge request fails (unreachable, signed out, usage limit,
-or screenshots, which the bridge does not accept for Claude yet), and only if `OPENROUTER_API_KEY` is set.
+the bridge is not configured or planning fails due to availability or authentication, and only if `OPENROUTER_API_KEY` is set. Both routes accept screenshots. Review failures stop the job instead of switching providers.
 Those requests use native tools and require zero data retention (`provider: {zdr: true, data_collection: "deny"}`).
-A fallback plan costs about $0.10; a bridge plan draws on the subscription. The renderer receives the
+Fallback planning and reviews use paid API requests; bridge requests draw on the subscription. The renderer receives the
 planning settings from the Worker for its job only. The plan and the finished PR comment name the model,
 and the receipt records the provider. With neither route configured, planning is an error; nothing
 falls back to a local Codex or ChatGPT login.
+
+For an authorized private comparison only, set `CLEANTAKE_REPLAY_MODEL=gpt-6.3-astra` on a local run with a configured bridge. This sends evidence and frames to the mini’s Pi Codex route, checks the exact model and subscription receipt, uses a separate project, and disables fallback. Hosted jobs do not use this option.
 
 `npm test` covers webhook and render-callback authentication, allowlists, planning requests, container
 start and retry, and film validation. `npm run check` checks syntax and builds the Worker and the renderer image.

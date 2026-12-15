@@ -186,7 +186,7 @@ test('a repository without a Cloud brand gets the fixed profile and the built-in
   assert.doesNotMatch(prompt, /brand guidance|titleMark/);
   assert.ok(!schema.required.includes('titleMark'));
   assert.equal(validateFilm(context, { ...plan, titleMark: undefined }).title, plan.title);
-  assert.equal(filmVersion, 'video-requests-v18');
+  assert.equal(filmVersion, 'video-requests-v19');
 });
 
 test('an unreachable or failing Cloud never stops a PR video: the job renders with the fixed profile', async t => {

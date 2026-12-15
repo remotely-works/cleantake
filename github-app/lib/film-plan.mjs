@@ -15,8 +15,8 @@ function finish(context, inspected, film, usage, record) {
 /**
  * The bridge returns the film directly for inline patches. Oversized diffs use its tool-free reads envelope.
  */
-async function planWithBridge(context, { env, fetcher, visualEvidence }) {
-  const { prompt, schema, inlinePatches } = filmRequest(context);
+async function planWithBridge(context, { env, fetcher, visualEvidence, brief }) {
+  const { prompt, schema, inlinePatches } = filmRequest(context, brief);
   const turn = inlinePatches ? schema : {
     type: "object", additionalProperties: false, required: ["reads"],
     properties: { reads: { type: "array", items: { type: "object", additionalProperties: false, required: ["path"], properties: patchRange } }, film: schema },
@@ -29,7 +29,7 @@ async function planWithBridge(context, { env, fetcher, visualEvidence }) {
   const inspected = new Set(inlinePatches ? context.files.map(file => file.path) : []);
   const usage = { prompt_tokens: 0, completion_tokens: 0 };
   let corrections = 0;
-  for (;;) {
+  for (let turnIndex = 0; turnIndex < 10; turnIndex++) {
     const reply = await requestJSON([prompt, ...notes].join("\n\n"), turn, env, { fetcher, images });
     usage.prompt_tokens += (reply.usage?.input_tokens ?? 0) + (reply.usage?.cache_read_input_tokens ?? 0) + (reply.usage?.cache_creation_input_tokens ?? 0);
     usage.completion_tokens += reply.usage?.output_tokens ?? 0;
@@ -50,10 +50,11 @@ async function planWithBridge(context, { env, fetcher, visualEvidence }) {
       } catch (error) { notes.push(`${label}\n${error.message}`); }
     }
   }
+  throw new Error('CleanTake exceeded the patch reading budget.');
 }
 
-async function planWithOpenRouter(context, { env, fetcher, visualEvidence }) {
-  const { prompt, schema, inlinePatches } = filmRequest(context);
+async function planWithOpenRouter(context, { env, fetcher, visualEvidence, brief }) {
+  const { prompt, schema, inlinePatches } = filmRequest(context, brief);
   const content = visualEvidence.length ? [{ type: "text", text: prompt }, ...visualEvidence.flatMap(({ role, data }) => [
     { type: "text", text: `Requester-supplied ${role} screenshot` }, { type: "image_url", image_url: { url: `data:image/png;base64,${data}` } },
   ])] : prompt;
@@ -68,7 +69,7 @@ async function planWithOpenRouter(context, { env, fetcher, visualEvidence }) {
   const pendingReads = new Map();
   let corrections = 0;
   const usage = { prompt_tokens: 0, completion_tokens: 0 };
-  for (;;) {
+  for (let turnIndex = 0; turnIndex < 10; turnIndex++) {
     let reply;
     try {
       reply = await requestMessage(messages, tools, env, { fetcher });
@@ -104,6 +105,7 @@ async function planWithOpenRouter(context, { env, fetcher, visualEvidence }) {
       messages.push(response);
     }
   }
+  throw new Error('CleanTake exceeded the patch reading budget.');
 }
 
 /**
@@ -111,8 +113,11 @@ async function planWithOpenRouter(context, { env, fetcher, visualEvidence }) {
  * is not configured or fails and OPENROUTER_API_KEY is set. Each visualEvidence item is { role, data },
  * where data is a base64 PNG.
  */
-export async function planFilm(context, { env = process.env, fetcher, visualEvidence = [] } = {}) {
-  const options = { env, fetcher, visualEvidence };
+export async function planFilm(context, { env = process.env, fetcher, visualEvidence = [], brief } = {}) {
+  const options = { env, fetcher, visualEvidence, brief };
+  if (env.CLEANTAKE_REPLAY_MODEL && (env.JOB || env.CLEANTAKE_REPLAY_MODEL !== 'gpt-6.3-astra' || !bridgeConfigured(env))) {
+    throw new Error('Astra comparison requires a private local replay with a configured bridge.');
+  }
   if (!bridgeConfigured(env)) {
     if (!env.OPENROUTER_API_KEY) throw new Error("Planning is not configured. Set BRIDGE_URL and BRIDGE_TOKEN, or OPENROUTER_API_KEY.");
     return planWithOpenRouter(context, options);
@@ -120,7 +125,7 @@ export async function planFilm(context, { env = process.env, fetcher, visualEvid
   try {
     return await planWithBridge(context, options);
   } catch (error) {
-    if (error.code !== "bridge_unavailable" || !env.OPENROUTER_API_KEY) throw error;
+    if (env.CLEANTAKE_REPLAY_MODEL || error.code !== "bridge_unavailable" || !env.OPENROUTER_API_KEY) throw error;
     console.error(`Cleantake planner: ${error.message} Planning with OpenRouter instead.`);
     return planWithOpenRouter(context, options);
   }

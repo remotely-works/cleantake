@@ -34,7 +34,9 @@ ENV CHROME_PATH=/usr/bin/chromium \
 WORKDIR /app
 COPY plugin/nanoframes.lock plugin/nanoframes.mjs plugin/
 RUN node plugin/nanoframes.mjs
-COPY plugin/skills/cleantake/pr-film.md plugin/skills/cleantake/motion.mjs plugin/skills/cleantake/motion-packs.json plugin/skills/cleantake/
+COPY github-app/package.json github-app/package-lock.json github-app/
+RUN npm ci --prefix github-app --omit=dev --ignore-scripts --no-audit --no-fund
+COPY plugin/skills/cleantake/SKILL.md plugin/skills/cleantake/pr-film.md plugin/skills/cleantake/motion.mjs plugin/skills/cleantake/motion-packs.json plugin/skills/cleantake/
 COPY plugin/skills/cleantake/assets/fonts plugin/skills/cleantake/assets/fonts
 COPY website/static/fonts/roobert-semibold.woff2 website/static/fonts/roobert-semibold.woff2
 COPY plugin/skills/cleantake/assets/brands/cleantake plugin/skills/cleantake/assets/brands/cleantake
