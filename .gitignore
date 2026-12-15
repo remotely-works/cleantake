@@ -23,6 +23,7 @@ ee/cloud/worker/.wrangler/
 video-archive/
 clean_video_editor/
 projects/
+!ee/cloud/app/api/projects/
 .clean-video-editor/
 
 evidence/clone/

@@ -4,10 +4,11 @@ import { Wordmark } from "./Wordmark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { switchWorkspace } from "@/app/[org]/switch-workspace";
-import { Building2, ChevronDown, Clapperboard, GitFork, Menu, Palette, Settings, Users } from "lucide-react";
+import { Building2, ChevronDown, Clapperboard, Compass, GitFork, Menu, Palette, Settings, Users } from "lucide-react";
 
 const pages = [
-  { path: "", label: "Video feed", Icon: Clapperboard },
+  { path: "", label: "Videos", Icon: Clapperboard },
+  { path: "/explore", label: "Explore", Icon: Compass },
   { path: "/settings/repositories", label: "Repositories", Icon: GitFork },
   { path: "/settings/team", label: "Team members", Icon: Users },
   { path: "/settings/branding", label: "Branding", Icon: Palette },
