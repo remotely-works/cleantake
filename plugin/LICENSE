@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Jesús Manuel
+Copyright (c) 2026 Remotely
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,17 +20,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This license covers cleantake's own files only. The active Nanoframes engine
-is a separate MIT work (https://github.com/jcllobet/nanoframes).
-The historical workflow used onetake: Copyright (c) 2026 Patrick,
-PolyForm Noncommercial 1.0.0 (https://github.com/feitangyuan/onetake).
 Engine adoption does not relicense existing third-party material.
 The bundled Geist Mono font uses SIL OFL 1.1; see assets/fonts/GeistMono-OFL.txt.
 Copied GSAP distributions retain their own bundled licence.
-
-The Remotely PDF and logo assets in remotely-branding-guidelines/ remain
-Remotely material and are not covered by this MIT license. The bundled
-Inter font uses SIL OFL 1.1; see
-remotely-branding-guidelines/assets/fonts/Inter-OFL.txt. Bundled Roobert fonts
-are for the team's separately licensed internal use and are not MIT or OFL;
-see remotely-branding-guidelines/assets/fonts/Roobert-NOTICE.md.
