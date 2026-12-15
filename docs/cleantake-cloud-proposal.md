@@ -32,7 +32,7 @@ Run from the CleanTake repository root with a checkout of Nanoframes at `ffc1dda
 
 ```sh
 NF=/path/to/nanoframes
-plugin/skills/cleantake/render 30 picture.mp4 node "$NF/browser/frames.mjs" examples/comparison/invoices.html 1920x1080 0:915
+"$NF/render" 30 picture.mp4 node "$NF/browser/frames.mjs" examples/comparison/invoices.html 1920x1080 0:915
 ffmpeg -i picture.mp4 -i website/static/videos/bulk-invoice-export-v1.mp4 \
   -map 0:v:0 -map 1:a:0 -c copy -movflags +faststart comparison.mp4
 ```

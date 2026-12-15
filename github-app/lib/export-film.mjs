@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { root, run } from './runtime.mjs';
-
-const skill = join(root, 'plugin/skills/cleantake');
+import { run } from './runtime.mjs';
+import { installNanoframes } from '../../plugin/nanoframes.mjs';
 
 /** Export the authored HTML timeline with the skill's pinned frame producer and encoder. Voice offsets use the same frame clock as the picture. */
 export async function exportFilm(project, output) {
@@ -26,6 +25,7 @@ export async function exportFilm(project, output) {
     filters.push(`${audio.map((_, i) => `[a${i}]`).join('')}concat=n=${audio.length}:v=0:a=1[voice]`);
     await run('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...inputs, '-filter_complex', filters.join(';'), '-map', '[voice]', soundtrack], { timeout: 120000 });
   }
-  await run(join(skill, 'render'), [...(inputs.length ? ['-a', soundtrack] : []), String(fps), output, process.execPath,
-    join(skill, 'browser/frames.mjs'), join(project, 'film.html'), size.join('x'), `0:${frames}`], { timeout: 1200000 });
+  const engine = installNanoframes();
+  await run(join(engine, 'render'), [...(inputs.length ? ['-a', soundtrack] : []), String(fps), output, process.execPath,
+    join(engine, 'browser/frames.mjs'), join(project, 'film.html'), size.join('x'), `0:${frames}`], { timeout: 1200000 });
 }

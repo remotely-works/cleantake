@@ -1,4 +1,6 @@
 # Machine-readable licensing map (REUSE spec, https://reuse.software).
+# Everything outside ee/ is MIT. Everything under ee/ is licensed under
+# the CleanTake Enterprise Edition (EE) License (ee/LICENSE).
 version = 1
 
 [[annotations]]
@@ -6,12 +8,6 @@ path = "**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026-present Remotely"
 SPDX-License-Identifier = "MIT"
-
-[[annotations]]
-path = ["plugin/skills/cleantake/kits/components.js", "plugin/skills/cleantake/kits/components.json"]
-precedence = "override"
-SPDX-FileCopyrightText = ["2026 HeyGen, Inc.", "2026-present Remotely"]
-SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
 path = "ee/**"

@@ -1,6 +1,7 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { profile } from '../profile.mjs';
+import { installNanoframes } from '../../plugin/nanoframes.mjs';
 import { filmStyle, isCleanTake } from '../src/film-style.mjs';
 
 const html = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -61,9 +62,11 @@ function shotHTML(context, selected, plan, item, previous) {
 /** Clips start with the spoken cover hook, followed by one clip per authored shot. All timing is in 30 fps frames. */
 export async function compose(project, context, plan, clips, selected = profile, brand = null) {
   for (const dir of ['scenes', 'edit', 'styles', 'kits']) await mkdir(join(project, dir), { recursive: true });
+  const engine = installNanoframes();
   for (const file of ['components.js', 'HYPERFRAMES-LICENSE', 'motion.js', 'subtitles.css']) {
-    await copyFile(new URL(`../../plugin/skills/cleantake/kits/${file}`, import.meta.url), join(project, 'kits', file));
+    await copyFile(join(engine, 'kits', file), join(project, 'kits', file));
   }
+  await copyFile(join(engine, 'LICENSE'), join(project, 'kits/NANOFRAMES-LICENSE'));
   const scenes = [], audio = [];
   async function add(id, content, clip, narration) {
     const src = `scenes/${id}.html`;

@@ -24,7 +24,7 @@ The client uploads parts of up to 3 MiB. Finalization checks hashes, writes priv
 
 ## Motion library
 
-Open `/{org}/explore/motion` from **Explore → Motion components**. The private index is a snapshot, not an editable catalog. Nanoframes owns the selected components, usage and preview notes. CleanTake owns pack membership and direction in `plugin/skills/cleantake/motion-packs.json`. Update the Nanoframes pin and bundled kit first, then run `npm run check:nanoframes -- ../nanoframes` at the repository root. From `ee/cloud` in the same checkout, import the original Hyperframes 0.9.23 gallery for local review:
+Open `/{org}/explore/motion` from **Explore → Motion components**. The private index is a snapshot, not an editable catalog. Nanoframes owns the selected components, usage and preview notes. CleanTake owns pack membership and direction in `plugin/skills/cleantake/motion-packs.json`. Update `plugin/nanoframes.lock` first, then run `npm run check:nanoframes -- ../nanoframes` at the repository root. From `ee/cloud` in the same checkout, import the original Hyperframes 0.9.23 gallery for local review:
 
 ```sh
 CLEANTAKE_STORAGE=local LOCAL_STORAGE_DIR="$PWD/.cloud-storage" node scripts/import-motion.mjs "$HOME/.cache/cleantake/gallery/0.9.23/media"

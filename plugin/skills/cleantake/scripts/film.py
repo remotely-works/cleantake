@@ -3,14 +3,8 @@ import argparse
 import json
 import math
 from pathlib import Path
+import subprocess
 import sys
-
-SKILL = Path(__file__).resolve().parents[1]
-sys.dont_write_bytecode = True
-sys.path.insert(0, str(SKILL / '.agents/skills/video-teardown'))
-from instruments import compare, frame, motion, strip
-from measure import interval, parse_loudness, parse_silences
-from teardown import probe, run
 
 
 def preview(args):
@@ -20,7 +14,7 @@ def preview(args):
         return strip(args.film, *args.range, args.output, fps=args.fps)
     if args.output.exists() or args.output.is_symlink():
         raise FileExistsError(args.output)
-    return run(SKILL / 'sheet', args.film.absolute(), args.output.absolute()).strip()
+    return run(engine / 'sheet', args.film.absolute(), args.output.absolute()).strip()
 
 
 def low_motion(file, threshold):
@@ -89,6 +83,14 @@ def arguments():
 if __name__ == '__main__':
     args = arguments()
     try:
+        if args.action != 'estimate':
+            installer = Path(__file__).resolve().parents[3] / 'nanoframes.mjs'
+            engine = Path(subprocess.check_output(['node', installer], text=True).strip())
+            sys.dont_write_bytecode = True
+            sys.path.insert(0, str(engine / '.agents/skills/video-teardown'))
+            from instruments import compare, frame, motion, strip
+            from measure import interval, parse_loudness, parse_silences
+            from teardown import probe, run
         if args.action == 'preview':
             print(preview(args))
         elif args.action == 'compare':
@@ -96,5 +98,5 @@ if __name__ == '__main__':
             print(compare((args.left, args.at), (args.right, right), args.output))
         else:
             print(json.dumps(measure(args) if args.action == 'measure' else estimate(args.text), indent=2))
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

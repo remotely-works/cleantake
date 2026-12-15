@@ -60,14 +60,9 @@ one light, 1080p draft with the default ElevenLabs River voice and no music, and
 
 The shared [PR brief](../plugin/skills/cleantake/pr-film.md) asks for one product task, not a tour of the diff. The title appears on the poster and stays up for the opening line of narration. Each shot cites a pinned patch off screen. The player labels reconstructions and examples outside the artwork. It accepts sandboxed HTML, CSS and inline SVG or supplied screenshots, never planner scripts. The producer checks declared code quotes against the patch, not arbitrary text drawn in the artwork.
 
-The skill and renderer share [the Nanoframes component kit](../plugin/skills/cleantake/kits/components.js) pinned by [`nanoframes.lock`](../nanoframes.lock): eight native moves and a searchable catalog of 104 selections. This is separate from the launch video catalog. The player supplies the local frame number to each shot. It needs no catalog or external animation runtime at render time. The planner uses the skill's Product pack by default. Reference-only items can inform the design but cannot run as `data-nf` components. The cover uses per-word rise and consecutive before/after captures use the wipe. The player seeks the components, CSS animations, Nanoframes camera moves and subtitles on the narration clock. The same pinned `browser/frames.mjs` and `render` export `film.html` locally and in the container. Paid takes, the plan, film sources and receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
+The skill and renderer share the Nanoframes component kit pinned by [`plugin/nanoframes.lock`](../plugin/nanoframes.lock): eight native moves and a searchable catalog of 104 selections. This is separate from the launch video catalog. The player supplies the local frame number to each shot. It needs no catalog or external animation runtime at render time. The planner uses the skill's Product pack by default. Reference-only items can inform the design but cannot run as `data-nf` components. The cover uses per-word rise and consecutive before/after captures use the wipe. The player seeks the components, CSS animations, Nanoframes camera moves and subtitles on the narration clock. The same pinned `browser/frames.mjs` and `render` export `film.html` locally and in the container. Paid takes, the plan, film sources and receipt stay in the job folder. Retries reuse completed work. The producer verifies duration, dimensions, audio and artifact hashes before publication.
 
-To compare the hosted film tools with a Nanoframes checkout containing the pinned commit, run this from the CleanTake root:
-
-```console
-$ npm run check:nanoframes -- ../nanoframes
-Verified 18 bundled files at Nanoframes 3d7230d99689668bdd19ba8713505b790f0bf94d
-```
+The renderer image installs the full dependency at build time. For local work, run `npm run install:nanoframes` at the CleanTake root. Run `npm run check:nanoframes -- ../nanoframes` to compare every installed upstream file with a checkout containing the pinned commit.
 
 ## Brand
 

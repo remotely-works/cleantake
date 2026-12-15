@@ -7,10 +7,8 @@
 !github-app/scripts/render-job.mjs
 !github-app/profile.mjs
 !github-app/failure.mjs
-!plugin/skills/cleantake/render
+!plugin/nanoframes.lock
+!plugin/nanoframes.mjs
 !plugin/skills/cleantake/pr-film.md
 !plugin/skills/cleantake/motion.mjs
 !plugin/skills/cleantake/motion-packs.json
-!plugin/skills/cleantake/kits/
-!plugin/skills/cleantake/browser/frames.mjs
-!plugin/skills/cleantake/browser/package*.json

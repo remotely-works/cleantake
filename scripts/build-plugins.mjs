@@ -3,6 +3,7 @@ import { copyFile, lstat, mkdir, readFile, rm, writeFile } from "node:fs/promise
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { dependencyArchive, revision } from "../plugin/nanoframes.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
@@ -86,7 +87,7 @@ for (const [file, content] of Object.entries(adapters)) {
 }
 
 const sharedSkill = "plugin/skills/cleantake";
-const commonFiles = ["plugin/manifest.json", "plugin/updates.mjs"];
+const commonFiles = ["plugin/manifest.json", "plugin/updates.mjs", "plugin/nanoframes.lock", "plugin/nanoframes.mjs"];
 const clientFiles = { claude: "plugin/hooks/hooks.json", codex: "plugin/hooks/hooks.json", pi: "plugin/pi.ts" };
 const files = execFileSync("git", [
   "ls-files", "--cached", "--others", "--exclude-standard", "-z",
@@ -104,18 +105,17 @@ for (const file of files) {
   }
 }
 
-const teardown = ".agents/skills/video-teardown";
 for (const required of [
   "SKILL.md", "tools.md", "sharing.md", "update.md", "scripts/film.py", "scripts/cloud.py", "scripts/projects.py", "scripts/blob_cache.py",
-  "render", "sheet", "workspace", "launch.mjs", "examples/launches.json", "examples/observations.json",
-  `${teardown}/instruments.py`, `${teardown}/measure.py`, `${teardown}/teardown.py`,
+  "motion.mjs", "motion-packs.json", "pr-film.md",
 ]) {
   if (!files.includes(`${sharedSkill}/${required}`)) {
     throw new Error(`Missing plugin file: ${sharedSkill}/${required}. Restore it or check the Git ignore rules.`);
   }
 }
+const archive = dependencyArchive();
 if (check) {
-  console.log("PASS generated adapters match plugin/manifest.json and the shared skill includes its optional tools");
+  console.log(`PASS generated adapters match plugin/manifest.json and Nanoframes ${revision} is installed`);
   process.exit(0);
 }
 
@@ -143,6 +143,7 @@ async function build(target) {
     await mkdir(path.dirname(destination), { recursive: true });
     await copyFile(path.join(root, source), destination);
   }
+  await copyFile(archive, path.join(root, packageRoot, `nanoframes-${revision}.tar.gz`));
   await copyFile(path.join(root, "LICENSE"), path.join(root, packageRoot, "LICENSE"));
   await writeTargetAdapter(target, output, packageRoot);
   console.log(`${target}: ${output} (${metadata.version}; ${sources.length} package files)`);

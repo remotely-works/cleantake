@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { components, packs, packComponents } from '../../../plugin/skills/cleantake/motion.mjs';
+import { revision } from '../../../plugin/nanoframes.mjs';
 import { putObject, sha256Hex } from '../lib/storage.mjs';
 
 const [folder, flag, approvalFile] = process.argv.slice(2);
@@ -9,7 +10,6 @@ if (!folder || !(local && !flag || flag === '--approved' && approvalFile && proc
   throw new Error('Supply the gallery media directory with explicit local storage, or a configured bucket and --approved FILE of cleared ID to SHA-256 pairs.');
 }
 const approved = local ? null : JSON.parse(await readFile(approvalFile, 'utf8'));
-const revision = (await readFile(new URL('../../../nanoframes.lock', import.meta.url), 'utf8')).trim();
 const entries = components.map(({ id, title, description, categoryLabel, tags, usage, note, source }) => ({
   id, title, description, category: categoryLabel, tags, usage, note, source,
   packs: Object.keys(packs).filter(name => packs[name].ids.includes(id)),

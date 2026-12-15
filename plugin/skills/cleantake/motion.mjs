@@ -1,6 +1,9 @@
-import { components, listMotion } from './kits/component-catalog.mjs';
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { installNanoframes } from '../../nanoframes.mjs';
 import packs from './motion-packs.json' with { type: 'json' };
 
+const { components, listMotion } = await import(pathToFileURL(join(installNanoframes(), 'kits/component-catalog.mjs')));
 export { components, packs };
 
 export function packComponents(name) {
