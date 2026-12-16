@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac, generateKeyPairSync } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import worker from '../src/worker.js';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
@@ -47,8 +47,7 @@ function hosted(t, cloud) {
   const jobsStorage = { sql: { exec: (query, ...values) => { const rows = db.prepare(query).all(...values); return { toArray: () => rows }; } }, setAlarm: async () => {} };
   const rendererStorage = new Map(), containers = [], comments = [], cloudCalls = [];
   const env = {
-    GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ format: 'pem', type: 'pkcs8' }),
-    VIDEO_REPOSITORIES: context.repository, PUBLIC_ORIGIN: 'https://app.example', OPENROUTER_API_KEY: 'openrouter-key', ELEVENLABS_API_KEY: 'voice-key',
+    CLOUD_APP_ID: '1', PUBLIC_ORIGIN: 'https://app.example', OPENROUTER_API_KEY: 'openrouter-key', ELEVENLABS_API_KEY: 'voice-key',
     CLOUD_JOB_URL: 'https://cloud.example/v1/renders/github', CLOUD_SYNC_SECRET: 'shared-secret',
   };
   const jobs = new VideoJobs({ storage: jobsStorage, blockConcurrencyWhile: fn => fn() }, env);
@@ -66,8 +65,8 @@ function hosted(t, cloud) {
   t.mock.method(console, 'log', () => {});
   t.mock.method(globalThis, 'fetch', async (url, options = {}) => {
     const target = new URL(url);
+    if (target.pathname === '/v1/renders/github/token') return Response.json({ token: 'installation-token' });
     if (target.origin === 'https://cloud.example') { cloudCalls.push({ target, options }); return cloud(); }
-    if (target.pathname === '/app/installations/3/access_tokens') return Response.json({ token: 'installation-token' }, { status: 201 });
     if (target.pathname === `/repos/${context.repository}/pulls/75`) return Response.json({ head: { sha: 'b'.repeat(40) }, state: 'open', node_id: 'fixture' });
     if (target.pathname === '/graphql') return Response.json({ data: { node: { reactionGroups: [{ content: 'EYES', viewerHasReacted: true }] } } });
     if (target.pathname === `/repos/${context.repository}/issues/75/comments`) {
@@ -79,13 +78,12 @@ function hosted(t, cloud) {
   });
   const start = async () => {
     const repository = { full_name: context.repository, id: 2, private: true };
-    const body = JSON.stringify({ action: 'opened', repository, installation: { id: 3 }, number: 75,
-      pull_request: { number: 75, head: { sha: 'b'.repeat(40), repo: repository }, base: { sha: 'c'.repeat(40) }, title: context.title } });
-    const signature = createHmac('sha256', 'fixture').update(body).digest('hex');
+    const body = JSON.stringify({ event: 'pull_request', payload: { action: 'opened', repository, installation: { id: 3 }, number: 75,
+      pull_request: { number: 75, head: { sha: 'b'.repeat(40), repo: repository }, base: { sha: 'c'.repeat(40) }, title: context.title } } });
+    const signature = createHmac('sha256', env.CLOUD_SYNC_SECRET).update(body).digest('hex');
     const pending = [];
-    const send = () => worker.fetch(new Request('https://app.example/webhooks/github', { method: 'POST', body,
-      headers: { 'x-github-event': 'pull_request', 'x-hub-signature-256': `sha256=${signature}` } }),
-      { ...env, ALLOWED_REPOSITORIES: context.repository, GITHUB_WEBHOOK_SECRET: 'fixture' }, { waitUntil: task => pending.push(task) });
+    const send = () => worker.fetch(new Request('https://app.example/internal/github', { method: 'POST', body,
+      headers: { 'x-cleantake-signature': `sha256=${signature}` } }), env, { waitUntil: task => pending.push(task) });
     const { jobId } = await (await send()).json();
     await Promise.all(pending);
     assert.equal((await (await send()).json()).jobId, jobId);

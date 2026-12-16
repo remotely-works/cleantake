@@ -64,14 +64,19 @@ Export `STRIPE_SECRET_KEY` before setup. Set `STRIPE_PRICE_ID` to the printed pr
 
 ## Repository videos
 
-In **Settings → Repositories**, admins can switch automatic videos and Slack posts on or off separately. Choose **Every PR open**, **Every PR merge**, **Daily** or **Weekly**. Set a UTC time for recaps and save the row. Existing enabled repositories keep PR open; new repositories default to PR merge. The default recap time is **00:01 UTC**. Weekly recaps run on Monday.
+1. Link the workspace to its verified GitHub organization (`orgs.github_org`). Only a matching CleanTake Cloud GitHub App installation supplies repositories. Sign-in alone does not link a workspace.
+2. In **Settings → Repositories**, choose **Install GitHub App** or **Add repositories**. Select the repositories in GitHub and save. If GitHub requires owner approval, wait for it. Cloud syncs on signed App installation events and after installation sign-in. **Sync from GitHub** rechecks the live selection. With all-repository access, sync after creating a repository if it is missing.
+3. Enable Videos for a connected private repository. Public video production is limited to CleanTake and Nanoframes by name and GitHub ID. Forks are excluded. The same App handles sign-in, discovery, events and PR comments. Cloud verifies the signature, installation, subscription, spend cap and settings before signing a request to the [renderer](../../github-app/operations.md#repository-access). No second installation is needed.
+4. New and reconnected repositories start with Videos and Slack off. Removing access disables delivery without deleting history. Migration `012_github_app_repositories.sql` disconnects old per-repository webhook entries. Select them in the App to reconnect. The one-time Select Mage migration preserves its existing video and Slack preferences while disconnected. They resume on the first App sync that includes it. Later removals turn both off as usual. Keep the Cloud App’s signed `/v1/webhooks/github` endpoint configured with `GITHUB_WEBHOOK_SECRET`.
 
-A recap covers all eligible same-repository PRs merged in the preceding 24 hours or seven days, including the start and excluding the scheduled minute. Empty periods produce no video. Recaps appear in the review feed and never post to a PR. The separate [PR renderer](../../github-app/operations.md) must have access. Apply `npm run db:migrate` and deploy Cloud before updating the Worker.
+In **Settings → Repositories**, admins can switch automatic videos and Slack posts on or off separately. Choose **Every PR open**, **Every PR merge**, **Daily** or **Weekly**. Save the row to change the frequency. This preserves the configured recap time. Existing enabled repositories keep PR open; new repositories default to PR merge. The default recap time is **00:01 UTC**. Weekly recaps run on Monday.
+
+A recap covers all eligible same-repository PRs merged in the preceding 24 hours or seven days, including the start and excluding the scheduled minute. Empty periods produce no video. Recaps appear in the review feed and never post to a PR. Configure the same `CLOUD_SYNC_SECRET` on both services. `RENDERER_URL` is the Worker origin (defaults to the production Worker on Vercel production only). Cloud alone holds `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_WEBHOOK_SECRET` for the Cloud App. Apply `npm run db:migrate` and deploy Cloud before updating the Worker.
 
 ## Slack video updates
 
 1. Name the Slack app and bot **cleantake** and upload [the app icon](app/icon.png). Give the bot `chat:write` and `files:write`, then invite it to the channel.
-2. Set `SLACK_BOT_TOKEN` and `SLACK_DEFAULT_CHANNEL_ID` in `.env`. In **Repositories**, paste the Slack channel ID (not the name) to override the destination. Leave it blank to use the organization channel, then the service default.
+2. Set `SLACK_BOT_TOKEN` and `SLACK_DEFAULT_CHANNEL_ID` in `.env`. In **Repositories**, select the channel name to edit the name and ID together. The ID routes posts. Update the saved name after a Slack rename. Remove an override to use the organization channel, then the service channel.
 3. Each video gets one Slack post with the MP4 attached for native playback and a **Watch & review** link. Anyone with the link can watch without signing in. The unlisted watch page requests no indexing. The feed and comments require a team login. Delivery retries reuse the post and any completed upload.
 
 ## Verification

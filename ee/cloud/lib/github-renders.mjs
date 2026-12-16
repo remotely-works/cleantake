@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { newId } from "./auth.mjs";
+import { checkSpendCap } from "./billing.mjs";
+import { createInstallationToken } from "./github-app.mjs";
 import { resolveOrgConfig } from "./brand.mjs";
 import { jsonResponse } from "./http.mjs";
 import { recordRenderUsage } from "./renders.mjs";
@@ -43,20 +45,45 @@ export async function rendererBrand(sql, repository) {
   };
 }
 
-export async function rendererSchedules(sql, repositories) {
-  if (!repositories.length || repositories.some(name => !/^[\w.-]+\/[\w.-]+$/.test(name))) {
-    throw Object.assign(new Error("Invalid repository"), { status: 400 });
+export async function rendererSchedules(sql, repositories, due = null) {
+  if (due !== null ? !/^([01]\d|2[0-3]):[0-5]\d$/.test(due) || repositories.length
+    : !repositories.length || repositories.some(name => typeof name !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(name))) {
+    throw Object.assign(new Error("Invalid repository or schedule"), { status: 400 });
   }
   const rows = await sql`
-    SELECT lower(r.full_name) AS repository, r.connected AND r.pr_videos_enabled AS enabled,
+    SELECT lower(r.full_name) AS repository, r.org_id, o.github_installation_id,
+      r.connected AND r.connection_mode = 'github_app' AND o.github_installation_id IS NOT NULL AS app_connected,
+      r.connected AND r.connection_mode = 'github_app' AND r.pr_videos_enabled
+        AND o.github_installation_id IS NOT NULL AND o.subscription_status IN ('active', 'trialing') AS enabled,
       r.video_frequency AS frequency, r.video_time_utc AS time
     FROM repositories r JOIN orgs o ON o.id = r.org_id
     WHERE lower(o.github_org) = lower(split_part(r.full_name, '/', 1))
-      AND lower(r.full_name) = ANY(${repositories.map(name => name.toLowerCase())})`;
+      AND ${due === null ? sql`lower(r.full_name) = ANY(${repositories.map(name => name.toLowerCase())})`
+        : sql`r.video_time_utc = ${due} AND r.video_frequency IN ('daily', 'weekly')`}`;
   if (new Set(rows.map(row => row.repository)).size !== rows.length) {
     throw Object.assign(new Error("Ambiguous repository owner"), { status: 409 });
   }
-  return rows;
+  return rows.map(({ github_installation_id, ...row }) => ({ ...row, installationId: Number(github_installation_id) }));
+}
+
+export async function rendererAccess(sql, repository, installationId) {
+  const [row] = await rendererSchedules(sql, [repository]);
+  if (!row?.enabled || row.installationId !== installationId) return null;
+  await checkSpendCap(sql, row.org_id);
+  return row;
+}
+
+/** Issue a short-lived grant for one enabled repository, never a full installation token. */
+export async function rendererToken(sql, { repository, installationId, repositoryId, access }) {
+  if (!["read", "write"].includes(access) || (!Number.isSafeInteger(repositoryId) && !(access === "read" && repositoryId === undefined))) {
+    throw Object.assign(new Error("Invalid renderer token request"), { status: 400 });
+  }
+  const row = await rendererAccess(sql, repository, installationId);
+  if (!row) throw Object.assign(new Error("Repository is not enabled"), { status: 403 });
+  const token = await createInstallationToken(row.installationId, {
+    repository: row.repository, repositoryId, permissions: { pull_requests: access },
+  });
+  return { token };
 }
 
 function validRecap({ frequency, start, end, pulls }) {

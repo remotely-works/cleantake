@@ -13,39 +13,29 @@ forks, updates, and reopened events do not start automatic videos. A human repos
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
 
-Repositories outside `VIDEO_REPOSITORIES` do not start production or post comments. [Operations](operations.md) covers the renderer, private storage, and recovery.
+Cloud authorizes connected repositories with Videos enabled. [Operations](operations.md) covers the renderer, private storage, and recovery.
 
 ## Worker
 
-- GitHub App: [Cleantake PR](https://github.com/apps/cleantake-pr), owned by `jcllobet`
-- App ID: `5594172`
-- Installation ID on `remotely-works`: `178162671`
+- GitHub App: [CleanTake Cloud](https://github.com/apps/cleantake-cloud)
+- App ID: `6027947`
+- Installation ID on `remotely-works`: `188403612`
 - Cloudflare account: `Jan.carbonell@remotely.works's Account` (`a850c332c7edd3359c4f5ba836f67f50`)
 - Worker: `cleantake-github-app`
 - Health: <https://cleantake-github-app.jan-carbonell.workers.dev/health>
-- Webhook: `https://cleantake-github-app.jan-carbonell.workers.dev/webhooks/github`
-- Configured repositories: `remotely-works/cleantake` and `jcllobet/nanoframes`
+- GitHub webhook: `https://app.cleantake.dev/v1/webhooks/github`
+- Signed Cloud deliveries: `POST /internal/github` on the Worker
 
 ## Installation and permissions
 
-The app is registered under the personal account with public installation availability, which is
-required to install a personally owned app on an organization. Installation access alone does not
-activate production: the Worker's repository allowlists keep the pilot limited to
-the two repositories above, even when more repositories are selected in GitHub. Public PRs must match the Nanoframes repository ID. Fork PRs remain excluded. See [operations](operations.md) for the separate GitHub App and Cloud workspace requirements.
+Install CleanTake Cloud once. In Cloud, sync the GitHub selection and turn on Videos. See [repository access](operations.md#repository-access) for billing checks, private repositories and the two public exceptions.
 
 The app needs **Pull requests: Read and write**, **Issues: Read** for comment webhooks, and automatic
 metadata read access. It subscribes to **Pull request** and **Issue comment** events; it processes only
-eligible PR comments and does not request user OAuth authorization. Posting tokens remain limited to
+eligible PR comments. Cloud also handles GitHub sign-in. Posting tokens remain limited to
 `pull_requests: write`.
 
-The owner can manage its webhook URL, webhook secret, keys, and event subscriptions at
-<https://github.com/settings/apps/cleantake-pr>. Keep webhook delivery active with SSL verification.
-The current installation is at <https://github.com/apps/cleantake-pr/installations/178162671>.
-
-To verify the pilot, open a new eligible PR. Confirm the queued bot comment becomes a working video
-link authored by `cleantake-pr[bot]`, not `github-actions[bot]`. Existing PRs need manual submission.
-Changing the owner to `remotely-works` later requires an app transfer by the owner and acceptance by
-an authorized organization account; this rollout does not transfer it.
+Keep webhook delivery active with SSL verification. On an eligible PR, confirm the queued `cleantake-cloud[bot]` comment becomes a working video link. Existing PRs can request a video with `@cleantake`.
 
 ## App icon
 
@@ -111,7 +101,7 @@ falls back to a local Codex or ChatGPT login.
 
 For an authorized private comparison only, set `CLEANTAKE_REPLAY_MODEL=gpt-6.3-astra` on a local run with a configured bridge. This sends evidence and frames to the mini’s Pi Codex route, checks the exact model and subscription receipt, uses a separate project, and disables fallback. Hosted jobs do not use this option.
 
-`npm test` covers webhook and render-callback authentication, allowlists, planning requests, container
+`npm test` covers webhook and render-callback authentication, authorization, planning requests, container
 start and retry, and film validation. `npm run check` checks syntax and builds the Worker and the renderer image.
 
 ## Setup and deployment
@@ -123,42 +113,35 @@ npm ci
 npx wrangler whoami
 npm run check
 npm run deploy
-npx wrangler secret put GITHUB_APP_ID
-npx wrangler secret put GITHUB_WEBHOOK_SECRET
-npx wrangler secret put GITHUB_APP_PRIVATE_KEY
+npx wrangler secret put CLOUD_SYNC_SECRET
 npx wrangler secret put BRIDGE_TOKEN
 npx wrangler secret put OPENROUTER_API_KEY
 npx wrangler secret put ELEVENLABS_API_KEY
 ```
 
 The `secret put` commands prompt for their values; they do not belong in command arguments.
-Alternatively, pipe the downloaded PEM directly to the private-key command through standard input.
-Keep the original key in a secure secret store and out of Git history.
+Use the same `CLOUD_SYNC_SECRET` in Cloud. Keep the Cloud App private key and webhook secret in Cloud only.
 
 The deployment uses the Cloudflare account pinned in `wrangler.json`. Run `wrangler login` if access
 expires. `npm run check` checks JavaScript syntax and builds the Worker without publishing it.
 [GitHub Actions](../.github/workflows/github-app.yml) tests PRs and builds the Worker and renderer image without deployment. A push to `main` repeats the checks and deploys the tested revision. Use the `github-app-production` environment for the Cloudflare deploy token. See [operations](operations.md#deployment) for setup and recovery. Local `npm run check` and `npm run deploy` need Docker.
 
-Do not expand access without approval. Video production requires installation access, both
-`ALLOWED_REPOSITORIES` and `VIDEO_REPOSITORIES` in `wrangler.json`. [Operations](operations.md) documents the renderer and private storage.
+Do not expand public access without approval. [Operations](operations.md) documents the renderer and private storage.
 
 ## Local use
 
-Create an ignored `.dev.vars` file beside `wrangler.json` with `GITHUB_APP_ID`,
-`GITHUB_WEBHOOK_SECRET`, and `GITHUB_APP_PRIVATE_KEY`. Use a quoted, multiline PEM value for the key.
-Then run:
+In an ignored `.dev.vars` beside `wrangler.json`, set `CLOUD_JOB_URL` to `http://127.0.0.1:5300/v1/renders/github` and use a local `CLOUD_SYNC_SECRET` shared with Cloud. Set Cloud's `RENDERER_URL` to the local Worker origin. Then run:
 
 ```sh
 npm run dev
 ```
 
-The local webhook path is `/webhooks/github`. GitHub needs a public HTTPS endpoint to deliver real
-events; use the deployed Worker or an HTTPS development tunnel. Do not send real app keys or signed
+GitHub delivers to Cloud at `/v1/webhooks/github`, never directly to the Worker. Do not send real app keys or signed
 payloads through a public webhook inspection service.
 
 ## Delivery and recovery
 
-- The Worker checks the SHA-256 webhook signature against the raw request body before processing it.
+- Cloud verifies GitHub's signature. The Worker verifies the signed Cloud envelope before processing it.
 - Requests over 1 MiB are rejected. Only allowed repositories can trigger videos from signed PR events, authorized mentions or scheduled recaps.
 - Tokens are scoped to one repository. Reading changes needs `pull_requests: read`; posting to a PR needs `pull_requests: write`.
 - Video webhooks acknowledge only after SQLite stores the job. The queued comment runs separately;

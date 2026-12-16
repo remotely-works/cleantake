@@ -4,6 +4,8 @@ Teams share films as private, versioned projects in a workspace.
 
 ## Language
 
+**Connected repository**: A repository selected in the workspace’s CleanTake Cloud GitHub App installation.
+
 **Video frequency**: A repository setting that selects automatic videos on PR open, on PR merge, daily or weekly.
 
 **Recap**: One repository video covering all eligible PRs merged during a daily or weekly period.
@@ -21,6 +23,7 @@ Teams share films as private, versioned projects in a workspace.
 ## Relationships
 
 - A **motion component** can belong to several **motion packs** or none. Cloud previews show the original references, not the native adaptations.
+- A **connected repository** needs separate renderer access and approval before it can produce automatic videos.
 - A **recap** belongs to a repository, not to an individual PR. It uses the repository’s Slack channel or the shared default.
 - A **project** belongs to one workspace and has one or more **cuts**.
 - A **checkout** comes from one **cut**. A revision must name the latest **cut** as its parent.

@@ -67,13 +67,14 @@ test('remote film plans are validated before paid narration or rendering', () =>
   assert.throws(() => validateFilm(context, { ...plan, scenes: plan.scenes.map(s => ({ ...s, evidencePath: 'unavailable.js' })) }), /evidencePath/);
 });
 
-test('allowed repositories without video production do not post legacy greetings', async t => {
+test('the renderer rejects direct GitHub deliveries without contacting GitHub', async t => {
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('GitHub should not be called'); });
   const body = JSON.stringify({ action: 'opened', number: 1, repository: { id: 1, full_name: 'remotely-works/cleantake' }, installation: { id: 1 }, pull_request: { number: 1 } });
-  const env = { ALLOWED_REPOSITORIES: 'remotely-works/cleantake', VIDEO_REPOSITORIES: '', GITHUB_WEBHOOK_SECRET: 'test-secret', GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: 'unused' };
-  const signature = createHmac('sha256', env.GITHUB_WEBHOOK_SECRET).update(body).digest('hex');
+  const env = { CLOUD_SYNC_SECRET: 'fixture', CLOUD_APP_ID: '1' };
+  const signature = createHmac('sha256', 'retired-secret').update(body).digest('hex');
   const request = new Request('https://app.example/webhooks/github', { method: 'POST', headers: { 'x-github-event': 'pull_request', 'x-hub-signature-256': `sha256=${signature}` }, body });
   const response = await worker.fetch(request, env, {});
-  assert.equal(response.status, 200);
-  assert.equal(await response.text(), 'video production not enabled');
+  assert.equal(response.status, 404);
+  const forged = new Request('https://app.example/internal/github', { method: 'POST', body, headers: { 'x-cleantake-signature': `sha256=${signature}` } });
+  assert.equal((await worker.fetch(forged, env, {})).status, 401);
 });

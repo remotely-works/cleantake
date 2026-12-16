@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync } from 'node:crypto';
+const env = { CLOUD_APP_ID: '1', CLOUD_JOB_URL: 'https://cloud.example/v1/renders/github', CLOUD_SYNC_SECRET: 'fixture' };
 import { publishJob, supersededFailure, videoComment } from '../src/github.mjs';
 import { profile } from '../profile.mjs';
 
@@ -44,7 +44,6 @@ test('PR comments identify the default voice and link to hosted video without at
 });
 
 test('publication scans later pages and never fails a ready video when historical annotation fails', async t => {
-  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const current = { id: 60, performed_via_github_app: { id: 1 }, body: '<!-- cleantake:video:request-50 -->\nPreparing' };
   const writes = [];
   const reads = [];
@@ -53,7 +52,7 @@ test('publication scans later pages and never fails a ready video when historica
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const path = new URL(url).pathname + new URL(url).search;
     reads.push(path);
-    if (path === '/app/installations/3/access_tokens') return Response.json({ token: 'fixture-token' });
+    if (path === '/v1/renders/github/token') return Response.json({ token: 'fixture-token' });
     if (path === '/repos/remotely-works/cleantake/pulls/25') return Response.json({ head: { sha: job.headSha }, state: 'open', node_id: 'fixture' });
     if (path.endsWith('/comments?per_page=100&page=1')) return Response.json([current, ...Array.from({ length: 99 }, (_, i) => ({ id: 100 + i, body: 'Human comment' }))]);
     if (path.endsWith('/comments?per_page=100&page=2')) return Response.json([earlier, stranger]);
@@ -65,7 +64,7 @@ test('publication scans later pages and never fails a ready video when historica
     }
     throw new Error(`Unexpected GitHub call: ${path}`);
   });
-  const published = await publishJob(job, { GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: privateKey });
+  const published = await publishJob(job, env);
   assert.equal(published.html_url, latestUrl);
   assert.ok(reads.some(path => path.endsWith('page=2')));
   assert.deepEqual(writes.map(w => w.path.split('/').at(-1)), ['60', '10']);
@@ -73,17 +72,16 @@ test('publication scans later pages and never fails a ready video when historica
 });
 
 test('a failed PR reaction never stops a comment from being published', async t => {
-  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const warnings = t.mock.method(console, 'warn', () => {});
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const path = new URL(url).pathname;
-    if (path === '/app/installations/3/access_tokens') return Response.json({ token: 'fixture-token' });
+    if (path === '/v1/renders/github/token') return Response.json({ token: 'fixture-token' });
     if (path === '/repos/remotely-works/cleantake/pulls/25') return Response.json({ head: { sha: job.headSha }, state: 'open', node_id: 'fixture' });
     if (path === '/graphql') return Response.json({ errors: [{ message: 'Something went wrong while executing your query' }] });
     if (path.endsWith('/issues/25/comments')) return options.method === 'GET' ? Response.json([]) : Response.json({ id: 61, html_url: latestUrl });
     throw new Error(`Unexpected GitHub call: ${path}`);
   });
-  const published = await publishJob({ ...job, status: 'queued', result: undefined, watchUrl: undefined }, { GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: privateKey });
+  const published = await publishJob({ ...job, status: 'queued', result: undefined, watchUrl: undefined }, env);
   assert.equal(published.html_url, latestUrl);
   assert.equal(warnings.mock.callCount(), 1);
   assert.match(warnings.mock.calls[0].arguments.join(' '), /could not update the PR reaction.*Something went wrong/);

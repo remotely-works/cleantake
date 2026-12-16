@@ -107,7 +107,19 @@
 .workpage thead { color: var(--muted); background: var(--soft); font-size: 12px; }
 .workpage th { font-weight: 500; }
 .workpage .repositories :is(th, td) { padding: 12px 9px; white-space: nowrap; }
-.repositories small { display: block; margin-top: 4px; font-weight: 400; }
+.repo-setup { margin-bottom: 20px; }
+.repo-setup p { margin: 0 0 8px; color: var(--muted); }
+.repositories button.channel-name { border: 0; background: transparent; padding: 8px 0; font-size: 14px; }
+.repositories button.channel-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.channel-name svg { color: var(--muted); }
+.channel-editor { width: min(460px, 92vw); margin: auto; padding: 24px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); }
+.channel-editor::backdrop { background: rgb(0 0 0 / 35%); }
+.channel-editor form { display: grid; gap: 16px; }
+.channel-editor p { margin: 0; overflow-wrap: anywhere; }
+.channel-editor header p { margin-top: 4px; }
+.channel-editor [role=alert] { color: #9e3f36; }
+.channel-editor .actions { justify-content: flex-end; }
+.channel-editor .restore-channel { border: none; margin-right: auto; padding-inline: 0; white-space: normal; overflow-wrap: anywhere; }
 .workpage tbody tr { border-top: 1px solid var(--line); }
 .workpage button.toggle { font-size: 12px; min-width: 44px; padding: 4px 10px; }
 .workpage .toggle[aria-checked=true] { background: var(--ink); color: white; }
