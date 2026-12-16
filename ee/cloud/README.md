@@ -24,15 +24,15 @@ The client uploads parts of up to 3 MiB. Finalization checks hashes, writes priv
 
 ## Motion library
 
-Open `/{org}/explore/motion` from **Explore → Motion components**. The private index is a snapshot, not an editable catalog. Nanoframes owns the selected components, usage and preview notes. CleanTake owns pack membership and direction in `plugin/skills/cleantake/motion-packs.json`. Update `plugin/nanoframes.lock` first, then run `npm run check:nanoframes -- ../nanoframes` at the repository root. From `ee/cloud` in the same checkout, import the original Hyperframes 0.9.23 gallery for local review:
+Open `/{org}/explore/motion` from **Explore → Motion components**. The private index is a snapshot, not an editable catalog. Nanoframes owns the selected components, usage and preview notes. CleanTake owns pack membership and direction in `plugin/skills/cleantake/motion-packs.json`. Update `plugin/nanoframes.lock` first, then run `npm run check:nanoframes -- ../nanoframes` at the repository root. From `ee/cloud` in the same checkout, generate the library with Google Chrome and FFmpeg (libx264) on PATH or in Chrome’s standard install location. The pinned Nanoframes install supplies Playwright.
 
 ```sh
-CLEANTAKE_STORAGE=local LOCAL_STORAGE_DIR="$PWD/.cloud-storage" node scripts/import-motion.mjs "$HOME/.cache/cleantake/gallery/0.9.23/media"
+CLEANTAKE_STORAGE=local LOCAL_STORAGE_DIR="$PWD/.cloud-storage" node scripts/import-motion.mjs --generate
 ```
 
-Use the same storage directory when starting Next. The original previews illustrate the references, not the native ports. An entry without an MP4 still has its description and any review note. Search by name, ID, category or technique. Only creators and admins get a copy command.
+Use the same storage directory when starting Next. Hover over the player to loop a preview, or use its controls. Native demos run the pinned Nanoframes components. Reference-only demos are original illustrations of the technique, not footage from Hyperframes. Add a scene in `scripts/motion/render.mjs` for a new native component or a drawing in `scripts/motion/illustrate.mjs` for a new reference. Missing scenes stop the import before upload. Search by name, ID, category or technique. Only creators and admins get a copy command.
 
-For an approved hosted import, set the private bucket environment, unset `CLEANTAKE_STORAGE` and pass `--approved /absolute/path/to/clearance.json` after the media directory. The clearance file must map **only** redistribution-cleared component IDs to the reviewed MP4 SHA-256 digests. Use `{}` to publish metadata without clips. Do not assume the code license covers media in a demo. The importer checks all files before uploading, then replaces `references/motion/index.json` last. Only listed clips under `references/motion/` are available to signed-in workspace members. The public launch reference Worker does not serve them.
+For an approved hosted import, set the private bucket environment, unset `CLEANTAKE_STORAGE` and run `node scripts/import-motion.mjs --generate`. This does not read the gallery. To review original Hyperframes clips locally, replace `--generate` with the gallery media directory. For hosted originals, also pass `--approved /absolute/path/to/clearance.json` after the media directory. The clearance file must map **only** redistribution-cleared component IDs to the reviewed MP4 SHA-256 digests. The importer generates demos for all remaining entries. Do not assume the code license covers media in a demo. The importer checks all files before uploading, then replaces `references/motion/index.json` last. Only listed clips under `references/motion/` are available to signed-in workspace members. The public launch reference Worker does not serve them.
 
 ## Vercel previews
 

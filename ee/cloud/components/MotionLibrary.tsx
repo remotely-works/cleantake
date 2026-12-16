@@ -6,11 +6,27 @@ import { ExploreHeader } from './ExploreHeader';
 
 function MotionPreview({ item, org, canCreate }: { item: Motion; org: string; canCreate: boolean }) {
   const [failed, setFailed] = useState(false);
+  const hoverPlayback = useRef(false);
   return <>
-    {item.preview && !failed ? <video className="reference-player" src={`/${org}/explore/motion/${item.id}`} aria-label={`${item.title} preview`} controls playsInline muted loop preload="metadata" onError={() => setFailed(true)} />
+    {item.preview && !failed ? <video className="reference-player" src={`/${org}/explore/motion/${item.id}?v=${item.preview}`} aria-label={`${item.title} preview`} controls playsInline muted loop preload="metadata"
+      onPointerEnter={({ currentTarget, pointerType }) => {
+        if (pointerType !== 'mouse' || !currentTarget.paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        hoverPlayback.current = true;
+        void currentTarget.play().catch(() => { hoverPlayback.current = false; });
+      }}
+      onPointerDown={() => { hoverPlayback.current = false; }}
+      onPointerLeave={({ currentTarget }) => {
+        if (hoverPlayback.current) currentTarget.pause();
+        hoverPlayback.current = false;
+      }}
+      onError={() => setFailed(true)} />
       : <p className="motion-empty" role="status">{failed ? 'Could not load this preview.' : 'No preview available.'}</p>}
     <h2>{item.title}</h2>
-    <p className="muted">{item.category} · {item.usage ? 'Native in Nanoframes' : 'Reference only'}</p>
+    <p className="muted">{item.category} · {item.usage ? 'Native in Nanoframes' : 'Reference only'}
+      {item.previewKind === 'illustration' && ' · Illustrative preview'}
+      {item.previewKind === 'native' && ' · Rendered with Nanoframes'}
+      {item.previewKind === 'original' && ' · Original Hyperframes preview'}
+    </p>
     <p>{item.description}</p>
     {item.usage && <p><code>data-nf="{item.id}"</code> {item.usage}</p>}
     {item.note && <p><strong>Original preview:</strong> {item.note}</p>}
