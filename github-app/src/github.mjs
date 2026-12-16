@@ -1,16 +1,17 @@
-import { sign } from "node:crypto";
-import { Buffer } from "node:buffer";
 import { planning, profile } from "../profile.mjs";
 import { failureBlock } from "../failure.mjs";
 
 const marker = job => job.trigger ? `<!-- cleantake:video:request-${job.trigger.id} -->` : "<!-- cleantake:video -->";
 
-export function appJwt(env) {
-  const now = Math.floor(Date.now() / 1000);
-  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
-  const payload = Buffer.from(JSON.stringify({ iat: now - 60, exp: now + 540, iss: env.GITHUB_APP_ID })).toString("base64url");
-  const input = `${header}.${payload}`;
-  return `${input}.${sign("RSA-SHA256", Buffer.from(input), env.GITHUB_APP_PRIVATE_KEY).toString("base64url")}`;
+export async function cloudRequest(env, path, signal, body) {
+  if (!env.CLOUD_JOB_URL || !env.CLOUD_SYNC_SECRET) throw new Error("Cloud renderer authorization is not configured.");
+  const response = await fetch(`${env.CLOUD_JOB_URL}${path}`, {
+    method: body ? "POST" : "GET", redirect: "error", signal,
+    headers: { Authorization: `Bearer ${env.CLOUD_SYNC_SECRET}`, "Content-Type": "application/json", "User-Agent": "cleantake-github-app" },
+    body: body && JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Cloud renderer authorization HTTP ${response.status}`);
+  return response.json();
 }
 
 export async function github(path, token, signal, body, method = body === undefined ? "GET" : "POST") {
@@ -26,8 +27,10 @@ export async function github(path, token, signal, body, method = body === undefi
 }
 
 export async function installationToken(job, env, signal, permissions = { pull_requests: "write" }) {
-  const result = await github(`/app/installations/${job.installationId}/access_tokens`, appJwt(env), signal, { repository_ids: [job.repositoryId], permissions });
-  return result.token;
+  const { repository, installationId, repositoryId } = job;
+  const { token } = await cloudRequest(env, "/token", signal, { repository, installationId, repositoryId, access: permissions.pull_requests });
+  if (!token) throw new Error("Cloud did not issue a repository token.");
+  return token;
 }
 
 export function videoComment(job) {
@@ -95,7 +98,7 @@ export async function publishJob(job, env) {
     history.push(...comments);
     if (comments.length < 100) break;
   }
-  const previous = history.find(comment => comment.performed_via_github_app?.id === Number(env.GITHUB_APP_ID) && comment.body?.includes(marker(job)));
+  const previous = history.find(comment => comment.performed_via_github_app?.id === Number(env.CLOUD_APP_ID) && comment.body?.includes(marker(job)));
   const comment = previous
     ? await github(`/repos/${job.repository}/issues/comments/${previous.id}`, token, signal, { body }, "PATCH")
     : await github(path, token, signal, { body });
@@ -108,7 +111,7 @@ export async function publishJob(job, env) {
   }
   for (const older of history) {
     if (older.id === comment.id) continue;
-    const replacement = supersededFailure(older, job, env.GITHUB_APP_ID, comment.html_url);
+    const replacement = supersededFailure(older, job, env.CLOUD_APP_ID, comment.html_url);
     if (!replacement || replacement === older.body) continue;
     try {
       await github(`/repos/${job.repository}/issues/comments/${older.id}`, token, signal, { body: replacement }, "PATCH");

@@ -21,7 +21,7 @@ const { seedDatabase } = await import("../db/seed.mjs");
 const { startDeviceFlow, approveDeviceCode, pollDeviceToken, requireAuth, createSession, upsertOAuthUser } = await import("../lib/auth.mjs");
 const { resolveOrgConfig, upsertRepoBrand } = await import("../lib/brand.mjs");
 const { brandFileFromRow, brandRowFromFile, countBrandValues, mergeBrandFiles, parseBrandFile, stringifyBrandFile, writeBrandValue } = await import("../lib/brand-file.mjs");
-const { listOrgRepos, syncOrgRepos, updateRepoSettings, connectRepoWebhook } = await import("../lib/repos.mjs");
+const { listOrgRepos, syncOrgRepos, updateRepoSettings } = await import("../lib/repos.mjs");
 const { pushStoryboardVersion, pullStoryboardVersion, updateStoryboardSelection, getStoryboardWithVersions } = await import("../lib/storyboards.mjs");
 const { applyStripeEvent, checkSpendCap, orgUsageSummary } = await import("../lib/billing.mjs");
 const { proxyNarrate, proxyPlan } = await import("../lib/proxies.mjs");
@@ -179,16 +179,17 @@ test("3. Repository sync and ordered, repeatable delivery of hosted PR jobs", as
   assert.deepEqual(synced.added, ["remotely-works/internal-docs"]);
   assert.deepEqual(synced.updated, ["remotely-works/hindsight"]);
 
-  // Per-repo webhook connection works independently of GitHub App subset sync
-  const hooked = await connectRepoWebhook(sql, "org_remotely_works", "remotely-works/cleantake", { webhookId: 991 });
-  assert.equal(hooked.connection_mode, "repo_webhook");
-  // Subsequent selected-subset app sync does NOT disconnect a repo_webhook repo
   const subset2 = await syncOrgRepos(sql, "org_remotely_works", [
     { full_name: "remotely-works/hindsight", name: "hindsight", private: true },
+    { full_name: "remotely-works/cleantake", name: "cleantake", private: true },
   ], { installationScope: "selected" });
   assert.deepEqual(subset2.disconnected, ["remotely-works/internal-docs"]);
   const afterSubset = await listOrgRepos(sql, "org_remotely_works", { includeDisconnected: true });
-  assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/cleantake").connection_mode, "repo_webhook");
+  const reconnected = afterSubset.find(r => r.full_name === "remotely-works/cleantake");
+  assert.equal(reconnected.connection_mode, "github_app");
+  assert.equal(reconnected.pr_videos_enabled, false);
+  assert.equal(reconnected.slack_notifications_enabled, false);
+  await updateRepoSettings(sql, "org_remotely_works", reconnected.id, { pr_videos_enabled: true, slack_notifications_enabled: true });
   assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/hindsight").connection_mode, "github_app");
   assert.equal(afterSubset.find((r) => r.full_name === "remotely-works/internal-docs").connection_mode, "none");
   const connectedOnly = await listOrgRepos(sql, "org_remotely_works");
@@ -377,7 +378,7 @@ test("5. Managed ElevenLabs/OpenRouter proxies log metered usage, enforce spend 
   await assert.rejects(checkSpendCap(sql, "org_remotely_works"), /canceled/);
 });
 
-test("6. GitHub installation webhooks resync approved repos and uninstall keeps repo webhooks", async () => {
+test("6. GitHub installation changes sync selected repositories and uninstall disconnects them", async () => {
   const deps = {
     findOrgInstallation: async (login) => (login === "remotely-works" ? { id: 4242, repository_selection: "selected" } : null),
     fetchInstallationRepos: async (id) => {
@@ -407,8 +408,9 @@ test("6. GitHub installation webhooks resync approved repos and uninstall keeps 
   const removed = await handleInstallationWebhook(sql, "installation", { action: "deleted", installation: { id: 4242, account: { login: "remotely-works" } } }, deps);
   assert(removed.disconnected.includes("remotely-works/platform"));
   const afterUninstall = await listOrgRepos(sql, "org_remotely_works");
-  assert(afterUninstall.every((r) => r.connection_mode === "repo_webhook"), "only per-repo webhooks survive an uninstall");
-  assert(afterUninstall.some((r) => r.full_name === "remotely-works/cleantake"));
+  assert.equal(afterUninstall.length, 0);
+  const history = await listOrgRepos(sql, "org_remotely_works", { includeDisconnected: true });
+  assert(history.some(r => r.full_name === "remotely-works/cleantake" && !r.connected));
   const [org] = await sql`SELECT github_installation_id FROM orgs WHERE id = 'org_remotely_works'`;
   assert.equal(org.github_installation_id, null);
 });
@@ -460,6 +462,8 @@ test("8. The hosted renderer reads a repository's layered brand and narrator id 
   assert.equal(refuseRenderer(request("Bearer another-secret")).status, 401);
   assert.equal(refuseRenderer(request("Bearer renderer-secret")), null);
 
+  await syncOrgRepos(sql, "org_remotely_works", [{ full_name: "remotely-works/cleantake", private: true }]);
+  await updateRepoSettings(sql, "org_remotely_works", "cleantake", { pr_videos_enabled: true });
   const film = await rendererBrand(sql, "Remotely-Works/CleanTake");
   assert.equal(film.repo, "remotely-works/cleantake");
   assert.deepEqual(Object.keys(film).sort(), ["brand", "cta", "repo", "voice"]);

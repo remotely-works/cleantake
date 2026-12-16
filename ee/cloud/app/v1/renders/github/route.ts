@@ -7,8 +7,10 @@ export async function GET(request: Request) {
   const refusal = refuseRenderer(request);
   if (refusal) return refusal;
   try {
-    const repositories = new URL(request.url).searchParams.getAll("repo");
-    const schedules = await rendererSchedules(getSql(), repositories);
+    const params = new URL(request.url).searchParams;
+    const rows = await rendererSchedules(getSql(), params.getAll("repo"), params.get("due"));
+    const schedules = rows.filter(row => !params.has("due") || row.enabled)
+      .map(({ org_id, ...schedule }) => schedule);
     return Response.json({ schedules }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return errorResponse(error);

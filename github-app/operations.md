@@ -1,8 +1,9 @@
 # PR video operations
 
-## Active pilot
+## Repository access
 
-The Worker configuration allows `remotely-works/cleantake` and `jcllobet/nanoframes`. Only the latter is eligible as a public repository, by name and GitHub repository ID. A deployment and the **Cleantake PR** GitHub App installation on each target are required for delivery. For Cloud review and brand resolution, the repository must also be connected with PR videos enabled in a workspace mapped to its GitHub owner. A **CleanTake Cloud** App installation alone does not deliver PR videos. Jan Carbonell (`jcllobet`) operates the app.
+Install **CleanTake Cloud** once for sign-in, repository selection, events and publication. In the workspace mapped to the GitHub owner, sync the selection and enable Videos. Cloud checks the installation, subscription and monthly spend cap before issuing a short-lived token for one repository. Private repositories are eligible. Public repositories must match both name and ID: `remotely-works/cleantake` (1414691561) or `jcllobet/nanoframes` (1479964837). Forks and cross-repository PRs are excluded.
+
 Automatic jobs default to one 1920×1080 light-theme draft, English, the default ElevenLabs River
 voice, no music, and one thumbnail. A repository with a brand in CleanTake Cloud gets that brand's colors, fonts,
 narrator, sign-off and call to action instead; see `README.md`. The planner chooses the runtime. Tagged requests can supply a duration target, light or dark theme,
@@ -31,7 +32,7 @@ The container then exits. A failed start, for example in the few minutes after a
 Cloudflare rolls out containers, retries every 30 seconds up to ten times. A job that has not reported
 after 45 minutes fails with an explicit message, and its container is stopped.
 
-Worker secrets: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`,
+Cloud holds `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_WEBHOOK_SECRET`. Worker secrets: `CLOUD_SYNC_SECRET` (shared with Cloud),
 `BRIDGE_TOKEN`, `OPENROUTER_API_KEY`, and `ELEVENLABS_API_KEY`. `BRIDGE_TOKEN` is the bearer token of
 ai-api-sub-bridge on the Mac mini (`ssh mini`, user `jans-agent`, LaunchAgent `works.remotely.ai-bridge`).
 The Worker reaches it through the `BRIDGE` Workers VPC binding: service `pr-updates`, HTTP `127.0.0.1:8788`,
@@ -63,13 +64,13 @@ is in the Cloudflare dashboard's container logs.
 
 ## Scheduled recaps
 
-Apply migration `010_video_frequency.sql` and deploy Cloud before the Worker. The Worker reads the schedule for allowed repositories from `GET /v1/renders/github?repo=owner/name` using `CLOUD_SYNC_SECRET`. If Cloud has no matching repository, keep the original PR-open behavior. A disabled repository does not start automatic videos. If the configured schedule service fails, redeliver the webhook after recovery rather than guessing a frequency. Manual mentions do not depend on the schedule.
+Apply Cloud migrations through `012_github_app_repositories.sql` and deploy Cloud before the Worker. Each minute the Worker asks `GET /v1/renders/github?due=HH%3AMM` for enabled recap schedules using `CLOUD_SYNC_SECRET`. Check one repository with `?repo=owner/name`. Manual mentions ignore frequency but still require Videos. The Worker requests read or write access from `POST /v1/renders/github/token`; Cloud verifies the returned GitHub grant. No schedule or token falls back to the old App.
 
 Cloudflare Cron runs every minute. At the configured time (default 00:01 UTC, Mondays for weekly), the Worker reads closed PRs in descending update order and filters same-repository merges by `merged_at` in `[scheduled time − period, scheduled time)`. It skips empty periods. Repository ID, frequency and scheduled time identify one job across repeated ticks. The container reads each merged PR and gives the planner its title, description and bounded patch excerpts. Each PR needs a scene citation. Cloud records the period and PR numbers, with no individual PR link. Recaps use the Cloud feed and optional Slack delivery only.
 
 ## Event to delivery
 
-1. GitHub signs `pull_request.opened` or `pull_request.closed` with `merged: true`. The Worker checks the raw-body HMAC, repository allowlist and configured frequency.
+1. GitHub signs `pull_request.opened` or `pull_request.closed` with `merged: true`. Cloud checks the raw-body HMAC, access and frequency, then signs the event and payload together. The Worker checks this second HMAC at `/internal/github`.
    Eligible same-repository PRs enter SQLite before GitHub receives a successful response.
 2. A repository/PR/head/profile identity deduplicates delivery. The app adds a real 👀 reaction to
    the author's original PR description. Its own comment describes the work and shows the video
@@ -85,7 +86,7 @@ Cloudflare Cron runs every minute. At the configured time (default 00:01 UTC, Mo
    R2 rejects a file whose SHA-256 differs from the declared hash. Object keys contain the repository,
    PR, source head, and file hash.
 6. The Worker checks that both files exist, rechecks the PR head, and updates its own
-   `cleantake-pr[bot]` comment in place, replacing the progress message and YAML with a watch link.
+   `cleantake-cloud[bot]` comment in place, replacing the progress message and YAML with a watch link.
    It then replaces its own 👀 reaction on the original PR description with 👍; other people's reactions
    stay unchanged. Reactions use the pull request's GraphQL node, never a comment node.
    The page streams the video (with range requests) and its poster from R2. No status check or merge gate is created.
@@ -135,11 +136,9 @@ The Worker runs in Jan's personal `jan.carbonell@remotely.works` Cloudflare acco
 with origin `https://cleantake-github-app.jan-carbonell.workers.dev`. The account ID
 is pinned in `wrangler.json`; the GitHub App remains owned by `jcllobet`.
 
-Before switching the GitHub App webhook, provision `GITHUB_APP_ID`,
-`GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `BRIDGE_TOKEN`, `OPENROUTER_API_KEY`, and
-`ELEVENLABS_API_KEY` on the new Worker, then test a real `@cleantake` request.
-Update the existing app's webhook URL and matching webhook secret only after the
-new instance is ready. No installation transfer or broader repository access is needed.
+Keep the GitHub webhook on Cloud. Provision the Worker secrets above, set `CLOUD_APP_ID` to the Cloud App ID, and change `RENDERER_URL` in Cloud to the new Worker origin. Verify a real `@cleantake` request. No installation transfer is needed.
+
+For the single-App cutover, retain the previous PR App installation for rollback only. Its direct `/webhooks/github` deliveries return 404. To roll back, restore the previous Worker version and matching Cloud deployment. Inspect Cloud App deliveries during the transition and redeliver missed events only after checking job history.
 
 A new account creates a separate Durable Object namespace. Job records and watch
 capabilities do not move with the code. Let running jobs finish before cutover;

@@ -11,12 +11,10 @@ import { normalizeRequest, requestProfile } from "./video-request.mjs";
 import { brandProfile, cloudBrand } from "./brand.mjs";
 
 const escaped = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
-export const videoEnabled = (repository, env) => (env.VIDEO_REPOSITORIES ?? "").split(",").map(value => value.trim().toLowerCase()).includes(repository.toLowerCase());
 const digest = value => createHash("sha256").update(value).digest("hex");
 const equal = (a, b) => { const x = Buffer.from(a ?? ""); const y = Buffer.from(b ?? ""); return x.length === y.length && timingSafeEqual(x, y); };
 
 export async function enqueueVideo(input, env, retry = false) {
-  if (!videoEnabled(input.repository, env)) throw new Error("This repository is not enabled for video production.");
   if (!Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.installationId)) throw new Error("Invalid repository context.");
   if (input.recap) {
     if (!env.CLOUD_VIDEOS || !env.CLOUD_JOB_URL || !input.recap.pulls.length) throw new Error("Invalid scheduled recap.");

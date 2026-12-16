@@ -6,15 +6,14 @@ Post this as normal text in the PR's **Conversation** tab:
 @cleantake
 ```
 
-`@cleantake-pr` also works. The requester must be a human account with write, maintain, or admin
-access to the enabled repository. The pilot supports only open, private, same-repository PRs in
-`remotely-works/cleantake`.
+`@cleantake-cloud` and `@cleantake-pr` also work. The requester must be a human account with write, maintain, or admin
+access to the [enabled repository](operations.md#repository-access). Requests require an open, same-repository PR.
 
 ## One request per comment
 
 A mention requests the current PR head, which the app fetches from GitHub. The comment can provide
 duration, theme, title, focus, and editorial instructions as shown below; it cannot choose another
-revision, execute tools, or override the repository allowlist. The default is one planner-timed
+revision, execute tools, or override Cloud access settings. The default is one planner-timed
 1920×1080 light-theme video, English, River narration, no music, and a matching thumbnail.
 Planning uses `claude-opus-5-5` with medium reasoning on the Claude subscription bridge. OpenRouter, with zero data retention, is the fallback.
 Rendering runs in a hosted Cloudflare Container; we pay for narration and fallback planning.

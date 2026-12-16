@@ -43,7 +43,7 @@ export async function notifyRender(sql, job, origin, fetchImpl = fetch) {
   if (!job.pr_number && !recap) return { skipped: true };
   const [repo] = await sql`SELECT r.full_name, o.slug, COALESCE(NULLIF(r.slack_channel_override, ''), o.slack_channel_id) AS channel
     FROM repositories r JOIN orgs o ON o.id = r.org_id
-    WHERE r.id = ${job.repository_id} AND r.org_id = ${job.org_id} AND r.slack_notifications_enabled`;
+    WHERE r.id = ${job.repository_id} AND r.org_id = ${job.org_id} AND r.connected AND r.slack_notifications_enabled`;
   if (!repo) return { skipped: true };
   if (!process.env.SLACK_BOT_TOKEN) return { skipped: true, reason: "SLACK_BOT_TOKEN not set" };
   const channel = repo.channel || process.env.SLACK_DEFAULT_CHANNEL_ID;

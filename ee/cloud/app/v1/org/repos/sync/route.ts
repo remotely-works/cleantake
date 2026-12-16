@@ -12,7 +12,9 @@ export async function POST(request: Request) {
     if (!synced) {
       const [org] = await sql`SELECT github_org FROM orgs WHERE id = ${ctx.org_id} LIMIT 1`;
       return jsonResponse({
-        error: `No GitHub App installation found on ${org?.github_org || "this org"}. Install on All or Selected repos, or connect individual repos via per-repo webhook.`,
+        error: org?.github_org
+          ? `Install or resume the CleanTake Cloud GitHub App for ${org.github_org}, then sync again.`
+          : "Ask a CleanTake administrator to link this workspace to its GitHub organization before syncing.",
       }, 400);
     }
     return jsonResponse({ ...synced, repositories: await listOrgRepos(sql, ctx.org_id) }, 200);

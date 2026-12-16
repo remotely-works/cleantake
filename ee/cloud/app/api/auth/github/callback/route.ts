@@ -49,19 +49,22 @@ export async function GET(request: Request) {
   if (!account) return Response.json({ error: "Sign in with the original provider for this email." }, { status: 409 });
   const { userId, orgId } = account;
 
+  let repositoriesPage = "";
   if (installationId && /^\d+$/.test(installationId) && orgId) {
-    const [org] = await sql`SELECT github_org FROM orgs WHERE id = ${orgId} LIMIT 1`;
-    if (org?.github_org) {
-      const { findOrgInstallationId } = await import("@/lib/github-app.mjs");
-      const matched = await findOrgInstallationId(org.github_org).catch(() => null);
-      if (matched) {
-        await sql`UPDATE orgs SET github_installation_id = ${matched}, updated_at = NOW() WHERE id = ${orgId}`;
+    const [org] = await sql`SELECT slug FROM orgs WHERE id = ${orgId} AND github_org IS NOT NULL`;
+    if (org) {
+      const { syncOrgFromGithub } = await import("@/lib/org-sync.mjs");
+      repositoriesPage = `/${org.slug}/settings/repositories`;
+      try {
+        await syncOrgFromGithub(sql, orgId, { installationId });
+      } catch {
+        console.error("GitHub installation sync failed. Retry from Repositories.");
       }
     }
   }
 
   const sess = await createSession(sql, { userId, orgId, client: "web" });
-  const target = next.startsWith("/") ? `${publicOrigin(request)}${next}` : `${publicOrigin(request)}/`;
+  const target = publicOrigin(request) + (repositoriesPage || (next.startsWith("/") ? next : "/"));
   return new Response(null, {
     status: 302,
     headers: {

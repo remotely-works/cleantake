@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
-import { generateKeyPairSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { normalizeRequest, parseVideoRequest, requestProfile } from '../src/video-request.mjs';
@@ -48,7 +47,7 @@ test('preserve the title while allowing the planner to choose one or many scenes
 
 test('queue identity includes instructions and base revision; receipt requires a positive measured duration', async () => {
   const captured = [];
-  const env = { VIDEO_REPOSITORIES: context.repository, VIDEO_JOBS: {
+  const env = { VIDEO_JOBS: {
     idFromName: value => value,
     get: () => ({ fetch: async request => {
       if (request.method === 'GET') return Response.json({ ...captured[0], id: 'a'.repeat(64), status: 'running', renderSecretHash: createHash('sha256').update('fixture').digest('hex') });
@@ -105,13 +104,12 @@ test('captions follow the original speech timestamps and preserve the closing wo
 });
 
 test('authorized mention passes requested changes through to the queued job', async t => {
-  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const queued = [];
-  const env = { GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: privateKey, VIDEO_REPOSITORIES: context.repository,
+  const env = { CLOUD_APP_ID: '1', CLOUD_JOB_URL: 'https://cloud.example/v1/renders/github', CLOUD_SYNC_SECRET: 'fixture',
     VIDEO_JOBS: { idFromName: x => x, get: () => ({ fetch: async request => { const job = await request.json(); queued.push(job); return Response.json(job); } }) } };
   t.mock.method(globalThis, 'fetch', async url => {
     const path = new URL(url).pathname;
-    if (path === '/app/installations/3/access_tokens') return Response.json({ token: 'fixture' });
+    if (path === '/v1/renders/github/token') return Response.json({ token: 'fixture' });
     if (path.endsWith('/collaborators/writer/permission')) return Response.json({ permission: 'write' });
     if (path.endsWith('/pulls/1')) return Response.json({ state: 'open', title: 'Retry policy', base: { repo: { private: true, id: 2 }, sha: 'a'.repeat(40) }, head: { repo: { full_name: context.repository }, sha: 'b'.repeat(40) } });
     throw new Error(`Unexpected path: ${path}`);

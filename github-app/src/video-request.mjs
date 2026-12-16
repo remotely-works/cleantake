@@ -38,7 +38,7 @@ export function parseVideoRequest(body) {
       continue;
     }
     if (fence || /^\s*>|^(?: {4}|\t)/.test(line)) continue;
-    lines.push(line.replace(/(`+).*?\1/g, "").replace(/@cleantake(?:-pr)?\b/ig, ""));
+    lines.push(line.replace(/(`+).*?\1/g, "").replace(/@cleantake(?:-pr|-cloud)?\b/ig, ""));
   }
   const { captures, prose } = readCaptureLines(lines);
   const instructions = prose.join("\n").trim();

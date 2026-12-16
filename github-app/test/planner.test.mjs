@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdtemp, writeFile, chmod, access, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -143,8 +143,8 @@ function rendererFixture(start) {
     container: { running: false, start: options => { start(options); started.push(options); }, setInactivityTimeout: async () => {}, monitor: () => new Promise(() => {}) },
   };
   const env = {
-    PUBLIC_ORIGIN: 'https://app.example', BRIDGE: {}, BRIDGE_TOKEN: 'bridge-token', OPENROUTER_API_KEY: 'openrouter-key', ELEVENLABS_API_KEY: 'voice-key', GITHUB_APP_ID: '1',
-    GITHUB_APP_PRIVATE_KEY: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ format: 'pem', type: 'pkcs8' }),
+    PUBLIC_ORIGIN: 'https://app.example', BRIDGE: {}, BRIDGE_TOKEN: 'bridge-token', OPENROUTER_API_KEY: 'openrouter-key', ELEVENLABS_API_KEY: 'voice-key', CLOUD_APP_ID: '1',
+    CLOUD_JOB_URL: 'https://cloud.example/v1/renders/github', CLOUD_SYNC_SECRET: 'fixture',
   };
   return { renderer: new Renderer(ctx, env), started, alarms, storage };
 }
@@ -154,13 +154,14 @@ const startRequest = () => new Request('https://renderer.internal/start', { meth
 test('each job starts its own container with a read-only GitHub token and only its keys', async t => {
   const tokens = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.match(String(url), /\/app\/installations\/3\/access_tokens$/);
+    assert.equal(url, 'https://cloud.example/v1/renders/github/token');
+    assert.equal(options.headers.Authorization, 'Bearer fixture');
     tokens.push(JSON.parse(options.body));
     return Response.json({ token: 'installation-token' }, { status: 201 });
   });
   const { renderer, started, alarms } = rendererFixture(() => {});
   assert.deepEqual(await (await renderer.fetch(startRequest())).json(), { renderer: 'started' });
-  assert.deepEqual(tokens, [{ repository_ids: [2], permissions: { pull_requests: 'read' } }]);
+  assert.deepEqual(tokens, [{ repository: job.repository, repositoryId: 2, installationId: 3, access: 'read' }]);
   assert.deepEqual(started[0].entrypoint, ['node', 'github-app/scripts/render-job.mjs']);
   assert.equal(started[0].enableInternet, true);
   assert.deepEqual(Object.keys(started[0].env).sort(), ['BRIDGE_TOKEN', 'BRIDGE_URL', 'CLEANTAKE_WORKER_URL', 'ELEVENLABS_API_KEY', 'GH_TOKEN', 'JOB', 'OPENROUTER_API_KEY', 'RENDER_SECRET']);

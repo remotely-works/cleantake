@@ -35,13 +35,11 @@ Nanoframes owns the component catalog (`kits/components.json`) and the native fr
 
 ## GitHub App
 
-`github-app/` contains the Cloudflare Worker for PR opens, merges, manual requests and scheduled recaps. Configure frequency, time and Slack channel in Cloud at `/{org}/settings/repositories`. Apply Cloud migrations and deploy the Cloud API before the Worker. Setup, deployment,
+`github-app/` contains the Cloudflare Worker for PR opens, merges, manual requests and scheduled recaps. Only the CleanTake Cloud GitHub App connects repositories. See [repository setup](ee/cloud/README.md#repository-videos) for sync and separate renderer approval. Configure frequency and Slack channel name and ID in Cloud at `/{org}/settings/repositories`. Recaps use the saved UTC time (00:01 unless configured through the API). Apply Cloud migrations and deploy the Cloud API before the Worker. Setup, deployment,
 registration, and recovery are in [`github-app/README.md`](github-app/README.md).
 From `github-app/`, use `npm ci`, `npm run dev`, `npm run check`, and `npm run deploy`.
-`npm run check` checks syntax and builds without deployment. The Worker uses GitHub App credentials,
-not the local `gh` user's token. Keep keys and local `.dev.vars` files ignored.
-The repository allowlist contains `remotely-works/cleantake` and `jcllobet/nanoframes`; never widen it or installation access
-without approval. The Worker records and publishes jobs; each job runs in its own Cloudflare Container
+`npm run check` checks syntax and builds without deployment. Only Cloud holds the CleanTake Cloud App key and verifies GitHub webhooks. The Worker accepts signed Cloud events at `/internal/github` and requests single-repository tokens from Cloud. Keep keys and local `.dev.vars` files ignored.
+Cloud authorizes connected repositories with Videos enabled and an active or trial subscription within its spend cap. Exclude forks. Only `remotely-works/cleantake` (1414691561) and `jcllobet/nanoframes` (1479964837) are eligible public repositories. Never widen public access or installation scope without approval. The Worker records and publishes jobs; each job runs in its own Cloudflare Container
 (`Renderer`, `github-app/renderer.Dockerfile`), and the Worker stores videos in private R2.
 `.github/workflows/github-app.yml` checks PRs and deploys the Worker and its renderer on passing pushes to `main`. See [deployment setup](github-app/operations.md#deployment). GitHub Actions never runs the video jobs. We pay for narration and fallback planning through Worker secrets.
 `npm run check` and `npm run deploy` build the renderer image with Docker; with no local disk room,
