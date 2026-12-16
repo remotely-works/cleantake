@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { projects, root, run, saveJSON } from "./runtime.mjs";
 import { patchIndex } from "../src/pr-evidence.mjs";
-import { collectPR } from "./pr-context.mjs";
+import { collectPR, collectRecap } from "./pr-context.mjs";
 import { downloadCapture } from "./captures.mjs";
 import { directFilm } from "./direct-film.mjs";
 import { filmVersion } from "../profile.mjs";
@@ -45,12 +45,12 @@ async function prepareAssets(project, brand) {
   await copyFile(join(root, 'plugin/skills/cleantake/assets/brands/cleantake/assets/cleantake-icon.png'), join(project, 'assets/cleantake-icon.png'));
 }
 
-export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}, repositoryBrand = null) {
+export async function produceVideo(repository, number, expectedSha, progress = async () => {}, options = {}, repositoryBrand = null, recap = null) {
   const { captures = {}, ...request } = normalizeRequest({ ...options, theme: options.theme ?? repositoryBrand?.theme ?? requestProfile({}).theme });
   const brand = filmBrand(repository, request.theme, repositoryBrand);
   const profile = brandProfile(requestProfile(request), brand);
-  await progress("Reading the pinned PR changes");
-  const context = await collectPR(repository, number, expectedSha, request);
+  await progress(recap ? "Reading merged PRs for the recap" : "Reading the pinned PR changes");
+  const context = recap ? await collectRecap(repository, recap, request) : await collectPR(repository, number, expectedSha, request);
   const images = [];
   for (const [role, url] of Object.entries(captures)) {
     await progress(`Reading the ${role} screenshot`);
@@ -59,7 +59,9 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   context.captures = images.map(({ role, hash }) => ({ role, hash }));
   context.brand = brand;
   const profileHash = createHash("sha256").update(JSON.stringify({ profile, brand, request, baseSha: context.baseSha, captures: context.captures, filmVersion, replayModel: process.env.CLEANTAKE_REPLAY_MODEL })).digest("hex").slice(0, 12);
-  const project = join(projects, repository.split("/")[1], `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}-${profileHash}`);
+  const source = recap ? `recap-${repository.replace("/", "-")}-${recap.frequency}-${recap.end}`
+    : `pr-${repository.replace("/", "-")}-${number}-${context.headSha.slice(0, 12)}`;
+  const project = join(projects, repository.split("/")[1], `${source}-${profileHash}`);
   const receiptPath = join(project, "out/pr-video.json");
   if (await exists(receiptPath)) {
     const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
@@ -86,7 +88,7 @@ export async function produceVideo(repository, number, expectedSha, progress = a
   const picture = media.streams.find(stream => stream.codec_type === "video");
   if (Math.abs(Number(media.format.duration) - composed) > 0.15 || picture.width !== 1920 || picture.height !== 1080 || !media.streams.some(stream => stream.codec_type === "audio")) throw new Error("The video does not match its authored timeline and narrated 1080p profile.");
   const receipt = {
-    repository, number: Number(number), headSha: context.headSha, baseSha: context.baseSha, filmVersion, title: context.title,
+    repository, number: recap ? null : Number(number), recap, headSha: context.headSha, baseSha: context.baseSha, filmVersion, title: context.title,
     planning: plan.planning && { provider: plan.planning.provider, model: plan.planning.model, inspectedFiles: plan.planning.inspectedFiles, changedFiles: plan.planning.changedFiles }, profile, request, project,
     video, thumbnail, videoSha256: await digest(video), thumbnailSha256: await digest(thumbnail),
     duration: Number(media.format.duration), width: picture.width, height: picture.height,

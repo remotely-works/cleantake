@@ -22,6 +22,7 @@ export function filmSchema(context) {
         type: 'object', additionalProperties: false, required: ['html', 'narration', 'evidencePath', 'depiction'],
         properties: {
           html: { type: 'string', maxLength: 24000 }, narration: { type: 'string', minLength: 1 }, evidencePath: { type: 'string' },
+          ...(context.recap ? { relatedEvidencePaths: { type: 'array', items: { type: 'string' } } } : {}),
           ...(context.captures?.length ? { capture: { type: 'string', enum: context.captures.map(c => c.role) } } : {}),
           depiction: { type: 'string', enum: ['graphic', 'example', 'reconstruction', ...(context.captures?.length ? ['capture'] : [])] },
           ...(request.instructions || request.focus ? { codeQuote: text(160) } : {}),
@@ -42,6 +43,7 @@ export function filmRequest(context, brief) {
   }).filter(([, value]) => value));
   const prompt = [
     ...(brief ? [brief] : []), prFilmBrief,
+    ...(context.recap ? ['This is one repository recap, not a single PR demo. Cover the change from every PR in the period. Group related changes by outcome. Each PR-N entry holds its title, description and available patch excerpts. Use only supported claims. Cite every PR-N at least once via evidencePath or relatedEvidencePaths on the scene that covers it.'] : []),
     `Requester’s brief: ${JSON.stringify(request)}. ${brandProfile(profile, brand).narrator} narrates in English.`,
     'Write a short feature title. The opening shot shows that title and speaks subtitle: one short hook, not a second title. Start the very next shot in the task. Give each scene one action and a natural line of narration. Do not repeat the hook.',
     'You have pinned patches, not a running app. Cite an inspected evidencePath privately per shot. Set depiction to reconstruction for source-based UI, example for sample input/output, graphic for an original illustration, or capture for a supplied screenshot. The player adds the labels. Omit unused fields.',
@@ -74,6 +76,12 @@ export function validateFilm(context, plan) {
   const roles = (context.captures ?? []).map(c => c.role);
   const shown = plan.scenes.filter(s => s.capture !== undefined).map(s => s.capture);
   if (roles.length !== shown.length || roles.some((role, i) => shown[i] !== role)) throw new Error('Use each supplied capture in order, and only supplied captures.');
+  if (context.recap) {
+    const cited = new Set(plan.scenes.flatMap(scene => [scene.evidencePath, ...(scene.relatedEvidencePaths ?? [])]));
+    const missing = context.recap.pulls.map(number => `PR-${number}`).filter(path => !cited.has(path));
+    if (missing.length) throw new Error(`Cover each merged PR. Missing: ${missing.join(', ')}`);
+    if ([...cited].some(path => !context.files.some(file => file.path === path))) throw new Error('Inspect each PR before citing it.');
+  }
   for (const scene of plan.scenes) {
     if (scene.depiction !== undefined && !(scene.capture ? scene.depiction === 'capture' : ['graphic', 'example', 'reconstruction'].includes(scene.depiction))) {
       throw new Error('Use capture only for a supplied screenshot. Label other pictures as graphic, example or reconstruction.');

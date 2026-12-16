@@ -1,7 +1,19 @@
 import { getSql } from "@/db/client.mjs";
 import { publicOrigin } from "@/lib/auth.mjs";
-import { refuseRenderer, syncGithubRender } from "@/lib/github-renders.mjs";
+import { refuseRenderer, rendererSchedules, syncGithubRender } from "@/lib/github-renders.mjs";
 import { errorResponse, jsonResponse } from "@/lib/http.mjs";
+
+export async function GET(request: Request) {
+  const refusal = refuseRenderer(request);
+  if (refusal) return refusal;
+  try {
+    const repositories = new URL(request.url).searchParams.getAll("repo");
+    const schedules = await rendererSchedules(getSql(), repositories);
+    return Response.json({ schedules }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
 
 export async function POST(request: Request) {
   const refusal = refuseRenderer(request);

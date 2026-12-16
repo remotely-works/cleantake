@@ -20,7 +20,7 @@ const post = (path, body) => fetch(`${workerUrl}/api/jobs/${job.id}/${path}`, {
 
 try {
   const receipt = await produceVideo(job.repository, job.number, job.headSha, progress,
-    { duration: job.profile?.duration, theme: job.profile?.theme, ...job.request }, job.brand);
+    { duration: job.profile?.duration, theme: job.profile?.theme, ...job.request }, job.brand, job.recap);
   await progress("Uploading the video and thumbnail");
   const result = await uploadVideo(receipt, job, { workerUrl, secret });
   await progress("Publishing the video link");

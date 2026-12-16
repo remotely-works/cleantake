@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer";
 import { enqueueVideo, notifyJob, videoAPI, videoEnabled } from "./video-api.mjs";
 import { eligibleRepository } from './repository.mjs';
 import { triggerMention } from "./mentions.mjs";
+import { runSchedules, shouldFilmPR } from "./schedules.mjs";
 export { VideoJobs } from "./jobs.mjs";
 export { Renderer } from "./renderer.mjs";
 
@@ -32,6 +33,9 @@ async function readBody(request) {
 }
 
 export default {
+  async scheduled(controller, env) {
+    await runSchedules(env, controller.scheduledTime);
+  },
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/api/jobs") || path.startsWith("/watch/")) return videoAPI(request, env, ctx);
@@ -57,7 +61,9 @@ export default {
     if (!payload || typeof payload !== "object") return new Response("invalid payload", { status: 400 });
     const event = request.headers.get("x-github-event");
     if (event === "ping") return new Response("pong");
-    if (!((event === "pull_request" && payload.action === "opened") || (event === "issue_comment" && payload.action === "created"))) {
+    const automatic = event === "pull_request" && (payload.action === "opened"
+      || (payload.action === "closed" && payload.pull_request?.merged === true));
+    if (!automatic && !(event === "issue_comment" && payload.action === "created")) {
       return new Response("ignored", { status: 200 });
     }
     if (typeof payload.repository?.full_name !== "string"
@@ -83,6 +89,7 @@ export default {
       if (videoEnabled(payload.repository.full_name, env)) {
         const pr = payload.pull_request;
         if (!eligibleRepository(payload.repository) || pr.head?.repo?.full_name !== payload.repository.full_name) return new Response("Eligible same-repository PR required");
+        if (!await shouldFilmPR(env, payload.repository.full_name, payload.action)) return new Response("Not scheduled for this event");
         const queued = await enqueueVideo({
           repository: payload.repository.full_name, repositoryId: payload.repository.id,
           installationId: payload.installation.id, number: payload.number,

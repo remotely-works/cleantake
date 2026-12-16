@@ -17,5 +17,8 @@ export default async function RepositoriesPage({ params }: OrgParams) {
     ? `https://github.com/organizations/${owner}/settings/installations/${installation.github_installation_id}`
     : "https://github.com/apps/cleantake-cloud/installations/new";
   return <Repositories slug={org} owner={owner} installationUrl={installationUrl} admin={isAdmin(viewer.role)}
-    repos={rows.map(r => ({ id: r.id, name: r.full_name, mode: r.connection_mode, videos: r.pr_videos_enabled, slack: r.slack_notifications_enabled }))} />;
+    repos={rows.map(r => ({
+      id: r.id, name: r.full_name, mode: r.connection_mode, videos: r.pr_videos_enabled, slack: r.slack_notifications_enabled,
+      frequency: r.video_frequency, time: r.video_time_utc, channel: r.slack_channel_override ?? "",
+    }))} />;
 }

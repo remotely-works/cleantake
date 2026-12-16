@@ -151,21 +151,34 @@ export async function updateRepoSettings(sql, orgId, repoIdOrName, patch) {
   `;
   if (!existing) throw Object.assign(new Error("Repository not found in this organization."), { status: 404 });
 
-  const prVideos = patch.pr_videos_enabled !== undefined ? Boolean(patch.pr_videos_enabled) : existing.pr_videos_enabled;
-  const slackOn = patch.slack_notifications_enabled !== undefined ? Boolean(patch.slack_notifications_enabled) : existing.slack_notifications_enabled;
-  const connected = patch.connected !== undefined ? Boolean(patch.connected) : existing.connected;
-  const channelOverride = patch.slack_channel_override !== undefined
-    ? (patch.slack_channel_override ? String(patch.slack_channel_override).trim() : null)
-    : existing.slack_channel_override;
-
+  const changes = {};
+  for (const key of ["pr_videos_enabled", "slack_notifications_enabled", "connected"]) {
+    if (patch[key] !== undefined) changes[key] = Boolean(patch[key]);
+  }
+  if (patch.video_frequency !== undefined) {
+    if (!["pr_open", "pr_merge", "daily", "weekly"].includes(patch.video_frequency)) {
+      throw Object.assign(new Error("Choose PR open, PR merge, daily or weekly."), { status: 400 });
+    }
+    changes.video_frequency = patch.video_frequency;
+  }
+  if (patch.video_time_utc !== undefined) {
+    if (typeof patch.video_time_utc !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(patch.video_time_utc)) {
+      throw Object.assign(new Error("Enter a UTC time in HH:MM format."), { status: 400 });
+    }
+    changes.video_time_utc = patch.video_time_utc;
+  }
+  if (patch.slack_channel_override !== undefined) {
+    const channel = patch.slack_channel_override ?? "";
+    if (typeof channel !== "string" || (channel.trim() && !/^[CG][A-Z0-9]{8,31}$/.test(channel.trim()))) {
+      throw Object.assign(new Error("Enter a Slack channel ID such as C0123456789, or leave it blank for the default."), { status: 400 });
+    }
+    changes.slack_channel_override = channel.trim() || null;
+  }
+  if (!Object.keys(changes).length) return existing;
   const [saved] = await sql`
     UPDATE repositories
-    SET pr_videos_enabled = ${prVideos},
-        slack_notifications_enabled = ${slackOn},
-        connected = ${connected},
-        slack_channel_override = ${channelOverride},
-        updated_at = NOW()
-    WHERE id = ${existing.id}
+    SET ${sql(changes)}, updated_at = NOW()
+    WHERE id = ${existing.id} AND org_id = ${orgId}
     RETURNING *
   `;
   return saved;
