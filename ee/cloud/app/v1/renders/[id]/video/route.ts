@@ -9,7 +9,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const { id } = await context.params;
     const sql = getSql();
     const viewer = await authenticateRequest(request, sql);
-    const [job] = await sql`SELECT org_id, pr_number, status, slack_message_ts, output_storage_key FROM render_jobs WHERE id = ${id}`;
+    const [job] = await sql`SELECT org_id, pr_number, renderer_job_id, audit_json, status, slack_message_ts, output_storage_key FROM render_jobs WHERE id = ${id}`;
     if (!job?.output_storage_key || (viewer?.org_id !== job.org_id && !isSharedPrVideo(job))) {
       return new Response("Not found", { status: 404 });
     }

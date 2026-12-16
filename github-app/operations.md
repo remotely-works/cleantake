@@ -61,9 +61,15 @@ with `GH_TOKEN`, `BRIDGE_URL` and `BRIDGE_TOKEN` or `OPENROUTER_API_KEY`, and `E
 `npx wrangler tail` shows Worker logs, including each container start and exit; container output
 is in the Cloudflare dashboard's container logs.
 
+## Scheduled recaps
+
+Apply migration `010_video_frequency.sql` and deploy Cloud before the Worker. The Worker reads the schedule for allowed repositories from `GET /v1/renders/github?repo=owner/name` using `CLOUD_SYNC_SECRET`. If Cloud has no matching repository, keep the original PR-open behavior. A disabled repository does not start automatic videos. If the configured schedule service fails, redeliver the webhook after recovery rather than guessing a frequency. Manual mentions do not depend on the schedule.
+
+Cloudflare Cron runs every minute. At the configured time (default 00:01 UTC, Mondays for weekly), the Worker reads closed PRs in descending update order and filters same-repository merges by `merged_at` in `[scheduled time − period, scheduled time)`. It skips empty periods. Repository ID, frequency and scheduled time identify one job across repeated ticks. The container reads each merged PR and gives the planner its title, description and bounded patch excerpts. Each PR needs a scene citation. Cloud records the period and PR numbers, with no individual PR link. Recaps use the Cloud feed and optional Slack delivery only.
+
 ## Event to delivery
 
-1. GitHub signs `pull_request.opened`. The Worker checks the raw-body HMAC and repository allowlist.
+1. GitHub signs `pull_request.opened` or `pull_request.closed` with `merged: true`. The Worker checks the raw-body HMAC, repository allowlist and configured frequency.
    Eligible same-repository PRs enter SQLite before GitHub receives a successful response.
 2. A repository/PR/head/profile identity deduplicates delivery. The app adds a real 👀 reaction to
    the author's original PR description. Its own comment describes the work and shows the video

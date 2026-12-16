@@ -3,10 +3,12 @@
 This is separate from the Claude Code plugin. It runs on Cloudflare Workers, not GitHub Actions.
 Installing the app subscribes it to repository events; target repositories need no workflow file.
 
-A new eligible, same-repository PR in the Cleantake pilot gets a narrated update whose length follows the changes. The Worker starts one
+In Cloud, choose a video on PR open, on merge, or a daily or Monday recap in **Settings → Repositories**. [Scheduled recaps](operations.md#scheduled-recaps) go to Cloud and optionally Slack, not to a PR.
+
+An eligible, same-repository PR selected for an individual video gets a narrated update whose length follows the changes. The Worker starts one
 Cloudflare Container for that job, which plans with Claude Opus, narrates with ElevenLabs, renders, and
 uploads the video. The bot comment then becomes a private, seven-day viewing link.
-On `pull_request.opened`, Opus gets the [same PR filming brief as the local skill](../plugin/skills/cleantake/pr-film.md) and the pinned change. No chat history, example video or editorial sign-off is needed. The bot publishes the finished render automatically. For a UI change it can recreate the relevant states in HTML without a recording or a running preview. These scenes are labelled as reconstructions and displayed as images; the renderer never checks out or runs PR code. Draft PRs are eligible;
+On PR open or merge, Opus gets the [same PR filming brief as the local skill](../plugin/skills/cleantake/pr-film.md) and the pinned change. No chat history, example video or editorial sign-off is needed. The bot publishes the finished render automatically. For a UI change it can recreate the relevant states in HTML without a recording or a running preview. These scenes are labelled as reconstructions and displayed as images; the renderer never checks out or runs PR code. Draft PRs are eligible;
 forks, updates, and reopened events do not start automatic videos. A human repository writer can post
 `@cleantake` in a PR conversation to request its current head. No CI check or workflow is added.
 See [manual requests](manual-triggers.md) for triggers, revisions, and failure recovery.
@@ -157,9 +159,8 @@ payloads through a public webhook inspection service.
 ## Delivery and recovery
 
 - The Worker checks the SHA-256 webhook signature against the raw request body before processing it.
-- Requests over 1 MiB are rejected. Only signed `pull_request.opened` events for allowed repositories
-  can request a GitHub installation token.
-- Each token is limited to the event's repository and `pull_requests: write`.
+- Requests over 1 MiB are rejected. Only allowed repositories can trigger videos from signed PR events, authorized mentions or scheduled recaps.
+- Tokens are scoped to one repository. Reading changes needs `pull_requests: read`; posting to a PR needs `pull_requests: write`.
 - Video webhooks acknowledge only after SQLite stores the job. The queued comment runs separately;
   publication checks the current PR head again and updates only this app's own marked comment.
 - A repository/PR/head/profile identity prevents duplicate video jobs. Each job runs in its own

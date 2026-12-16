@@ -37,7 +37,7 @@ export class VideoJobs {
       const { result } = job;
       const event = {
         id, revision: job.cloudRevision, status: job.status, repository: job.repository, number: job.number,
-        headSha: job.headSha, title: job.title, author: job.author, createdAt: job.createdAt, error: job.error,
+        headSha: job.headSha, recap: job.recap, title: job.title, author: job.author, createdAt: job.createdAt, error: job.error,
         media: job.status === "ready" ? {
           video: artifactKey(job, "video", result.videoSha256), thumbnail: artifactKey(job, "thumbnail", result.thumbnailSha256),
           duration: result.duration, width: result.width, height: result.height,

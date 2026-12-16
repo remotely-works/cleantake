@@ -62,11 +62,17 @@ npm run stripe:setup
 
 Export `STRIPE_SECRET_KEY` before setup. Set `STRIPE_PRICE_ID` to the printed price and configure `STRIPE_WEBHOOK_SECRET` for `/v1/billing/webhook`. Keep the printed promotion private. It covers 12 months of Cloud seats for up to 10 redemptions. Any permanent discount must be restricted to the workspace’s Stripe customer. New workspaces start inactive. Admins can choose seats and enter a promotion in Stripe Checkout from Settings. Every org's voice, planning, and render calls are recorded in `usage_events` and gated by `orgs.monthly_spend_cap_cents`.
 
-## Slack PR Video Updates (`#video-pr-updates`)
+## Repository videos
+
+In **Settings → Repositories**, admins can switch automatic videos and Slack posts on or off separately. Choose **Every PR open**, **Every PR merge**, **Daily** or **Weekly**. Set a UTC time for recaps and save the row. Existing enabled repositories keep PR open; new repositories default to PR merge. The default recap time is **00:01 UTC**. Weekly recaps run on Monday.
+
+A recap covers all eligible same-repository PRs merged in the preceding 24 hours or seven days, including the start and excluding the scheduled minute. Empty periods produce no video. Recaps appear in the review feed and never post to a PR. The separate [PR renderer](../../github-app/operations.md) must have access. Apply `npm run db:migrate` and deploy Cloud before updating the Worker.
+
+## Slack video updates
 
 1. Name the Slack app and bot **cleantake** and upload [the app icon](app/icon.png). Give the bot `chat:write` and `files:write`, then invite it to the channel.
-2. Set `SLACK_BOT_TOKEN` and `SLACK_DEFAULT_CHANNEL_ID` in `.env`, or set a per-repository `slack_channel_override`.
-3. Each PR gets one Slack post with the MP4 attached for native playback and a **Watch & review** link. Anyone with the link can watch without signing in. The unlisted watch page requests no indexing. The feed and comments require a team login. Delivery retries reuse the post and any completed upload.
+2. Set `SLACK_BOT_TOKEN` and `SLACK_DEFAULT_CHANNEL_ID` in `.env`. In **Repositories**, paste the Slack channel ID (not the name) to override the destination. Leave it blank to use the organization channel, then the service default.
+3. Each video gets one Slack post with the MP4 attached for native playback and a **Watch & review** link. Anyone with the link can watch without signing in. The unlisted watch page requests no indexing. The feed and comments require a team login. Delivery retries reuse the post and any completed upload.
 
 ## Verification
 

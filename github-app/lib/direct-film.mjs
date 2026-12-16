@@ -51,7 +51,8 @@ export async function directFilm({ project, context, profile, brand, visualEvide
       }
     }),
   ];
-  const task = 'Make a PR film from the supplied evidence. The hosted renderer supplies the pinned tools, brand, voice, captions, encoding and review frames. Use only those capabilities. Do not execute repository code. The request authorizes this render, not publication by you.';
+  const subject = context.recap ? 'one repository recap covering every merged PR' : 'a PR film';
+  const task = `Make ${subject} from the supplied evidence. The hosted renderer supplies the pinned tools, brand, voice, captions, encoding and review frames. Use only those capabilities. Do not execute repository code. The request authorizes this render, not publication by you.`;
   async function infer({ brief, result }) {
     if (!result) {
       await progress('Running the CleanTake skill in Pi');
@@ -61,7 +62,7 @@ export async function directFilm({ project, context, profile, brand, visualEvide
         plan = await planFilm(context, { visualEvidence, brief });
       }
       const first = plan.scenes[0];
-      if (first.depiction === 'graphic' && plan.scenes.length > 1 && first.narration.trim() === plan.subtitle.trim()) plan.scenes.shift();
+      if (!context.recap && first.depiction === 'graphic' && plan.scenes.length > 1 && first.narration.trim() === plan.subtitle.trim()) plan.scenes.shift();
       const { planning, usage, ...args } = plan;
       return { tool: 'render_cut', args, usage };
     }

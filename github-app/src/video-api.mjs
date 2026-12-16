@@ -17,7 +17,13 @@ const equal = (a, b) => { const x = Buffer.from(a ?? ""); const y = Buffer.from(
 
 export async function enqueueVideo(input, env, retry = false) {
   if (!videoEnabled(input.repository, env)) throw new Error("This repository is not enabled for video production.");
-  if (!Number.isSafeInteger(input.number) || input.number < 1 || !/^[a-f0-9]{40}$/.test(input.headSha) || !Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.installationId)) throw new Error("Invalid PR video context.");
+  if (!Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.installationId)) throw new Error("Invalid repository context.");
+  if (input.recap) {
+    if (!env.CLOUD_VIDEOS || !env.CLOUD_JOB_URL || !input.recap.pulls.length) throw new Error("Invalid scheduled recap.");
+    const id = digest(`recap:${input.repositoryId}:${input.recap.frequency}:${input.recap.end}`);
+    return jobStore(env, "/enqueue", { ...input, request: normalizeRequest(), profile: requestProfile({}), id });
+  }
+  if (!Number.isSafeInteger(input.number) || input.number < 1 || !/^[a-f0-9]{40}$/.test(input.headSha)) throw new Error("Invalid PR video context.");
   if (input.trigger && (!Number.isSafeInteger(input.trigger.id) || input.trigger.id < 1)) throw new Error("Invalid manual trigger identity.");
   const revision = input.trigger ? `comment-${input.trigger.id}` : input.headSha;
   const request = normalizeRequest(input.request);
@@ -32,6 +38,7 @@ export async function notifyJob(job, env) {
     const theme = job.request?.theme ?? brand?.theme ?? job.profile.theme;
     job = { ...job, brand, profile: brandProfile({ ...job.profile, theme }, brand) };
   }
+  if (job.recap) return beginRender(env, job);
   let comment;
   try { comment = await publishJob(job, env); }
   catch (error) {
@@ -58,7 +65,7 @@ export async function failJob(env, id, error, failureStage) {
   const stored = await jobStore(env, `/job/${id}/failed`, { error: publicFailure(error), failureStage });
   if (!stored.ok) return stored;
   const failed = await stored.json();
-  return failed.published || failed.status === "ready" ? Response.json(failed) : notifyJob(failed, env);
+  return failed.recap || failed.published || failed.status === "ready" ? Response.json(failed) : notifyJob(failed, env);
 }
 
 /** Returns the ready job a watch token unlocks, or the Response that refuses it. */
@@ -130,6 +137,10 @@ export async function videoAPI(request, env, ctx) {
     if (!result || !Number.isFinite(result.duration) || !Number.isFinite(result.expiresAt) || result.duration <= 0 || result.width !== 1920 || result.height !== 1080 || result.expiresAt <= Date.now() || result.expiresAt > Date.now() + 605100000) throw new Error("Invalid video receipt.");
     if (result.planning !== undefined && (![planning.provider, fallbackPlanning.provider].includes(result.planning?.provider) || !/^[\w./:-]{1,80}$/.test(result.planning?.model ?? ""))) throw new Error("Invalid planning record.");
     await verifyArtifacts(env, job, result);
+    if (job.recap) {
+      const completed = await jobStore(env, `/job/${id}/complete`, { result });
+      return completed.ok ? Response.json({ status: "ready" }) : completed;
+    }
     const watchToken = job.watchToken ?? randomBytes(32).toString("hex");
     const watchUrl = `${url.origin}/watch/${id}?token=${watchToken}`;
     const stored = await jobStore(env, `/job/${id}/complete`, { result, watchToken, watchUrl });

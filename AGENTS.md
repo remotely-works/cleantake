@@ -35,7 +35,7 @@ Nanoframes owns the component catalog (`kits/components.json`) and the native fr
 
 ## GitHub App
 
-`github-app/` contains a Cloudflare Worker for `pull_request.opened` events. Setup, deployment,
+`github-app/` contains the Cloudflare Worker for PR opens, merges, manual requests and scheduled recaps. Configure frequency, time and Slack channel in Cloud at `/{org}/settings/repositories`. Apply Cloud migrations and deploy the Cloud API before the Worker. Setup, deployment,
 registration, and recovery are in [`github-app/README.md`](github-app/README.md).
 From `github-app/`, use `npm ci`, `npm run dev`, `npm run check`, and `npm run deploy`.
 `npm run check` checks syntax and builds without deployment. The Worker uses GitHub App credentials,

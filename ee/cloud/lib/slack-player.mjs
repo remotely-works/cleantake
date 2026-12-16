@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { videoResponse } from "./storage.mjs";
 
 export function isSharedPrVideo(job) {
-  return Boolean(job?.pr_number && job.status === "completed" && job.slack_message_ts && job.output_storage_key);
+  const sharedSource = job?.pr_number || (job?.renderer_job_id && job.audit_json?.recap);
+  return Boolean(sharedSource && job.status === "completed" && job.slack_message_ts && job.output_storage_key);
 }
 
 export function playerKey(job) {
