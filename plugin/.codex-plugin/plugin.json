@@ -1,0 +1,19 @@
+{
+  "name": "cleantake",
+  "version": "0.18.0",
+  "description": "Make a video in your repository with your team’s brand and Nanoframes. Revise it in chat or open the CleanTake editor for team feedback.",
+  "author": {
+    "name": "Remotely",
+    "url": "https://remotely.works"
+  },
+  "homepage": "https://github.com/remotely-works/cleantake",
+  "repository": "https://github.com/remotely-works/cleantake",
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "nanoframes",
+    "brand",
+    "narration"
+  ],
+  "skills": "./skills/"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "cleantake",
+  "owner": {
+    "name": "Remotely",
+    "url": "https://remotely.works"
+  },
+  "description": "Video creation for any repository, versioned and updated as one plugin.",
+  "plugins": [
+    {
+      "name": "cleantake",
+      "source": "./plugin",
+      "description": "Make a video in your repository with your team’s brand and Nanoframes. Revise it in chat or open the CleanTake editor for team feedback.",
+      "homepage": "https://github.com/remotely-works/cleantake",
+      "license": "MIT"
+    }
+  ]
+}

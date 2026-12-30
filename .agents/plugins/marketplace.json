@@ -1,0 +1,17 @@
+{
+  "name": "cleantake",
+  "plugins": [
+    {
+      "name": "cleantake",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

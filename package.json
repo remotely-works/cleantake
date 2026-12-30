@@ -1,0 +1,19 @@
+{
+  "name": "cleantake",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "skills": ["./plugin/skills"],
+    "extensions": ["./plugin/pi.ts"]
+  },
+  "scripts": {
+    "postinstall": "node plugin/nanoframes.mjs",
+    "install:nanoframes": "node plugin/nanoframes.mjs",
+    "build:plugins": "node scripts/build-plugins.mjs",
+    "check:plugins": "node scripts/build-plugins.mjs --check",
+    "check:nanoframes": "bash scripts/check-nanoframes.sh",
+    "test:standalone": "node tests/standalone.mjs",
+    "test:cloud": "node tests/cloud-provider.mjs"
+  }
+}

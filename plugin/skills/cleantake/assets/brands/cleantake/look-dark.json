@@ -1,0 +1,32 @@
+{
+  "name": "cleantake-dark",
+  "from": "docs/design-system.md, CleanTake product sheet; the line color is white at 15% and is not in the sheet",
+  "mood": "ink ground for a section that should recede, white text, lime kept for small markers",
+  "color": {
+    "ground": "#0C0A08",
+    "deep": "#1A1815",
+    "card": "#1A1815",
+    "line": "#FFFFFF26",
+    "mute": "#FFFFFFBF",
+    "ink": "#FFFFFF",
+    "accent": "#E4F222",
+    "accent2": "#E4F222"
+  },
+  "type": {
+    "display": {
+      "face": "Roobert",
+      "weight": 600,
+      "tracking": -0.02
+    },
+    "text": {
+      "face": "Inter",
+      "weight": 400,
+      "tracking": 0
+    },
+    "mono": {
+      "face": "Geist Mono",
+      "weight": 400,
+      "tracking": 0
+    }
+  }
+}

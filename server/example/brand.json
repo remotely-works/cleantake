@@ -1,0 +1,10 @@
+{
+  "org": "example-studio",
+  "brand": {
+    "name": "Example Studio",
+    "tokens": { "accent": "#235F58", "ink": "#172523", "ground": "#FAF8F3" },
+    "files": ["brand.css"]
+  },
+  "defaults": { "theme": "light" },
+  "cta": { "line": "Try the demo", "target": "https://example.org" }
+}
